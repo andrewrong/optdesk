@@ -26,7 +26,6 @@ var fixtureSchema = map[string]string{
 	"macro-page":             "page.macro_page.v1.json",
 	"macro-summary":          "page.macro_summary.v1.json",
 	"market-summary":         "page.market_summary.v2.json",
-	"market-weather":         "page.market_weather.v1.json",
 	"option-page":            "page.option_page.v1.json",
 	"options-summary":        "page.options_summary.v2.json",
 	"positions-page":         "page.positions_page.v4.json",
@@ -58,7 +57,6 @@ var expectedFailures = []expectedFailure{
 	badVersion("macro-page"),
 	badVersion("macro-summary"),
 	badVersion("market-summary"),
-	badVersion("market-weather"),
 	badVersion("option-page"),
 	badVersion("options-summary"),
 	badVersion("positions-page"),
@@ -117,8 +115,8 @@ func TestFixturesValidate(t *testing.T) {
 		}
 		expected[e.path] = e
 	}
-	if len(expectedFailures) != 14 {
-		t.Errorf("expected-failure list holds %d entries, want 14", len(expectedFailures))
+	if len(expectedFailures) != 13 {
+		t.Errorf("expected-failure list holds %d entries, want 13", len(expectedFailures))
 	}
 
 	t.Run("market_gap_index_iv_no_data", func(t *testing.T) {
