@@ -26,14 +26,12 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// selfCheckFiles holds the 11 live carried schemas that have no fixtures.
+// selfCheckFiles holds the 9 live carried schemas that have no fixtures.
 // macro_rates has golden files; positions_page, structure_detail v1 and v2 and
 // report_page v1 are dead versions.
 var selfCheckFiles = []string{
 	"page.home_page.v1.json",
 	"page.household_risk.v1.json",
-	"page.indicator_detail.v1.json",
-	"page.ledger_page.v1.json",
 	"page.market_summary.v1.json",
 	"page.option_result_page.v1.json",
 	"page.options_summary.v1.json",

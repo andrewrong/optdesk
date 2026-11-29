@@ -226,7 +226,7 @@ describe('App with options_summary', () => {
     expect(host.querySelector('[data-card=options-summary]')).not.toBeNull()
     await act(async () => root?.unmount())
     host.remove()
-    await show(<App payload={fixture('market-weather', 'ok.json')} />)
+    await show(<App payload={fixture('advice-page', 'ok.json')} />)
     expect(host.querySelector('[data-card=options-summary]')).toBeNull()
     expect(host.textContent).not.toContain(ok.card.title)
   })
