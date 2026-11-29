@@ -107,7 +107,7 @@ func TestBookRiskNewIsRegisteredByRunOnce(t *testing.T) {
 func TestBookRiskNewIsRegisteredForBackfill(t *testing.T) {
 	t.Parallel()
 	b := newBookRiskRig(t, fullEnv+bookRiskEnv)
-	if err := backfillWired(b.a, []string{"--day", "2026-11-04", "--job", jobBookRisk}); err != nil {
+	if err := backfillWired(b.a, []string{"--day", "2026-11-04"}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(b.ids(), jobBookRisk) {
@@ -121,7 +121,7 @@ func TestBookRiskNewDemoProfileRefused(t *testing.T) {
 	b.a.profile.Name = "demo"
 	for name, err := range map[string]error{
 		"run-once": runWired(b.a, []string{"--day", "2026-11-04"}),
-		"backfill": backfillWired(b.a, []string{"--day", "2026-11-04", "--job", jobBookRisk}),
+		"backfill": backfillWired(b.a, []string{"--day", "2026-11-04"}),
 	} {
 		if err == nil || !strings.Contains(err.Error(), "demo profile") {
 			t.Errorf("%s: err %v, want the demo refusal", name, err)

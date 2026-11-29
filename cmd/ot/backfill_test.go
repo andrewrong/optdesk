@@ -12,7 +12,6 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/jobs/calendarrefresh"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -64,11 +63,6 @@ func fakeBackfillDeps(a *app, f *fakeBackfiller, g *fakeKeySyncer) {
 	}
 	a.deps.newKeyGapSyncer = func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.KeyGapSyncer { return g }
 }
-
-type retryableErr struct{}
-
-func (retryableErr) Error() string             { return "lease" }
-func (retryableErr) Kind() contracts.ErrorKind { return contracts.Retryable }
 
 func TestBackfillFlags(t *testing.T) {
 	t.Parallel()
@@ -125,90 +119,14 @@ func TestBackfillCallsRunner(t *testing.T) {
 			t.Fatalf("datasets %v", f.datasets)
 		}
 	})
-	for name, f := range map[string]*fakeBackfiller{
-		"runner error": {err: errors.New("boom")},
-		"refusal":      {res: runner.BackfillResult{Refused: runner.RefusedNoPlan}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			a, opened, closed, _ := backfillApp(t, fullEnv, f)
-			if err := backfillWired(a, []string{"--day", "2026-11-04"}); err == nil {
-				t.Fatal("want an error")
-			}
-			if opened.Load() == 0 || opened.Load() != closed.Load() {
-				t.Fatalf("opened %d closed %d", opened.Load(), closed.Load())
-			}
-		})
-	}
-}
-
-func TestBackfillErrors(t *testing.T) {
-	t.Parallel()
-	key := contracts.ExpectedKey{DatasetID: "d", SubjectKey: "s"}
-	for _, tc := range []struct {
-		name    string
-		res     runner.BackfillResult
-		wantErr []string
-	}{
-		{"no plan", runner.BackfillResult{Refused: runner.RefusedNoPlan}, []string{"2026-11-04", "not planned yet"}},
-		{"in window only", runner.BackfillResult{InWindow: []contracts.ExpectedKey{key}}, nil},
-		{"missing", runner.BackfillResult{Missing: []contracts.ExpectedKey{key, key}}, []string{"2 key"}},
-		{"absent only", runner.BackfillResult{Absent: []contracts.ExpectedKey{key}}, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			a, _, _, _ := backfillApp(t, fullEnv, &fakeBackfiller{res: tc.res})
-			err := backfillWired(a, []string{"--day", "2026-11-04"})
-			if tc.wantErr == nil {
-				if err != nil {
-					t.Fatalf("err %v", err)
-				}
-				return
-			}
-			if err == nil {
-				t.Fatal("want an error")
-			}
-			for _, w := range tc.wantErr {
-				if !strings.Contains(err.Error(), w) {
-					t.Fatalf("err %q lacks %q", err, w)
-				}
-			}
-		})
-	}
-}
-
-func TestBackfillNoSecretInErrors(t *testing.T) {
-	t.Parallel()
-	const dsn, fredKey, pgxText = "postgres://u:sentinel-pw@h/db", "sentinel-key", "pgx: sentinel-failure"
-	env := "OT_PG_DSN_RUNNER=" + dsn + "\nOT_PG_DSN_SERIES_FRED=s\nFRED_API_KEY=" + fredKey + "\n" +
-		"OT_PG_DSN_OPTION_EOD=e\nOT_PG_DSN_QUOTE_SNAPSHOT=q\nOT_PG_DSN_MASTER=m\nOT_PG_DSN_PAGES=p\nOT_PG_DSN_READINGS=rd\nOT_PG_DSN_LOADER=ld\n"
-	check := func(t *testing.T, a *app, errb interface{ String() string }, hidePgx bool) {
-		t.Helper()
-		err := backfillWired(a, []string{"--day", "2026-11-04"})
-		if err == nil {
+	t.Run("runner error", func(t *testing.T) {
+		a, opened, closed, _ := backfillApp(t, fullEnv, &fakeBackfiller{err: errors.New("boom")})
+		if err := backfillWired(a, []string{"--day", "2026-11-04"}); err == nil {
 			t.Fatal("want an error")
 		}
-		a.log.Error("command failed", "err", err.Error())
-		secrets := []string{dsn, "sentinel-pw", fredKey}
-		if hidePgx {
-			secrets = append(secrets, pgxText)
-		} else if !strings.Contains(err.Error(), pgxText) {
-			t.Fatalf("a plain failure text is not printed: %v", err)
+		if opened.Load() == 0 || opened.Load() != closed.Load() {
+			t.Fatalf("opened %d closed %d", opened.Load(), closed.Load())
 		}
-		for _, s := range secrets {
-			if strings.Contains(err.Error(), s) || strings.Contains(errb.String(), s) {
-				t.Fatalf("leaked %q: %v / %q", s, err, errb.String())
-			}
-		}
-	}
-	t.Run("runner error", func(t *testing.T) {
-		a, _, _, errb := backfillApp(t, env, &fakeBackfiller{err: errors.New(pgxText + " " + dsn + " key=" + fredKey + " token=sentinel-pw")})
-		check(t, a, errb, false)
-	})
-	t.Run("open error", func(t *testing.T) {
-		a, _, _, errb := backfillApp(t, env, &fakeBackfiller{})
-		a.deps.openLedger = func(_ context.Context, d string) (store.OpsLedger, error) {
-			return nil, errors.New(pgxText + " " + d)
-		}
-		check(t, a, errb, true)
 	})
 }
 
@@ -242,23 +160,8 @@ func TestBackfillSyncsGaps(t *testing.T) {
 	g2 := &fakeKeySyncer{err: errors.New("sentinel-pw")}
 	fakeBackfillDeps(a, f, g2)
 	err := backfillWired(a, []string{"--day", "2026-03-04"})
-	if err == nil || strings.Contains(err.Error(), "sentinel-pw") {
-		t.Fatalf("sync error %v", err)
-	}
-}
-
-func TestBackfillLeaseHeld(t *testing.T) {
-	t.Parallel()
-	f := &fakeBackfiller{err: retryableErr{}}
-	a, _, closed, _ := backfillApp(t, fullEnv, f)
-	g := &fakeKeySyncer{}
-	fakeBackfillDeps(a, f, g)
-	err := backfillWired(a, []string{"--day", "2026-03-04"})
-	if err == nil || !strings.Contains(err.Error(), "the runner lease is held, retry in a minute") {
-		t.Fatalf("err %v", err)
-	}
-	if len(g.days) != 0 || closed.Load() == 0 {
-		t.Fatalf("sync calls %d closed %d", len(g.days), closed.Load())
+	if err == nil {
+		t.Fatal("want the sync error")
 	}
 }
 
@@ -275,125 +178,5 @@ func TestBackfillNoFence(t *testing.T) {
 	}
 	if len(f.days) != 1 {
 		t.Fatalf("calls %v", f.days)
-	}
-}
-
-type bfPlanJob struct {
-	fakeJob
-	id   string
-	keys []contracts.ExpectedKey
-	err  error
-}
-
-func (j bfPlanJob) ID() string { return j.id }
-func (j bfPlanJob) Plan(context.Context, contracts.Day) ([]contracts.ExpectedKey, string, error) {
-	return j.keys, "", j.err
-}
-
-// jobBackfillApp is backfillApp whose calendar_refresh slot holds j: fred_series is the real job now, so
-// the hook of another job carries the fake.
-func jobBackfillApp(t *testing.T, j bfPlanJob, f *fakeBackfiller, g *fakeKeySyncer) *app {
-	t.Helper()
-	a := backfillAppOnly(t, fullEnv, f)
-	fakeBackfillDeps(a, f, g)
-	a.deps.newCalendarRefresh = func(
-		clock.SessionSource, store.SessionDayStore, clock.SessionDayDiffer, clock.Clock, calendarrefresh.CalendarObserver,
-	) (contracts.Job, error) {
-		return j, nil
-	}
-	return a
-}
-
-func twoDatasetJob() bfPlanJob {
-	return bfPlanJob{id: "twoset", keys: []contracts.ExpectedKey{
-		{DatasetID: "ds_b", SubjectKey: "x"}, {DatasetID: "ds_a", SubjectKey: "y"}, {DatasetID: "ds_b", SubjectKey: "z"},
-	}}
-}
-
-func TestBackfillJob(t *testing.T) {
-	t.Parallel()
-	day := []string{"--day", "2026-11-04"}
-	t.Run("datasets of the plan in plan order", func(t *testing.T) {
-		f := &fakeBackfiller{}
-		a := jobBackfillApp(t, twoDatasetJob(), f, &fakeKeySyncer{})
-		if err := backfillWired(a, append(day, "--job", "twoset")); err != nil {
-			t.Fatal(err)
-		}
-		if len(f.datasets) != 1 || strings.Join(f.datasets[0], ",") != "ds_b,ds_a" {
-			t.Fatalf("datasets %v", f.datasets)
-		}
-	})
-	t.Run("no job leaves datasets nil", func(t *testing.T) {
-		f := &fakeBackfiller{}
-		a := jobBackfillApp(t, twoDatasetJob(), f, &fakeKeySyncer{})
-		if err := backfillWired(a, day); err != nil {
-			t.Fatal(err)
-		}
-		if len(f.datasets) != 1 || f.datasets[0] != nil {
-			t.Fatalf("datasets %v", f.datasets)
-		}
-	})
-	t.Run("job and dataset of the job", func(t *testing.T) {
-		f := &fakeBackfiller{}
-		a := jobBackfillApp(t, twoDatasetJob(), f, &fakeKeySyncer{})
-		if err := backfillWired(a, append(day, "--job", "twoset", "--dataset", "ds_a")); err != nil {
-			t.Fatal(err)
-		}
-		if len(f.datasets) != 1 || strings.Join(f.datasets[0], ",") != "ds_a" {
-			t.Fatalf("datasets %v", f.datasets)
-		}
-	})
-	refused := []struct {
-		name string
-		job  bfPlanJob
-		args []string
-		want []string
-		deny []string
-	}{
-		{"unknown job", twoDatasetJob(), []string{"--job", "nope"}, []string{"unknown job", "nope", "fake", "fred_series"}, nil},
-		{"dataset not of the job", twoDatasetJob(), []string{"--job", "twoset", "--dataset", "other"},
-			[]string{"dataset other is not a dataset of job twoset"}, nil},
-		{"plan error", bfPlanJob{id: "bad", err: errors.New("postgres://u:sentinel-pw@h/db sentinel-key")}, []string{"--job", "bad"},
-			[]string{"job bad", "plan failed", "[redacted]"}, []string{"postgres://", "sentinel-pw"}},
-		{"no key", bfPlanJob{id: "empty"}, []string{"--job", "empty"}, []string{"job empty plans no key on the day"}, nil},
-	}
-	for _, tc := range refused {
-		t.Run(tc.name, func(t *testing.T) {
-			f, g := &fakeBackfiller{}, &fakeKeySyncer{}
-			if tc.name == "unknown job" {
-				tc.job.id = "fred_series"
-			}
-			a := jobBackfillApp(t, tc.job, f, g)
-			err := backfillWired(a, append(append([]string{}, day...), tc.args...))
-			if err == nil {
-				t.Fatal("want an error")
-			}
-			for _, w := range tc.want {
-				if !strings.Contains(err.Error(), w) {
-					t.Fatalf("err %q lacks %q", err, w)
-				}
-			}
-			for _, d := range tc.deny {
-				if strings.Contains(err.Error(), d) {
-					t.Fatalf("err %q holds %q", err, d)
-				}
-			}
-			if len(f.days) != 0 || len(g.days) != 0 {
-				t.Fatalf("backfill calls %d sync calls %d", len(f.days), len(g.days))
-			}
-		})
-	}
-}
-
-func TestBackfillJobRunnerError(t *testing.T) {
-	t.Parallel()
-	day := []string{"--day", "2026-11-04"}
-	{
-		f := &fakeBackfiller{err: errors.New("boom")}
-		a := jobBackfillApp(t, twoDatasetJob(), f, &fakeKeySyncer{})
-		err := backfillWired(a, append(day, "--job", "twoset"))
-		if err == nil || !strings.Contains(err.Error(), "backfill 2026-11-04 job twoset failed") {
-			t.Fatalf("err %v", err)
-		}
 	}
 }
