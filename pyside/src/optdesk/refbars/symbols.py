@@ -23,7 +23,8 @@ def map_pair(symbol: str, currency: str) -> YahooTarget | None:
     USD keeps the symbol with a dot changed to a dash (BRK.B is BRK-B); JPY appends `.T`.
     """
     if currency == "USD":
-        return YahooTarget(symbol.replace(".", "-"), _NEW_YORK)
+        # IBKR writes class shares with a space (BRK B); dot and dash spellings also occur.
+        return YahooTarget("-".join(symbol.strip().replace(".", " ").split()), _NEW_YORK)
     if currency == "JPY":
         return YahooTarget(f"{symbol}.T", _TOKYO)
     return None
