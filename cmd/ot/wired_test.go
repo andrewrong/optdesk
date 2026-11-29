@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -63,13 +62,12 @@ func runWired(a *app, args []string) error {
 	return nil
 }
 
-// backfillWired backfills one day through the deps (--day, --job, --dataset).
+// backfillWired backfills one day through the deps (--day, --dataset); it returns the run's or the key gap sync's error as is.
 func backfillWired(a *app, args []string) error {
 	fs := flag.NewFlagSet("backfill", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dayFlag := fs.String("day", "", "day YYYY-MM-DD to backfill (required)")
 	dataset := fs.String("dataset", "", "dataset id (default: every key of the day)")
-	job := fs.String("job", "", "job id to backfill (default: every job)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -91,7 +89,6 @@ func backfillWired(a *app, args []string) error {
 	if *dataset != "" {
 		datasets = []string{*dataset}
 	}
-	var filterErr error
 	ctx := context.Background()
 	clk := a.deps.newClock()
 	fw := a.deps.newFwClock()
@@ -103,11 +100,6 @@ func backfillWired(a *app, args []string) error {
 	var res runner.BackfillResult
 	var runErr, syncErr error
 	err = withWiring(ctx, a, clk, cfg, nil, func(w wiring) error {
-		if *job != "" {
-			if datasets, filterErr = jobDatasets(ctx, w.runnable(a.log), *job, *dataset, day); filterErr != nil {
-				return nil
-			}
-		}
 		kr := a.deps.newKeyRunner(w.ledger, sl, fw)
 		_, b := a.deps.newReconciler(w.ledger, sl, w.cal, fw, w.runnable(a.log), runner.WindowRule{}, kr)
 		res, runErr = b.Backfill(ctx, day, datasets)
@@ -119,40 +111,8 @@ func backfillWired(a *app, args []string) error {
 	if err != nil {
 		return err
 	}
-	if filterErr != nil {
-		return filterErr
-	}
-	return backfillWiredErr(day, *job, *dataset, res, runErr, syncErr)
-}
-
-// backfillWiredErr is the error of a backfill run by backfillWired: the run's error, a refusal, the key gap sync's
-// error or the keys still missing; nil when the run went through.
-func backfillWiredErr(day contracts.Day, job, dataset string, res runner.BackfillResult, runErr, syncErr error) error {
 	if runErr != nil {
-		var te contracts.TypedError
-		if errors.As(runErr, &te) && te.Kind() == contracts.Retryable {
-			return errors.New("the runner lease is held, retry in a minute")
-		}
-		what := fmt.Sprintf("backfill %s", day)
-		if job != "" {
-			what += " job " + job
-		}
-		if dataset != "" {
-			what += " dataset " + dataset
-		}
-		return fmt.Errorf("%s failed: %s", what, redactErrText(runErr.Error()))
+		return runErr
 	}
-	if res.Refused == runner.RefusedNoPlan {
-		return fmt.Errorf("no plan was recorded for day %s: the day is not planned yet or was never reconciled", day)
-	}
-	if res.Refused != "" {
-		return fmt.Errorf("backfill %s was refused", day)
-	}
-	if syncErr != nil {
-		return fmt.Errorf("backfill %s: sync of the key gaps failed", day)
-	}
-	if n := len(res.Missing); n > 0 {
-		return fmt.Errorf("backfill %s: %d key(s) are still missing", day, n)
-	}
-	return nil
+	return syncErr
 }
