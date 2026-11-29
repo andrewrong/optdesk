@@ -2,13 +2,13 @@
 
 ## Responsibility
 
-Hold the JSON schemas of the pages in `contracts/schemas/page.*.json`. The schemas are of two kinds: those written for this repository (their `$id` is `https://optdesk.invalid/schemas/page.<name>.json`) and 29 copies of `docs/schemas/<name>.v<N>.json` of the old option-trader repository at commit b00b4ed, the commit the web migration used. The copies are unchanged except that every `x-timezone` value is the literal string `owner` (a privacy rule of this public repository), and the week-2 pass writes new versions only.
+Hold the JSON schemas of the pages in `contracts/schemas/page.*.json`. The schemas are of two kinds: those written for this repository (their `$id` is `https://optdesk.invalid/schemas/page.<name>.json`) and 25 copies of `docs/schemas/<name>.v<N>.json` of the old option-trader repository at commit b00b4ed, the commit the web migration used. The copies are unchanged except that every `x-timezone` value is the literal string `owner` (a privacy rule of this public repository), and the week-2 pass writes new versions only.
 
 The generated TypeScript types follow `docs/design/generated-index.md#generated-index`: one file `web/src/generated/<name>.ts` per type, generated from `page.<name>.json` with the banner on line 1 and `interface <title>` (the schema `title`), no index file, the set of types being the `.ts` files of the directory (`pnpm --dir web run generate:types [page.<name>]` regenerates them and creates the file of a named schema); the contract tests read the directories and no list.
 
 ## Inputs
 
-- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 29 copies, in file name order. `page.macro_rates.v1.json` is not in it.
+- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 25 copies, in file name order. `page.macro_rates.v1.json` is not in it.
 - `web/fixtures/<dir>/*.json`: the page fixtures that the migrated front end follows.
 
 ## Outputs
@@ -21,15 +21,12 @@ The schema ids with the `const` of their `schema_version`:
 | page.companies_page.v1 | 1 |
 | page.companies_page.v2 | 2 |
 | page.flex_import.v1 | 1 |
-| page.full_scan.v1 | 1 |
 | page.held_companies_summary.v1 | 1 |
 | page.home_page.v1 | 1 |
 | page.home_page.v2 | 2 |
 | page.household_page.v1 | 1 |
 | page.household_risk.v1 | 1 |
 | page.household_summary.v1 | 1 |
-| page.indicator_detail.v1 | 1 |
-| page.indicator_detail.v2 | 2 |
 | page.job_console.v1 | 1 |
 | page.data_health_page.v1 | 1 |
 | page.base_data_page.v1 | 1 |
@@ -40,7 +37,6 @@ The schema ids with the `const` of their `schema_version`:
 | page.valuation_params_page.v1 | 1 |
 | page.valuation_import_page.v1 | 1 |
 | page.strategy_replay_page.v1 | 1 |
-| page.ledger_page.v1 | 1 |
 | page.macro_page.v1 | 1 |
 | page.macro_page.v2 | 2 |
 | page.macro_rates.v1 | "1" (a string) |
@@ -48,7 +44,6 @@ The schema ids with the `const` of their `schema_version`:
 | page.macro_rates.v3 | 3 |
 | page.macro_summary.v1 | 1 |
 | page.market_summary.v1 | 1 |
-| page.market_weather.v1 | 1 |
 | page.option_page.v1 | 1 |
 | page.option_page.v2 | 2 |
 | page.option_result_page.v1 | 1 |
@@ -81,18 +76,16 @@ The v3 files, `schema_version` const 3: `page.market_summary.v3` (title `MarketS
 
 Also `page.option_data_page.v1` (`schema_version` 1, title `OptionDataPage`), written for this repository by `docs/design/option-page.md#interface`: the page of stored option data (chain of the last stored day and up to three quote series). The page name is `option_data_page`; it is not `option_page` (`page.option_page.v1` is a carried copy and is unchanged). It refs `common.v2.json` for `Id`, `Timestamp`, `RunStatus`, `Gap`, `SourceTime` and `StaleLabel`. Its fixtures are `contracts/fixtures/page.option_data_page.v1.{input,ok,terms,gap,stale,bad-version,choices,terms-input,jpy}.json`, listed in `MANIFEST.synthetic-v1.json` and checked by `TestOptionDataPageFixtures` (`choices` validates; an `href` with a scheme fails); the optional `underlyings` field (list of `UnderlyingChoice` `{id, label, href, current}`, `href` matching `^/[A-Za-z0-9/_-]{1,100}$`, absent when the builder has no choices) was added by `docs/design/option-page-serve.md#interface` without a version change; the optional `Underlying.vol_line`, `Underlying.earnings_text`, `Underlying.earnings_tone` (`in_term`, `outside`, `none`) and `Figure.approx_usd_text` (the USD approximation of a JPY figure) were added by `docs/design/option-pages-v22.md#interface` without a version change, with the fixture `jpy`; the optional `Underlying.off_session` (boolean, absent means false: the quotes of that underlying were taken off session) was added by `docs/design/option-chain-daily.md#2 option-eod-contract` without a version change and without a fixture; its type is generated into `web/src/generated/option_data_page.v1.ts` by `generate:types`. It is not in `carryover.sha256` (`classifyPages` in `carryover_test.go` takes a page file without a `carryover.sha256` line and with an `$id` of this repository as new).
 
-Also four pages written for this repository by `docs/design/missing-pages.md#interface`, each `schema_version` 1, with the envelope of `page.option_data_page.v1` and `Id`, `Timestamp`, `RunStatus`, `SourceTime`, `StaleLabel` and `Gap` taken from `common.v2` by `$ref`. None is in `carryover.sha256`; none has a producer, a route or a TopNav item. Their types are generated into `web/src/generated/<name>.v1.ts` by `generate:types`.
+Also two pages written for this repository by `docs/design/missing-pages.md#interface`, each `schema_version` 1, with the envelope of `page.option_data_page.v1` and `Id`, `Timestamp`, `RunStatus`, `SourceTime`, `StaleLabel` and `Gap` taken from `common.v2` by `$ref`. None is in `carryover.sha256`; none has a producer, a route or a TopNav item. Their types are generated into `web/src/generated/<name>.v1.ts` by `generate:types`.
 
 | schema id | title | board | content |
 |---|---|---|---|
 | page.market_page.v1 | MarketPage | 7 | `weather` (`chart` a `Chart` of `ChartPoint {label, close, ma200}` or a `Gap`), `indices` (`IndexRow`, each figure a `Figure` or `Gap`), `term` (`TermPoint`) or a `Gap`, `breadth` (`BreadthRow`) or a `Gap` |
 | page.price_lines_page.v1 | PriceLinesPage | 14 | `form` (`post_path` const `/plan/price-lines`, `expires`, `mac`), `rows` (`PriceLineRow`, `market` enum `US` `JP`), `add`, `unset` (`UnsetRow`), `saved`, `error`, `footnote` |
-| page.core_page.v1 | CorePage | 15 | `basis_note`, `scale` (`treasury.marker_percent`), `rows` (`CoreRow`; `returns` 1 to 6 `ReturnPoint` or a `Gap`), `jp_note`, `legend`, `snapshot_text` |
-| page.diagnosis_page.v1 | DiagnosisPage | 16 | `basis_note`, `groups` (`DiagGroup` with a string `key`; `DiagRow` of at most 12 `YearRow`, or a `Gap`) |
 
 Numbers a producer will write say "metric id: assigned by compute" in their description; no schema computes anything.
 
-Also `page.tracking.v2` (title `Tracking`) and `page.indicator_detail.v2` (title `IndicatorDetail`), written for this repository by `docs/design/tracking-household-reports.md#interface`; the v1 files are carried copies and stay byte-identical. Both follow the v2-line conventions and take `Gap`, `SourceTime` and `StaleLabel` from `common.v1`. `page.tracking.v2` replaces `rows` and `pending` by `versions` (1 to 10 `RuleVersion`, current first: `label`, `expired_text`, 1 to 6 `RuleGroup`, `covered_calls` or null, `my_trades` or a `Gap`); a `RuleGroup` has `key`, `title`, `summary` (1 to 8 `{label, text}` tiles or a `Gap`), `note` and `rows` (`TrackingRow`); `Usd` stays a local def. `page.indicator_detail.v2` keeps the v1 content and requires `meta_line` (the source line) and `recent` (a `RecentBlock` of at most 12 rows `{period, released, value, change}`, or a `Gap`). Their types are generated into `web/src/generated/tracking.v2.ts` and `web/src/generated/indicator_detail.v2.ts`; neither is in `carryover.sha256`.
+Also `page.tracking.v2` (title `Tracking`), written for this repository by `docs/design/tracking-household-reports.md#interface`; the v1 file is a carried copy and stays byte-identical. It follows the v2-line conventions and takes `Gap`, `SourceTime` and `StaleLabel` from `common.v1`. `page.tracking.v2` replaces `rows` and `pending` by `versions` (1 to 10 `RuleVersion`, current first: `label`, `expired_text`, 1 to 6 `RuleGroup`, `covered_calls` or null, `my_trades` or a `Gap`); a `RuleGroup` has `key`, `title`, `summary` (1 to 8 `{label, text}` tiles or a `Gap`), `note` and `rows` (`TrackingRow`); `Usd` stays a local def. Its type is generated into `web/src/generated/tracking.v2.ts`; it is not in `carryover.sha256`.
 
 ## Invariants
 
@@ -115,7 +108,7 @@ Conventions of every file of the v3 line (`page.<name>.v3.json`, checked by `Tes
 
 Invariants of the carried files:
 
-- The 29 copies are unchanged except the `x-timezone` substitution (every value is `owner`, checked by the test); the hash of each edited copy is in the manifest, and `internal/contracts/carryover_test.go` fails on a file without a line, a line without a file, or a hash that differs.
+- The 25 copies are unchanged except the `x-timezone` substitution (every value is `owner`, checked by the test); the hash of each edited copy is in the manifest, and `internal/contracts/carryover_test.go` fails on a file without a line, a line without a file, or a hash that differs.
 - The keywords `x-decimals`, `x-timezone` and `x-rounding` are unknown to the compiler and ignored.
 - Every fixture of `web/fixtures` validates against the schema that `internal/contracts/fixtures_test.go` maps its directory to (`positions-page` to `page.positions_page.v3.json`), except the `bad-version.json` files, which fail at `/schema_version` with the keyword `const`.
 - No schema and no fixture is edited to make a fixture pass.
@@ -124,7 +117,7 @@ Invariants of the carried files:
 
 ## Version history
 
-- v1: the 29 carried schemas (`page.macro_rates.v1` was added before them), the manifest and the fixture validation test.
+- v1: the 29 carried schemas (`page.macro_rates.v1` was added before them; four copies were later removed with their pages, leaving 25), the manifest and the fixture validation test.
 - v2 line: `common.v1` is added; the `page.<name>.v2.json` files of the five summaries and `home_page` are added by later issues, and the existing files are unchanged.
 - `page.home_page.v2` composes the five summary files by `$ref`: `page.household_summary.v2`, `page.held_companies_summary.v2` and `page.macro_summary.v2` (v2), `page.market_summary.v3` and `page.options_summary.v3` (v3). `BlockLink` is `{href, text}`.
 - v2 TypeScript types: the types of `page.market_summary.v2` and `page.options_summary.v2` are generated into `web/src/generated/` by the web script `generate:types` (`json-schema-to-typescript` 16.0.0), not by `contracts/generate.sh`; fixtures `web/fixtures/market-summary` and `web/fixtures/options-summary` are checked against these files.
