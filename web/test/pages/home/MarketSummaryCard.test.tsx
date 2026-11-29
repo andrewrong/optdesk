@@ -261,7 +261,7 @@ describe('validate', () => {
 describe('shell', () => {
   it('shows no market-summary card for another schema', async () => {
     const title = fixture('ok.json').card.title
-    await show(<App payload={read('macro-summary', 'ok.json')} />)
+    await show(<App payload={read('advice-page', 'ok.json')} />)
     expect(host.querySelector('[data-card=market-summary]')).toBeNull()
     expect(host.textContent).not.toContain(title)
   })
