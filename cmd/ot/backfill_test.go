@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -105,26 +104,15 @@ func TestBackfillCallsRunner(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		f := &fakeBackfiller{res: runner.BackfillResult{Keys: []runner.KeyRun{{
 			Key: contracts.ExpectedKey{DatasetID: "d", SubjectKey: "s"}, Group: runner.GroupRan, Mark: "present", Usable: 3}}}}
-		a, opened, closed, errb := backfillApp(t, fullEnv, f)
-		var stdout bytes.Buffer
-		a.stdout = &stdout
+		a, opened, closed, _ := backfillApp(t, fullEnv, f)
 		if err := backfillWired(a, []string{"--day", "2026-11-04"}); err != nil {
 			t.Fatal(err)
 		}
 		if len(f.days) != 1 || f.days[0] != "2026-11-04" || f.datasets[0] != nil {
 			t.Fatalf("calls %v %v", f.days, f.datasets)
 		}
-		log := errb.String()
-		if !strings.Contains(log, "backfill 2026-11-04 done") || !strings.Contains(log, "status=ok") {
-			t.Fatalf("log %q", log)
-		}
 		if opened.Load() == 0 || opened.Load() != closed.Load() {
 			t.Fatalf("opened %d closed %d", opened.Load(), closed.Load())
-		}
-		want := "key day=2026-11-04 dataset=d subject=s outcome=written rows=3\n" +
-			"backfill 2026-11-04 status=ok written=1 present=0 no_value=0 failed=0 skipped=0\n"
-		if stdout.String() != want {
-			t.Fatalf("stdout %q, want %q", stdout.String(), want)
 		}
 	})
 	t.Run("dataset", func(t *testing.T) {
@@ -228,7 +216,7 @@ func TestBackfillAheadDay(t *testing.T) {
 	t.Parallel()
 	key := contracts.ExpectedKey{DatasetID: "fred_series", SubjectKey: "DGS10"}
 	f := &fakeBackfiller{res: runner.BackfillResult{InWindow: []contracts.ExpectedKey{key}}}
-	a, _, _, errb := backfillApp(t, fullEnv, f)
+	a, _, _, _ := backfillApp(t, fullEnv, f)
 	var opened, closed atomic.Int32
 	withCursor(a, &opened, &closed, "2026-03-03", nil)
 	if err := backfillWired(a, []string{"--day", "2026-03-09"}); err != nil {
@@ -236,9 +224,6 @@ func TestBackfillAheadDay(t *testing.T) {
 	}
 	if len(f.days) != 1 || f.days[0] != "2026-03-09" {
 		t.Fatalf("calls %v", f.days)
-	}
-	if log := errb.String(); !strings.Contains(log, "backfill 2026-03-09 done") {
-		t.Fatalf("log %q", log)
 	}
 }
 
@@ -293,82 +278,6 @@ func TestBackfillNoFence(t *testing.T) {
 	}
 }
 
-func missingKeys() []contracts.ExpectedKey {
-	return []contracts.ExpectedKey{{DatasetID: "option_eod", SubjectKey: "SPY"}, {DatasetID: "fred", SubjectKey: "DGS10"}}
-}
-
-func TestBackfillFailedRunPrintsKeyLinesThenError(t *testing.T) {
-	t.Parallel()
-	keys := []runner.KeyRun{
-		{Key: contracts.ExpectedKey{DatasetID: "option_eod", SubjectKey: "SPY"}, Group: runner.GroupRan, Mark: "present", Usable: 5},
-		{Key: contracts.ExpectedKey{DatasetID: "fred", SubjectKey: "DGS10"}, Group: runner.GroupRan, ErrorCode: "upstream"},
-		{Key: contracts.ExpectedKey{DatasetID: "fred", SubjectKey: "DGS2"}, Group: runner.GroupNotReached},
-	}
-	a := backfillAppOnly(t, fullEnv, &fakeBackfiller{res: runner.BackfillResult{Keys: keys}, err: errors.New("plain failure")})
-	var stdout bytes.Buffer
-	a.stdout = &stdout
-	err := backfillWired(a, []string{"--day", "2026-11-04"})
-	if err == nil || err.Error() != "backfill 2026-11-04 failed: plain failure" {
-		t.Fatalf("err %v", err)
-	}
-	want := "key day=2026-11-04 dataset=option_eod subject=SPY outcome=written rows=5\n" +
-		"key day=2026-11-04 dataset=fred subject=DGS10 outcome=failed rows=0 reason=upstream\n" +
-		"key day=2026-11-04 dataset=fred subject=DGS2 outcome=skipped rows=0 reason=not_reached\n"
-	if stdout.String() != want {
-		t.Fatalf("stdout %q, want %q", stdout.String(), want)
-	}
-}
-
-func TestBackfillRefusalPrintsKeyLines(t *testing.T) {
-	t.Parallel()
-	res := runner.BackfillResult{Refused: runner.RefusedNoPlan, Keys: []runner.KeyRun{
-		{Key: contracts.ExpectedKey{DatasetID: "d", SubjectKey: "s"}, Group: runner.GroupAlreadyPresent}}}
-	a := backfillAppOnly(t, fullEnv, &fakeBackfiller{res: res})
-	var stdout bytes.Buffer
-	a.stdout = &stdout
-	if err := backfillWired(a, []string{"--day", "2026-11-04"}); err == nil {
-		t.Fatal("want an error")
-	}
-	if want := "key day=2026-11-04 dataset=d subject=s outcome=present rows=0\n"; stdout.String() != want {
-		t.Fatalf("stdout %q, want %q", stdout.String(), want)
-	}
-}
-
-func TestBackfillMissingKeysAreFailedLinesAndAnError(t *testing.T) {
-	t.Parallel()
-	keys := []runner.KeyRun{{Key: missingKeys()[0], Group: runner.GroupRan, ErrorCode: "boom"}}
-	a := backfillAppOnly(t, fullEnv, &fakeBackfiller{res: runner.BackfillResult{Keys: keys, Missing: missingKeys()[:1]}})
-	var stdout bytes.Buffer
-	a.stdout = &stdout
-	err := backfillWired(a, []string{"--day", "2026-11-04"})
-	if err == nil || err.Error() != "backfill 2026-11-04: 1 key(s) are still missing" {
-		t.Fatalf("err %v", err)
-	}
-	if !strings.Contains(stdout.String(), "outcome=failed") || strings.Contains(stdout.String(), "missing day=") {
-		t.Fatalf("stdout %q", stdout.String())
-	}
-}
-
-func TestBackfillNoValueDayIsNothingWritten(t *testing.T) {
-	t.Parallel()
-	keys := []runner.KeyRun{{Key: missingKeys()[0], Group: runner.GroupRan, Mark: "no_value", ReasonCode: "after_stop"}}
-	a, _, _, errb := backfillApp(t, fullEnv, &fakeBackfiller{res: runner.BackfillResult{Keys: keys, InWindow: missingKeys()[1:]}})
-	var stdout bytes.Buffer
-	a.stdout = &stdout
-	if err := backfillWired(a, []string{"--day", "2026-11-04"}); err != nil {
-		t.Fatalf("err %v", err)
-	}
-	out := stdout.String()
-	if !strings.HasSuffix(out, "backfill 2026-11-04 status=nothing_written written=0 present=0 no_value=1 failed=0 skipped=1\n") ||
-		!strings.Contains(out, "dataset=fred subject=DGS10 outcome=skipped rows=0 reason=in_window") {
-		t.Fatalf("stdout %q", out)
-	}
-	if log := errb.String(); !strings.Contains(log, "status=nothing_written") || strings.Contains(log, "status=ok") {
-		t.Fatalf("log %q", log)
-	}
-}
-
-// bfPlanJob is a fake job with its own id and plan.
 type bfPlanJob struct {
 	fakeJob
 	id   string

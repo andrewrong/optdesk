@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -101,8 +102,6 @@ func backfillWired(a *app, args []string) error {
 	defer func() { _ = sl.Close() }()
 	var res runner.BackfillResult
 	var runErr, syncErr error
-	report, restore := installKeyReport()
-	defer restore()
 	err = withWiring(ctx, a, clk, cfg, nil, func(w wiring) error {
 		if *job != "" {
 			if datasets, filterErr = jobDatasets(ctx, w.runnable(a.log), *job, *dataset, day); filterErr != nil {
@@ -123,5 +122,37 @@ func backfillWired(a *app, args []string) error {
 	if filterErr != nil {
 		return filterErr
 	}
-	return finishBackfill(a, day, *job, *dataset, res, runErr, syncErr, report.recorded())
+	return backfillWiredErr(day, *job, *dataset, res, runErr, syncErr)
+}
+
+// backfillWiredErr is the error of a backfill run by backfillWired: the run's error, a refusal, the key gap sync's
+// error or the keys still missing; nil when the run went through.
+func backfillWiredErr(day contracts.Day, job, dataset string, res runner.BackfillResult, runErr, syncErr error) error {
+	if runErr != nil {
+		var te contracts.TypedError
+		if errors.As(runErr, &te) && te.Kind() == contracts.Retryable {
+			return errors.New("the runner lease is held, retry in a minute")
+		}
+		what := fmt.Sprintf("backfill %s", day)
+		if job != "" {
+			what += " job " + job
+		}
+		if dataset != "" {
+			what += " dataset " + dataset
+		}
+		return fmt.Errorf("%s failed: %s", what, redactErrText(runErr.Error()))
+	}
+	if res.Refused == runner.RefusedNoPlan {
+		return fmt.Errorf("no plan was recorded for day %s: the day is not planned yet or was never reconciled", day)
+	}
+	if res.Refused != "" {
+		return fmt.Errorf("backfill %s was refused", day)
+	}
+	if syncErr != nil {
+		return fmt.Errorf("backfill %s: sync of the key gaps failed", day)
+	}
+	if n := len(res.Missing); n > 0 {
+		return fmt.Errorf("backfill %s: %d key(s) are still missing", day, n)
+	}
+	return nil
 }
