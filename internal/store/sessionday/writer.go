@@ -44,7 +44,7 @@ type database interface {
 type sessionDayStore struct{ db database }
 
 // Open connects to the database named by dsn and returns the session day store.
-// It applies no migration: the schema is made by internal/store/migrate.
+// It applies no migration: the schema is made by `ot migrate` (goose).
 func Open(ctx context.Context, dsn string) (store.SessionDayStore, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {

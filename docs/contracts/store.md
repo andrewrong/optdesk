@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-The only module that opens the database. `store.SessionDayWriter` upserts and `store.SessionDayReader` reads `master.session_day r1` rows; `sessionday.Open` returns both with `Close` as a `store.SessionDayStore`. `internal/store/migrate` applies goose SQL migrations from an `fs.FS` the caller supplies; it embeds none.
+The only module that opens the database. `store.SessionDayWriter` upserts and `store.SessionDayReader` reads `master.session_day r1` rows; `sessionday.Open` returns both with `Close` as a `store.SessionDayStore`. Migrations are applied with goose by `ot migrate` and `setup.MigrateUp` from an `fs.FS` the caller supplies; no store package embeds any.
 
 `internal/store/snapshot` holds the Reader and the Writer of two datasets (`obs.option_eod` is written by upsert since migration `0047`'s store entries, see Invariants), `obs.option_eod r1` (one option contract on one session day, in-session daily chain snapshot, any number of captures a day) and `obs.quote_snapshot r1` (a planned time slot of quotes). Neither can be obtained again once the day has gone, so both tables are permanent. `snapshot.OpenOptionEod` returns a `store.OptionEodStore` and `snapshot.OpenQuoteSnapshot` a `store.QuoteSnapshotStore`, each with `Close`.
 
@@ -31,7 +31,7 @@ The only module that opens the database. `store.SessionDayWriter` upserts and `s
 
 - `master.session_day r1` rows (`contracts.SessionDay`: `calendar_id`, `session_day`, `is_session`, `open_at`, `close_at`, `early_close`) to `UpsertSessionDays`.
 - A calendar id and two `contracts.Day` values (`YYYY-MM-DD`, market zone) to `SessionDays`.
-- A connection string to `sessionday.Open`; a `*sql.DB` and an `fs.FS` of SQL files to `migrate`.
+- A connection string to `sessionday.Open`.
 - The administrative DSN and an `fs.FS` of SQL files to `setup.MigrateUp`, which applies them as `ot_owner`; the administrative DSN to `setup.OwnerDSN`, which returns the DSN of the database `optdesk` whose login sets the role `ot_owner`, for `sessionday.Open`.
 - `setup.ReadEnv` reads a `$OT_HOME/.env` file; `store.DSNEnvLoader` (`OT_PG_DSN_LOADER`) names the line that holds the DSN of `ot_loader`.
 - `contracts.OptionEod` rows to `InsertOptionEod` (key `session_day`, `capture_id`, `instrument_id`); `contracts.QuoteSnapshot` rows to `InsertQuoteSnapshots` (key `session_day`, `capture_id`, `slot`, `instrument_id`).
@@ -271,7 +271,6 @@ Migration `0044_instrument_company.sql` (docs/design/instrument-company.md, entr
 - `internal/store/underlying/api_test.go`: `TestStoreContractAddResolveRead`, `TestSettleOnlyPending`, `TestSettleUnresolvedRetry` and `TestDSNEnvResolveName` hold the Store from both sides against an in-test fake; `internal/store/setup/underlying_pg_test.go` (build tag `pg`): `TestUnderlyingResolveRole`.
 - `internal/store/reading/view_test.go`: `TestViewQueryShape`, `TestViewRowMapping`, `TestViewKeepsDataDay`, `TestViewOneRowPerDayAfterVersionBump`, `TestViewEmptyIsEmptySlice` and `TestViewRejectsReversedRange` against an in-test fake; `pg_view_test.go` (build tag `pg`): `TestViewAgainstRoPages` and `TestViewParameterDataDay`.
 - `internal/store/api_events_test.go`: `TestEarningsDateContractFromBothSides` and `TestEarningsDSNEnvName` hold `EarningsDateStore` and its line name from both sides.
-- `internal/store/migrate/migrate_test.go`: the runner's calls against a fake driver.
 - `internal/store/api_candidate_test.go`: `TestCandidateContract` holds `CandidateWriter`, `CandidateReader` and `DSNEnvCandidate` from both sides (two runs of a day read as the newer one, ranked rows first); `TestCandidateContractSettingsVersion` holds `SettingsVersion` (nil on an old row, the written value on a new one).
 
 - `internal/store/optionledger_api_test.go`: `TestOptionLedgerWriterContract` (revision rule and import rule from both sides) and `TestOptionLedgerReaderContract`.
@@ -280,7 +279,7 @@ Migration `0044_instrument_company.sql` (docs/design/instrument-company.md, entr
 - `internal/store/instrument/resolve_test.go` and `read_test.go`: `TestResolveCreates`, `TestResolveSame`, `TestResolveLock`, `TestResolveExtraTaken`, `TestResolveChecks` and `TestInstruments` against an in-test fake.
 - `internal/store/instrument/instrument_pg_test.go` (build tag `pg`): `TestMigration0008PG`, `TestForeignKeysPG`, `TestConcurrentResolvePG` and `TestMasterGrantsPG`.
 
-- `internal/store/instrument/terms_test.go`: `TestOptionTerms`, `TestOptionTermsOrdersByInstrumentID`, `TestOptionTermsEmptyMakesNoCall`, `TestOptionTermsTooManyIDsIsPermanent`, `TestOptionTermsZeroIDIsPermanent` and `TestOptionTermsDatabaseErrorIsRetryable` against an in-test fake; `internal/store/migrate/migrate_test.go`: `TestMigrationsEndWith0010`.
+- `internal/store/instrument/terms_test.go`: `TestOptionTerms`, `TestOptionTermsOrdersByInstrumentID`, `TestOptionTermsEmptyMakesNoCall`, `TestOptionTermsTooManyIDsIsPermanent`, `TestOptionTermsZeroIDIsPermanent` and `TestOptionTermsDatabaseErrorIsRetryable` against an in-test fake.
 - `internal/store/instrument/terms_pg_test.go` (build tag `pg`): `TestOptionTermsConstraintsPG`, `TestOptionTermsReaderPG` and `TestOptionTermsGrantsPG`.
 
 ## Jobs and slots
@@ -291,7 +290,7 @@ None. Store runs nothing and owns no slot; jobs and runner call it.
 
 - Opening the database outside `internal/store/`.
 - `SELECT *` or a column outside the table.
-- Embedding `migrations/` in the migrate package, or registering a global SQL driver in a test.
+- Embedding `migrations/` in a store package, or registering a global SQL driver in a test.
 - A connection default (host, user, password, database) in code.
 - `internal/store/dividend/api_test.go`: `TestStoreContractFromBothSides` holds `dividend.Store` from both sides; `internal/store/events/dividends_test.go`: `TestDividendWriterKeepsExistingKey`, `TestDividendReaderTakesHighestAttempt`, `TestDividendRowRoundTrip`, `TestDividendBadInputIsPermanentAndErrorsAreRetryable` and `TestDividendUnknownEnumInViewRefused`; `dividends_pg_test.go` (build tag `pg`): the three `...PG` tests.
 - `internal/store/openquote/api_test.go`: `TestOptionOpenWriterRefusesRefreshAndReaderGivesNewestPerInstrument`, `TestPlanLatestPerUnderlying`, `TestNotListedMarks`, `TestOptionContractPutAndList` hold the interfaces from the caller side; `internal/store/optionopenpg/store_test.go` and, under the `pg` tag, `store_pg_test.go` hold the implementation (grants, replace, latest plan, newest row).
