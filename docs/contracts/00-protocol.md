@@ -5,3 +5,5 @@ Every contract carries a version in its name: a record is rN (`master.session_da
 Worked case: until pyside, the first consumer of `session.proto`, lands, the file is amended in place and the `Contracts:` line of that pull request says the version was amended before its first consumer. After that, an added rpc keeps `ibkr.v1` and the line says `ibkr.v1 v1 additive`; a removed, changed or renumbered rpc, message, field or enum value bumps it to `ibkr.v2`.
 
 `ContractsService.ListContracts` (`resolve.proto`) is a case of the additive rule: a new rpc and two new messages, nothing removed, so the line is `ibkr.v1.resolve v1 additive`.
+
+Retiring a version. A version with no consumer left (no producer outside the contracts module and no web import) may be deleted: its schema, its generated code, its fixtures and its `carryover.sha256` line go in one pull request, and the `Contracts:` line names it as `<id> vN retired` (a record: `<id> rN retired`), for example `Contracts: page.core_page v1 retired, page.ledger_page v1 retired`. A version that still has a consumer is not retired; the consumer goes first.
