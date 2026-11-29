@@ -58,7 +58,7 @@ func fakeNewBackfiller(f *fakeBackfiller) runner.NewBackfillerWithRuleFunc {
 // It returns the app and the log output.
 func testApp(t *testing.T, envBody string) (*app, *bytes.Buffer) {
 	t.Helper()
-	home := t.TempDir()
+	home := shortTempDir(t)
 	if envBody != "" {
 		if err := writeFile(home+"/.env", envBody); err != nil {
 			t.Fatal(err)
@@ -76,6 +76,18 @@ func testApp(t *testing.T, envBody string) (*app, *bytes.Buffer) {
 	}
 	writeDefaultBook(t, a) // jobs and pages refuse to start without accounts.toml
 	return a, &errb
+}
+
+// shortTempDir is a temp dir removed at cleanup whose name, unlike t.TempDir, leaves out the test name: the IB
+// socket under OT_HOME must stay below maxSocketPath bytes, which a long test name under a long TMPDIR passes.
+func shortTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
 }
 
 func TestDemoProfile(t *testing.T) {

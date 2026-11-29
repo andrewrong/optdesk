@@ -316,7 +316,11 @@ func TestJPSlotDroppedWhenXTKSRunsOut(t *testing.T) {
 	}
 	done := r.start()
 	// the first refresh, before XTKS runs out: JP is scheduled at 15:50 JST of the 9th
-	<-pl.puts
+	select {
+	case err := <-done:
+		t.Fatalf("scheduler ended before its first refresh: %v", err)
+	case <-pl.puts:
+	}
 	if jp := pl.state(jobOptionEodJP); !jp.NextStart.Equal(time.Date(2026, 11, 9, 6, 50, 0, 0, time.UTC)) {
 		t.Fatalf("first start of option_eod_jp %v", jp.NextStart)
 	}

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 func init() { register("backfill", backfill) }
@@ -42,56 +40,6 @@ func backfill(a *app, args []string) error {
 		names = []string{*job}
 	}
 	return enqueue(context.Background(), a, "backfill", buildRequests(names, day, clk.Now(), *force, false), ef)
-}
-
-// finishBackfill prints the key lines of res, then returns the error of the run, of a refusal, of the key gap
-// sync or of the keys still missing, or prints the status line and logs the counts.
-func finishBackfill(a *app, day contracts.Day, job, dataset string, res runner.BackfillResult, runErr, syncErr error, texts map[keyID]string) error {
-	counts := printKeyLines(a.stdout, day, res.Keys, res.InWindow, texts)
-	if runErr != nil {
-		var te contracts.TypedError
-		if errors.As(runErr, &te) && te.Kind() == contracts.Retryable {
-			return errors.New("the runner lease is held, retry in a minute")
-		}
-		return runFailedError(day, job, dataset, runErr)
-	}
-	if err := refusalError(res.Refused, day); err != nil {
-		return err
-	}
-	if syncErr != nil {
-		return fmt.Errorf("backfill %s: sync of the key gaps failed", day)
-	}
-	if n := len(res.Missing); n > 0 {
-		return fmt.Errorf("backfill %s: %d key(s) are still missing", day, n)
-	}
-	_, _ = fmt.Fprintln(a.stdout, statusLine(day, counts))
-	a.log.Info("backfill "+string(day)+" done", "component", "ot", "status", counts.status(),
-		"written", counts.written, "present", counts.present, "no_value", counts.noValue, "failed", counts.failed, "skipped", counts.skipped)
-	return nil
-}
-
-// runFailedError is the error of a failed backfill; it names the job and the dataset when set and carries
-// the redacted text of the runner error.
-func runFailedError(day contracts.Day, job, dataset string, err error) error {
-	what := fmt.Sprintf("backfill %s", day)
-	if job != "" {
-		what += " job " + job
-	}
-	if dataset != "" {
-		what += " dataset " + dataset
-	}
-	return fmt.Errorf("%s failed: %s", what, redactErrText(err.Error()))
-}
-
-// refusalError is the error for a day the backfiller refused; nil when it did not.
-func refusalError(refused runner.BackfillRefusal, day contracts.Day) error {
-	if refused == "" {
-		return nil
-	}
-	if refused == runner.RefusedNoPlan {
-		return fmt.Errorf("no plan was recorded for day %s: the day is not planned yet or was never reconciled", day)
-	}
-	return fmt.Errorf("backfill %s was refused", day)
 }
 
 // jobDatasets resolves the job named name among jobs to the distinct dataset ids of its plan for day, in plan order.
