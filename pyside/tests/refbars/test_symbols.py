@@ -24,3 +24,9 @@ def test_tokyo_gets_dot_t() -> None:
 
 def test_other_currency_is_no_data() -> None:
     assert map_pair("SAP", "EUR") is None
+
+
+def test_class_share_spellings_map_to_same_yahoo_symbol() -> None:
+    for raw in ("BRK B", "BRK.B", "BRK-B"):
+        target = map_pair(raw, "USD")
+        assert target is not None and target.yahoo_symbol == "BRK-B"
