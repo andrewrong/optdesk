@@ -134,7 +134,7 @@ func (j *resolveJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.E
 // counts are the numbers of one run, in the order of its summary line.
 type counts struct {
 	asked, found, notListed, ambiguous, timeout, disconnect, other int
-	deferred, unsent, fromPull, gridSkipped                        int
+	deferred, unsent, fromPull, gridSkipped, refused               int
 }
 
 // outcome is the class of one answer of the broker (Decision 6).
@@ -240,9 +240,9 @@ func (j *resolveJob) run(ctx context.Context, day contracts.Day, keys []contract
 		res.Err = newErr(contracts.Retryable, "%d contracts were not sent", cnt.unsent)
 	}
 	j.logf("%s day=%s cap=%d used=%d asked=%d found=%d not_listed=%d ambiguous=%d timeout=%d disconnect=%d error=%d "+
-		"deferred=%d unsent=%d from_pull=%d grid_skipped=%d run_err=%s",
+		"deferred=%d unsent=%d from_pull=%d grid_skipped=%d refused=%d run_err=%s",
 		j.m.ID, day, j.maxNew, j.usedOn(day), cnt.asked, cnt.found, cnt.notListed, cnt.ambiguous, cnt.timeout, cnt.disconnect, cnt.other,
-		cnt.deferred, cnt.unsent, cnt.fromPull, cnt.gridSkipped, runErrText(res.Err))
+		cnt.deferred, cnt.unsent, cnt.fromPull, cnt.gridSkipped, cnt.refused, runErrText(res.Err))
 	return res
 }
 
@@ -395,7 +395,13 @@ func (r *keyRun) handle(ctx context.Context, id int64, st *resolveState, a resol
 	case outFound:
 		st.timeouts = 0
 		if perr := r.store(ctx, id, a.c, a.got.Contract); perr != nil {
-			return perr
+			var ref *refusedErr
+			if !errors.As(perr, &ref) {
+				return perr
+			}
+			r.cnt.refused++
+			r.j.logf("contract skipped, instrument refused stage=%s key=%s osi=%s err=%s", r.j.m.ID, r.st.Symbol, ref.osi, ref.Error())
+			break
 		}
 		r.cnt.found++
 	case outNotListed:
@@ -476,6 +482,10 @@ func (r *keyRun) store(ctx context.Context, underlyingID int64, c candidate, got
 	key := store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(got.ConID, 10)}
 	iid, err := j.d.Instruments.ResolveInstrument(ctx, key, spec, extra)
 	if err != nil {
+		if isRefused(err) {
+			osi, _ := osiOf(req)
+			return &refusedErr{TypedError: asTyped(err, contracts.Permanent), osi: osi}
+		}
 		return asTyped(err, contracts.Permanent)
 	}
 	err = j.d.Options.PutOption(ctx, openquote.OptionRef{UnderlyingID: underlyingID, Currency: req.Currency, Exchange: req.Exchange,
@@ -484,6 +494,19 @@ func (r *keyRun) store(ctx context.Context, underlyingID int64, c candidate, got
 		return asTyped(err, contracts.Retryable)
 	}
 	return nil
+}
+
+// refusedErr is a Permanent refusal of the instrument store for one contract: the contract is left out and the
+// rest of the key goes on.
+type refusedErr struct {
+	contracts.TypedError
+	osi string
+}
+
+// isRefused is true for an error the store typed Permanent; an untyped error or any other kind is not a refusal.
+func isRefused(err error) bool {
+	te, ok := errors.AsType[contracts.TypedError](err)
+	return ok && te.Kind() == contracts.Permanent
 }
 
 func osiOf(c broker.Contract) (string, bool) {

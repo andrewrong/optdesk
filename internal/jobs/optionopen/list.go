@@ -378,6 +378,12 @@ func (r *listRun) write(ctx context.Context, n *listName, g listGroup, list []br
 		}
 		iid, err := d.Instruments.ResolveInstrument(ctx, store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(c.ConID, 10)}, spec, extra)
 		if err != nil {
+			if isRefused(err) {
+				osi, _ := osiOf(req)
+				r.refused++
+				r.log(fmt.Sprintf("contract skipped, instrument refused stage=%s symbol=%s osi=%s err=%s", r.j.m.ID, n.st.Symbol, osi, err.Error()))
+				continue
+			}
 			return false, asTyped(err, contracts.Permanent)
 		}
 		exch := c.Exchange
@@ -452,9 +458,9 @@ func (r *listRun) summary(runErr contracts.TypedError) {
 	if stop == "" {
 		stop = "none"
 	}
-	r.log(fmt.Sprintf("%s day=%s names=%d groups_listed=%d new_contracts=%d stop=%s reasons=%s open=%s "+
+	r.log(fmt.Sprintf("%s day=%s names=%d groups_listed=%d new_contracts=%d refused=%d stop=%s reasons=%s open=%s "+
 		"past_stop_time=%t chain_expiry_max=%s window_names=%d run_err=%s",
-		r.j.m.ID, r.day, len(r.names), r.groups, r.written, stop, strings.Join(reasons, ","), strings.Join(open, ","),
+		r.j.m.ID, r.day, len(r.names), r.groups, r.written, r.refused, stop, strings.Join(reasons, ","), strings.Join(open, ","),
 		!r.start.Before(r.stopAt), chainMaxText(r.chainMax), r.windowNames, runErrText(runErr)))
 }
 

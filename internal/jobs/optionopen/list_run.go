@@ -88,6 +88,7 @@ type listRun struct {
 	abort       contracts.TypedError
 	touts       int
 	written     int
+	refused     int
 	groups      int
 	chainMax    string // latest expiry any chain of the run showed
 	windowNames int    // names whose chain holds an expiry in the window
