@@ -8,7 +8,7 @@ The generated TypeScript types follow `docs/design/generated-index.md#generated-
 
 ## Inputs
 
-- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 29 copies, in file name order. `page.macro_rates.v1.json` is not in it.
+- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 26 copies, in file name order. `page.macro_rates.v1.json` is not in it.
 - `web/fixtures/<dir>/*.json`: the page fixtures that the migrated front end follows.
 
 ## Outputs
@@ -21,15 +21,12 @@ The schema ids with the `const` of their `schema_version`:
 | page.companies_page.v1 | 1 |
 | page.companies_page.v2 | 2 |
 | page.flex_import.v1 | 1 |
-| page.full_scan.v1 | 1 |
 | page.held_companies_summary.v1 | 1 |
 | page.home_page.v1 | 1 |
 | page.home_page.v2 | 2 |
 | page.household_page.v1 | 1 |
 | page.household_risk.v1 | 1 |
 | page.household_summary.v1 | 1 |
-| page.indicator_detail.v1 | 1 |
-| page.indicator_detail.v2 | 2 |
 | page.job_console.v1 | 1 |
 | page.data_health_page.v1 | 1 |
 | page.base_data_page.v1 | 1 |
@@ -40,7 +37,6 @@ The schema ids with the `const` of their `schema_version`:
 | page.valuation_params_page.v1 | 1 |
 | page.valuation_import_page.v1 | 1 |
 | page.strategy_replay_page.v1 | 1 |
-| page.ledger_page.v1 | 1 |
 | page.macro_page.v1 | 1 |
 | page.macro_page.v2 | 2 |
 | page.macro_rates.v1 | "1" (a string) |
@@ -87,12 +83,10 @@ Also four pages written for this repository by `docs/design/missing-pages.md#int
 |---|---|---|---|
 | page.market_page.v1 | MarketPage | 7 | `weather` (`chart` a `Chart` of `ChartPoint {label, close, ma200}` or a `Gap`), `indices` (`IndexRow`, each figure a `Figure` or `Gap`), `term` (`TermPoint`) or a `Gap`, `breadth` (`BreadthRow`) or a `Gap` |
 | page.price_lines_page.v1 | PriceLinesPage | 14 | `form` (`post_path` const `/plan/price-lines`, `expires`, `mac`), `rows` (`PriceLineRow`, `market` enum `US` `JP`), `add`, `unset` (`UnsetRow`), `saved`, `error`, `footnote` |
-| page.core_page.v1 | CorePage | 15 | `basis_note`, `scale` (`treasury.marker_percent`), `rows` (`CoreRow`; `returns` 1 to 6 `ReturnPoint` or a `Gap`), `jp_note`, `legend`, `snapshot_text` |
-| page.diagnosis_page.v1 | DiagnosisPage | 16 | `basis_note`, `groups` (`DiagGroup` with a string `key`; `DiagRow` of at most 12 `YearRow`, or a `Gap`) |
 
 Numbers a producer will write say "metric id: assigned by compute" in their description; no schema computes anything.
 
-Also `page.tracking.v2` (title `Tracking`) and `page.indicator_detail.v2` (title `IndicatorDetail`), written for this repository by `docs/design/tracking-household-reports.md#interface`; the v1 files are carried copies and stay byte-identical. Both follow the v2-line conventions and take `Gap`, `SourceTime` and `StaleLabel` from `common.v1`. `page.tracking.v2` replaces `rows` and `pending` by `versions` (1 to 10 `RuleVersion`, current first: `label`, `expired_text`, 1 to 6 `RuleGroup`, `covered_calls` or null, `my_trades` or a `Gap`); a `RuleGroup` has `key`, `title`, `summary` (1 to 8 `{label, text}` tiles or a `Gap`), `note` and `rows` (`TrackingRow`); `Usd` stays a local def. `page.indicator_detail.v2` keeps the v1 content and requires `meta_line` (the source line) and `recent` (a `RecentBlock` of at most 12 rows `{period, released, value, change}`, or a `Gap`). Their types are generated into `web/src/generated/tracking.v2.ts` and `web/src/generated/indicator_detail.v2.ts`; neither is in `carryover.sha256`.
+Also `page.tracking.v2` (title `Tracking`), written for this repository by `docs/design/tracking-household-reports.md#interface`; the v1 file is a carried copy and stays byte-identical. It follows the v2-line conventions and take `Gap`, `SourceTime` and `StaleLabel` from `common.v1`. `page.tracking.v2` replaces `rows` and `pending` by `versions` (1 to 10 `RuleVersion`, current first: `label`, `expired_text`, 1 to 6 `RuleGroup`, `covered_calls` or null, `my_trades` or a `Gap`); a `RuleGroup` has `key`, `title`, `summary` (1 to 8 `{label, text}` tiles or a `Gap`), `note` and `rows` (`TrackingRow`); `Usd` stays a local def. Its type is generated into `web/src/generated/tracking.v2.ts`; it is not in `carryover.sha256`.
 
 ## Invariants
 

@@ -181,8 +181,8 @@ func TestCarryoverManifest(t *testing.T) {
 			compileCarried(t, name)
 		})
 	}
-	if len(files) != 29 {
-		t.Errorf("carried schemas = %d, want 29", len(files))
+	if len(files) != 26 {
+		t.Errorf("carried schemas = %d, want 26", len(files))
 	}
 }
 
