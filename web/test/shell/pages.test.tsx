@@ -105,11 +105,11 @@ describe('discoverCards', () => {
     ).toThrow(/Duplicate page schema "x_page"/)
   })
 
-  // No page is explicit: all 13 schemas, option_data_page included, come from the glob of the page files.
+  // No page is explicit: all 12 schemas, option_data_page included, come from the glob of the page files.
   it('registers every page file by its glob: no page is explicit', () => {
     for (const schema of [
       'macro_page', 'household_page', 'companies_page', 'advice_page', 'macro_summary',
-      'full_scan', 'option_page', 'tracking', 'positions_page', 'structures_list',
+      'option_page', 'tracking', 'positions_page', 'structures_list',
       'option_data_page', 'options_summary', 'market_summary',
     ]) {
       expect(pages[schema], schema).toBeDefined()
