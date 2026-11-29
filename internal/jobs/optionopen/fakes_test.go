@@ -52,11 +52,18 @@ type fakeInstruments struct {
 	mu  sync.Mutex
 	ids map[string]int64
 	adv func()
+	// refuse, when set, is asked first with the identifiers of the call; an error it returns is the store's answer.
+	refuse func(key store.Identifier, extra []store.Identifier) error
 }
 
-func (f *fakeInstruments) ResolveInstrument(_ context.Context, key store.Identifier, _ store.InstrumentSpec, _ []store.Identifier) (int64, error) {
+func (f *fakeInstruments) ResolveInstrument(_ context.Context, key store.Identifier, _ store.InstrumentSpec, extra []store.Identifier) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.refuse != nil {
+		if err := f.refuse(key, extra); err != nil {
+			return 0, err
+		}
+	}
 	if f.adv != nil {
 		f.adv()
 	}
