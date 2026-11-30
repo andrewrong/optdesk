@@ -149,7 +149,8 @@ func TestYearBandIs364To371(t *testing.T) {
 	for n, ok := range map[int]bool{363: false, 364: true, 371: true, 372: false} {
 		c := byNumber(t, must(t, yearOfDays(n)), 4).NetIncome
 		if ok && (c.Missing || c.Value != "300") || !ok && !c.Missing {
-			t.Fatalf("year of %d days: cell %+v, accepted want %v; the band is minAnnualDays/maxAnnualDays of internal/compute/pepb/ttm.go, counted with both ends in", n, c, ok)
+			t.Fatalf("year of %d days: cell %+v, accepted want %v; band is minAnnualDays/maxAnnualDays of pepb/ttm.go, both ends in",
+				n, c, ok)
 		}
 	}
 }
