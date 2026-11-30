@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it } from 'vitest'
 import { CompaniesPage, validateCompaniesPage } from '@/pages/companies/CompaniesPage'
 import { pages } from '@/shell/pages'
+import { companiesStale } from './companiesPatches'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const fixture = (name: string) =>
@@ -34,18 +35,21 @@ afterEach(async () => {
 
 it('is registered, validates the good fixtures and rejects the bad ones', () => {
   expect(pages.companies_page).toBeDefined()
-  for (const name of ['ok.json', 'stale.json', 'gap.json']) {
-    expect(validateCompaniesPage(fixture(name)).ok).toBe(true)
+  for (const payload of [fixture('ok.json'), companiesStale(), fixture('gap.json')]) {
+    expect(validateCompaniesPage(payload).ok).toBe(true)
   }
   for (const name of ['bad-version']) {
     expect(validateCompaniesPage(fixture(`${name}.json`)).ok).toBe(false)
   }
 })
 
-it.each(['ok.json', 'stale.json'])(
+it.each([
+  ['ok.json', () => fixture('ok.json')],
+  ['stale.json', companiesStale],
+])(
   'shows every text of %s as the payload sent it',
-  async (name) => {
-    const payload = fixture(name)
+  async (_name, build) => {
+    const payload = build()
     await show(payload)
     // the moat lines are folded: open every fold of a company row
     for (const trigger of host.querySelectorAll<HTMLElement>('[data-moat] button')) {
