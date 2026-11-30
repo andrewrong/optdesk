@@ -7,14 +7,6 @@ const (
 	valuationParamsPageV1 = "page.valuation_params_page.v1.json"
 )
 
-var valuationFixtures = []struct{ schema, file string }{
-	{valuationParamsPageV1, "page.valuation_params_page.v1.ok.json"},
-	{valuationPageV1, "page.valuation_page.v1.table.json"},
-	{valuationPageV1, "page.valuation_page.v1.company.json"},
-	{valuationPageV1, "page.valuation_page.v1.hkcn.json"},
-	{valuationPageV1, "page.valuation_page.v1.form.json"},
-}
-
 func valuationFixture(t *testing.T, file string) map[string]any {
 	t.Helper()
 	return readRaw(t, optionPageFixturesDir, file)

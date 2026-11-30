@@ -59,7 +59,10 @@ func distinctQuadrants(m map[string]any) {
 // notInstance reports whether a page.* file of contracts/fixtures is a builder input or a side file of a test,
 // not an instance of the schema its name starts with.
 func notInstance(base string) bool {
-	for _, k := range []string{".input.", "-input.", ".cross.", ".datacheck.", ".gateways.", ".gatewaysince.", ".pepb.", ".choices.", ".terms.", ".off-session.", ".result.", ".follow."} {
+	for _, k := range []string{
+		".input.", "-input.", ".cross.", ".datacheck.", ".gateways.", ".gatewaysince.",
+		".pepb.", ".choices.", ".terms.", ".off-session.", ".result.", ".follow.",
+	} {
 		if strings.Contains(base, k) {
 			return true
 		}
@@ -206,6 +209,9 @@ func sampleOf(t *testing.T, pattern string) string {
 			for range re.Min {
 				gen(re.Sub[0])
 			}
+		case syntax.OpNoMatch, syntax.OpEmptyMatch, syntax.OpBeginLine, syntax.OpEndLine, syntax.OpBeginText,
+			syntax.OpEndText, syntax.OpWordBoundary, syntax.OpNoWordBoundary, syntax.OpStar, syntax.OpQuest:
+			// matches the empty string at the shortest; nothing to write
 		}
 	}
 	gen(re)
@@ -364,8 +370,20 @@ func cloneObject(t *testing.T, v any) map[string]any {
 func TestContractTable(t *testing.T) {
 	t.Parallel()
 	cases := contractCases(t)
+	checkCoverage(t, cases)
+	roots := coveredRoots(t)
+	for _, c := range cases {
+		root := roots[c.file]
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			checkCase(t, c, root)
+		})
+	}
+}
 
-	// Coverage: every schema file has a row or a reason in notCovered, and every listed file exists.
+// checkCoverage: every schema file has a row or a reason in notCovered, and every listed file exists.
+func checkCoverage(t *testing.T, cases []contractCase) {
+	t.Helper()
 	rows := map[string]int{}
 	for _, c := range cases {
 		rows[c.file]++
@@ -391,9 +409,12 @@ func TestContractTable(t *testing.T) {
 			t.Errorf("minimalFixes lists %s, which does not exist", key)
 		}
 	}
+}
 
-	// The root of every covered file is an object with required fields and additionalProperties=false, so the
-	// required and unknown checks below run for every row; a root that is not is reported, not skipped.
+// coveredRoots returns the root object of every covered file. The root is an object with required fields and
+// additionalProperties=false, so the required and unknown checks run for every row; a root that is not is reported.
+func coveredRoots(t *testing.T) map[string]map[string]any {
+	t.Helper()
 	roots := map[string]map[string]any{}
 	for _, key := range schemaKeys(t) {
 		if _, skip := notCovered[key]; skip {
@@ -408,46 +429,45 @@ func TestContractTable(t *testing.T) {
 		}
 		roots[key] = root
 	}
+	return roots
+}
 
-	for _, c := range cases {
-		root := roots[c.file]
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			s := compileCase(t, c.file)
-			err := s.Validate(c.inst)
-			if c.mustBad {
-				if err == nil {
-					t.Fatal("expected-failure fixture validates")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("instance must be valid against %s: %v", c.file, err)
-			}
-			obj, isObj := c.inst.(map[string]any)
-			if !isObj {
-				t.Fatalf("instance of %s is not an object", c.file)
-			}
-			req, _ := root["required"].([]any)
-			for _, f := range req {
-				field := f.(string)
-				if _, present := obj[field]; !present {
-					t.Errorf("required field %q is missing from a valid instance", field)
-					continue
-				}
-				m := cloneObject(t, obj)
-				delete(m, field)
-				if s.Validate(toJSONValue(t, m)) == nil {
-					t.Errorf("without required field %q the instance must be rejected", field)
-				}
-			}
-			if ap, ok := root["additionalProperties"].(bool); ok && !ap {
-				m := cloneObject(t, obj)
-				m["contract_table_unknown_field"] = 1
-				if s.Validate(toJSONValue(t, m)) == nil {
-					t.Error("an unknown field must be rejected (additionalProperties=false)")
-				}
-			}
-		})
+// checkCase runs the valid, required and unknown checks of one row.
+func checkCase(t *testing.T, c contractCase, root map[string]any) {
+	t.Helper()
+	s := compileCase(t, c.file)
+	err := s.Validate(c.inst)
+	if c.mustBad {
+		if err == nil {
+			t.Fatal("expected-failure fixture validates")
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("instance must be valid against %s: %v", c.file, err)
+	}
+	obj, isObj := c.inst.(map[string]any)
+	if !isObj {
+		t.Fatalf("instance of %s is not an object", c.file)
+	}
+	req, _ := root["required"].([]any)
+	for _, f := range req {
+		field := f.(string)
+		if _, present := obj[field]; !present {
+			t.Errorf("required field %q is missing from a valid instance", field)
+			continue
+		}
+		m := cloneObject(t, obj)
+		delete(m, field)
+		if s.Validate(toJSONValue(t, m)) == nil {
+			t.Errorf("without required field %q the instance must be rejected", field)
+		}
+	}
+	if ap, ok := root["additionalProperties"].(bool); ok && !ap {
+		m := cloneObject(t, obj)
+		m["contract_table_unknown_field"] = 1
+		if s.Validate(toJSONValue(t, m)) == nil {
+			t.Error("an unknown field must be rejected (additionalProperties=false)")
+		}
 	}
 }
