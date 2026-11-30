@@ -42,3 +42,14 @@ func TestEvidenceIsFixedVocabulary(t *testing.T) {
 		t.Fatalf("120 bytes refused: %v", err)
 	}
 }
+
+func TestEvidenceVocabularyShared(t *testing.T) {
+	for _, n := range []string{"names", "listed", "errors", "listed_before", "bad"} {
+		if !finding.ValidEvidenceName(n) {
+			t.Errorf("%q rejected", n)
+		}
+	}
+	if finding.ValidEvidenceName("nope") {
+		t.Error("unknown name accepted")
+	}
+}

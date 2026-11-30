@@ -18,12 +18,6 @@ import (
 // maxTextBytes is the longest Subject, Dataset or Rule: an id or a name, never free text.
 const maxTextBytes = 120
 
-// evidenceNames is the fixed vocabulary of Count.Name (internal/store/finding).
-var evidenceNames = map[string]bool{
-	"ok": true, "same": true, "rows": true, "late": true, "hours_behind": true, "keys": true,
-	"missing": true, "expired": true, "cells": true, "age_hours": true, "read_failed": true,
-}
-
 const (
 	insertRunSQL = `INSERT INTO datacheck.run (check_day, started_at, finished_at, rules_total, rules_unknown)
 VALUES ($1::date, $2, $3, $4, $5) RETURNING run_id`
@@ -84,7 +78,7 @@ func validate(r finding.Run) error {
 			return fmt.Errorf("findingpg: finding %d: severity %q", i, f.Severity)
 		}
 		for _, c := range f.Evidence {
-			if !evidenceNames[c.Name] {
+			if !finding.ValidEvidenceName(c.Name) {
 				return fmt.Errorf("findingpg: finding %d: evidence name %q is not in the vocabulary", i, c.Name)
 			}
 		}
