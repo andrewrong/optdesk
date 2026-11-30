@@ -21,7 +21,7 @@ The job states its own window through `runner.Windowed`; `ot` passes the zero `r
 
 ## Notes
 
-It follows `option_eod`. No token, account number or DSN value is printed or logged. `ot ledger` and `ot ledger-import` read the same store.
+It follows `option_eod`. No token, account number or DSN value is printed or logged. `ot ledger` reads the same store (`ot ledger-import` was removed on 2026-11-30; see git history).
 
 ## Version
 

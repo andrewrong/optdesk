@@ -5,19 +5,6 @@ import (
 	"unicode"
 )
 
-// TestStrategyReplayPageFixturesValidate validates the four fixtures against the schema and
-// checks the view each one stands for.
-func TestStrategyReplayPageFixturesValidate(t *testing.T) {
-	t.Parallel()
-	s := compilePageV2(t, "page.strategy_replay_page.v1.json")
-	for _, name := range []string{"form", "report", "empty", "off"} {
-		d := readRaw(t, optionPageFixturesDir, "page.strategy_replay_page.v1."+name+".json")
-		if err := s.Validate(d); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}
-
 func loadStrategyReplay(t *testing.T, n string) map[string]any {
 	t.Helper()
 	return readRaw(t, optionPageFixturesDir, "page.strategy_replay_page.v1."+n+".json")

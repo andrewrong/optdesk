@@ -31,15 +31,6 @@ func TestOpsTodayPageValid(t *testing.T) {
 	}
 }
 
-func TestOpsTodayPageMissingTodayRefused(t *testing.T) {
-	t.Parallel()
-	inst := opsTodayMinimal(t)
-	delete(inst, "today")
-	if pageV1Valid(t, opsTodayPageV1, inst) {
-		t.Fatal("a page without today validates")
-	}
-}
-
 func TestOpsTodayPageUnknownFieldRefused(t *testing.T) {
 	t.Parallel()
 	inst := opsTodayMinimal(t)

@@ -418,3 +418,21 @@ func TestStatementOutsideTheBookStoresNoRow(t *testing.T) {
 		}
 	}
 }
+
+func TestLedgerOpenErrorWithheld(t *testing.T) {
+	t.Parallel()
+	a, _ := bookApp(t, ledgerDSNLine)
+	a.deps.openOptionLedgerStore = func(context.Context, string) (store.OptionLedgerStore, error) {
+		return nil, errors.New("dial led-dsn-secret failed")
+	}
+	err := ledgerCmd(a, nil)
+	if err == nil || strings.Contains(err.Error(), "led-dsn-secret") {
+		t.Fatalf("error %v", err)
+	}
+}
+
+// ledger reads the alias list from the store, which a static row of the leak table cannot give; its open error is
+// covered by TestLedgerOpenErrorWithheld. Runs before any test, so no test races on the map.
+func init() {
+	leakExcluded["ledger"] = "reads the alias list from the store; its open error is withheld and TestLedgerOpenErrorWithheld covers it"
+}

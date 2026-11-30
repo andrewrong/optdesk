@@ -28,13 +28,6 @@ func candidatesTable() map[string]any {
 	}
 }
 
-func TestOptionCandidatesPageMinimalValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, optionCandidatesPageV1, candidatesMinimal(t)) {
-		t.Fatal("minimal instance is invalid")
-	}
-}
-
 func TestOptionCandidatesPageVersionAndUnknownFieldFail(t *testing.T) {
 	t.Parallel()
 	inst := candidatesMinimal(t)

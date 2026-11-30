@@ -1,3 +1,5 @@
+> Removed 2026-11-30 by owner decision: `ot account-import`, `ot ledger-import`, `ot compare-figures`, `internal/jobs/cutover`, `tools/ot-history-export` and the cut-over deploy docs no longer exist; see git history. This design is kept as history only.
+
 # Cut-over: `ot account-import` with `--verify`, the parallel run and `ot compare-figures`, the web no-compute test, week-13 closure
 
 Author: the optdesk designer (draft)

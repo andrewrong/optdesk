@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OptionPage, validateOptionPage } from '@/pages/options/OptionPage'
 import { pages } from '@/shell/pages'
+import { optionGap, optionStale } from './optionPatches'
 
 // The jest-dom matcher of the same name is not a dependency of web/: an element is visible when it is in the
 // document and neither it nor an ancestor is hidden by `hidden`, display none or visibility hidden.
@@ -70,8 +71,8 @@ afterEach(async () => {
 describe('OptionPage', () => {
   it('is registered for the schema option_page and the fixtures validate', () => {
     expect(Object.keys(pages)).toContain('option_page')
-    for (const name of ['ok.json', 'stale.json', 'gap.json']) {
-      expect(validateOptionPage(fixture(name)).ok).toBe(true)
+    for (const payload of [fixture('ok.json'), optionStale(), optionGap()]) {
+      expect(validateOptionPage(payload).ok).toBe(true)
     }
     expect(validateOptionPage({ ...fixture('bad-version.json'), schema_version: 9 }).ok).toBe(false)
   })
@@ -205,12 +206,12 @@ describe('OptionPage', () => {
   })
 
   it('shows the gap sentence of gap.json once, and the stale label of stale.json', async () => {
-    await show(fixture('gap.json'))
+    await show(optionGap())
     const gaps = host.querySelector('[data-gaps]')!
     expect(gaps.textContent!.split('AAA 11/28 strike $46 n/a Mid')).toHaveLength(2)
     await act(async () => root?.unmount())
     host.remove()
-    await show(fixture('stale.json'))
+    await show(optionStale())
     expect(host.textContent).toContain('Data is stale: data time 2026-10-28 09:28 (UTC+8)')
   })
 
