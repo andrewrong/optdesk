@@ -336,6 +336,71 @@ func TestTickerCallsGapSyncerAfterReconcile(t *testing.T) {
 	}
 }
 
+// hookGaps is a fakeGaps with a tick hook.
+type hookGaps struct {
+	*fakeGaps
+	panics bool
+}
+
+func (g hookGaps) AfterTick(context.Context) {
+	g.ev.emit("tick-hook")
+	if g.panics {
+		panic("boom")
+	}
+}
+
+func TestTickerTickHookRunsAfterSyncs(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.gaps, h.ops.cursor = hookGaps{fakeGaps: &fakeGaps{ev: h.ev}}, "2025-11-24"
+	h.run()
+	h.until("tick-hook") // the start turn
+	h.step(10 * time.Minute)
+	before := h.until("tick-hook")
+	want := []string{"put", "reconcile:2025-11-26", "sync:2025-11-25", "sync:2025-11-26"}
+	if !slices.Equal(before, want) {
+		t.Fatalf("events = %v, want %v", before, want)
+	}
+}
+
+func TestTickerTickHookRunsWithNothingToSync(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		cursor contracts.Day
+		err    error
+	}{
+		{"caught up", "2025-11-26", nil},
+		{"cursor read fails", "", errors.New("down")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t)
+			g := &fakeGaps{ev: h.ev}
+			h.gaps, h.ops.cursor, h.ops.curErr = hookGaps{fakeGaps: g}, tc.cursor, tc.err
+			h.run()
+			h.until("tick-hook")
+			h.step(10 * time.Minute)
+			h.until("tick-hook")
+			for _, c := range g.calls() {
+				if c.day == "2025-11-26" && tc.err != nil {
+					t.Fatalf("Sync called with a failed cursor read: %+v", c)
+				}
+			}
+		})
+	}
+}
+
+func TestTickerTickHookPanicIsContained(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.gaps, h.ops.cursor = hookGaps{fakeGaps: &fakeGaps{ev: h.ev}, panics: true}, "2025-11-26"
+	h.run()
+	h.until("tick-hook")
+	h.step(10 * time.Minute)
+	h.until("tick-hook") // the loop survived the panic and ticked again
+}
+
 func TestTickerNilGapSyncerIsNoop(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
