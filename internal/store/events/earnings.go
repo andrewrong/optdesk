@@ -85,19 +85,11 @@ func dayText(d *types.SerializableDate) *string {
 // EarningsDates returns the rows of the issuer from day from to day to, inclusive, ascending by day, the highest attempt
 // of each day only, read from the view.
 func (s *earningsStore) EarningsDates(ctx context.Context, issuer string, from, to contracts.Day) ([]contracts.EarningsDate, error) {
-	f, err := time.Parse(time.DateOnly, string(from))
-	if err != nil {
-		return nil, permanent(fmt.Errorf("events: bad from %q: %w", from, err))
-	}
-	t, err := time.Parse(time.DateOnly, string(to))
-	if err != nil {
-		return nil, permanent(fmt.Errorf("events: bad to %q: %w", to, err))
-	}
-	if t.Before(f) {
-		return nil, permanent(fmt.Errorf("events: range %s to %s is reversed", from, to))
+	if err := checkRange(from, to); err != nil {
+		return nil, err
 	}
 	out := []contracts.EarningsDate{}
-	err = s.db.Select(ctx, selectEarningsSQL, []any{issuer, string(from), string(to)}, func(sc scanner) error {
+	err := s.db.Select(ctx, selectEarningsSQL, []any{issuer, string(from), string(to)}, func(sc scanner) error {
 		r, err := scanRow(sc)
 		if err != nil {
 			return err

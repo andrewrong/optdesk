@@ -58,19 +58,11 @@ func (s *dividendStore) InsertDividend(ctx context.Context, r contracts.Dividend
 // Dividends returns the rows of the instrument from day from to day to, inclusive, ascending by day, the highest attempt
 // of each day only, read from the view.
 func (s *dividendStore) Dividends(ctx context.Context, instrumentID int, from, to contracts.Day) ([]contracts.DividendExpectation, error) {
-	f, err := time.Parse(time.DateOnly, string(from))
-	if err != nil {
-		return nil, permanent(fmt.Errorf("events: bad from %q: %w", from, err))
-	}
-	t, err := time.Parse(time.DateOnly, string(to))
-	if err != nil {
-		return nil, permanent(fmt.Errorf("events: bad to %q: %w", to, err))
-	}
-	if t.Before(f) {
-		return nil, permanent(fmt.Errorf("events: range %s to %s is reversed", from, to))
+	if err := checkRange(from, to); err != nil {
+		return nil, err
 	}
 	out := []contracts.DividendExpectation{}
-	err = s.db.Select(ctx, selectDividendSQL, []any{instrumentID, string(from), string(to)}, func(sc scanner) error {
+	err := s.db.Select(ctx, selectDividendSQL, []any{instrumentID, string(from), string(to)}, func(sc scanner) error {
 		r, err := scanDividend(sc)
 		if err != nil {
 			return err

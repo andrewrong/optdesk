@@ -95,19 +95,9 @@ func earningsStmts(rows []contracts.EarningsDate, writtenBy string, answerSQL st
 }
 
 func (s *earningsStore) upsert(ctx context.Context, rows []contracts.EarningsDate, writtenBy, answerSQL, what string) (fundkey.WriteCount, error) {
-	if len(rows) == 0 {
-		return fundkey.WriteCount{}, nil
-	}
-	stmts, owner, err := earningsStmts(rows, writtenBy, answerSQL)
-	if err != nil {
-		return fundkey.WriteCount{}, err
-	}
-	counts, err := s.db.Upsert(ctx, stmts)
-	if err != nil {
-		return fundkey.WriteCount{}, upsertErr(what, err)
-	}
-	w := perRow(len(rows), owner, counts)
-	return fundkey.WriteCount{Written: w, Unchanged: len(rows) - w}, nil
+	return runUpsert(ctx, s.db, len(rows), what, func() ([]stmt, []int, error) {
+		return earningsStmts(rows, writtenBy, answerSQL)
+	})
 }
 
 // UpsertEarnings stores the rows in one transaction: a listed row writes its data row by (issuer, period key), every

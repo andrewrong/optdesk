@@ -409,3 +409,25 @@ func TestVersionIsNewestId(t *testing.T) {
 		t.Errorf("version before every row = %d, want 0", v)
 	}
 }
+
+func TestCollectOrderEmptyAndErrors(t *testing.T) {
+	f := newFake()
+	scan := func(sc scanner) (string, error) {
+		var k, v string
+		err := sc.Scan(&k, &v)
+		return k + "=" + v, err
+	}
+	got, err := collect(context.Background(), f, currentParamsSQL, nil, scan)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("empty: got %#v err %v", got, err)
+	}
+	f.params = []paramRow{{id: 1, key: "a", value: "1", at: f.tick()}}
+	got, err = collect(context.Background(), f, currentParamsSQL, nil, scan)
+	if err != nil || !reflect.DeepEqual(got, []string{"a=1"}) {
+		t.Fatalf("rows: got %#v err %v", got, err)
+	}
+	boom := errors.New("boom")
+	if _, err = collect(context.Background(), f, currentParamsSQL, nil, func(scanner) (string, error) { return "", boom }); !errors.Is(err, boom) {
+		t.Fatalf("scan error not returned: %v", err)
+	}
+}

@@ -36,17 +36,42 @@ const (
 		`COALESCE((SELECT max(id) FROM rd.option_exclusion_r1 WHERE set_at <= $1), 0))`
 )
 
-// Params returns the newest row per key not after at, sorted by key; none gives an empty slice.
-func (s *Store) Params(ctx context.Context, at time.Time) ([]ownerset.Param, error) {
-	out := []ownerset.Param{}
-	err := s.db.Select(ctx, paramsSQL, []any{at}, func(sc scanner) error {
-		var p ownerset.Param
-		if err := sc.Scan(&p.Key, &p.Value, &p.SetAt); err != nil {
+// collect runs one statement and gathers a value per row with scan, in the order the rows arrive; none gives an
+// empty, non-nil slice. The error is the raw one of the query layer; callers classify it.
+func collect[T any](ctx context.Context, q querier, sql string, args []any, scan func(scanner) (T, error)) ([]T, error) {
+	out := []T{}
+	err := q.Select(ctx, sql, args, func(sc scanner) error {
+		v, err := scan(sc)
+		if err != nil {
 			return err
 		}
-		out = append(out, p)
+		out = append(out, v)
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func scanParam(sc scanner) (p ownerset.Param, err error) {
+	err = sc.Scan(&p.Key, &p.Value, &p.SetAt)
+	return
+}
+
+func scanExclusion(sc scanner) (e ownerset.Exclusion, err error) {
+	err = sc.Scan(&e.InstrumentID, &e.Excluded, &e.SetAt)
+	return
+}
+
+func scanHistory(sc scanner) (h ownerset.HistoryRow, err error) {
+	err = sc.Scan(&h.Kind, &h.Key, &h.InstrumentID, &h.Value, &h.Excluded, &h.SetAt)
+	return
+}
+
+// Params returns the newest row per key not after at, sorted by key; none gives an empty slice.
+func (s *Store) Params(ctx context.Context, at time.Time) ([]ownerset.Param, error) {
+	out, err := collect(ctx, s.db, paramsSQL, []any{at}, scanParam)
 	if err != nil {
 		return nil, retryable(fmt.Errorf("ownersetpg: params: %w", err))
 	}
@@ -56,15 +81,7 @@ func (s *Store) Params(ctx context.Context, at time.Time) ([]ownerset.Param, err
 
 // Exclusions returns the newest row per instrument not after at, sorted by id; none gives an empty slice.
 func (s *Store) Exclusions(ctx context.Context, at time.Time) ([]ownerset.Exclusion, error) {
-	out := []ownerset.Exclusion{}
-	err := s.db.Select(ctx, exclusionsSQL, []any{at}, func(sc scanner) error {
-		var e ownerset.Exclusion
-		if err := sc.Scan(&e.InstrumentID, &e.Excluded, &e.SetAt); err != nil {
-			return err
-		}
-		out = append(out, e)
-		return nil
-	})
+	out, err := collect(ctx, s.db, exclusionsSQL, []any{at}, scanExclusion)
 	if err != nil {
 		return nil, retryable(fmt.Errorf("ownersetpg: exclusions: %w", err))
 	}
@@ -74,18 +91,10 @@ func (s *Store) Exclusions(ctx context.Context, at time.Time) ([]ownerset.Exclus
 
 // History returns the newest n rows of both views, newest first; n below 1 gives an empty slice.
 func (s *Store) History(ctx context.Context, n int) ([]ownerset.HistoryRow, error) {
-	out := []ownerset.HistoryRow{}
 	if n < 1 {
-		return out, nil
+		return []ownerset.HistoryRow{}, nil
 	}
-	err := s.db.Select(ctx, historySQL, []any{n}, func(sc scanner) error {
-		var h ownerset.HistoryRow
-		if err := sc.Scan(&h.Kind, &h.Key, &h.InstrumentID, &h.Value, &h.Excluded, &h.SetAt); err != nil {
-			return err
-		}
-		out = append(out, h)
-		return nil
-	})
+	out, err := collect(ctx, s.db, historySQL, []any{n}, scanHistory)
 	if err != nil {
 		return nil, retryable(fmt.Errorf("ownersetpg: history: %w", err))
 	}
@@ -104,29 +113,28 @@ func (s *Store) Version(ctx context.Context, at time.Time) (int64, error) {
 
 // readCurrentParams returns the value in force of every key that has a row.
 func readCurrentParams(ctx context.Context, q querier) (map[string]string, error) {
-	m := map[string]string{}
-	err := q.Select(ctx, currentParamsSQL, nil, func(sc scanner) error {
-		var k, v string
-		if err := sc.Scan(&k, &v); err != nil {
-			return err
-		}
-		m[k] = v
-		return nil
+	rows, err := collect(ctx, q, currentParamsSQL, nil, func(sc scanner) (ownerset.Param, error) {
+		var p ownerset.Param
+		err := sc.Scan(&p.Key, &p.Value)
+		return p, err
 	})
+	m := map[string]string{}
+	for _, p := range rows {
+		m[p.Key] = p.Value
+	}
 	return m, err
 }
 
 // readCurrentExclusions returns the flag in force of every instrument that has a row.
 func readCurrentExclusions(ctx context.Context, q querier) (map[int64]bool, error) {
-	m := map[int64]bool{}
-	err := q.Select(ctx, currentExclusionsSQL, nil, func(sc scanner) error {
-		var id int64
-		var x bool
-		if err := sc.Scan(&id, &x); err != nil {
-			return err
-		}
-		m[id] = x
-		return nil
+	rows, err := collect(ctx, q, currentExclusionsSQL, nil, func(sc scanner) (ownerset.Exclusion, error) {
+		var e ownerset.Exclusion
+		err := sc.Scan(&e.InstrumentID, &e.Excluded)
+		return e, err
 	})
+	m := map[int64]bool{}
+	for _, e := range rows {
+		m[e.InstrumentID] = e.Excluded
+	}
 	return m, err
 }
