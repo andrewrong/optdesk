@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"io"
-	"math/big"
-	"strings"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -13,7 +13,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/companies_page"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/store"
-	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
 // Design: docs/design/valuation.md#companies-route-band.
@@ -26,41 +25,6 @@ const companiesName = "companies_page"
 
 func init() {
 	registerPage(pageFamily{name: companiesName, route: siteCompaniesRoute, order: 50, build: buildCompanies, named: companiesPageNamed})
-}
-
-// companiesDemoSubjects are the two fixed rows of the demo profile, each with a hand price.
-var companiesDemoSubjects = []companies_page.Subject{
-	{Issuer: "cik:0000000001", Market: "US", Symbol: "DEMOA", HandPrice: "85.5"},
-	{Issuer: "cik:0000000002", Market: "US", Symbol: "DEMOB", HandPrice: "42"},
-}
-
-// companiesSubjects are the rows of the page: the demo rows with the demo profile, else one per stored underlying
-// with an issuer whose status is active, paused or retired (docs/design/underlyings.md Decision 6). No reader gives
-// none; a read error is returned.
-func companiesSubjects(ctx context.Context, a *app, rd siteReaders) ([]companies_page.Subject, error) {
-	if a.profile.Name == "demo" {
-		return companiesDemoSubjects, nil
-	}
-	if rd.underlying == nil {
-		return nil, nil
-	}
-	rows, err := rd.underlying.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]companies_page.Subject, 0, len(rows))
-	for _, r := range rows {
-		switch r.Status {
-		case underlying.StatusActive, underlying.StatusPaused, underlying.StatusRetired:
-		default:
-			continue
-		}
-		if r.Issuer == "" {
-			continue
-		}
-		out = append(out, companies_page.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice})
-	}
-	return out, nil
 }
 
 // siteFactsKey is the key of the fact reader that the site opener puts in siteReaders.ext.
@@ -92,7 +56,7 @@ const heldLookbackDays = 6
 // heldIssuers gives the Held function of the page: the issuers of the subjects whose symbol is held as stock in any
 // alias of the site readers (heldSymbols), read for the newest of day and the days before it that has positions.
 // A reader error is returned.
-func heldIssuers(rd siteReaders, day contracts.Day, subjects []companies_page.Subject) func(context.Context) (map[string]bool, error) {
+func heldIssuers(rd siteReaders, day contracts.Day, subjects []shared.Subject) func(context.Context) (map[string]bool, error) {
 	return func(ctx context.Context) (map[string]bool, error) {
 		t, err := time.Parse(dayLayout, string(day))
 		if err != nil {
@@ -110,12 +74,6 @@ func heldIssuers(rd siteReaders, day contracts.Day, subjects []companies_page.Su
 		}
 		return held, nil
 	}
-}
-
-// isZeroQuantity reports whether decimal text q is zero ("0", "0.0", "-0"); text that is not a number is not zero.
-func isZeroQuantity(q string) bool {
-	r, ok := new(big.Rat).SetString(strings.TrimSpace(q))
-	return ok && r.Sign() == 0
 }
 
 // buildCompaniesAt builds companies_page for day from the readers rd (a nil reader gives a gap). With the compute

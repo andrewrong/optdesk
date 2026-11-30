@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/compute/pepbapi"
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -29,9 +31,7 @@ const (
 // Subject is one company row. Issuer is the issuer text of the watch list (cik:<10 digits> or
 // edinet:<code>), Symbol the contract symbol, HandPrice the text of the owner's own buy price,
 // empty when none; it is shown as it is and never parsed or changed.
-type Subject struct {
-	Issuer, Market, Symbol, HandPrice string
-}
+type Subject = shared.Subject
 
 // OwnerText gives the owner's own words. ok is false when none is entered.
 type OwnerText interface {
