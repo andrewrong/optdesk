@@ -332,7 +332,8 @@ def test_account_never_leaves_gateway(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.DEBUG):
         results = asyncio.run(run())
     shape = "DU" + "7654321"
-    others = {r.name for r in caplog.records if "quote_done" not in str(r.msg)}
+    allowed = ("quote_done", "mkt_lines_in_use")
+    others = {r.name for r in caplog.records if not str(r.msg).startswith(allowed)}
     assert others <= {"asyncio"} and shape not in repr(results) + caplog.text
 
 
