@@ -105,11 +105,6 @@ def test_stray_reqid_of_the_conid_is_cancelled_by_reqid(
     ]
 
 
-def test_stray_reqid_of_another_conid_is_left_alone() -> None:
-    fake, _ = asyncio.run(_timed_out(71, lambda f: _stray(f, 72)))
-    assert fake.live_req_ids() == [1]
-
-
 def _book_on(fake: FakeIb) -> ReqBook:
     book = ReqBook()
     book.reset(fake)
@@ -157,3 +152,37 @@ def test_a_new_session_starts_an_empty_book() -> None:
     book.cancel(old, contract, held)  # an old session's cancel: by contract
     assert old.cancelled == [71]
     assert new.cancelled_req_ids == []
+
+
+def test_orphan_reqids_are_swept_with_error_log_and_count(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.ERROR, logger="optdesk.ibkr.mktlines")
+    fake = FakeIb(FakeClock())
+    book = _book_on(fake)
+    contract = Contract(conId=71, exchange="SMART")
+    running: list[int] = []
+    book.subscribe(fake, contract, "", running)
+    _stray(fake, 72)
+    _stray(fake, 72)
+    assert book.in_use() == 3
+    assert book.sweep(fake) == 2
+    assert fake.live_req_ids() == running == [1]
+    assert fake.unknown_cancels == []
+    assert book.in_use() == 1
+    assert [r.getMessage() for r in caplog.records] == [
+        "cancel_orphan con_id=72 count=2 req_ids=[2, 3] in_use=3"
+    ]
+    assert book.sweep(fake) == 0
+
+
+def test_quote_batch_end_sweeps_a_stray_of_another_conid(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.ERROR, logger="optdesk.ibkr.mktlines")
+    fake, _ = asyncio.run(_timed_out(71, lambda f: _stray(f, 72)))
+    assert fake.live_req_ids() == []
+    assert fake.unknown_cancels == []
+    orphans = [r.getMessage() for r in caplog.records if "orphan" in r.getMessage()]
+    assert len(orphans) == 1
+    assert orphans[0].startswith("cancel_orphan con_id=72 count=1 req_ids=[1] ")

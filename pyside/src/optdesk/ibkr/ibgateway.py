@@ -468,6 +468,19 @@ class IbGateway:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            self._sweep_orphans()
+
+    def _sweep_orphans(self) -> None:
+        """Cancel market-data reqIds no request holds, and log the lines in use."""
+        ib = self._ib
+        if ib is None:
+            return
+        self._book.sweep(ib)
+        _log.info("mkt_lines_in_use count=%d", self.mkt_lines_in_use())
+
+    def mkt_lines_in_use(self) -> int:
+        """How many market-data subscriptions of this session are open now."""
+        return self._book.in_use()
 
     async def _quote(
         self, row_spec: spec.KindSpec, target: QuoteTarget, generation: int
@@ -644,6 +657,7 @@ class IbGateway:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            self._sweep_orphans()
 
     async def _read_dividend(self, key: DividendKey, con_id: int) -> DividendReading:
         async with self._lines.lease():

@@ -165,6 +165,39 @@ class ReqBook:
                     del self._open[req_id]
                     self._send_cancel(ib, req_id)
 
+    def in_use(self) -> int:
+        """How many reqIds of this session are subscribed and not yet cancelled."""
+        if self._ib is not None:
+            self._take(self._ib, None)
+        return len(self._open)
+
+    def sweep(self, ib: Any) -> int:
+        """Cancel by reqId every open reqId no running request holds.
+
+        Run when a request or batch ends. Logs one ERROR per conId with the
+        number of reqIds, and returns how many it cancelled.
+        """
+        if ib is not self._ib or _booked(ib) is None:
+            return 0
+        self._take(ib, None)
+        orphans: dict[int, list[int]] = {}
+        for req_id, con_id in self._open.items():
+            if req_id not in self._held:
+                orphans.setdefault(con_id, []).append(req_id)
+        for con_id, req_ids in orphans.items():
+            _log.error(
+                "cancel_orphan con_id=%d count=%d req_ids=%s in_use=%d",
+                con_id,
+                len(req_ids),
+                req_ids,
+                len(self._open),
+            )
+            for req_id in req_ids:
+                del self._open[req_id]
+                with contextlib.suppress(ConnectionError):
+                    self._send_cancel(ib, req_id)
+        return sum(len(ids) for ids in orphans.values())
+
     @staticmethod
     def _send_cancel(ib: Any, req_id: int) -> None:
         booked = _booked(ib) or {}
