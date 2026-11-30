@@ -6,6 +6,7 @@ package finding
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -57,12 +58,7 @@ var EvidenceNames = []string{
 
 // ValidEvidenceName reports whether name is in EvidenceNames.
 func ValidEvidenceName(name string) bool {
-	for _, n := range EvidenceNames {
-		if n == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(EvidenceNames, name)
 }
 
 // Count is one piece of evidence: a name from the vocabulary EvidenceNames and a count.
