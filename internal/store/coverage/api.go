@@ -48,6 +48,9 @@ type Cell struct {
 	Expired     int
 	Missing     int
 	MissingKeys []string // up to 20 missing subject keys, ascending
+	// NotApplicable counts the keys of the day that are before the first day the key was recorded present; they are
+	// not in Keys and not a gap.
+	NotApplicable int
 }
 
 // Session is one row of rd.session_day_r1.

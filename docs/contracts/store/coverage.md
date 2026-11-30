@@ -12,6 +12,8 @@ Package `internal/store/coverage` declares the read-only view of the runner's le
 
 `missing`: the plan of the day expected the key and it is not present.
 
+`not applicable`: the key is expected for a day before the first day it was recorded `present` (the enable day of the (dataset, subject), docs/design/coverage-before-enable.md). It is not a gap: it is left out of `Keys` and of every state count and counted in `NotApplicable`. A key never recorded present has no enable day and stays `missing`.
+
 ## Cell fields
 
 `Day` is the session day of the cell.
@@ -20,7 +22,7 @@ Package `internal/store/coverage` declares the read-only view of the runner's le
 
 `Keys` is the number of expected keys of the (day, dataset); `Keys == OK + NoValue + Expired + Missing`.
 
-`OK`, `NoValue`, `Expired` and `Missing` count the keys in each state.
+`OK`, `NoValue`, `Expired` and `Missing` count the keys in each state. `NotApplicable` counts the keys before their enable day; a cell whose keys are all not applicable has `Keys == 0` and reads as ok.
 
 `MissingKeys` holds at most 20 missing subject keys, ascending.
 
@@ -30,7 +32,7 @@ ok means the runner recorded the key as stored. It is the runner's record that t
 
 ## Implementation
 
-`internal/store/ops` implements `Reader` (`OpenCoverage`, opened with the pages DSN like `OpenGapReader`). `Cells` reads `rd.coverage_day_r1` (migration `0051_coverage_view.sql`: one row per session day and dataset, columns `session_day, dataset_id, keys, ok, no_value, expired, missing, missing_keys`, owner `ot_owner`, `SELECT` for `ot_ro_pages`); `Sessions` reads `rd.session_day_r1`; `NewestObservations` reads `rd.series_point_r1`. The view counts in SQL, so no per-key row reaches Go. For a key marked `no_value` the newest `ops.capture_run` row (the one finished last, a row still running first) decides: `expired` when its status is not `done`, its `error_code` is not empty or its `reason_code` is `expired` or `crashed_repeatedly`; otherwise `no_value`. A `no_value` key with no run row at all counts as `no_value`.
+`internal/store/ops` implements `Reader` (`OpenCoverage`, opened with the pages DSN like `OpenGapReader`). `Cells` reads `rd.coverage_day_r1` (migration `0051_coverage_view.sql`, replaced by `0076_coverage_before_enable.sql`, which appends `n_a`: one row per session day and dataset, columns `session_day, dataset_id, keys, ok, no_value, expired, missing, missing_keys`, owner `ot_owner`, `SELECT` for `ot_ro_pages`); `Sessions` reads `rd.session_day_r1`; `NewestObservations` reads `rd.series_point_r1`. The view counts in SQL, so no per-key row reaches Go. For a key marked `no_value` the newest `ops.capture_run` row (the one finished last, a row still running first) decides: `expired` when its status is not `done`, its `error_code` is not empty or its `reason_code` is `expired` or `crashed_repeatedly`; otherwise `no_value`. A `no_value` key with no run row at all counts as `no_value`.
 
 ## Repeated failures
 

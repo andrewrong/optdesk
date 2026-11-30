@@ -21,15 +21,15 @@ func covDay(s string) time.Time {
 func TestCellsFromRows(t *testing.T) {
 	t.Parallel()
 	db := &recDB{rows: [][]any{
-		{covDay("2026-11-12"), "obs.series_point", 3, 1, 1, 0, 1, []string{"DGS10"}},
-		{covDay("2026-11-12"), "obs.bar", 2, 0, 0, 2, 0, []string{}},
+		{covDay("2026-11-12"), "obs.series_point", 3, 1, 1, 0, 1, []string{"DGS10"}, 4},
+		{covDay("2026-11-12"), "obs.bar", 2, 0, 0, 2, 0, []string{}, 0},
 	}}
 	got, err := (&coverageReader{db: db}).Cells(context.Background(), "2026-11-01", "2026-11-12")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []coverage.Cell{
-		{Day: "2026-11-12", Dataset: "obs.series_point", Keys: 3, OK: 1, NoValue: 1, Missing: 1, MissingKeys: []string{"DGS10"}},
+		{Day: "2026-11-12", Dataset: "obs.series_point", Keys: 3, OK: 1, NoValue: 1, Missing: 1, MissingKeys: []string{"DGS10"}, NotApplicable: 4},
 		{Day: "2026-11-12", Dataset: "obs.bar", Keys: 2, Expired: 2, MissingKeys: []string{}},
 	}
 	if !reflect.DeepEqual(got, want) {
