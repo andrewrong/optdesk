@@ -132,3 +132,20 @@ func TestRuleGapReturnsProbeError(t *testing.T) {
 		})
 	}
 }
+
+// A day before the key was first recorded present is n/a in the view: its cell has keys = 0 and no missing, so it is
+// no capture_gap; a real gap of the same dataset after enabling stays one.
+func TestCaptureGapSkipsBeforeEnable(t *testing.T) {
+	t.Parallel()
+	cells := []coverage.Cell{
+		{Dataset: "edinet.filing", Day: "2026-11-24", Keys: 0, NotApplicable: 7},
+		{Dataset: "edinet.filing", Day: "2026-11-25", Keys: 7, Missing: 2, OK: 5, NotApplicable: 0},
+	}
+	got, err := ruleCaptureGap(context.Background(), gapInput(&gapCov{cells: cells}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Day != "2026-11-25" || got[0].Dataset != "edinet.filing" {
+		t.Fatalf("got %+v", got)
+	}
+}
