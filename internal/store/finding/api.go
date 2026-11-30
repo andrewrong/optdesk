@@ -48,9 +48,24 @@ const (
 	RuleBarOHLCShape = "bar_ohlc_shape"
 )
 
-// Count is one piece of evidence: a name from a fixed vocabulary and a count. The names are ok, same, rows,
-// late, hours_behind, keys, missing, expired, cells, age_hours, read_failed, names, listed, errors,
-// listed_before and bad.
+// EvidenceNames is the fixed vocabulary of Count.Name, the one source: the writer rejects any other name and
+// a test holds the datacheck rules to it. A new name is added here and nowhere else.
+var EvidenceNames = []string{
+	"ok", "same", "rows", "late", "hours_behind", "keys", "missing", "expired", "cells", "age_hours",
+	"read_failed", "names", "listed", "errors", "listed_before", "bad",
+}
+
+// ValidEvidenceName reports whether name is in EvidenceNames.
+func ValidEvidenceName(name string) bool {
+	for _, n := range EvidenceNames {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Count is one piece of evidence: a name from the vocabulary EvidenceNames and a count.
 type Count struct {
 	Name string
 	N    int
