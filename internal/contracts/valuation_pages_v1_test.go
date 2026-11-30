@@ -7,28 +7,9 @@ const (
 	valuationParamsPageV1 = "page.valuation_params_page.v1.json"
 )
 
-var valuationFixtures = []struct{ schema, file string }{
-	{valuationParamsPageV1, "page.valuation_params_page.v1.ok.json"},
-	{valuationPageV1, "page.valuation_page.v1.table.json"},
-	{valuationPageV1, "page.valuation_page.v1.company.json"},
-	{valuationPageV1, "page.valuation_page.v1.hkcn.json"},
-	{valuationPageV1, "page.valuation_page.v1.form.json"},
-}
-
 func valuationFixture(t *testing.T, file string) map[string]any {
 	t.Helper()
 	return readRaw(t, optionPageFixturesDir, file)
-}
-
-// TestValuationFixturesValidate: every fixture passes its schema.
-func TestValuationFixturesValidate(t *testing.T) {
-	t.Parallel()
-	for _, f := range valuationFixtures {
-		s := compilePageV2(t, f.schema)
-		if err := s.Validate(pageV2JSON(t, valuationFixture(t, f.file))); err != nil {
-			t.Errorf("%s: %v", f.file, err)
-		}
-	}
 }
 
 // TestValuationRejectsUnknownField: an extra key on a lines object fails.

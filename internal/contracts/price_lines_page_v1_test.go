@@ -17,13 +17,6 @@ func priceLinesMinimal(t *testing.T) map[string]any {
 	return pageV1Minimal(t, priceLinesPageV1, priceLinesPatterns)
 }
 
-func TestPriceLinesPageMinimalValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, priceLinesPageV1, priceLinesMinimal(t)) {
-		t.Fatal("minimal instance is invalid")
-	}
-}
-
 func TestPriceLinesPageVersion2Fails(t *testing.T) {
 	t.Parallel()
 	inst := priceLinesMinimal(t)

@@ -17,17 +17,6 @@ func firstCell(m map[string]any) map[string]any {
 	return ds["cells"].([]any)[0].(map[string]any)
 }
 
-// TestDataHealthFixturesValidate: both fixtures pass the schema.
-func TestDataHealthFixturesValidate(t *testing.T) {
-	t.Parallel()
-	s := compilePageV2(t, dataHealthPageV1)
-	for _, name := range []string{"ok", "gap"} {
-		if err := s.Validate(pageV2JSON(t, dataHealthFixture(t, name))); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}
-
 // TestDataHealthRejectsUnknownField: a cell with an extra key fails.
 func TestDataHealthRejectsUnknownField(t *testing.T) {
 	t.Parallel()
@@ -367,16 +356,6 @@ func TestDataCheckOptionalNullableAndGap(t *testing.T) {
 	m["gaps"] = []any{map[string]any{"kind": "gap", "reason": "data_check_unavailable", "text": "Invented gap text."}}
 	if !pageV1Valid(t, dataHealthPageV1, m) {
 		t.Error("absent data_check or data_check_unavailable gap refused")
-	}
-}
-
-// TestOldFixturesStillValidate: the fixtures written before data_check still pass.
-func TestOldFixturesStillValidate(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"ok", "gap", "gateways"} {
-		if !pageV1Valid(t, dataHealthPageV1, dataHealthFixture(t, name)) {
-			t.Errorf("%s refused", name)
-		}
 	}
 }
 

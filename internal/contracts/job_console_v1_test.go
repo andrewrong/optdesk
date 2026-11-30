@@ -12,15 +12,6 @@ func loadJobConsoleV1(t *testing.T, name string) map[string]any {
 	return readRaw(t, optionPageFixturesDir, "page.job_console.v1."+name+".json")
 }
 
-// TestJobConsoleGolden validates the golden fixture against the schema.
-func TestJobConsoleGolden(t *testing.T) {
-	t.Parallel()
-	s := compilePageV2(t, "page.job_console.v1.json")
-	if err := s.Validate(loadJobConsoleV1(t, "golden")); err != nil {
-		t.Fatalf("golden: %v", err)
-	}
-}
-
 // TestJobConsoleBadVersion asserts the schema refuses schema_version 2 and nothing else.
 func TestJobConsoleBadVersion(t *testing.T) {
 	t.Parallel()

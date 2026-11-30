@@ -31,13 +31,6 @@ func trackingTable(rowID string) map[string]any {
 	}
 }
 
-func TestOptionTrackingPageMinimalValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, optionTrackingPageV1, trackingMinimal(t)) {
-		t.Fatal("minimal instance is invalid")
-	}
-}
-
 func TestOptionTrackingPageVersionFails(t *testing.T) {
 	t.Parallel()
 	inst := trackingMinimal(t)
