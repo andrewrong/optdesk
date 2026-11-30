@@ -98,15 +98,15 @@ func TestMissingBarOfDayIsNoInput(t *testing.T) {
 
 func TestBadCloseIsBadInput(t *testing.T) {
 	t.Parallel()
-	for _, close := range []string{"0", "11", "x"} {
+	for _, closeVal := range []string{"0", "11", "x"} {
 		st := &memReadings{}
-		j := build(t, fixed(bar("2026-11-09", close)), st, "AAA")
+		j := build(t, fixed(bar("2026-11-09", closeVal)), st, "AAA")
 		if res := j.Run(context.Background(), runDay, keysOf("AAA")); res.Err != nil || res.Usable != 0 {
-			t.Fatalf("%s: %+v", close, res)
+			t.Fatalf("%s: %+v", closeVal, res)
 		}
 		r := byDay(st)["2026-11-09"]
 		if string(r.State) != "missing_input" || r.Value != nil || r.ReasonCode == nil || *r.ReasonCode != 5 {
-			t.Fatalf("%s: reading %+v", close, r)
+			t.Fatalf("%s: reading %+v", closeVal, r)
 		}
 	}
 }

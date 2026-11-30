@@ -304,8 +304,9 @@ func TestEmbeddedManifest(t *testing.T) {
 	if _, err := New(nil, &fakeWriter{}, nil, fakeClock{}); err == nil {
 		t.Fatal("nil source accepted")
 	}
-	if _, err := scheduleOf(scheduleTable{Calendar: "XNYS", Anchor: "time"}); err == nil {
-		t.Fatal("time anchor without zone accepted")
+	_, err := parseManifest([]byte("id = \"x\"\nlookback_days = 3\n[window]\nrule = \"after_close\"\n[schedule]\ncalendar = \"XNYS\"\nanchor = \"time\"\n"))
+	if err == nil || err.Error() != "fundamentals: manifest: schedule.zone is required for the time anchor" {
+		t.Fatalf("time anchor without zone: %v", err)
 	}
 }
 

@@ -25,7 +25,7 @@ const (
 	datasetID = "account.capture"
 	runKey    = "daily"
 
-	// marketZone is the zone of the XNYS calendar of the manifest; the zone database is embedded by schedule.go.
+	// marketZone is the zone of the XNYS calendar of the manifest; the zone database is embedded by internal/jobs/shared.
 	marketZone = "America/New_York"
 
 	statusOK      = "ok"
