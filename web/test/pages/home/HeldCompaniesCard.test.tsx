@@ -7,15 +7,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HeldCompaniesCard, registration } from '@/pages/home/HeldCompaniesCard'
 import { validate } from '@/types/held_companies_summary'
-import { gap } from './held-v2/fixtures/gap'
 import { ok } from './held-v2/fixtures/ok'
-import { stale } from './held-v2/fixtures/stale'
+import { heldBadVersion, heldGap, heldStale } from './homePatches'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const badVersion = JSON.parse(
-  readFileSync(path.resolve(import.meta.dirname, 'held-v2/fixtures/bad-version.json'), 'utf8'),
-)
+// stale, gap and bad-version are patches over the ok fixture (see homePatches.ts).
+const stale = heldStale()
+const gap = heldGap()
+const badVersion = heldBadVersion()
 let root: Root | null = null
 let host: HTMLElement
 async function show(payload: unknown) {
