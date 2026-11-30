@@ -84,3 +84,19 @@ func parseLedgerImport(args []string) (string, map[string]string, error) {
 	aliasMap, err := parseAliasMaps(maps)
 	return file, aliasMap, err
 }
+
+// parseAliasMaps turns the --map values into an alias map; none gives nil (every alias keeps its label).
+func parseAliasMaps(maps []string) (map[string]string, error) {
+	if len(maps) == 0 {
+		return nil, nil
+	}
+	m := make(map[string]string, len(maps))
+	for _, s := range maps {
+		from, to, ok := strings.Cut(s, "=")
+		if !ok || from == "" || to == "" {
+			return nil, errors.New("--map wants from=to")
+		}
+		m[from] = to
+	}
+	return m, nil
+}

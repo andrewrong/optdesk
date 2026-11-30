@@ -33,6 +33,7 @@ type WatchEntry struct {
 }
 
 // ImportResult counts the lines read and the rows inserted, the same and the conflicting.
+// shared-pending: docs/design/cut-over.md (its other user, internal/jobs/cutover, is gone; ot ledger-import goes with R-optdesk-21/S2)
 type ImportResult struct {
 	Lines, Inserted, Same, Conflict int
 }
