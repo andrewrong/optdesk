@@ -18,6 +18,16 @@ const (
 	unitUSD        = "USD"
 )
 
+// The annual band of Decision 3, in days from period start to period end counted exclusively
+// (daysBetween). A 52 week year starts the day after the prior year end, so it is 364 days
+// inclusive and 363 by end-start (AAPL FY2024 2023-10-01..2024-09-28, FY2025 2024-09-29..2025-09-27);
+// a 53 week year is 370. The floor is that 52 week length; the ceiling keeps one day of slack
+// over 53 weeks. A 362 day period is shorter than any 52 or 53 week year and is not an annual fact.
+const (
+	minAnnualDays = 363
+	maxAnnualDays = 371
+)
+
 // Thresholds of Decisions 3, 4 and 11.
 var (
 	jumpLimit     = decimal.RequireFromString("0.2")
@@ -100,7 +110,7 @@ func ttm(fs []pf) ttmRes {
 	var a *pf
 	for i := range annual {
 		d := daysBetween(annual[i].start, annual[i].end)
-		if d >= 364 && d <= 371 {
+		if d >= minAnnualDays && d <= maxAnnualDays {
 			a = &annual[i] // ascending by end: the last one is the latest
 		}
 	}
