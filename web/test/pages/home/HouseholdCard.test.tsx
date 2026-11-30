@@ -1,7 +1,5 @@
 // Issue #1132: the Household overview card shows the text fields of the payload and nothing else. Fixtures are the
 // household_summary v2 payloads of ./household-v2/fixtures/, written from the schema alone.
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,16 +8,14 @@ import { HouseholdCard, registration } from '@/pages/home/HouseholdCard'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 import { validate } from '@/types/household_summary'
-import { gap } from './household-v2/fixtures/gap'
 import { ok } from './household-v2/fixtures/ok'
-import { stale } from './household-v2/fixtures/stale'
+import { householdBadVersion, householdGap, householdStale } from './homePatches'
 
-const fixtures = { 'ok.json': ok, 'gap.json': gap, 'stale.json': stale }
+// stale, gap and bad-version are patches over the ok fixture (see homePatches.ts).
+const fixtures = { 'ok.json': ok, 'gap.json': householdGap(), 'stale.json': householdStale() }
 // A fresh copy, so a test may edit it.
 const fixture = (name: keyof typeof fixtures) => structuredClone(fixtures[name]) as any // eslint-disable-line @typescript-eslint/no-explicit-any
-const badVersion: unknown = JSON.parse(
-  readFileSync(path.resolve(import.meta.dirname, 'household-v2/fixtures/bad-version.json'), 'utf8'),
-)
+const badVersion: unknown = householdBadVersion()
 // jsdom has no ResizeObserver, which the Radix tooltip popper needs once it opens.
 vi.stubGlobal(
   'ResizeObserver',

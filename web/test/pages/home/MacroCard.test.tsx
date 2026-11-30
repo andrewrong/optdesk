@@ -1,20 +1,18 @@
 // The Macro card shows the fields of a macro_summary v2 payload and computes nothing. Fixtures are written from the
 // schema alone in ./macro-v2/fixtures/; every expected text is read from them.
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MacroCard, validateMacro } from '@/pages/home/MacroCard'
-import { gap } from './macro-v2/fixtures/gap'
 import { ok } from './macro-v2/fixtures/ok'
-import { stale } from './macro-v2/fixtures/stale'
+import { macroBadVersion, macroGap, macroStale } from './homePatches'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const badVersion: unknown = JSON.parse(
-  readFileSync(path.resolve(import.meta.dirname, 'macro-v2/fixtures/bad-version.json'), 'utf8'),
-)
+// stale, gap and bad-version are patches over the ok fixture (see homePatches.ts).
+const stale = macroStale()
+const gap = macroGap()
+const badVersion: unknown = macroBadVersion()
 type Shown = Parameters<typeof MacroCard>[0]['payload']
 
 let root: Root | null = null
