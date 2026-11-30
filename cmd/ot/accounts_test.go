@@ -102,24 +102,6 @@ func TestFlexAccountsAndAliasList(t *testing.T) {
 	}
 }
 
-func TestCheckAliasMap(t *testing.T) {
-	t.Parallel()
-	a, _ := bookApp(t, "")
-	b, err := a.loadBook()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := checkAliasMap(b, map[string]string{"old": "a"}); err != nil {
-		t.Errorf("an alias of the book refused: %v", err)
-	}
-	if err := checkAliasMap(b, map[string]string{"old": "a", "x": "nobody"}); err == nil {
-		t.Error("a target outside the book accepted")
-	}
-	if err := checkAliasMap(b, nil); err != nil {
-		t.Errorf("no map refused: %v", err)
-	}
-}
-
 func TestOptionLedgerJobRefusedWithoutBook(t *testing.T) {
 	t.Parallel()
 	l := newLedgerRig(t, fullEnv+ledgerDSNLine+"TOK_MAIN=x\nTOK_SECOND=y\n", false)

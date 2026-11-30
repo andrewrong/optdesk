@@ -28,7 +28,7 @@ Source: owner 2026-11-12 (asks optdesk-3211, optdesk-3212): the owner names each
 10. The two hard-coded owner lists `heldAliases = {"A","B"}` (`internal/jobs/optioneod/held.go`, `internal/jobs/optionopen/inputs.go`) and the third copy `cmd/ot/wire_underlying.go` (`heldAliases`, used by `heldKeys`) become a list given by the caller; unset means no held names (the behaviour of a nil reader), so nothing breaks between merges; `cmd/ot` passes `book.Aliases()`.
 11. Other users of the word alias keep it, unchanged, as the stored name stays an alias: `internal/compute` interfaces (`AliasFunds`, `trackapi`, `blockapi`), `optionledger/replay.go`, the generated contracts, the cmd site files. Legacy imports (`internal/jobs/cutover/*`, the alias map of `optionledger/importfile.go`, `cmd/ot/accountimport.go`, `ledgerimport.go`) keep `--map from=to`; `from` is the option-trader name, `to` must be an alias of the book (checked in `cmd/ot` only).
 12. Pages show the alias only, never the id; page JSON carries aliases only.
-13. `tools/ot-history-export` refusing an id-shaped alias stays right; `tools/ot-flex-export` selects the column `alias`, which stays. Web and datasets need no change.
+13. (`tools/ot-history-export` was removed on 2026-11-30; see git history.) `tools/ot-flex-export` selects the column `alias`, which stays. Web and datasets need no change.
 
 ## Modules
 

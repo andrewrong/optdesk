@@ -20,7 +20,6 @@ The jobs the binary runs. `fredseries.New` builds the `fred_series` job: one FRE
 - [docs/contracts/jobs/earnings_refresh.md](jobs/earnings_refresh.md)
 - [docs/contracts/jobs/dividend_capture.md](jobs/dividend_capture.md)
 - [docs/contracts/jobs/option_ledger.md](jobs/option_ledger.md)
-- [docs/contracts/jobs/cutover.md](jobs/cutover.md)
 - [docs/contracts/jobs/option_candidates.md](jobs/option_candidates.md)
 - [docs/contracts/jobs/bars_refresh.md](jobs/bars_refresh.md)
 - [docs/contracts/jobs/fx_refresh.md](jobs/fx_refresh.md)

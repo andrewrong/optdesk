@@ -15,8 +15,7 @@ Design: `docs/design/account-identity.md#5 ot-flex-edge-and-pages`.
   keeps `["main"]` and reads no file.
 - `option_eod`: `optioneod.WithHeldAliases(held, book.Aliases())` in `wireHeldCalls`; `option_open`:
   `Stored.HeldAliases` in `openStored`.
-- `account-import` and `ledger-import`: a `--map from=to` whose `to` is not an alias of the book is refused before
-  anything is read or written. The check lives in `cmd/ot` only.
+- `account-import` and `ledger-import` were removed on 2026-11-30 (owner decision); see git history.
 
 ## Start refusal
 

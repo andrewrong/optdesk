@@ -2,16 +2,12 @@ package optionledger_test
 
 import (
 	"context"
-	"io"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/optionledger"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/flexsection"
 )
 
@@ -103,26 +99,5 @@ func TestOptionLedgerJobContract(t *testing.T) {
 	}
 	if got := job.Run(context.Background(), "2026-11-09", nil).Returned; got != 1 {
 		t.Fatalf("logins seen: %d", got)
-	}
-}
-
-func TestOptionLedgerImportContract(t *testing.T) {
-	t.Parallel()
-	imp := optionledger.ImportOptionTraderFunc(func(
-		_ context.Context, r io.Reader, _ store.OptionLedgerWriter, m map[string]string, _ time.Time,
-	) (jobs.ImportResult, error) {
-		b, err := io.ReadAll(r)
-		if err != nil {
-			return jobs.ImportResult{}, err
-		}
-		lines := strings.Count(string(b), "\n")
-		return jobs.ImportResult{Lines: lines, Inserted: len(m)}, nil
-	})
-	res, err := imp(context.Background(), strings.NewReader("{}\n{}\n"), nil, map[string]string{"x": "a"}, time.Time{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res != (jobs.ImportResult{Lines: 2, Inserted: 1}) {
-		t.Fatalf("result %+v", res)
 	}
 }
