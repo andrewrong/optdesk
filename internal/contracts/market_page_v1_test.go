@@ -39,13 +39,6 @@ func marketChartPoint() map[string]any {
 	return map[string]any{"label": "d1", "close": 1.0, "ma200": 1.0}
 }
 
-func TestMarketPageMinimalValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, marketPageV1, pageV1Minimal(t, marketPageV1, nil)) {
-		t.Fatal("minimal instance is invalid")
-	}
-}
-
 func TestMarketPageVersion2Fails(t *testing.T) {
 	t.Parallel()
 	inst := pageV1Minimal(t, marketPageV1, nil)

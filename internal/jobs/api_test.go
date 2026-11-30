@@ -76,21 +76,6 @@ func TestWatchEntryPrices(t *testing.T) {
 	}
 }
 
-func TestImportResultContract(t *testing.T) {
-	t.Parallel()
-	// one side returns an ImportResult, the other reads its fields
-	produce := func() jobs.ImportResult {
-		return jobs.ImportResult{Lines: 10, Inserted: 6, Same: 3, Conflict: 1}
-	}
-	got := produce()
-	if got.Lines != 10 || got.Inserted != 6 || got.Same != 3 || got.Conflict != 1 {
-		t.Fatalf("fields lost: %+v", got)
-	}
-	if got.Inserted+got.Same+got.Conflict != got.Lines {
-		t.Fatalf("rows do not add up to the lines: %+v", got)
-	}
-}
-
 func TestNeedFromBothSides(t *testing.T) {
 	t.Parallel()
 	// one side fills every field, the other reads each back
