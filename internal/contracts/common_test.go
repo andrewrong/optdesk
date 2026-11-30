@@ -131,6 +131,15 @@ func minimal(t *testing.T, dir, file string, s map[string]any, overrides map[str
 	if b, ok := firstBranch(s); ok {
 		return minimal(t, dir, file, b, overrides)
 	}
+	if ts, ok := s["type"].([]any); ok && len(ts) > 0 {
+		// a list of types: build a value of the first one
+		one := map[string]any{}
+		for k, v := range s {
+			one[k] = v
+		}
+		one["type"] = ts[0]
+		return minimal(t, dir, file, one, overrides)
+	}
 	num := func(key string) float64 {
 		v, _ := s[key].(float64)
 		return v
@@ -165,6 +174,12 @@ func minimal(t *testing.T, dir, file string, s map[string]any, overrides map[str
 				t.Fatalf("no override for pattern %q", p)
 			}
 			return v
+		}
+		if s["format"] == "uuid" {
+			return "00000000-0000-4000-8000-000000000001"
+		}
+		if s["format"] == "date" {
+			return "2026-01-02"
 		}
 		if s["format"] == "date-time" {
 			return "2026-01-02T03:04:05+08:00"
