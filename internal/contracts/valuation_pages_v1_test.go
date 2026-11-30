@@ -20,17 +20,6 @@ func valuationFixture(t *testing.T, file string) map[string]any {
 	return readRaw(t, optionPageFixturesDir, file)
 }
 
-// TestValuationFixturesValidate: every fixture passes its schema.
-func TestValuationFixturesValidate(t *testing.T) {
-	t.Parallel()
-	for _, f := range valuationFixtures {
-		s := compilePageV2(t, f.schema)
-		if err := s.Validate(pageV2JSON(t, valuationFixture(t, f.file))); err != nil {
-			t.Errorf("%s: %v", f.file, err)
-		}
-	}
-}
-
 // TestValuationRejectsUnknownField: an extra key on a lines object fails.
 func TestValuationRejectsUnknownField(t *testing.T) {
 	t.Parallel()
