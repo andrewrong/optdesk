@@ -1,5 +1,6 @@
 # Toolchain versions for local and agent sessions (foreman reads this file).
-# Go matches go.mod; Node matches package.json engines.
+# Go matches go.mod; Node matches package.json engines; pnpm matches packageManager.
 [tools]
 go = "1.27.1"
 node = "24.22.1"
+pnpm = "10.18.0"
