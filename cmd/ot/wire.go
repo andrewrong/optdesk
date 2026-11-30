@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -12,6 +11,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/broker/grpcbroker"

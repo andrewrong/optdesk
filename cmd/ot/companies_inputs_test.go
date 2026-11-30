@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/atombender/go-jsonschema/pkg/types"
 

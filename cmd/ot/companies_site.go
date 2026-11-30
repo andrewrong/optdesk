@@ -2,9 +2,10 @@ package main
 
 import (
 	"context"
-	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"io"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"

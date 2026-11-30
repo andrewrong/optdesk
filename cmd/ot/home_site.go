@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
