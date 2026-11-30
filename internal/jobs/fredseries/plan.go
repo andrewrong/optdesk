@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -35,12 +36,12 @@ type manifest struct {
 	// LookbackDays is how many days back the windowed series are fetched.
 	LookbackDays int `toml:"lookback_days"`
 	// Long lists the series fetched from the day minus LongLookbackDays on every run.
-	Long             []string      `toml:"long"`
-	LongLookbackDays int           `toml:"long_lookback_days"`
-	Window           window        `toml:"window"`
-	Schedule         scheduleTable `toml:"schedule"`
+	Long             []string             `toml:"long"`
+	LongLookbackDays int                  `toml:"long_lookback_days"`
+	Window           window               `toml:"window"`
+	Schedule         shared.ScheduleTable `toml:"schedule"`
 
-	sched schedule
+	sched shared.Schedule
 }
 
 func parseManifest(data []byte) (manifest, error) {
@@ -67,7 +68,7 @@ func parseManifest(data []byte) (manifest, error) {
 	if (len(m.Long) > 0 || m.LongLookbackDays != 0) && (m.LongLookbackDays < 400 || m.LongLookbackDays > 800) {
 		return manifest{}, fmt.Errorf("fredseries: long_lookback_days %d is outside 400..800", m.LongLookbackDays)
 	}
-	sched, err := scheduleOf(m.Schedule)
+	sched, err := shared.ParseSchedule("fredseries", m.Schedule)
 	if err != nil {
 		return manifest{}, err
 	}

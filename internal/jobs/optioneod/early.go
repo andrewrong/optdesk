@@ -19,11 +19,12 @@ func (j *job) beforeSlot(ctx context.Context, day contracts.Day, now time.Time) 
 		if j.calendar == nil {
 			return false
 		}
-		s, err := j.calendar.Session(ctx, j.m.sched.calendar, day)
+		calID, _, _, offset := j.m.sched.Schedule()
+		s, err := j.calendar.Session(ctx, calID, day)
 		if err != nil || !s.IsSession || s.CloseAt.IsZero() {
 			return false
 		}
-		return now.Before(s.CloseAt.Add(j.m.sched.offset))
+		return now.Before(s.CloseAt.Add(offset))
 	}
 	at, err := time.ParseInLocation("2006-01-02 1504", string(day)+" "+j.m.Slot, j.loc)
 	if err != nil {

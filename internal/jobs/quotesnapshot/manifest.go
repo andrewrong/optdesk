@@ -7,6 +7,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -46,19 +47,19 @@ type instrument struct {
 }
 
 type manifest struct {
-	Version       int           `toml:"version"`
-	ID            string        `toml:"id"`
-	Zone          string        `toml:"zone"`
-	Slots         []string      `toml:"slots"`
-	GraceMinutes  *int          `toml:"grace_minutes"`
-	Chunk         *int          `toml:"chunk"`
-	BudgetMinutes *int          `toml:"budget_minutes"`
-	Window        window        `toml:"window"`
-	Schedule      scheduleTable `toml:"schedule"`
-	Instruments   []instrument  `toml:"instrument"`
+	Version       int                  `toml:"version"`
+	ID            string               `toml:"id"`
+	Zone          string               `toml:"zone"`
+	Slots         []string             `toml:"slots"`
+	GraceMinutes  *int                 `toml:"grace_minutes"`
+	Chunk         *int                 `toml:"chunk"`
+	BudgetMinutes *int                 `toml:"budget_minutes"`
+	Window        window               `toml:"window"`
+	Schedule      shared.ScheduleTable `toml:"schedule"`
+	Instruments   []instrument         `toml:"instrument"`
 
 	loc   *time.Location
-	sched schedule
+	sched shared.Schedule
 }
 
 func intOr(p *int, def int) int {
@@ -119,7 +120,7 @@ func parseManifest(data []byte) (manifest, error) {
 	if err := checkInstruments(m.Instruments); err != nil {
 		return manifest{}, err
 	}
-	if m.sched, err = scheduleOf(m.Schedule); err != nil {
+	if m.sched, err = shared.ParseSchedule("quotesnapshot", m.Schedule); err != nil {
 		return manifest{}, err
 	}
 	return m, nil

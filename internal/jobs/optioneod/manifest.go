@@ -12,6 +12,7 @@ import (
 	// The zone database is embedded so that a zone name loads on every machine.
 	_ "time/tzdata"
 
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -81,11 +82,11 @@ const (
 )
 
 type manifest struct {
-	Version  int           `toml:"version"`
-	ID       string        `toml:"id"`
-	Zone     string        `toml:"zone"`
-	Window   window        `toml:"window"`
-	Schedule scheduleTable `toml:"schedule"`
+	Version  int                  `toml:"version"`
+	ID       string               `toml:"id"`
+	Zone     string               `toml:"zone"`
+	Window   window               `toml:"window"`
+	Schedule shared.ScheduleTable `toml:"schedule"`
 	// Slot is the label of the run's slot: "HHMM", or "close-<minutes>m" for a schedule anchored at the session close.
 	// A manifest key only: it is in the capture id, never in the plan hash.
 	Slot                 string  `toml:"slot"`
@@ -118,7 +119,7 @@ type manifest struct {
 	// Stock is the [stock] table; it applies to the stock underlyings a watch constructor adds (see isStock).
 	Stock stockTable `toml:"stock"`
 
-	sched schedule
+	sched shared.Schedule
 	// buy maps a symbol to the BuyPrice text of its watch entry; empty for a manifest without a watch list.
 	buy map[string]string
 }
@@ -133,7 +134,7 @@ func parseManifest(data []byte) (manifest, error) {
 		return manifest{}, fmt.Errorf("optioneod: manifest needs an id and an underlying")
 	}
 	m.applyDefaults()
-	sched, err := scheduleOf(m.Schedule)
+	sched, err := shared.ParseSchedule("optioneod", m.Schedule)
 	if err != nil {
 		return manifest{}, err
 	}
@@ -362,7 +363,7 @@ func (m manifest) validateSlot() error {
 	if !ok {
 		return fmt.Errorf("optioneod: manifest: slot must be four digits or close-<minutes>m")
 	}
-	if m.sched.anchor != anchorClose || m.sched.offset != -time.Duration(n)*time.Minute {
+	if _, anchor, _, offset := m.sched.Schedule(); anchor != anchorClose || offset != -time.Duration(n)*time.Minute {
 		return fmt.Errorf("optioneod: manifest: slot disagrees with the schedule anchor and offset")
 	}
 	return nil
