@@ -47,10 +47,40 @@ class FakeEvent:
             handler(*args)
 
 
+class FakeWrapper:
+    """The reqId books of ib_async 2.1 (wrapper.startTicker / endTicker).
+
+    One ticker per conId; reqId2Ticker keeps every reqId of the session, and
+    ticker2ReqId["mktData"] only the ticker's latest one.
+    """
+
+    def __init__(self) -> None:
+        self.tickers: dict[int, Ticker] = {}
+        self.reqId2Ticker: dict[int, Ticker] = {}
+        self.ticker2ReqId: dict[str, dict[Ticker, int]] = {"mktData": {}}
+
+    def startTicker(self, req_id: int, contract: Contract, kind: str) -> Ticker:
+        ticker = self.tickers.get(hash(contract))
+        if ticker is None:
+            ticker = Ticker(contract=contract)
+            self.tickers[hash(contract)] = ticker
+        self.reqId2Ticker[req_id] = ticker
+        self.ticker2ReqId[kind][ticker] = req_id
+        return ticker
+
+    def endTicker(self, ticker: Ticker, kind: str) -> int:
+        return self.ticker2ReqId[kind].pop(ticker, 0)
+
+
 class FakeClient:
     def __init__(self, ib: FakeIb) -> None:
         self.ib = ib
         self.apiEnd = FakeEvent()
+
+    def cancelMktData(self, req_id: int) -> None:
+        self.ib.cancelled_req_ids.append(req_id)
+        if req_id not in self.ib.wrapper.reqId2Ticker:
+            self.ib.unknown_cancels.append(req_id)  # IBKR: error 300
 
     async def connectAsync(self, host: str, port: int, client_id: int) -> None:
         self.ib.log.append("connect")
@@ -64,6 +94,10 @@ class FakeIb:
         self.clock = clock
         self.log: list[str] = log if log is not None else []
         self.client = FakeClient(self)
+        self.wrapper = FakeWrapper()
+        self.next_req_id = 1
+        self.cancelled_req_ids: list[int] = []
+        self.unknown_cancels: list[int] = []
         self.errorEvent = FakeEvent()
         self.RaiseRequestErrors = False
         self.connect_args: tuple[str, int, int] | None = None
@@ -119,7 +153,8 @@ class FakeIb:
         self._stamp()
         hash(contract)  # ib_async hashes it; a conId of 0 raises ValueError
         self.mkt_contracts.append(contract)
-        ticker = Ticker(contract=contract)
+        ticker = self.wrapper.startTicker(self.next_req_id, contract, "mktData")
+        self.next_req_id += 1  # as ib_async: booked before the send can fail
         ticker.dividends = self.dividends
         self.tickers[contract.conId] = ticker
         self.subscribed.append(contract.conId)
@@ -136,10 +171,19 @@ class FakeIb:
     def cancelMktData(self, contract: Contract) -> bool:  # a cancel is no start
         self.cancelled.append(contract.conId)
         self.cancel_contracts.append(contract)
-        return True
+        ticker = self.wrapper.tickers.get(hash(contract))
+        req_id = self.wrapper.endTicker(ticker, "mktData") if ticker else 0
+        if req_id:  # as ib_async; without one it logs "No reqId found"
+            self.client.cancelMktData(req_id)
+        return bool(req_id)
 
     def disconnect(self) -> None:
         self.disconnected = True
+
+    def live_req_ids(self) -> list[int]:
+        """The reqIds sent and never cancelled: lines IBKR still holds."""
+        gone = set(self.cancelled_req_ids)
+        return [r for r in self.wrapper.reqId2Ticker if r not in gone]
 
 
 def fill(ticker: Ticker, **values: float) -> None:
