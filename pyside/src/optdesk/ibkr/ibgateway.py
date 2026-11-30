@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Hashable, Sequence
 from dataclasses import replace
 from decimal import Decimal
 from functools import partial
@@ -147,6 +147,24 @@ class _Job:
         self.grace.set()
 
 
+_PROBE = ("probe",)  # what a flight shares: one kind of caller only
+_DIVIDEND = ("dividend",)
+
+
+class _Flight:
+    """The one market-data subscription of a conId in flight.
+
+    ib_async keeps one ticker and one reqId per conId whatever the generic
+    ticks, so a second reqMktData of the conId orphans the first reqId. Only a
+    caller with the same share (the same kind of request) takes its result.
+    """
+
+    def __init__(self, share: Hashable) -> None:
+        self.share = share
+        self.done: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+        self.done.add_done_callback(lambda f: f.cancelled() or f.exception())
+
+
 class IbGateway:
     """Gateway over ib_async; the constructor requires the guard installer."""
 
@@ -188,6 +206,8 @@ class IbGateway:
         self._generation = 0
         self._data_type = 0
         self._jobs: set[_Job] = set()
+        # one subscription per conId at a time; see _one_per_contract
+        self._flights: dict[int, _Flight] = {}
         self._soft_lost, self._blocked, self._opening = 0, False, False
         self._recovery: asyncio.Future[bool] | None = None
         self._lost = asyncio.Event()
@@ -321,14 +341,61 @@ class IbGateway:
             Contract(conId=t.con_id, exchange=t.exchange or "SMART")
             for t in spec.probe_targets(targets)
         ]
-        try:
-            tickers = [self._ib.reqMktData(c, "", False, False) for c in contracts]
-            return await spec.look_until(
-                self._clock, lambda: all(ticker_fields(t) for t in tickers)
+        ib = self._ib
+
+        async def look(contract: Contract) -> bool:
+            ticker = ib.reqMktData(contract, "", False, False)
+            try:
+                return await spec.look_until(
+                    self._clock, lambda: bool(ticker_fields(ticker))
+                )
+            finally:
+                self._cancel(ib, contract)
+
+        results = await asyncio.gather(
+            *(
+                self._one_per_contract(c.conId, _PROBE, partial(look, c))
+                for c in contracts
             )
+        )
+        return all(results)
+
+    async def _one_per_contract[T](
+        self, con_id: int, share: Hashable, work: Callable[[], Awaitable[T]]
+    ) -> T:
+        """Run work, which subscribes con_id, while no other work of con_id runs.
+
+        A caller that finds a flight of the same share takes its result (or its
+        exception) and never subscribes; one of another share waits for the
+        flight to end and then runs its own work. If the owner is cancelled, a
+        waiting caller runs its own work. Leases are taken inside work, so a
+        waiter holds none.
+        """
+        while (flight := self._flights.get(con_id)) is not None:
+            if flight.share != share:
+                await asyncio.wait({flight.done})  # serialized, not shared
+                continue
+            try:
+                return await asyncio.shield(flight.done)
+            except asyncio.CancelledError:
+                if not flight.done.cancelled():
+                    raise  # this waiter itself was cancelled
+        flight = _Flight(share)
+        self._flights[con_id] = flight
+        try:
+            result = await work()
+        except asyncio.CancelledError:
+            flight.done.cancel()
+            raise
+        except BaseException as exc:
+            flight.done.set_exception(exc)
+            raise
+        else:
+            flight.done.set_result(result)
+            return result
         finally:
-            for contract in contracts:
-                self._cancel(self._ib, contract)
+            if self._flights.get(con_id) is flight:
+                del self._flights[con_id]
 
     def _current(self, generation: int) -> bool:
         return self._connected and self._generation == generation
@@ -478,8 +545,7 @@ class IbGateway:
         async def one(target: QuoteTarget) -> None:
             while True:
                 try:
-                    async with self._snapshots.lease():
-                        row = await self._quote(row_spec, target, generation)
+                    row = await self._quote(row_spec, target, generation)
                 except (ConnectionError, spec.BrokerError, OrderRefused, NotAllowed):
                     raise  # the read-only guard's refusals are never an answer
                 except Exception as exc:  # noqa: BLE001
@@ -514,6 +580,15 @@ class IbGateway:
             ib.cancelMktData(contract)
 
     async def _quote(
+        self, row_spec: spec.KindSpec, target: QuoteTarget, generation: int
+    ) -> QuoteRow:
+        async def once() -> QuoteRow:
+            async with self._snapshots.lease():
+                return await self._quote_once(row_spec, target, generation)
+
+        return await self._one_per_contract(target.con_id, ("quote", row_spec), once)
+
+    async def _quote_once(
         self, row_spec: spec.KindSpec, target: QuoteTarget, generation: int
     ) -> QuoteRow:
         con_id = target.con_id
@@ -620,7 +695,8 @@ class IbGateway:
     ) -> None:
         """Call on_reading once per key with its tick 456 reading.
 
-        Each key holds a market-data line while it waits; a lost session raises
+        Each conId holds one market-data line while it is read, and keys of
+        one conId share one reading; a lost session raises
         ConnectionError. ib_async drops a tick it cannot parse, so such a key
         is answered as a timeout. Any other exception of a key (not a lost
         session, not a BrokerError) answers that key with status error, code 0.
@@ -628,44 +704,37 @@ class IbGateway:
 
         async def one(key: DividendKey) -> None:
             try:
-                async with self._lines.lease():
-                    await self._pacer.start()
-                    ib, generation = self._session()
-                    con_id = key.con_id
-                    if con_id <= 0:
-                        matches = await self._send_details(
-                            generation,
-                            lambda: ib.reqContractDetailsAsync(
-                                Contract(
-                                    symbol=key.symbol,
-                                    secType=key.sec_type,
-                                    exchange=key.exchange or "SMART",
-                                    currency=key.currency,
-                                )
-                            ),
-                        )
-                        if len(matches) != 1:
-                            await on_reading(
-                                self._unanswered(
-                                    key,
-                                    spec.STATUS_NO_VALUE
-                                    if not matches
-                                    else spec.STATUS_ERROR,
-                                )
+                ib, generation = self._session()
+                con_id = key.con_id
+                if con_id <= 0:
+                    matches = await self._send_details(
+                        generation,
+                        lambda: ib.reqContractDetailsAsync(
+                            Contract(
+                                symbol=key.symbol,
+                                secType=key.sec_type,
+                                exchange=key.exchange or "SMART",
+                                currency=key.currency,
                             )
-                            return
-                        con_id = matches[0].contract.conId
-                    reading = await self._until_lost(
-                        read_dividend(
-                            self._clock,
-                            key,
-                            lambda k, ticks, on_text, on_error: (
-                                self._subscribe_dividend(
-                                    ib, k, con_id, ticks, on_text, on_error
-                                )
-                            ),
-                        )
+                        ),
                     )
+                    if len(matches) != 1:
+                        await on_reading(
+                            self._unanswered(
+                                key,
+                                spec.STATUS_NO_VALUE
+                                if not matches
+                                else spec.STATUS_ERROR,
+                            )
+                        )
+                        return
+                    con_id = matches[0].contract.conId
+                reading = replace(
+                    await self._one_per_contract(
+                        con_id, _DIVIDEND, partial(self._read_dividend, key, con_id)
+                    ),
+                    key=key,
+                )
             except (ConnectionError, spec.BrokerError):
                 raise
             except Exception as exc:  # noqa: BLE001
@@ -680,6 +749,20 @@ class IbGateway:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _read_dividend(self, key: DividendKey, con_id: int) -> DividendReading:
+        async with self._lines.lease():
+            await self._pacer.start()
+            ib, _ = self._session()
+            return await self._until_lost(
+                read_dividend(
+                    self._clock,
+                    key,
+                    lambda k, ticks, on_text, on_error: self._subscribe_dividend(
+                        ib, k, con_id, ticks, on_text, on_error
+                    ),
+                )
+            )
 
     def _unanswered(self, key: DividendKey, status: str) -> DividendReading:
         return DividendReading(
