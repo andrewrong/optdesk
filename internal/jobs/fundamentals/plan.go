@@ -12,10 +12,8 @@ import (
 	"strings"
 	"time"
 
-	// The zone database is embedded so that a zone name loads on every machine.
-	_ "time/tzdata"
-
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -24,9 +22,6 @@ var manifestBytes []byte
 
 const (
 	factDatasetID = "obs.fundamental_fact"
-	anchorOpen    = "session_open"
-	anchorClose   = "session_close"
-	anchorTime    = "time"
 )
 
 type window struct {
@@ -35,34 +30,15 @@ type window struct {
 	Calendar      string `toml:"calendar"`
 }
 
-// scheduleTable is the [schedule] table of job.toml. offset and run_bound are Go durations.
-type scheduleTable struct {
-	Calendar         string `toml:"calendar"`
-	Anchor           string `toml:"anchor"`
-	Zone             string `toml:"zone"`
-	Offset           string `toml:"offset"`
-	RunBound         string `toml:"run_bound"`
-	RestartSensitive bool   `toml:"restart_sensitive"`
-}
-
-type schedule struct {
-	calendar         string
-	anchor           string
-	zone             string
-	offset           time.Duration
-	runBound         time.Duration
-	restartSensitive bool
-}
-
 type manifest struct {
 	Version int    `toml:"version"`
 	ID      string `toml:"id"`
 	// LookbackDays is how many days back the filing days are fetched.
-	LookbackDays int           `toml:"lookback_days"`
-	Window       window        `toml:"window"`
-	Schedule     scheduleTable `toml:"schedule"`
+	LookbackDays int                  `toml:"lookback_days"`
+	Window       window               `toml:"window"`
+	Schedule     shared.ScheduleTable `toml:"schedule"`
 
-	sched schedule
+	sched shared.Schedule
 }
 
 func parseManifest(data []byte) (manifest, error) {
@@ -82,63 +58,12 @@ func parseManifest(data []byte) (manifest, error) {
 	if m.Window.LatenessHours < 0 {
 		return manifest{}, errors.New("fundamentals: manifest: window.lateness_hours must be at least 0")
 	}
-	sched, err := scheduleOf(m.Schedule)
+	sched, err := shared.ParseSchedule("fundamentals", m.Schedule)
 	if err != nil {
 		return manifest{}, err
 	}
 	m.sched = sched
 	return m, nil
-}
-
-func scheduleErr(key, why string) error {
-	return errors.New("fundamentals: manifest: schedule." + key + " " + why)
-}
-
-// scheduleOf checks the table. Errors name the key and never a value.
-func scheduleOf(t scheduleTable) (schedule, error) {
-	if t == (scheduleTable{}) {
-		return schedule{}, nil
-	}
-	s := schedule{calendar: t.Calendar, anchor: t.Anchor, zone: t.Zone, restartSensitive: t.RestartSensitive}
-	if t.Calendar == "" {
-		return schedule{}, scheduleErr("calendar", "is required")
-	}
-	if t.Offset != "" {
-		d, err := time.ParseDuration(t.Offset)
-		if err != nil {
-			return schedule{}, scheduleErr("offset", "is not a duration")
-		}
-		s.offset = d
-	}
-	switch t.Anchor {
-	case anchorOpen, anchorClose:
-		if t.Zone != "" {
-			return schedule{}, scheduleErr("zone", "must be empty for a session anchor")
-		}
-	case anchorTime:
-		if t.Zone == "" {
-			return schedule{}, scheduleErr("zone", "is required for the time anchor")
-		}
-		if _, err := time.LoadLocation(t.Zone); err != nil {
-			return schedule{}, scheduleErr("zone", "is unknown")
-		}
-		if s.offset < 0 || s.offset >= 24*time.Hour {
-			return schedule{}, scheduleErr("offset", "must be inside one day for the time anchor")
-		}
-	default:
-		return schedule{}, scheduleErr("anchor", "must be session_open, session_close or time")
-	}
-	if t.RunBound != "" {
-		d, err := time.ParseDuration(t.RunBound)
-		if err != nil {
-			return schedule{}, scheduleErr("run_bound", "is not a duration")
-		}
-		if d < 0 {
-			return schedule{}, scheduleErr("run_bound", "must not be negative")
-		}
-		s.runBound = d
-	}
-	return s, nil
 }
 
 // plan builds the keys of day, one per issuer (sorted, as given), and the plan hash.
@@ -167,12 +92,11 @@ func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration
 
 // Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
 func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	s := j.m.sched
-	return s.calendar, s.anchor, s.zone, s.offset
+	return j.m.sched.Schedule()
 }
 
 // RunBound is the longest time one run may take; 0 when the table gives none.
-func (j *job) RunBound() time.Duration { return j.m.sched.runBound }
+func (j *job) RunBound() time.Duration { return j.m.sched.RunBound() }
 
 // RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (j *job) RestartSensitive() bool { return j.m.sched.restartSensitive }
+func (j *job) RestartSensitive() bool { return j.m.sched.RestartSensitive() }

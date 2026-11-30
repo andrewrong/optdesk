@@ -466,6 +466,14 @@ func TestParseManifestRejectsBadSchedule(t *testing.T) {
 	}
 }
 
+func TestParseManifestBadScheduleErrorText(t *testing.T) {
+	t.Parallel()
+	_, err := parseManifest([]byte("id = \"x\"\n[schedule]\ncalendar = \"XNYS\"\nanchor = \"time\"\n"))
+	if err == nil || err.Error() != "positionmarks: manifest: schedule.zone is required for the time anchor" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 // readWriter is a store whose newest rows come from an earlier process.
 type readWriter struct {
 	fakeWriter
