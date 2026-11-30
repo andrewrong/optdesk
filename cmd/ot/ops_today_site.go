@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"time"
 
@@ -119,41 +117,3 @@ func opsTodayPageNamed(ctx context.Context, a *app) (pages.Page, func(), error) 
 	}
 	return newOpsTodayPage(readOnlyRuns{s}), func() { _ = s.Close() }, nil
 }
-
-// openLedgerWithReasons opens the ledger of a wiring and gives it a reason writer when it has none of its own: the
-// ledger that ops.Open returns does not write reasons, the run store of the same runner DSN does. It returns the
-// ledger to use and a function that closes what it opened. Without an opener (a test) the ledger is as it is.
-func openLedgerWithReasons(ctx context.Context, d deps, dsn string) (store.OpsLedger, func(), error) {
-	l, err := d.openLedger(ctx, dsn)
-	if err != nil {
-		return nil, nil, fmt.Errorf("open ledger with %s failed", store.DSNEnvRunner)
-	}
-	if _, ok := l.(runview.ReasonWriter); ok || d.openRuns == nil {
-		return l, func() { _ = l.Close() }, nil
-	}
-	s, err := d.openRuns(ctx, dsn)
-	if err != nil {
-		_ = l.Close()
-		return nil, nil, openRunsFailed(store.DSNEnvRunner)
-	}
-	both := reasonLedger{l, s}
-	return both, func() { _ = s.Close(); _ = l.Close() }, nil
-}
-
-// reasonLedger is the ledger of a wiring with the reason writer of the run store beside it. It forwards CloseRunning, which
-// the embedded interface would hide: the scheduler asserts its ledger to store.RunCloser.
-type reasonLedger struct {
-	store.OpsLedger
-	runview.ReasonWriter
-}
-
-// CloseRunning calls the inner ledger's when it is a store.RunCloser, else it is an error.
-func (r reasonLedger) CloseRunning(ctx context.Context, now time.Time, reason string) (int, error) {
-	c, ok := r.OpsLedger.(store.RunCloser)
-	if !ok {
-		return 0, errors.New("the ledger cannot close running runs")
-	}
-	return c.CloseRunning(ctx, now, reason)
-}
-
-func openRunsFailed(line string) error { return fmt.Errorf("open run store with %s failed", line) }

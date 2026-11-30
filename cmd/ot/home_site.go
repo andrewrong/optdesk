@@ -5,13 +5,14 @@ import (
 	"errors"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/liquidity"
 	"github.com/andrewrong/optdesk/internal/compute/pagefig"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
-	"github.com/andrewrong/optdesk/internal/pages/companies_page"
 	"github.com/andrewrong/optdesk/internal/pages/home_companies"
 	"github.com/andrewrong/optdesk/internal/pages/home_household"
 	"github.com/andrewrong/optdesk/internal/pages/home_macro"
@@ -83,7 +84,7 @@ func homeInstrumentID(ctx context.Context, ids *symbolIDs, symbol string) (int64
 func homeRows(ctx context.Context, a *app, rd siteReaders, now time.Time) ([]home_companies.Row, error) {
 	rows := []home_companies.Row{}
 	ids := homeResolver(a, rd)
-	add := func(s companies_page.Subject) error {
+	add := func(s shared.Subject) error {
 		id, err := homeInstrumentID(ctx, ids, s.Symbol)
 		if err != nil {
 			return err
@@ -123,7 +124,7 @@ func homeRows(ctx context.Context, a *app, rd siteReaders, now time.Time) ([]hom
 		if !held[r.Symbol] {
 			continue
 		}
-		if err := add(companies_page.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice}); err != nil {
+		if err := add(shared.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice}); err != nil {
 			return nil, err
 		}
 	}

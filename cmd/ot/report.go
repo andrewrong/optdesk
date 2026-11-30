@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/atombender/go-jsonschema/pkg/types"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
@@ -208,10 +207,10 @@ func reportPageOver(a *app, m, s string, v store.ReadingViewReader, rd reportRea
 	}
 	return a.deps.reportPageBlocks(report_page.Config{
 		Market: m, Slot: s, Zone: a.profile.Zone, Risks: risks,
-		Actions:      report_page.BlockFunc(report_blocks.Actions(bc)),
-		AccountMoves: report_page.BlockFunc(report_blocks.AccountMoves(bc)),
-		MarketWatch:  report_page.BlockFunc(report_blocks.MarketWatch(bc)),
-		GlobalAssets: report_page.BlockFunc(report_blocks.GlobalAssets(bc)),
+		Actions:      shared.BlockFunc(report_blocks.Actions(bc)),
+		AccountMoves: shared.BlockFunc(report_blocks.AccountMoves(bc)),
+		MarketWatch:  shared.BlockFunc(report_blocks.MarketWatch(bc)),
+		GlobalAssets: shared.BlockFunc(report_blocks.GlobalAssets(bc)),
 	})
 }
 
@@ -237,35 +236,3 @@ func buildReport(ctx context.Context, a *app, clk clock.Clock, dayFlag string, v
 	defer closeRd()
 	return reportPageOver(a, m, s, v, rd).Build(ctx, nil, day, clk.Now().UTC())
 }
-
-// demoView is the reading-view reader of the demo profile: one synthetic ok reading of the
-// requested day range, carrying the parameter data_day, for any figure and subject.
-type demoView struct{}
-
-// WinnerReadings returns one reading dated to, with value 0.5 and data_day to; every rule
-// holds a unit decimal. An empty range gives no row.
-func (demoView) WinnerReadings(_ context.Context, name, subjectKind, subject string, from, to contracts.Day) ([]contracts.ReadingRecord, error) {
-	if to < from {
-		return nil, nil
-	}
-	d, err := time.Parse(dayLayout, string(to))
-	if err != nil {
-		return nil, err
-	}
-	v := "0.5"
-	rec := contracts.ReadingRecord{
-		Name: name, SubjectKind: subjectKind, Subject: subject,
-		Day: types.SerializableDate{Time: d}, Rev: 1, Version: 1,
-		State: "ok", Unit: "decimal", Value: &v,
-	}
-	param, err := json.Marshal([]map[string]any{{"param": "data_day", "value_num": nil, "value_tag": string(to)}})
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(param, &rec.Parameters); err != nil {
-		return nil, err
-	}
-	return []contracts.ReadingRecord{rec}, nil
-}
-
-func (demoView) Close() error { return nil }
