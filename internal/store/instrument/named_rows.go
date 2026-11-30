@@ -8,13 +8,13 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
-// selectNamed is the one implementation behind StockIDs, IndexIDs and InstrumentNames: it refuses more than max keys
+// selectNamed is the one implementation behind StockIDs, IndexIDs and InstrumentNames: it refuses more than limit keys
 // and a key equal to zero (the zero value of K; zeroWhat names it in the error) as Permanent, makes no database call
 // for an empty keys, reads sql with keys as $1, and returns the rows ordered by InstrumentID. label names the reader
 // in errors; keyWord is "names" or "ids".
-func selectNamed[K comparable](ctx context.Context, db database, label, keyWord, zeroWhat, sql string, max int, keys []K) ([]store.InstrumentName, error) {
-	if len(keys) > max {
-		return nil, permanent(fmt.Errorf("instrument: %s: %d %s, at most %d", label, len(keys), keyWord, max))
+func selectNamed[K comparable](ctx context.Context, db database, label, keyWord, zeroWhat, sql string, limit int, keys []K) ([]store.InstrumentName, error) {
+	if len(keys) > limit {
+		return nil, permanent(fmt.Errorf("instrument: %s: %d %s, at most %d", label, len(keys), keyWord, limit))
 	}
 	var zero K
 	if slices.Contains(keys, zero) {
