@@ -284,8 +284,8 @@ func stopAndDrain(t *testing.T, h *harness, cancel context.CancelFunc, done <-ch
 	<-sig.sawCancel
 	<-spy.kill // Run waits for the turn, with the clock stopped
 	select {
-	case <-done:
-		t.Fatal("Run returned before the turn ended")
+	case err := <-done:
+		t.Fatalf("Run returned before the turn ended: %v", err)
 	default:
 	}
 	close(sig.exit)
