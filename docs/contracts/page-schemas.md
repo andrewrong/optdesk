@@ -2,13 +2,13 @@
 
 ## Responsibility
 
-Hold the JSON schemas of the pages in `contracts/schemas/page.*.json`. The schemas are of two kinds: those written for this repository (their `$id` is `https://optdesk.invalid/schemas/page.<name>.json`) and 25 copies of `docs/schemas/<name>.v<N>.json` of the old option-trader repository at commit b00b4ed, the commit the web migration used. The copies are unchanged except that every `x-timezone` value is the literal string `owner` (a privacy rule of this public repository), and the week-2 pass writes new versions only.
+Hold the JSON schemas of the pages in `contracts/schemas/page.*.json`. The schemas are of two kinds: those written for this repository (their `$id` is `https://optdesk.invalid/schemas/page.<name>.json`) and 15 copies of `docs/schemas/<name>.v<N>.json` of the old option-trader repository at commit b00b4ed, the commit the web migration used. The copies are unchanged except that every `x-timezone` value is the literal string `owner` (a privacy rule of this public repository), and the week-2 pass writes new versions only.
 
 The generated TypeScript types follow `docs/design/generated-index.md#generated-index`: one file `web/src/generated/<name>.ts` per type, generated from `page.<name>.json` with the banner on line 1 and `interface <title>` (the schema `title`), no index file, the set of types being the `.ts` files of the directory (`pnpm --dir web run generate:types [page.<name>]` regenerates them and creates the file of a named schema); the contract tests read the directories and no list.
 
 ## Inputs
 
-- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 25 copies, in file name order. `page.macro_rates.v1.json` is not in it.
+- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 15 copies, in file name order. `page.macro_rates.v1.json` is not in it.
 - `web/fixtures/<dir>/*.json`: the page fixtures that the migrated front end follows.
 
 ## Outputs
@@ -21,12 +21,9 @@ The schema ids with the `const` of their `schema_version`:
 | page.companies_page.v1 | 1 |
 | page.companies_page.v2 | 2 |
 | page.flex_import.v1 | 1 |
-| page.held_companies_summary.v1 | 1 |
-| page.home_page.v1 | 1 |
 | page.home_page.v2 | 2 |
 | page.household_page.v1 | 1 |
 | page.household_risk.v1 | 1 |
-| page.household_summary.v1 | 1 |
 | page.job_console.v1 | 1 |
 | page.data_health_page.v1 | 1 |
 | page.base_data_page.v1 | 1 |
@@ -43,27 +40,20 @@ The schema ids with the `const` of their `schema_version`:
 | page.macro_rates.v2 | 2 |
 | page.macro_rates.v3 | 3 |
 | page.macro_summary.v1 | 1 |
-| page.market_summary.v1 | 1 |
 | page.option_page.v1 | 1 |
 | page.option_page.v2 | 2 |
 | page.option_result_page.v1 | 1 |
-| page.options_summary.v1 | 1 |
 | page.positions_page.v1 | 1 |
 | page.positions_page.v2 | 2 |
 | page.positions_page.v3 | 3 |
 | page.positions_page.v4 | 4 (the optional `accounts` was added without a version change) |
-| page.report_page.v1 | 1 |
 | page.report_page.v2 | 2 |
-| page.settings_page.v1 | 1 |
 | page.settings_page.v2 | 2 |
 | page.spread_legs_page.v1 | 1 |
 | page.stock_option_page.v1 | 1 |
 | page.stock_option_page.v2 | 2 |
-| page.structure_detail.v1 | 1 |
-| page.structure_detail.v2 | 2 |
 | page.structure_detail.v3 | 3 |
 | page.structures_list.v1 | 1 |
-| page.tracking.v1 | 1 |
 | page.tracking.v2 | 2 |
 | page.underlyings.v1 | 1 |
 | page.underlyings.v2 | 2 |
@@ -85,7 +75,7 @@ Also four pages written for this repository by `docs/design/missing-pages.md#int
 
 Numbers a producer will write say "metric id: assigned by compute" in their description; no schema computes anything.
 
-Also `page.tracking.v2` (title `Tracking`), written for this repository by `docs/design/tracking-household-reports.md#interface`; the v1 file is a carried copy and stays byte-identical. It follows the v2-line conventions and take `Gap`, `SourceTime` and `StaleLabel` from `common.v1`. `page.tracking.v2` replaces `rows` and `pending` by `versions` (1 to 10 `RuleVersion`, current first: `label`, `expired_text`, 1 to 6 `RuleGroup`, `covered_calls` or null, `my_trades` or a `Gap`); a `RuleGroup` has `key`, `title`, `summary` (1 to 8 `{label, text}` tiles or a `Gap`), `note` and `rows` (`TrackingRow`); `Usd` stays a local def. Its type is generated into `web/src/generated/tracking.v2.ts`; it is not in `carryover.sha256`.
+Also `page.tracking.v2` (title `Tracking`), written for this repository by `docs/design/tracking-household-reports.md#interface`; the v1 file was a carried copy and is retired. It follows the v2-line conventions and take `Gap`, `SourceTime` and `StaleLabel` from `common.v1`. `page.tracking.v2` replaces `rows` and `pending` by `versions` (1 to 10 `RuleVersion`, current first: `label`, `expired_text`, 1 to 6 `RuleGroup`, `covered_calls` or null, `my_trades` or a `Gap`); a `RuleGroup` has `key`, `title`, `summary` (1 to 8 `{label, text}` tiles or a `Gap`), `note` and `rows` (`TrackingRow`); `Usd` stays a local def. Its type is generated into `web/src/generated/tracking.v2.ts`; it is not in `carryover.sha256`.
 
 ## Invariants
 
@@ -108,7 +98,7 @@ Conventions of every file of the v3 line (`page.<name>.v3.json`, checked by `Tes
 
 Invariants of the carried files:
 
-- The 25 copies are unchanged except the `x-timezone` substitution (every value is `owner`, checked by the test); the hash of each edited copy is in the manifest, and `internal/contracts/carryover_test.go` fails on a file without a line, a line without a file, or a hash that differs.
+- The 15 copies are unchanged except the `x-timezone` substitution (every value is `owner`, checked by the test); the hash of each edited copy is in the manifest, and `internal/contracts/carryover_test.go` fails on a file without a line, a line without a file, or a hash that differs.
 - The keywords `x-decimals`, `x-timezone` and `x-rounding` are unknown to the compiler and ignored.
 - Every fixture of `web/fixtures` validates against the schema that `internal/contracts/fixtures_test.go` maps its directory to (`positions-page` to `page.positions_page.v3.json`), except the `bad-version.json` files, which fail at `/schema_version` with the keyword `const`.
 - No schema and no fixture is edited to make a fixture pass.
