@@ -1,6 +1,7 @@
 // Readable patches over a base fixture (ok.json). A test derives its stale / gap / bad-version case from
 // the one base fixture instead of reading a near-copy of it. Every helper returns a new deep copy.
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- patch helpers walk arbitrary fixture JSON
 type Tree = { [key: string]: any }
 
 export const clone = <T>(value: T): T => structuredClone(value)
