@@ -116,9 +116,13 @@ func build(stats compute.Stats, in pepbapi.Input) pepbapi.Result {
 			peToday, pbToday = pr, br
 		}
 	}
+	limit := pepbapi.StaleReportDays
+	if in.StaleReportDays > 0 {
+		limit = in.StaleReportDays
+	}
 	return pepbapi.Result{
-		PE: finish(stats, pe, peToday, peDays),
-		PB: finish(stats, pb, pbToday, pbDays),
+		PE: finish(stats, pe, peToday, peDays, limit),
+		PB: finish(stats, pb, pbToday, pbDays, limit),
 	}
 }
 
@@ -139,7 +143,7 @@ func missing(r pepbapi.Reading, reason string) pepbapi.Reading {
 	return r
 }
 
-func finish(stats compute.Stats, r pepbapi.Reading, today dayRes, days []day) pepbapi.Reading {
+func finish(stats compute.Stats, r pepbapi.Reading, today dayRes, days []day, staleDays int) pepbapi.Reading {
 	r.Shares, r.SharesFiled = today.shares.Round(0).String(), contracts.Day(fmtDay(today.sharesDay))
 	if today.sharesDay.IsZero() {
 		r.Shares, r.SharesFiled = "", ""
@@ -150,6 +154,11 @@ func finish(stats compute.Stats, r pepbapi.Reading, today dayRes, days []day) pe
 	r.State = pepbapi.StateOK
 	r.Ratio = today.ratio.StringFixed(1)
 	r.BasisEnd, r.BasisFiled = contracts.Day(fmtDay(today.basisEnd)), contracts.Day(fmtDay(today.basisFiled))
+	if daysBetween(today.basisEnd, dayOf(r.Day)) > staleDays {
+		markStale(&r, days)
+		r.Text = sentence(r)
+		return r
+	}
 	fill(&r, stats, days, today.num, today.shares)
 	r.Text = sentence(r)
 	return r
@@ -162,6 +171,9 @@ func sentence(r pepbapi.Reading) string {
 		basis = "equity at"
 	}
 	pct := fmt.Sprintf("no percentile: %d days since %s", r.WindowDays, r.WindowFrom)
+	if r.PercentileReason == "report_stale" {
+		pct = "report stale, no percentile"
+	}
 	if r.PercentileReason == "" {
 		n, _ := strconv.Atoi(r.Percentile)
 		pct = fmt.Sprintf("%s percentile of %d stored days since %s", ordinal(n), r.WindowDays, r.WindowFrom)
