@@ -4,8 +4,8 @@ OPTION_EOD and OPTION_OPEN quotes list every field of bid, ask, last, volume,
 open_interest, implied_vol, delta, gamma, vega and theta that was not
 delivered with a reason; other kinds list nothing. The reason numbers are
 those of the proto enum MissingReason (docs/design/option-field-reasons.md).
-This file also holds the readers of a ticker value that ibgateway shares, so
-it imports nothing from ibgateway.
+This file also holds the readers of a ticker value that ibgateway shares
+(ticker_fields among them), so it imports nothing from ibgateway.
 """
 
 from __future__ import annotations
@@ -134,3 +134,58 @@ def missing_fields(
         else:
             rows.append((field, NOT_RECEIVED_RELEASE, 0))
     return tuple(rows)
+
+
+_PRICE_FIELDS = (
+    ("bid", "bid"),
+    ("ask", "ask"),
+    ("last", "last"),
+    ("close", "close"),
+    ("bid_size", "bidSize"),
+    ("ask_size", "askSize"),
+    ("last_size", "lastSize"),
+    ("option_implied_vol", "impliedVolatility"),
+    ("historical_vol", "histVolatility"),
+)
+_GREEK_FIELDS = (
+    ("implied_vol", "impliedVol"),
+    ("delta", "delta"),
+    ("gamma", "gamma"),
+    ("vega", "vega"),
+    ("theta", "theta"),
+    ("und_price", "undPrice"),
+)
+
+
+# The only Quote fields that may be negative; every other field of a ticker is
+# absent when negative, since IB sends -1 for "no value".
+_SIGNED_FIELDS = frozenset({"delta", "gamma", "vega", "theta"})
+
+
+def _first(ticker: Any, *names: str, signed: bool = False) -> float | None:
+    for name in names:
+        number = _number(getattr(ticker, name, None), signed=signed)
+        if number is not None:
+            return number
+    return None
+
+
+def ticker_fields(ticker: Any) -> dict[str, float]:
+    """Read the fields of a ticker that have a value, under the names of Quote."""
+    found: dict[str, float] = {}
+    for name, attribute in _PRICE_FIELDS:
+        number = _first(ticker, attribute)
+        if number is not None:
+            found[name] = number
+    greeks = getattr(ticker, "modelGreeks", None)
+    for name, attribute in _GREEK_FIELDS:
+        number = _first(greeks, attribute, signed=name in _SIGNED_FIELDS)
+        if number is not None:
+            found[name] = number
+    if (volume := _first(ticker, "volume", "callVolume", "putVolume")) is not None:
+        found["volume"] = volume
+    if (interest := _open_interest(ticker)) is not None:
+        found["open_interest"] = interest
+    if (moment := getattr(ticker, "time", None)) is not None:
+        found["event_ts"] = float(moment.timestamp())
+    return found
