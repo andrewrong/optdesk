@@ -104,4 +104,23 @@ func TestTTMToleranceAcceptsFiftyThreeWeekYear(t *testing.T) {
 	mustEq(t, "prior 372 reason", r.Reason, "ttm_piece_missing")
 	r = build(372, 371)
 	mustEq(t, "annual 372 reason", r.Reason, "no_annual")
+	r = build(363, 371)
+	mustEq(t, "annual 363 state", r.State, pepbapi.StateOK)
+	mustEq(t, "annual 363 ratio", r.Ratio, "1.0")
+	r = build(362, 371)
+	mustEq(t, "annual 362 reason", r.Reason, "no_annual")
+}
+
+func TestTTMTakesNewestAnnualOf363Days(t *testing.T) {
+	t.Parallel()
+	facts := []contracts.FundamentalFact{
+		cover("k1", "2024-11-01", "100"),
+		income("10-K", "k1", "2024-11-01", "2023-10-01", "2024-09-28", "800"),
+		cover("k2", "2025-10-31", "100"),
+		income("10-K", "k2", "2025-10-31", "2024-09-29", "2025-09-27", "1000"),
+	}
+	r := runLast(facts, series("2025-11-05", 5, flat("12"))).PE
+	mustEq(t, "state", r.State, pepbapi.StateOK)
+	mustEq(t, "ratio", r.Ratio, "1.2")
+	mustEq(t, "basis end", string(r.BasisEnd), "2025-09-27")
 }

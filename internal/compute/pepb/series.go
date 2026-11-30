@@ -73,6 +73,20 @@ func history(days []day) []pepbapi.Point {
 	return rev
 }
 
+func dayOf(d contracts.Day) time.Time {
+	t, _ := time.Parse("2006-01-02", string(d))
+	return t
+}
+
+// markStale gives the window and the history but no percentile and no price points: the
+// basis is too old to rank today's ratio against the past.
+func markStale(r *pepbapi.Reading, days []day) {
+	r.WindowDays = len(days)
+	r.WindowFrom = contracts.Day(fmtDay(days[0].d))
+	r.History = history(days)
+	r.PercentileReason = "report_stale"
+}
+
 // fill sets the percentile, the price points, the window and the history of an OK reading.
 // num is today's TTM (PE) or equity (PB) and shares today's count.
 func fill(r *pepbapi.Reading, stats compute.Stats, days []day, num, shares decimal.Decimal) {
