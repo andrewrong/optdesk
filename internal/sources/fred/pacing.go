@@ -1,34 +1,24 @@
 package fred
 
 import (
-	"sync"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
+	"github.com/andrewrong/optdesk/internal/sources/shared"
 )
 
 // requestInterval is the pacing rule: at most one request per second.
 const requestInterval = time.Second
 
-// pacer hands out request slots at least requestInterval apart, on the injected clock.
+// pacer paces requests on the injected clock using the shared implementation.
 type pacer struct {
-	mu   sync.Mutex
-	clk  clock.Clock
-	next time.Time
+	clk clock.Clock
+	p   shared.Pacer
 }
 
-func newPacer(clk clock.Clock) *pacer { return &pacer{clk: clk} }
+func newPacer(clk clock.Clock) *pacer {
+	return &pacer{clk: clk}
+}
 
 // reserve takes the next slot and returns how long the caller must wait before using it.
-// It never sleeps; the caller waits (and may be cancelled).
-func (p *pacer) reserve() time.Duration {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	now := p.clk.Now()
-	slot := now
-	if p.next.After(now) {
-		slot = p.next
-	}
-	p.next = slot.Add(requestInterval)
-	return slot.Sub(now)
-}
+func (p *pacer) reserve() time.Duration { return p.p.Reserve(p.clk.Now(), requestInterval) }
