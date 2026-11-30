@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store/fundkey"
 )
 
 // stmt is one statement of an upsert call with its arguments.
@@ -81,4 +85,38 @@ func perRow(rows int, owner []int, counts []int) (written int) {
 		}
 	}
 	return written
+}
+
+// runUpsert is the shell both upsert methods share: an empty list makes no call; build makes the statements and their
+// owners; the statements run in one transaction; the counts fold into per-row written/unchanged.
+func runUpsert(ctx context.Context, db upsertDB, n int, what string, build func() ([]stmt, []int, error)) (fundkey.WriteCount, error) {
+	if n == 0 {
+		return fundkey.WriteCount{}, nil
+	}
+	stmts, owner, err := build()
+	if err != nil {
+		return fundkey.WriteCount{}, err
+	}
+	counts, err := db.Upsert(ctx, stmts)
+	if err != nil {
+		return fundkey.WriteCount{}, upsertErr(what, err)
+	}
+	w := perRow(n, owner, counts)
+	return fundkey.WriteCount{Written: w, Unchanged: n - w}, nil
+}
+
+// checkRange validates a read's day range: both days parse and from is not after to. Errors are Permanent.
+func checkRange(from, to contracts.Day) error {
+	f, err := time.Parse(time.DateOnly, string(from))
+	if err != nil {
+		return permanent(fmt.Errorf("events: bad from %q: %w", from, err))
+	}
+	t, err := time.Parse(time.DateOnly, string(to))
+	if err != nil {
+		return permanent(fmt.Errorf("events: bad to %q: %w", to, err))
+	}
+	if t.Before(f) {
+		return permanent(fmt.Errorf("events: range %s to %s is reversed", from, to))
+	}
+	return nil
 }

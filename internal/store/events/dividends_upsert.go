@@ -81,19 +81,9 @@ func dividendStmts(rows []contracts.DividendExpectation, writtenBy, answerSQL st
 }
 
 func (s *dividendStore) upsert(ctx context.Context, rows []contracts.DividendExpectation, writtenBy, answerSQL, what string) (fundkey.WriteCount, error) {
-	if len(rows) == 0 {
-		return fundkey.WriteCount{}, nil
-	}
-	stmts, owner, err := dividendStmts(rows, writtenBy, answerSQL)
-	if err != nil {
-		return fundkey.WriteCount{}, err
-	}
-	counts, err := s.db.Upsert(ctx, stmts)
-	if err != nil {
-		return fundkey.WriteCount{}, upsertErr(what, err)
-	}
-	w := perRow(len(rows), owner, counts)
-	return fundkey.WriteCount{Written: w, Unchanged: len(rows) - w}, nil
+	return runUpsert(ctx, s.db, len(rows), what, func() ([]stmt, []int, error) {
+		return dividendStmts(rows, writtenBy, answerSQL)
+	})
 }
 
 // UpsertDividends stores the rows in one transaction: a present row writes its data row by (instrument, ex-date),
