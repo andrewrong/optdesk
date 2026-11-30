@@ -147,9 +147,13 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 		}
 		findings = append(findings, fs...)
 	}
+	findings = dedupe(findings)
+	if err := checkUnique(findings); err != nil {
+		return fail(contracts.Permanent, "duplicate_finding_key", err)
+	}
 	run, err := j.st.Out.InsertRun(ctx, finding.Run{
 		CheckDay: day, StartedAt: started, FinishedAt: j.clk.Now(),
-		RulesTotal: len(j.rules), RulesUnknown: unknown, Findings: dedupe(findings),
+		RulesTotal: len(j.rules), RulesUnknown: unknown, Findings: findings,
 	})
 	if err != nil {
 		return fail(contracts.Retryable, "insert_run", err)

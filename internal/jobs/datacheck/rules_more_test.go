@@ -87,7 +87,7 @@ func TestCandidateRuleVersion(t *testing.T) {
 				t.Fatalf("got %v, %v", got, err)
 			}
 			if c.want == 1 {
-				w := finding.Finding{Rule: finding.RuleCandidateRuleVersion, Dataset: datasetCandidate, Day: dayD,
+				w := finding.Finding{Rule: finding.RuleCandidateRuleVersion, Dataset: datasetCandidate, Day: dayD, Subject: "put",
 					Severity: finding.SeverityWarn, Evidence: []finding.Count{{Name: "rows", N: 40}}}
 				if !reflect.DeepEqual(got[0], w) {
 					t.Fatalf("got %+v", got[0])
@@ -118,10 +118,10 @@ func TestEarningsCoverage(t *testing.T) {
 	}{
 		{"listed", []finding.EarningsCheck{ec("US", dayD, 35, 4, 0)}, nil},
 		{"all errors", []finding.EarningsCheck{ec("US", dayD, 35, 0, 35)}, []finding.Finding{{
-			Rule: finding.RuleEarningsCoverage, Dataset: "obs.earnings_date", Day: dayD, Severity: finding.SeverityWarn,
+			Rule: finding.RuleEarningsCoverage, Dataset: "obs.earnings_date", Day: dayD, Subject: "US", Severity: finding.SeverityWarn,
 			Evidence: []finding.Count{{Name: "names", N: 35}, {Name: "listed"}, {Name: "errors", N: 35}}}}},
 		{"collapse", []finding.EarningsCheck{ec("US", d1, 35, 4, 0), ec("US", d2, 35, 0, 0)}, []finding.Finding{{
-			Rule: finding.RuleEarningsCoverage, Dataset: "obs.earnings_date", Day: d2, Severity: finding.SeverityWarn,
+			Rule: finding.RuleEarningsCoverage, Dataset: "obs.earnings_date", Day: d2, Subject: "US", Severity: finding.SeverityWarn,
 			Evidence: []finding.Count{{Name: "names", N: 35}, {Name: "listed"}, {Name: "listed_before", N: 4}}}}},
 		{"jp listed", []finding.EarningsCheck{ec("JP", dayD, 7, 1, 0)}, nil},
 		{"never listed", []finding.EarningsCheck{ec("US", d1, 35, 0, 0), ec("US", d2, 35, 0, 0)}, nil},
