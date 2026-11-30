@@ -105,13 +105,9 @@ func TestGatewayNotifyPass(t *testing.T) {
 		t.Fatal("no pass")
 	}
 	g := notifyingGaps{inner: noopSyncer{}, n: noopNotifier{}, gateways: pass, log: a.log}
-	if err := g.Sync(t.Context(), "2026-11-20", nil); err != nil {
-		t.Fatal(err)
-	}
+	g.AfterTick(t.Context())
 	main.h = broker.Health{State: "up"} // the gateway recovers before the second tick
-	if err := g.Sync(t.Context(), "2026-11-20", nil); err != nil {
-		t.Fatal(err)
-	}
+	g.AfterTick(t.Context())
 	want := [][]notify.GatewayFact{
 		{{Gateway: "main", Farm: "ushmds", Since: since, Down: true}, {Gateway: "wife"}},
 		{{Gateway: "main"}, {Gateway: "wife"}},
@@ -212,6 +208,41 @@ func TestGatewayPassNilWriter(t *testing.T) {
 	}
 	if len(rec.passes) != 1 || len(rec.passes[0]) != 2 {
 		t.Fatalf("passes %+v", rec.passes)
+	}
+}
+
+// A Sync alone does not run the gateway pass; the tick hook does, once per call.
+func TestGatewayPassRunsOnTickHookOnly(t *testing.T) {
+	t.Parallel()
+	w := &fakeStateWriter{}
+	p, rec := gatewayPassOf(t, broker.Health{State: "up"}, w, clockwork.NewFakeClock())
+	a, _ := testApp(t, gatewayEnv)
+	g := notifyingGaps{inner: noopSyncer{}, n: noopNotifier{}, gateways: p, log: a.log}
+	if err := g.Sync(t.Context(), "2026-11-20", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.passes) != 0 || len(w.calls) != 0 {
+		t.Fatalf("Sync ran the gateway pass: %d passes, %d observes", len(rec.passes), len(w.calls))
+	}
+	g.AfterTick(t.Context())
+	if len(rec.passes) != 1 || len(w.calls) != 2 {
+		t.Fatalf("passes %d, observes %d", len(rec.passes), len(w.calls))
+	}
+}
+
+// Observe flips with the connection and carries the observation time of each tick.
+func TestGatewayPassFlipObserves(t *testing.T) {
+	t.Parallel()
+	clk := clockwork.NewFakeClockAt(time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC))
+	w := &fakeStateWriter{}
+	p, _ := gatewayPassOf(t, broker.Health{State: "up"}, w, clk)
+	_, _ = p.pass(t.Context())
+	t1 := clk.Now()
+	clk.Advance(time.Minute)
+	_, _ = p.pass(t.Context())
+	want := []observeCall{{"main", false, t1}, {"wife", true, t1}, {"main", false, clk.Now()}, {"wife", true, clk.Now()}}
+	if !slices.Equal(w.calls, want) {
+		t.Fatalf("calls %+v", w.calls)
 	}
 }
 

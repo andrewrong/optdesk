@@ -247,7 +247,7 @@ func runScheduler(
 	gaps := notifyingGaps{inner: d.newGapSyncer(w.ledger, sl, fw), n: nf, alerts: an, morn: mn, slow: slow, log: a.log}
 	gw, err := openGatewayWriter(ctx, cfg.runnerDSN)
 	if err != nil {
-		a.log.Warn("gateway state writer not opened", "component", "ot", "status", "failed")
+		a.log.Warn("gateway state writer not opened", "component", "ot", "status", "failed", "class", errorClass(err))
 		gw = nil
 	} else {
 		defer func() { _ = gw.Close() }()

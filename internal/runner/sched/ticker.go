@@ -44,6 +44,7 @@ const (
 	probeTimeout     = time.Minute
 	syncTimeout      = 2 * time.Minute
 	ledgerTimeout    = 30 * time.Second
+	tickHookTimeout  = time.Minute
 
 	scheduleLookback = 24 * time.Hour // starts are computed from now minus this, so a window in progress is seen
 	scheduleDays     = 4
@@ -565,14 +566,41 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) {
 		}
 		t.log.Error("reconcile failed", slog.String("day", string(day)), slog.String("kind", kind))
 	}
-	if t.gaps == nil || !haveCursor {
+	if t.gaps == nil {
 		return
 	}
-	for _, d := range t.walked(ctx, cursor, day) {
-		sctx, cancel := context.WithTimeout(ctx, syncTimeout)
-		_ = t.gaps.Sync(sctx, d, t.disabledCopy())
-		cancel()
+	if haveCursor {
+		for _, d := range t.walked(ctx, cursor, day) {
+			sctx, cancel := context.WithTimeout(ctx, syncTimeout)
+			_ = t.gaps.Sync(sctx, d, t.disabledCopy())
+			cancel()
+		}
 	}
+	t.tickHook(ctx)
+}
+
+// TickHook is the optional side of a runner.GapSyncer that is called once at the end of every
+// reconcile tick, after the Syncs of the walked days: also when the cursor is caught up, the day is no
+// session or the cursor read failed.
+type TickHook interface {
+	AfterTick(ctx context.Context)
+}
+
+// tickHook calls the TickHook of the gap syncer, if it has one, under tickHookTimeout. A panic in it is
+// logged and does not leave the tick.
+func (t *ticker) tickHook(ctx context.Context) {
+	h, ok := t.gaps.(TickHook)
+	if !ok {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			t.log.Error("tick hook panicked")
+		}
+	}()
+	hctx, cancel := context.WithTimeout(ctx, tickHookTimeout)
+	defer cancel()
+	h.AfterTick(hctx)
 }
 
 func (t *ticker) disabledCopy() map[string]string {

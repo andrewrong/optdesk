@@ -199,11 +199,13 @@ type gatewayPass struct {
 
 func (p gatewayPass) pass(ctx context.Context) (int, error) {
 	rs := p.src.read(ctx)
-	if p.w != nil {
+	if p.w == nil {
+		p.log.Warn("gateway state skipped: writer not open", "component", "ot", "status", "no_writer")
+	} else {
 		at := p.clk.Now()
 		for _, r := range rs {
 			if err := p.w.Observe(ctx, r.alias, data_health_page.ConnectionLost(r.answered, r.health.State), at); err != nil {
-				p.log.Warn("gateway state not written", "component", "ot", "status", "failed")
+				p.log.Warn("gateway state not written", "component", "ot", "status", "failed", "class", errorClass(err))
 			}
 		}
 	}

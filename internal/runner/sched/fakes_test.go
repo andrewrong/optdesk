@@ -69,9 +69,13 @@ type fakeOps struct {
 	store.OpsLedger
 	cursor  contracts.Day
 	cursors atomic.Int32
+	curErr  error
 }
 
 func (o *fakeOps) Cursor(context.Context) (store.Cursor, error) {
 	o.cursors.Add(1)
+	if o.curErr != nil {
+		return store.Cursor{}, o.curErr
+	}
 	return store.Cursor{Day: o.cursor}, nil
 }
