@@ -56,12 +56,12 @@ func distinctQuadrants(m map[string]any) {
 	}
 }
 
-// notInstance reports whether a page.* file of contracts/fixtures is a builder input or a side file of a test,
-// not an instance of the schema its name starts with.
+// notInstance reports whether a page.* file of contracts/fixtures is a builder input (".input." / "-input."),
+// not an instance of the schema its name starts with. Every other page.* file (cross, gateways, result, ...)
+// is a full page instance and is a row of the table.
 func notInstance(base string) bool {
 	for _, k := range []string{
-		".input.", "-input.", ".cross.", ".datacheck.", ".gateways.", ".gatewaysince.",
-		".pepb.", ".choices.", ".terms.", ".off-session.", ".result.", ".follow.",
+		".input.", "-input.",
 	} {
 		if strings.Contains(base, k) {
 			return true

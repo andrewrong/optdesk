@@ -30,13 +30,6 @@ func settingsParam(kind string) map[string]any {
 	}
 }
 
-func TestSettingsPageV2MinimalValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, settingsPageV2, settingsMinimal(t)) {
-		t.Fatal("minimal instance is invalid")
-	}
-}
-
 func TestSettingsPageV2FullValid(t *testing.T) {
 	t.Parallel()
 	inst := settingsMinimal(t)
