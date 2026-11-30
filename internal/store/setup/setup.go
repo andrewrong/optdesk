@@ -140,6 +140,24 @@ var roles = []roleSpec{
 	{roleDataCheck, dsnEnvDataCheck},                 // ot_w_datacheck, line OT_PG_DSN_DATACHECK
 }
 
+// connectRoles are the roles granted CONNECT on the database: every role of the table except the owner, who owns it.
+// TestConnectRolesCoverAllNonOwnerRoles keeps this list and the role table together.
+var connectRoles = []string{
+	roleRunner, roleSeriesFred, roleRoPages, roleLoader, roleOptionEod, roleQuoteSnapshot, roleMaster, roleReadings,
+	roleAlerts, roleFundamental, roleEvents, roleCandidate, roleAccount, roleBar, roleOptionLedger, roleSettings,
+	roleMark, roleOptionOpen, roleUnderlyingResolve, roleRecon, roleDataCheck,
+}
+
+// connectGrantSQL revokes CONNECT from PUBLIC and grants it to connectRoles.
+func connectGrantSQL() string {
+	names := make([]string, len(connectRoles))
+	for i, r := range connectRoles {
+		names[i] = ident(r)
+	}
+	return "REVOKE ALL ON DATABASE " + ident(Database) + " FROM PUBLIC; GRANT CONNECT ON DATABASE " + ident(Database) +
+		" TO " + strings.Join(names, ", ")
+}
+
 // extensions are created in the database by Setup.
 var extensions = []string{"timescaledb"}
 
@@ -217,13 +235,7 @@ func createServerObjects(ctx context.Context, adminDSN string, passwords map[str
 			return fmt.Errorf("setup: create database: %w", err)
 		}
 	}
-	grant := "REVOKE ALL ON DATABASE " + ident(Database) + " FROM PUBLIC; GRANT CONNECT ON DATABASE " + ident(Database) +
-		" TO " + ident(roleRunner) + ", " + ident(roleSeriesFred) + ", " + ident(roleRoPages) + ", " + ident(roleLoader) +
-		", " + ident(roleOptionEod) + ", " + ident(roleQuoteSnapshot) + ", " + ident(roleMaster) + ", " + ident(roleReadings) + ", " + ident(roleAlerts) +
-		", " + ident(roleFundamental) + ", " + ident(roleEvents) + ", " + ident(roleCandidate) + ", " + ident(roleAccount) +
-		", " + ident(roleBar) + ", " + ident(roleOptionLedger) + ", " + ident(roleSettings) + ", " + ident(roleMark) +
-		", " + ident(roleOptionOpen) + ", " + ident(roleUnderlyingResolve) +
-		", " + ident(roleRecon)
+	grant := connectGrantSQL()
 	if _, err := conn.Exec(ctx, grant); err != nil {
 		return fmt.Errorf("setup: grant connect: %w", err)
 	}

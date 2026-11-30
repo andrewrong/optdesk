@@ -387,3 +387,30 @@ func TestDataCheckLineEqualsStoreConstant(t *testing.T) {
 	}
 	t.Error("ot_w_datacheck is not in the role list")
 }
+
+// TestConnectRolesCoverAllNonOwnerRoles: every role of the table except the owner gets CONNECT, and the owner is not
+// listed twice over.
+func TestConnectRolesCoverAllNonOwnerRoles(t *testing.T) {
+	sql := connectGrantSQL()
+	in := map[string]bool{}
+	for _, r := range connectRoles {
+		in[r] = true
+	}
+	for _, r := range roles {
+		if r.name == roleOwner {
+			if in[r.name] {
+				t.Errorf("owner %s is in the CONNECT list", r.name)
+			}
+			continue
+		}
+		if !in[r.name] {
+			t.Errorf("role %s is not in the CONNECT list", r.name)
+		}
+		if !strings.Contains(sql, ident(r.name)) {
+			t.Errorf("role %s is not in the CONNECT grant SQL", r.name)
+		}
+	}
+	if len(connectRoles) != len(roles)-1 {
+		t.Errorf("CONNECT list has %d roles, want %d", len(connectRoles), len(roles)-1)
+	}
+}
