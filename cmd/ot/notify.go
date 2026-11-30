@@ -273,9 +273,12 @@ func (g notifyingGaps) Sync(ctx context.Context, day contracts.Day, disabled map
 	g.notifyAlerts(ctx)
 	g.notifyMorning(ctx)
 	g.notifySlow(ctx)
-	g.notifyGateways(ctx)
 	return err
 }
+
+// AfterTick is the sched.TickHook: the gateway pass runs here, once per reconcile tick, whether or not a day
+// was synced.
+func (g notifyingGaps) AfterTick(ctx context.Context) { g.notifyGateways(ctx) }
 
 func (g notifyingGaps) notify(ctx context.Context) {
 	defer func() {
@@ -333,7 +336,7 @@ func (g notifyingGaps) notifySlow(ctx context.Context) {
 	}
 }
 
-// notifyGateways is the gateway pass, after the slow-run pass; it fails and panics on its own.
+// notifyGateways is the gateway pass, once per tick from AfterTick; it fails and panics on its own.
 func (g notifyingGaps) notifyGateways(ctx context.Context) {
 	if g.gateways == nil {
 		return
