@@ -150,7 +150,7 @@ connection ends.
 
 The job `calendar_refresh` asks pyside's own generator for the trading calendar by running
 `uv run --no-sync --project pyside python -m optdesk.calendar ...` as a child process of the
-scheduler (`docs/design/compute-calendar.md#Decisions`). The child starts in the working directory
+scheduler (design `compute-calendar.md`, deleted; see git history before de8d07f8). The child starts in the working directory
 of the scheduler, so the host needs:
 
 - `uv` on `PATH` of the scheduler, or the path of `uv` in the `.env` line `OT_CALENDAR_UV` (the
