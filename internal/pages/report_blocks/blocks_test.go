@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"os"
 	"path/filepath"
 	"sync"
@@ -462,8 +463,8 @@ func TestOutputValidatesAgainstReportSchema(t *testing.T) {
 	for name, c := range cases {
 		pc := report_page.Config{Market: "US", Slot: "close", Zone: zone,
 			Risks:   func(context.Context, contracts.Day, time.Time) ([]byte, error) { return risks, nil },
-			Actions: report_page.BlockFunc(report_blocks.Actions(c)), AccountMoves: report_page.BlockFunc(report_blocks.AccountMoves(c)),
-			MarketWatch: report_page.BlockFunc(report_blocks.MarketWatch(c)),
+			Actions: shared.BlockFunc(report_blocks.Actions(c)), AccountMoves: shared.BlockFunc(report_blocks.AccountMoves(c)),
+			MarketWatch: shared.BlockFunc(report_blocks.MarketWatch(c)),
 		}
 		b, err := report_page.Build(context.Background(), pc, day, at)
 		if err != nil {

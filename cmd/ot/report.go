@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"net/url"
 	"slices"
 	"strings"
@@ -205,10 +206,10 @@ func reportPageOver(a *app, m, s string, v store.ReadingViewReader, rd reportRea
 	}
 	return a.deps.reportPageBlocks(report_page.Config{
 		Market: m, Slot: s, Zone: a.profile.Zone, Risks: risks,
-		Actions:      report_page.BlockFunc(report_blocks.Actions(bc)),
-		AccountMoves: report_page.BlockFunc(report_blocks.AccountMoves(bc)),
-		MarketWatch:  report_page.BlockFunc(report_blocks.MarketWatch(bc)),
-		GlobalAssets: report_page.BlockFunc(report_blocks.GlobalAssets(bc)),
+		Actions:      shared.BlockFunc(report_blocks.Actions(bc)),
+		AccountMoves: shared.BlockFunc(report_blocks.AccountMoves(bc)),
+		MarketWatch:  shared.BlockFunc(report_blocks.MarketWatch(bc)),
+		GlobalAssets: shared.BlockFunc(report_blocks.GlobalAssets(bc)),
 	})
 }
 

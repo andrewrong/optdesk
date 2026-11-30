@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"io"
 	"time"
 
@@ -54,7 +55,7 @@ const heldLookbackDays = 6
 // heldIssuers gives the Held function of the page: the issuers of the subjects whose symbol is held as stock in any
 // alias of the site readers (heldSymbols), read for the newest of day and the days before it that has positions.
 // A reader error is returned.
-func heldIssuers(rd siteReaders, day contracts.Day, subjects []companies_page.Subject) func(context.Context) (map[string]bool, error) {
+func heldIssuers(rd siteReaders, day contracts.Day, subjects []shared.Subject) func(context.Context) (map[string]bool, error) {
 	return func(ctx context.Context) (map[string]bool, error) {
 		t, err := time.Parse(dayLayout, string(day))
 		if err != nil {

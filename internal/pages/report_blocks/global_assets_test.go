@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,7 +157,7 @@ func TestGlobalAssetsFullBlockValidatesAgainstSchema(t *testing.T) {
 		}
 		pc := report_page.Config{Market: "US", Slot: "close", Zone: zone,
 			Risks:        func(context.Context, contracts.Day, time.Time) ([]byte, error) { return risks, nil },
-			GlobalAssets: report_page.BlockFunc(report_blocks.GlobalAssets(f.cfg))}
+			GlobalAssets: shared.BlockFunc(report_blocks.GlobalAssets(f.cfg))}
 		page, err := report_page.Build(context.Background(), pc, day, at)
 		if err != nil {
 			t.Fatal(err)

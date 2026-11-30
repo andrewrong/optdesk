@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -153,7 +154,7 @@ type deps struct {
 	newPositionMarks        newPositionMarksFunc
 	openReading             store.OpenReadingFunc
 	openReadingView         store.OpenReadingViewFunc
-	reportPage              func(market, slot string, zone *time.Location, risks report_page.RiskBlockFunc) pages.Page
+	reportPage              func(market, slot string, zone *time.Location, risks shared.RiskBlockFunc) pages.Page
 	reportPageBlocks        func(cfg report_page.Config) pages.Page // the report with its three block sources; nil falls back to reportPage (risks only)
 	alertRules              compute.DefaultAlertRulesFunc
 	evaluateAlerts          compute.EvaluateAlertsFunc
@@ -460,7 +461,7 @@ func newOptionDataPage(zone *time.Location, buildID string, in sitePageInput) pa
 func newAssets() http.Handler { return embed.Assets() }
 
 // newReportPage builds the page report_page of one market and slot in zone; risks gives its risks block.
-func newReportPage(market, slot string, zone *time.Location, risks report_page.RiskBlockFunc) pages.Page {
+func newReportPage(market, slot string, zone *time.Location, risks shared.RiskBlockFunc) pages.Page {
 	return report_page.NewPage(report_page.Config{Market: market, Slot: slot, Zone: zone, Risks: risks})
 }
 

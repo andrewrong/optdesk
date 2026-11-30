@@ -3,6 +3,7 @@ package companies_page
 import (
 	"context"
 	"fmt"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
@@ -10,10 +11,7 @@ import (
 // Spot is the last price of a symbol with the day it was struck: Price is the decimal text of the
 // newest stored daily close and Day the session day of that bar, which may differ from the page day.
 // Design: docs/design/companies-day.md#Decisions (4).
-type Spot struct {
-	Price string
-	Day   contracts.Day
-}
+type Spot = shared.Spot
 
 // spotAt is the one Spot rule of the page: ok is false for a nil Spot, a not-ok answer, an empty
 // Price or an empty Day. Build and coreRowsOf both read through it, so a row with "no quote" in the

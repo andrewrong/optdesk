@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"math/big"
 	"sort"
 	"strings"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/pages/companies_page"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -101,7 +101,7 @@ func (demoView) WinnerReadings(_ context.Context, name, subjectKind, subject str
 func (demoView) Close() error { return nil }
 
 // companiesDemoSubjects are the two fixed rows of the demo profile, each with a hand price.
-var companiesDemoSubjects = []companies_page.Subject{
+var companiesDemoSubjects = []shared.Subject{
 	{Issuer: "cik:0000000001", Market: "US", Symbol: "DEMOA", HandPrice: "85.5"},
 	{Issuer: "cik:0000000002", Market: "US", Symbol: "DEMOB", HandPrice: "42"},
 }
@@ -109,7 +109,7 @@ var companiesDemoSubjects = []companies_page.Subject{
 // companiesSubjects are the rows of the page: the demo rows with the demo profile, else one per stored underlying
 // with an issuer whose status is active, paused or retired (docs/design/underlyings.md Decision 6). No reader gives
 // none; a read error is returned.
-func companiesSubjects(ctx context.Context, a *app, rd siteReaders) ([]companies_page.Subject, error) {
+func companiesSubjects(ctx context.Context, a *app, rd siteReaders) ([]shared.Subject, error) {
 	if a.profile.Name == "demo" {
 		return companiesDemoSubjects, nil
 	}
@@ -120,7 +120,7 @@ func companiesSubjects(ctx context.Context, a *app, rd siteReaders) ([]companies
 	if err != nil {
 		return nil, err
 	}
-	out := make([]companies_page.Subject, 0, len(rows))
+	out := make([]shared.Subject, 0, len(rows))
 	for _, r := range rows {
 		switch r.Status {
 		case underlying.StatusActive, underlying.StatusPaused, underlying.StatusRetired:
@@ -130,7 +130,7 @@ func companiesSubjects(ctx context.Context, a *app, rd siteReaders) ([]companies
 		if r.Issuer == "" {
 			continue
 		}
-		out = append(out, companies_page.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice})
+		out = append(out, shared.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice})
 	}
 	return out, nil
 }
@@ -245,22 +245,22 @@ func dayBefore(day contracts.Day, n int) (contracts.Day, error) {
 // spotOf returns the Spot function: the newest daily close (basis trades) in the two weeks up to the day, as the
 // decimal text the bar stores, with the session day of that bar. A symbol with no instrument or no bar gives ok
 // false, a gap.
-func spotOf(res *symbolIDs, bars bar.PriceBarReader) func(context.Context, string, contracts.Day) (companies_page.Spot, bool, error) {
-	return func(ctx context.Context, symbol string, day contracts.Day) (companies_page.Spot, bool, error) {
+func spotOf(res *symbolIDs, bars bar.PriceBarReader) func(context.Context, string, contracts.Day) (shared.Spot, bool, error) {
+	return func(ctx context.Context, symbol string, day contracts.Day) (shared.Spot, bool, error) {
 		id, ok, err := res.ID(ctx, symbol)
 		if err != nil || !ok {
-			return companies_page.Spot{}, false, err
+			return shared.Spot{}, false, err
 		}
 		from, err := dayBefore(day, spotLookbackDays)
 		if err != nil {
-			return companies_page.Spot{}, false, err
+			return shared.Spot{}, false, err
 		}
 		rows, err := bars.PriceBars(ctx, id, "trades", from, day)
 		if err != nil || len(rows) == 0 {
-			return companies_page.Spot{}, false, err
+			return shared.Spot{}, false, err
 		}
 		last := rows[len(rows)-1]
-		return companies_page.Spot{Price: last.Close, Day: contracts.Day(last.SessionDay.Format(dayLayout))}, true, nil
+		return shared.Spot{Price: last.Close, Day: contracts.Day(last.SessionDay.Format(dayLayout))}, true, nil
 	}
 }
 

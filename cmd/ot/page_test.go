@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
-	"github.com/andrewrong/optdesk/internal/pages/report_page"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -301,7 +301,7 @@ func TestPageReportFlags(t *testing.T) {
 		var got []string
 		a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
 		a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page { return fakePage("macro_page", "MACRO") }
-		a.deps.reportPage = func(m, s string, _ *time.Location, _ report_page.RiskBlockFunc) pages.Page {
+		a.deps.reportPage = func(m, s string, _ *time.Location, _ shared.RiskBlockFunc) pages.Page {
 			got = append(got, m, s)
 			return fakePage("report_page", "REPORT")
 		}
@@ -447,7 +447,7 @@ func TestPageMarketFlags(t *testing.T) {
 		a.stdout = &out
 		a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
 		a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page { return fakePage("macro_page", "MACRO") }
-		a.deps.reportPage = func(string, string, *time.Location, report_page.RiskBlockFunc) pages.Page {
+		a.deps.reportPage = func(string, string, *time.Location, shared.RiskBlockFunc) pages.Page {
 			return fakePage("report_page", "REPORT")
 		}
 		a.deps.marketPage = func(*time.Location, string, string, string, compute.ReadingFunc) pages.Page {
