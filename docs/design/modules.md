@@ -100,7 +100,7 @@ rows above name every other top-level path of the planned tree.
 | ci | .github/** |  |  |  |
 | deploy | deploy/** |  |  |  |
 | repo | go.mod go.sum Makefile internal/profile/** scripts/** tests/** arch.toml .go-arch-lint.yml .golangci.yml .gitignore AGENTS.md README.md LICENSE | internal/profile/api.go | internal/profile/api_test.go |  |
-| ot | cmd/** docs/contracts/ot.md docs/contracts/ot/** tools/ot-flex-export/** tools/ot-history-export/** |  | cmd/ot/main_test.go | contracts clock sources broker store runner jobs notify pages repo compute strategy gaphistory symbol accounts |
+| ot | cmd/** docs/contracts/ot.md docs/contracts/ot/** tools/ot-flex-export/** |  | cmd/ot/main_test.go | contracts clock sources broker store runner jobs notify pages repo compute strategy gaphistory symbol accounts |
 | docs | docs/** |  |  |  |
 
 ## Contracts of the modules
@@ -129,5 +129,5 @@ module under `docs/contracts/` (template of plan 5.1). This table is read by peo
 | ci | outside the layers | the repo | workflows, Dependabot | secrets in files | none |
 | deploy | outside the layers | host service definitions (owner-only) | deployment files | secrets in files; no week-1 issue | none |
 | repo | outside the layers | none | profile, scripts, lint and arch configuration | business logic | README.md |
-| ot | composition root, outside the layers | the root packages of the rows in its depends cell and every discovered implementation package of those rows (`profile` is the root of repo) | the `ot` binary; and the dev-only exporters `tools/ot-flex-export/` and `tools/ot-history-export/` (each its own uv project, not part of the binary, run by hand, imported by nothing at run time) | any logic beyond wiring in `cmd/` | docs/contracts/ot.md |
+| ot | composition root, outside the layers | the root packages of the rows in its depends cell and every discovered implementation package of those rows (`profile` is the root of repo) | the `ot` binary; and the dev-only exporter `tools/ot-flex-export/` (its own uv project, not part of the binary, run by hand, imported by nothing at run time; `tools/ot-history-export` was removed on 2026-11-30, see git history) | any logic beyond wiring in `cmd/` | docs/contracts/ot.md |
 | docs | outside the layers | design and decisions | design files, ADRs, ratchet (docs/design/ratchet.json is owner-only) | none | none |
