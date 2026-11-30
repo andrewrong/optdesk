@@ -12,7 +12,11 @@ import { ok } from './household-v2/fixtures/ok'
 import { householdBadVersion, householdGap, householdStale } from './homePatches'
 
 // stale, gap and bad-version are patches over the ok fixture (see homePatches.ts).
-const fixtures = { 'ok.json': ok, 'gap.json': householdGap(), 'stale.json': householdStale() }
+const stale = householdStale()
+const gap = householdGap()
+// householdGap() keeps the type of ok, whose gaps list is empty; the patch fills in two entries.
+const gapEntries = gap.card.gaps as { reason: string; text: string }[]
+const fixtures = { 'ok.json': ok, 'gap.json': gap, 'stale.json': stale }
 // A fresh copy, so a test may edit it.
 const fixture = (name: keyof typeof fixtures) => structuredClone(fixtures[name]) as any // eslint-disable-line @typescript-eslint/no-explicit-any
 const badVersion: unknown = householdBadVersion()
@@ -130,9 +134,9 @@ describe('HouseholdCard', () => {
 
   it('shows a Gap figure as its text, never 0', async () => {
     await show(fixture('gap.json'))
-    expect(tile('cash').querySelector('[data-slot=badge]')?.textContent).toBe(gap.card.gaps[1].text)
+    expect(tile('cash').querySelector('[data-slot=badge]')?.textContent).toBe(gapEntries[1]!.text)
     expect(tile('month_to_date').querySelector('[data-slot=badge]')?.textContent).toBe(
-      gap.card.gaps[0].text,
+      gapEntries[0]!.text,
     )
     expect(tile('cash').textContent).not.toMatch(/\b0(\.0+)?%?\b|\$0\b/)
   })
@@ -218,7 +222,7 @@ describe('HouseholdCard', () => {
 
   it('lists the gaps of the gap fixture and refuses a schema_version it does not read', async () => {
     await show(fixture('gap.json'))
-    expect(host.querySelector('[data-gaps]')?.textContent).toContain(gap.card.gaps[0].text)
+    expect(host.querySelector('[data-gaps]')?.textContent).toContain(gapEntries[0]!.text)
     expect(validate(badVersion).ok).toBe(false)
     expect(validate(ok).ok).toBe(true)
   })

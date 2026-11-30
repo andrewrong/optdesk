@@ -173,7 +173,7 @@ describe('MacroCard (macro_summary v2)', () => {
     expect('reason' in gap.card.ease).toBe(true)
     await show(gap)
     await openEase()
-    expect(host.querySelector('[data-ease-gap]')?.textContent).toBe(gap.card.ease.text)
+    expect(host.querySelector('[data-ease-gap]')?.textContent).toBe((gap.card.ease as unknown as { text: string }).text)
     expect(host.textContent).toContain(gap.card.gaps[0].text)
     expect(host.querySelector('[role=slider]')).toBeNull()
   })

@@ -18,7 +18,7 @@ function parent(root: Tree, path: string): [Tree, string] {
 }
 
 /** Replaces (or adds) the value at a slash path such as `views/0/trades/gap`. */
-export function withValue<T extends Tree>(base: T, path: string, value: Json): T {
+export function withValue<T extends Tree>(base: T, path: string, value: unknown): T {
   const out = clone(base)
   const [node, key] = parent(out, path)
   node[key] = clone(value)
@@ -37,7 +37,7 @@ export function withoutKeys<T extends Tree>(base: T, ...paths: string[]): T {
 }
 
 /** Applies several replacements at once: `withValues(base, { 'a/b': 1, 'c': 2 })`. */
-export function withValues<T extends Tree>(base: T, values: Record<string, Json>): T {
+export function withValues<T extends Tree>(base: T, values: Record<string, unknown>): T {
   let out = clone(base)
   for (const [path, value] of Object.entries(values)) out = withValue(out, path, value)
   return out
@@ -46,14 +46,14 @@ export function withValues<T extends Tree>(base: T, values: Record<string, Json>
 /** The stale case: a new `stale.text`, and optionally a new `generated_at`. */
 export function withStale<T extends Tree>(base: T, text: string, generatedAt?: string): T {
   const out = withValue(base, 'stale/text', text)
-  if (generatedAt !== undefined) out.generated_at = generatedAt
+  if (generatedAt !== undefined) (out as Tree).generated_at = generatedAt
   return out
 }
 
 /** The gap case: the top-level `gaps` list and, optionally, `run_status`. */
 export function withGap<T extends Tree>(base: T, gaps: Json[], runStatus?: string): T {
   const out = withValue(base, 'gaps', gaps)
-  if (runStatus !== undefined) out.run_status = runStatus
+  if (runStatus !== undefined) (out as Tree).run_status = runStatus
   return out
 }
 
