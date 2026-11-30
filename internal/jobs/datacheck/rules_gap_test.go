@@ -81,7 +81,7 @@ func TestPlanAbsent(t *testing.T) {
 	}
 	// jp.bar has no cell on 2026-11-23, a day outside the XTKS window; the holiday 2026-11-26 is not asked.
 	want := []finding.Finding{{
-		Rule: finding.RulePlanAbsent, Dataset: "obs.option_eod", Day: "2026-11-24", Severity: finding.SeverityWarn,
+		Rule: finding.RulePlanAbsent, Dataset: "obs.option_eod", Day: "2026-11-24", Subject: "XNYS", Severity: finding.SeverityWarn,
 		Evidence: []finding.Count{{Name: "cells", N: 0}},
 	}}
 	if !reflect.DeepEqual(got, want) {
@@ -104,8 +104,8 @@ func TestGapUnclosed(t *testing.T) {
 	}
 	age := []finding.Count{{Name: "age_hours", N: 30}}
 	want := []finding.Finding{
-		{Rule: finding.RuleGapUnclosed, Dataset: "obs.price_bar", Day: "2026-11-25", Severity: finding.SeverityWarn, Evidence: age},
-		{Rule: finding.RuleGapUnclosed, Dataset: "calendar_refresh", Day: "2026-11-24", Severity: finding.SeverityWarn, Evidence: age},
+		{Rule: finding.RuleGapUnclosed, Dataset: "obs.price_bar", Day: "2026-11-25", Subject: "bars_refresh", Severity: finding.SeverityWarn, Evidence: age},
+		{Rule: finding.RuleGapUnclosed, Dataset: "calendar_refresh", Day: "2026-11-24", Subject: "calendar_refresh", Severity: finding.SeverityWarn, Evidence: age},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)

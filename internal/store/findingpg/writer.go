@@ -66,7 +66,14 @@ func (w *pgWriter) Close() error {
 // validate refuses what could carry free text or an id: an evidence name outside the vocabulary, a severity
 // outside the three, a Subject, Dataset or Rule longer than maxTextBytes.
 func validate(r finding.Run) error {
+	type key struct{ rule, dataset, day, subject string }
+	seen := make(map[key]bool, len(r.Findings))
 	for i, f := range r.Findings {
+		k := key{f.Rule, f.Dataset, string(f.Day), f.Subject}
+		if seen[k] {
+			return fmt.Errorf("findingpg: finding %d: duplicate key (rule %q, dataset %q, day %q, subject %q)", i, f.Rule, f.Dataset, f.Day, f.Subject)
+		}
+		seen[k] = true
 		for _, s := range []struct{ name, v string }{{"rule", f.Rule}, {"dataset", f.Dataset}, {"subject", f.Subject}} {
 			if len(s.v) > maxTextBytes {
 				return fmt.Errorf("findingpg: finding %d: %s is %d bytes, over %d", i, s.name, len(s.v), maxTextBytes)

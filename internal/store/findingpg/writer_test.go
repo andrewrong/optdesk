@@ -53,3 +53,19 @@ func TestEvidenceVocabularyShared(t *testing.T) {
 		t.Error("unknown name accepted")
 	}
 }
+
+// TestDuplicateKeyRefused: two findings with one key are refused naming the key, before any statement.
+func TestDuplicateKeyRefused(t *testing.T) {
+	t.Parallel()
+	f := finding.Finding{Rule: finding.RuleCaptureGap, Dataset: "bars.eod", Day: "2026-11-24", Subject: "US",
+		Severity: finding.SeverityWarn, Evidence: []finding.Count{{Name: "missing", N: 1}}}
+	_, err := (&pgWriter{}).InsertRun(context.Background(), finding.Run{CheckDay: "2026-11-25", Findings: []finding.Finding{f, f}})
+	if err == nil || !strings.Contains(err.Error(), "duplicate key") || !strings.Contains(err.Error(), `subject "US"`) {
+		t.Fatalf("err = %v", err)
+	}
+	g := f
+	g.Subject = "JP"
+	if err := validate(finding.Run{Findings: []finding.Finding{f, g}}); err != nil {
+		t.Fatalf("distinct subjects refused: %v", err)
+	}
+}

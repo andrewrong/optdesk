@@ -35,7 +35,7 @@ func ruleCandidateVersion(ctx context.Context, in Input) ([]finding.Finding, err
 			continue
 		}
 		out = append(out, finding.Finding{
-			Rule: finding.RuleCandidateRuleVersion, Dataset: datasetCandidate, Day: r.Day, Severity: finding.SeverityWarn,
+			Rule: finding.RuleCandidateRuleVersion, Dataset: datasetCandidate, Day: r.Day, Subject: r.Kind, Severity: finding.SeverityWarn,
 			Evidence: []finding.Count{{Name: "rows", N: r.Rows}},
 		})
 	}
@@ -66,12 +66,12 @@ func ruleEarningsCoverage(ctx context.Context, in Input) ([]finding.Finding, err
 			switch {
 			case c.Errors > 0:
 				out = append(out, finding.Finding{
-					Rule: finding.RuleEarningsCoverage, Dataset: datasetEarnings, Day: c.Day, Severity: finding.SeverityWarn,
+					Rule: finding.RuleEarningsCoverage, Dataset: datasetEarnings, Day: c.Day, Subject: m.market, Severity: finding.SeverityWarn,
 					Evidence: []finding.Count{{Name: "names", N: c.Names}, {Name: "listed", N: c.Listed}, {Name: "errors", N: c.Errors}},
 				})
 			case c.Listed == 0 && i > 0 && rows[i-1].Listed > 0:
 				out = append(out, finding.Finding{
-					Rule: finding.RuleEarningsCoverage, Dataset: datasetEarnings, Day: c.Day, Severity: finding.SeverityWarn,
+					Rule: finding.RuleEarningsCoverage, Dataset: datasetEarnings, Day: c.Day, Subject: m.market, Severity: finding.SeverityWarn,
 					Evidence: []finding.Count{{Name: "names", N: c.Names}, {Name: "listed"}, {Name: "listed_before", N: rows[i-1].Listed}},
 				})
 			}

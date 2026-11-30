@@ -52,7 +52,8 @@ func ruleCaptureGap(ctx context.Context, in Input) ([]finding.Finding, error) {
 	return out, nil
 }
 
-// rulePlanAbsent: an expected dataset with no cell on a session day of its calendar's window.
+// rulePlanAbsent: an expected dataset with no cell on a session day of its calendar's window. A dataset may be
+// expected under several calendars; the calendar id is the subject, so each (dataset, calendar, day) is one key.
 func rulePlanAbsent(ctx context.Context, in Input) ([]finding.Finding, error) {
 	out := []finding.Finding{}
 	from, to, ok := span(in, allCalendars...)
@@ -67,16 +68,18 @@ func rulePlanAbsent(ctx context.Context, in Input) ([]finding.Finding, error) {
 	for _, c := range cells {
 		have[c.Dataset+"\x00"+string(c.Day)] = true
 	}
+	seen := map[ExpectedDataset]bool{}
 	for _, e := range in.Expected {
-		if e.Dataset == datasetID {
+		if e.Dataset == datasetID || seen[e] {
 			continue
 		}
+		seen[e] = true
 		for _, d := range in.Windows[e.Calendar] {
 			if have[e.Dataset+"\x00"+string(d)] {
 				continue
 			}
 			out = append(out, finding.Finding{
-				Rule: finding.RulePlanAbsent, Dataset: e.Dataset, Day: d, Severity: finding.SeverityWarn,
+				Rule: finding.RulePlanAbsent, Dataset: e.Dataset, Day: d, Subject: e.Calendar, Severity: finding.SeverityWarn,
 				Evidence: []finding.Count{{Name: "cells", N: 0}},
 			})
 		}
@@ -91,6 +94,7 @@ func ruleGapUnclosed(ctx context.Context, in Input) ([]finding.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
+	seen := map[string]bool{}
 	for _, g := range gaps {
 		ds := g.Dataset
 		if ds == "" {
@@ -100,8 +104,14 @@ func ruleGapUnclosed(ctx context.Context, in Input) ([]finding.Finding, error) {
 		if age <= GapGrace || !windowDays(in, ds)[g.Day] {
 			continue
 		}
+		// The job id tells apart the gaps of one dataset and day; one finding per job.
+		k := ds + "\x00" + string(g.Day) + "\x00" + g.JobID
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
 		out = append(out, finding.Finding{
-			Rule: finding.RuleGapUnclosed, Dataset: ds, Day: g.Day, Severity: finding.SeverityWarn,
+			Rule: finding.RuleGapUnclosed, Dataset: ds, Day: g.Day, Subject: g.JobID, Severity: finding.SeverityWarn,
 			Evidence: []finding.Count{{Name: "age_hours", N: int(age.Hours())}},
 		})
 	}
