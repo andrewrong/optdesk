@@ -182,13 +182,15 @@ func writeTable(b *strings.Builder, entries []Entry) {
 
 var (
 	bodyLineRE  = regexp.MustCompile(`^Contracts: (.*)$`)
-	bodyEntryRE = regexp.MustCompile(`^([A-Za-z0-9_.-]+?)(?: ([rv][0-9]+)->([rv][0-9]+)| ([rv][0-9]+) \(new\)| \(new\)| ([rv][0-9]+) amended before first consumer| ([rv][0-9]+) additive| ([rv][0-9]+) retired)$`)
+	bodyEntryRE = regexp.MustCompile(`^([A-Za-z0-9_.-]+?)(?: ` +
+		`([rv][0-9]+)->([rv][0-9]+)| ([rv][0-9]+) \(new\)| \(new\)| ` +
+		`([rv][0-9]+) amended before first consumer| ([rv][0-9]+) additive| ([rv][0-9]+) retired)$`)
 )
 
 // ParseBody returns the declared entries of the first "Contracts:" line of body.
 // found is false when the body has no such line.
 func ParseBody(body string) (entries []Entry, found bool, err error) {
-	for _, l := range strings.Split(strings.ReplaceAll(body, "\r", ""), "\n") {
+	for l := range strings.SplitSeq(strings.ReplaceAll(body, "\r", ""), "\n") {
 		m := bodyLineRE.FindStringSubmatch(l)
 		if m == nil {
 			continue
@@ -198,7 +200,7 @@ func ParseBody(body string) (entries []Entry, found bool, err error) {
 		if text == "unchanged" {
 			return nil, true, nil
 		}
-		for _, part := range strings.Split(text, ",") {
+		for part := range strings.SplitSeq(text, ",") {
 			e, perr := parseEntry(strings.TrimSpace(part))
 			if perr != nil {
 				return nil, true, perr
@@ -213,7 +215,8 @@ func ParseBody(body string) (entries []Entry, found bool, err error) {
 func parseEntry(s string) (Entry, error) {
 	m := bodyEntryRE.FindStringSubmatch(s)
 	if m == nil {
-		return Entry{}, fmt.Errorf("Contracts entry %q is not '<id> rN->rM', '<id> rN (new)', '<id> vN amended before first consumer', '<id> vN additive' or '<id> vN retired'", s)
+		return Entry{}, fmt.Errorf("contracts entry %q is not "+
+			"'<id> rN->rM', '<id> rN (new)', '<id> vN amended before first consumer', '<id> vN additive' or '<id> vN retired'", s)
 	}
 	e := Entry{ID: m[1]}
 	switch {
@@ -247,7 +250,7 @@ var protoVerRE = regexp.MustCompile(`^v[0-9]+$`)
 // protoVersion returns the package version of a proto id ("v1" for
 // "ibkr.v1.resolve"), or "" when the id has none.
 func protoVersion(id string) string {
-	for _, seg := range strings.Split(id, ".") {
+	for seg := range strings.SplitSeq(id, ".") {
 		if protoVerRE.MatchString(seg) {
 			return seg
 		}
@@ -355,7 +358,7 @@ func collect(ctx context.Context, base string) ([]change, []string, error) {
 
 func parseChanges(nameStatus, numstat string) []change {
 	deleted := map[string]int{}
-	for _, l := range strings.Split(numstat, "\n") {
+	for l := range strings.SplitSeq(numstat, "\n") {
 		f := strings.Split(l, "\t")
 		if len(f) == 3 {
 			n, _ := strconv.Atoi(f[1])
@@ -363,7 +366,7 @@ func parseChanges(nameStatus, numstat string) []change {
 		}
 	}
 	var out []change
-	for _, l := range strings.Split(nameStatus, "\n") {
+	for l := range strings.SplitSeq(nameStatus, "\n") {
 		f := strings.SplitN(l, "\t", 2)
 		if len(f) != 2 || f[0] == "" {
 			continue
