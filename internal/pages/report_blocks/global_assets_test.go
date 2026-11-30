@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/andrewrong/optdesk/internal/pages/shared"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -17,7 +14,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/report_blocks"
-	"github.com/andrewrong/optdesk/internal/pages/report_page"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/atombender/go-jsonschema/pkg/types"
 )
@@ -135,10 +131,6 @@ func buildGlobal(t *testing.T, c report_blocks.Config) ([]byte, map[string]any) 
 
 func TestGlobalAssetsFullBlockValidatesAgainstSchema(t *testing.T) {
 	t.Parallel()
-	risks, err := os.ReadFile(filepath.Join("..", "report_page", "testdata", "risks_gap.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	gapped := fullResult()
 	gapped.Proxies[1].D5 = gapv("no_data")
 	gapped.Rotation = nil
@@ -155,14 +147,11 @@ func TestGlobalAssetsFullBlockValidatesAgainstSchema(t *testing.T) {
 		if (name == "full") != (len(gaps) == 0) || len(gaps) > 20 {
 			t.Errorf("%s gaps = %v", name, gaps)
 		}
-		pc := report_page.Config{Market: "US", Slot: "close", Zone: zone,
-			Risks:        func(context.Context, contracts.Day, time.Time) ([]byte, error) { return risks, nil },
-			GlobalAssets: shared.BlockFunc(report_blocks.GlobalAssets(f.cfg))}
-		page, err := report_page.Build(context.Background(), pc, day, at)
+		b, err := report_blocks.GlobalAssets(f.cfg)(context.Background(), day, at)
 		if err != nil {
 			t.Fatal(err)
 		}
-		validate(t, name, page)
+		validate(t, name, "GlobalAssetsBlock", b)
 	}
 }
 
