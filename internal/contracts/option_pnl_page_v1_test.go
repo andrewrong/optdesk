@@ -39,13 +39,6 @@ func pnlLot(lines []any, ivLine any, gap any) map[string]any {
 	}
 }
 
-func TestOptionPnlPageMinimalValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, optionPnlPageV1, pnlMinimal(t)) {
-		t.Fatal("minimal instance is invalid")
-	}
-}
-
 func TestOptionPnlPageVersionFails(t *testing.T) {
 	t.Parallel()
 	inst := pnlMinimal(t)

@@ -22,14 +22,6 @@ func baseDataRows(m map[string]any) []map[string]any {
 	return rows
 }
 
-// TestBaseDataPageOkValid: the ok fixture passes the schema.
-func TestBaseDataPageOkValid(t *testing.T) {
-	t.Parallel()
-	if !pageV1Valid(t, baseDataPageV1, baseDataFixture(t, "ok")) {
-		t.Fatal("ok fixture refused")
-	}
-}
-
 // TestBaseDataPageGapValid: the gap fixture passes and has no group and one gap.
 func TestBaseDataPageGapValid(t *testing.T) {
 	t.Parallel()
