@@ -13,7 +13,7 @@ var _ coverage.Reader = (*coverageReader)(nil)
 var _ coverage.OpenFunc = OpenCoverage
 
 const (
-	selectCoverageCellsSQL = `SELECT session_day, dataset_id, keys, ok, no_value, expired, missing, missing_keys ` +
+	selectCoverageCellsSQL = `SELECT session_day, dataset_id, keys, ok, no_value, expired, missing, missing_keys, n_a ` +
 		`FROM rd.coverage_day_r1 WHERE session_day BETWEEN $1 AND $2 ORDER BY session_day, dataset_id`
 	selectCoverageSessionsSQL = `SELECT calendar_id, session_day, is_session ` +
 		`FROM rd.session_day_r1 WHERE calendar_id = $1 AND session_day BETWEEN $2 AND $3 ORDER BY session_day`
@@ -49,7 +49,7 @@ func (r *coverageReader) Cells(ctx context.Context, from, to contracts.Day) ([]c
 	err = r.db.Select(ctx, selectCoverageCellsSQL, []any{f, t}, func(s scanner) error {
 		var c coverage.Cell
 		var day time.Time
-		if err := s.Scan(&day, &c.Dataset, &c.Keys, &c.OK, &c.NoValue, &c.Expired, &c.Missing, &c.MissingKeys); err != nil {
+		if err := s.Scan(&day, &c.Dataset, &c.Keys, &c.OK, &c.NoValue, &c.Expired, &c.Missing, &c.MissingKeys, &c.NotApplicable); err != nil {
 			return err
 		}
 		c.Day = dayOf(day)
