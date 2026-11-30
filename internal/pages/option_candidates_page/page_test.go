@@ -17,7 +17,7 @@ import (
 func TestNewPageMeta(t *testing.T) {
 	t.Parallel()
 	p := option_candidates_page.NewPage(option_candidates_page.Config{})
-	if p.Meta.Name != "option_candidates_page" || p.Meta.Schema != "page.option_candidates_page.v1" {
+	if p.Meta.Name != "option_candidates_page" || p.Meta.Schema != "page.option_candidates_page.v2" {
 		t.Fatalf("Meta = %+v", p.Meta)
 	}
 	if p.Build == nil {
@@ -107,7 +107,7 @@ func TestConfigEvidenceFields(t *testing.T) {
 		Readings: fakeReadings{},
 	}
 	p := option_candidates_page.NewPage(c)
-	if p.Meta.Name != "option_candidates_page" || p.Meta.Schema != "page.option_candidates_page.v1" {
+	if p.Meta.Name != "option_candidates_page" || p.Meta.Schema != "page.option_candidates_page.v2" {
 		t.Fatalf("Meta = %+v", p.Meta)
 	}
 }

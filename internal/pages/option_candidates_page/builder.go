@@ -62,21 +62,31 @@ type viewModel struct {
 	ShortPutTiersJPY *tiersView     `json:"short_put_tiers_jpy,omitempty"`
 }
 
-// Build returns the page.option_candidates_page.v1 JSON for day: the stored rows of each kind
+// Build returns the page.option_candidates_page.v2 JSON for day: the stored rows of each kind
 // from c.Candidates, found by the lookback of Decision 3. The two figures of the short-put rows come
 // from c.Figures, with the cash rate read from the series reader once per group; the rest is stored
 // text. generatedAt is written in c.Zone. A reader error is an error of Build.
 func Build(ctx context.Context, c Config, series store.SeriesReader, day contracts.Day, generatedAt time.Time) ([]byte, error) {
+	vm, err := buildModel(ctx, c, series, day, generatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(pageV2Of(vm))
+}
+
+// buildModel is the view model of the page in the v1 shape (page.option_candidates_page.v1, schema_version 1);
+// Build sends it in the v2 shape (pageV2Of).
+func buildModel(ctx context.Context, c Config, series store.SeriesReader, day contracts.Day, generatedAt time.Time) (viewModel, error) {
 	if c.Zone == nil {
-		return nil, errors.New("option_candidates_page: nil zone")
+		return viewModel{}, errors.New("option_candidates_page: nil zone")
 	}
 	for name, v := range map[string]string{"run_id": c.RunID, "build_id": c.BuildID, "scope": c.Scope} {
 		if !idPattern.MatchString(v) {
-			return nil, fmt.Errorf("option_candidates_page: bad %s %q", name, v)
+			return viewModel{}, fmt.Errorf("option_candidates_page: bad %s %q", name, v)
 		}
 	}
 	if _, err := daysBack(day, 0); err != nil {
-		return nil, fmt.Errorf("option_candidates_page: bad day %q: %w", day, err)
+		return viewModel{}, fmt.Errorf("option_candidates_page: bad day %q: %w", day, err)
 	}
 	vm := viewModel{
 		Schema: "option_candidates_page", SchemaVersion: 1,
@@ -96,7 +106,7 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 			bday := buildDayOf(s, day, generatedAt)
 			gr, err := readGroupWithOutcomes(ctx, c, series, s, bday)
 			if err != nil {
-				return nil, err
+				return viewModel{}, err
 			}
 			gd, rows := gr.day, gr.rows
 			tally.add(gr.cur, rows)
@@ -110,7 +120,7 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 			g.NameOutcomes = gr.outcomes
 			vm.Groups = append(vm.Groups, g)
 			if err = fillShortPut(ctx, c, &vm, s, gr, bday, generatedAt); err != nil {
-				return nil, err
+				return viewModel{}, err
 			}
 			vm.Notes = withTrialNote(vm.Notes, g)
 			if gd > chainDay {
@@ -127,7 +137,7 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 	vm.fillCounts(tally)
 	if chainDay != "" {
 		if err := fillRun(&vm, c.Zone, chainDay, oldestStale, first); err != nil {
-			return nil, err
+			return viewModel{}, err
 		}
 	}
 	for _, g := range vm.Groups {
@@ -139,7 +149,7 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 	if vm.RunStatus == "partial" {
 		vm.HeadLabels.RunStatusText = zhRunStatusPart
 	}
-	return json.Marshal(vm)
+	return vm, nil
 }
 
 // noReader is the page of a nil Candidates reader: every group a gap.

@@ -16,7 +16,7 @@ import {
   withoutKey,
   withReason,
 } from './fixtures/valueline'
-import type { Company } from '../../../src/generated/option_candidates_page.v1'
+import type { Company } from '../../../src/generated/option_candidates_page.v2'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let root: Root | undefined

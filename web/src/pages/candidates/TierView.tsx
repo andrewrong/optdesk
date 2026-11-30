@@ -7,7 +7,7 @@ import { CompanyStrip } from '@/pages/candidates/CompanyStrip'
 import { TierLegend } from '@/pages/candidates/TierLegend'
 import { CompanyBlock } from '@/pages/candidates/CompanyBlock'
 import { TierHead, TierSection } from '@/pages/candidates/TierRows'
-import type { TierView as TierViewPayload } from '@/generated/option_candidates_page.v1'
+import type { TierView as TierViewPayload } from '@/generated/option_candidates_page.v2'
 
 export function TierView({ tiers }: { tiers: TierViewPayload }) {
   const by = tiers.by_company
@@ -60,7 +60,7 @@ export function TierView({ tiers }: { tiers: TierViewPayload }) {
           </p>
         ) : null}
         {by || !tiers.heads ? null : <h2 className="text-xl font-semibold" data-heads-tiers>{tiers.heads.tiers}</h2>}
-        {by ? null : tiers.tiers.map((tier) => <TierSection key={tier.id} tier={tier} columns={tiers.columns} />)}
+        {by ? null : tiers.tiers.map((tier) => <TierSection key={tier.id} tier={tier} columns={tiers.columns} defs={tiers} />)}
         {typeof tiers.idle_note === 'string' ? (
           <p className="text-sm text-muted-foreground" data-idle-note>
             {tiers.idle_note}

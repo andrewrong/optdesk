@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OptionCandidatesPage } from '@/pages/candidates/OptionCandidatesPage'
 import { TierView } from '@/pages/candidates/TierView'
-import { tiers } from './fixtures/tiers'
+import { tiers, tiersV1 } from './fixtures/tiers'
 import { bycompany, tierCompanies } from './fixtures/bycompany'
 import { jp } from './fixtures/jp'
 import { tiersNoHeads, tiersNull, tiersTextsNull } from './fixtures/tiers-null'
@@ -55,11 +55,11 @@ describe('TierView', () => {
     const group = page.querySelector('[data-tier=grey_in_the_money]')!
     expect(group.querySelector('button')!.textContent).toContain(tiers.tiers[2]!.title)
     expect(group.querySelector('button')!.getAttribute('aria-expanded')).toBe('false')
-    expect(group.textContent).not.toContain(tiers.tiers[2]!.rows[0]!.line!)
+    expect(group.textContent).not.toContain(tiersV1.tiers[2]!.rows[0]!.line!)
     await open(group.querySelector('button')!)
     expect(group.querySelectorAll('[data-row]')).toHaveLength(tiers.tiers[2]!.rows.length)
     await open(group.querySelector('[data-arrow]')!)
-    expect(group.textContent).toContain(tiers.tiers[2]!.rows[0]!.line!)
+    expect(group.textContent).toContain(tiersV1.tiers[2]!.rows[0]!.line!)
   })
 
   it('TestRowExpansionFields', async () => {
@@ -67,9 +67,9 @@ describe('TierView', () => {
     const first = page.querySelector('section[data-tier=fits] [data-row]')!
     await open(first.querySelector('[data-arrow]')!)
     const labels = [...first.querySelectorAll('[data-field]')].map((f) => f.querySelector('[data-field-label]')!.textContent)
-    expect(labels).toEqual(tiers.tiers[0]!.rows[0]!.fields.map((f) => f.label))
+    expect(labels).toEqual(tiersV1.tiers[0]!.rows[0]!.fields.map((f) => f.label))
     const hints = [...first.querySelectorAll('[data-field-label] [data-hint]')].map((h) => h.getAttribute('data-hint'))
-    expect(hints).toEqual(tiers.tiers[0]!.rows[0]!.fields.map((f) => f.hint))
+    expect(hints).toEqual(tiersV1.tiers[0]!.rows[0]!.fields.map((f) => f.hint))
     const text = first.textContent ?? ''
     expect(text).toContain('tiers gap no delta')
     expect(text).toContain('tiers as_of label')
@@ -172,7 +172,7 @@ describe('TierView', () => {
     const rows = group.querySelectorAll('[data-row] tbody tr')
     expect(rows).toHaveLength(tiers.tiers[2]!.rows.length)
     for (const tr of rows) expect(tr.querySelectorAll('td')).toHaveLength(fitsCells)
-    const line = tiers.tiers[2]!.rows[0]!.line!
+    const line = tiersV1.tiers[2]!.rows[0]!.line!
     expect(group.textContent).not.toContain(line)
     await open(group.querySelector('[data-arrow]')!)
     expect(group.querySelector('[data-expand]')!.textContent).toContain(line)

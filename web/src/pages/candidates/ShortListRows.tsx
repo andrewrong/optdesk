@@ -4,7 +4,7 @@ import { Fragment } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { Badge as BadgeT, Pair, ShortGroup, ShortRow, TierColumn } from '@/generated/option_candidates_page.v1'
+import type { Badge as BadgeT, Pair, ShortGroup, ShortRow, TierColumn } from '@/generated/option_candidates_page.v2'
 
 const tones = { warn: 'warn', info: 'secondary', none: 'outline' } as const
 

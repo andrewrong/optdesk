@@ -1,4 +1,4 @@
-import type { Company, ValueLine } from '../../../../src/generated/option_candidates_page.v1'
+import type { Company, ValueLine } from '../../../../src/generated/option_candidates_page.v2'
 
 const base = (key: string, over: Partial<Company> = {}): Company => ({
   key,

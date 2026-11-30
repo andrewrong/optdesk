@@ -1,4 +1,8 @@
 // Package option_candidates_page builds the view model of the option candidates page.
+//
+// Size of short_put_tiers (R-optdesk-23, measured by TestBigByteComposition; see testdata/big_visible.README.md):
+// about 62% of its bytes are repeats of label/hint/gloss texts (34, 20 and 12 distinct), 82% sit in the expansion
+// fields of fit and check rows, and the only row field the web never reads is company (0.2%).
 package option_candidates_page
 
 import (
@@ -61,7 +65,7 @@ type Config struct {
 // NewPage is the option_candidates_page page for c.
 func NewPage(c Config) pages.Page {
 	return pages.Page{
-		Meta: pages.Meta{Name: "option_candidates_page", Schema: "page.option_candidates_page.v1"},
+		Meta: pages.Meta{Name: "option_candidates_page", Schema: "page.option_candidates_page.v2"},
 		Build: func(ctx context.Context, r store.SeriesReader, day contracts.Day, at time.Time) ([]byte, error) {
 			return Build(ctx, c, r, day, at)
 		},

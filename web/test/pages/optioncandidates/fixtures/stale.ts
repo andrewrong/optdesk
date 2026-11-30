@@ -1,4 +1,4 @@
-import type { OptionCandidatesPage } from '../../../../src/generated/option_candidates_page.v1'
+import type { OptionCandidatesPage } from '../../../../src/generated/option_candidates_page.v2'
 import { ok } from './ok'
 
 const mainRows = ok.groups[0].main.rows.map((row) => ({

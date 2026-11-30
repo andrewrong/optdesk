@@ -1,7 +1,7 @@
 // The legend of the tier view: one bordered strip of four cells, divided by thin lines. Every text is a payload field.
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import type { TierView } from '@/generated/option_candidates_page.v1'
+import type { TierView } from '@/generated/option_candidates_page.v2'
 
 const pills: Record<string, 'success' | 'warn' | 'outline'> = { fits: 'success', check: 'warn', grey: 'outline' }
 

@@ -95,12 +95,12 @@ type jpOut struct {
 
 func buildJP(t *testing.T, c Config) (jpOut, []byte) {
 	t.Helper()
-	b, err := Build(context.Background(), c, nil, usDay, jpNow)
+	v1, b, err := buildBoth(context.Background(), c, nil, usDay, jpNow)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var p jpOut
-	if err := json.Unmarshal(b, &p); err != nil {
+	if err := json.Unmarshal(v1, &p); err != nil {
 		t.Fatal(err)
 	}
 	return p, b
@@ -162,11 +162,7 @@ func TestJPYTexts(t *testing.T) {
 		}
 		return resultOf(vs...)
 	}}
-	_, b := buildJP(t, c)
-	var p jpOut
-	if err := json.Unmarshal(b, &p); err != nil {
-		t.Fatal(err)
-	}
+	p, _ := buildJP(t, c)
 	row := p.Groups[1].Main.Rows[0]
 	for id, want := range map[string]string{"strike": "¥2,900", "bid": "¥35", "break_even": "¥2,865"} {
 		if got := row.Cells[id].Text; got != want {
@@ -353,7 +349,7 @@ func TestJPListInYen(t *testing.T) {
 }
 
 // TestJPPageValidatesAgainstSchema: the page with the yen group (four groups, the yen views, the group fields)
-// is a document of page.option_candidates_page.v1.
+// is a document of page.option_candidates_page.v2.
 func TestJPPageValidatesAgainstSchema(t *testing.T) {
 	t.Parallel()
 	c, _ := jpConfig(t)

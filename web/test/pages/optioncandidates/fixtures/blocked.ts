@@ -1,4 +1,4 @@
-import type { OptionCandidatesPage } from '../../../../src/generated/option_candidates_page.v1'
+import type { OptionCandidatesPage } from '../../../../src/generated/option_candidates_page.v2'
 import { ok } from './ok'
 
 // A page whose only group has nothing that passed: the second table alone, a block and an unknown reason.

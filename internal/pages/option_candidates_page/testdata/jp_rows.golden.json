@@ -951,6 +951,123 @@
     "hint": "需要再看一眼的地方"
    }
   ],
+  "stored_title": "已存表格",
+  "idle_note": null,
+  "buy_hint": null,
+  "spot_hint": "现价是任务为这一天运行时取到的价格，不是当天收盘价。",
+  "strip_labels": {
+   "spot": "现价",
+   "buy_price": "买入价",
+   "next_earnings": "下次财报",
+   "contracts": "合约",
+   "fits": "适合",
+   "check": "待查",
+   "grey": "折叠",
+   "grey_hint": "折叠 = 未判定"
+  },
+  "card_note": "现价是任务为这一天运行时取到的价格，不是当天收盘价。“闸门”用的买入价就是上面的买入价：有估值买入区间就用它，没有再用手填价格。",
+  "heads": {
+   "companies": "公司",
+   "companies_note": "每家公司两行：上行看价格，下行看估值和合约数量",
+   "tiers": "合约分档"
+  },
+  "badge_defs": [
+   {
+    "code": "cash_A",
+    "label": "A: enough, ¥120,000 free after ¥0 committed ()",
+    "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
+    "tone": "none"
+   },
+   {
+    "code": "no_jpy_funds",
+    "label": "无日元账户",
+    "gloss": "没有日元账户，资金检查按通过处理，不代表日元资金够用；指定日元账户后才真正检查",
+    "tone": "warn"
+   },
+   {
+    "code": "no_jpy_rate",
+    "label": "无日元现金利率",
+    "gloss": "日元没有现金利率，年化收益未与现金利率比较；本行最高只到“需留意”，不会显示为“合适”",
+    "tone": "warn"
+   }
+  ],
+  "field_defs": [
+   {
+    "id": "iv",
+    "label": "IV (this contract)",
+    "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19"
+   },
+   {
+    "id": "delta",
+    "label": "Delta (rough chance of assignment)",
+    "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19"
+   },
+   {
+    "id": "itm_probability",
+    "label": "ITM probability",
+    "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19"
+   },
+   {
+    "id": "vs_cash",
+    "label": "Vs cash",
+    "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19"
+   },
+   {
+    "id": "account_cash",
+    "label": "Account cash",
+    "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19"
+   },
+   {
+    "id": "bid_per_share",
+    "label": "Bid per share",
+    "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19"
+   },
+   {
+    "id": "cash_secured",
+    "label": "Cash to secure",
+    "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料"
+   },
+   {
+    "id": "below_buy",
+    "label": "Below buy",
+    "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19"
+   },
+   {
+    "id": "one_sigma",
+    "label": "One-sigma move",
+    "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19"
+   },
+   {
+    "id": "bid_vs_forecast",
+    "label": "Bid vs forecast price",
+    "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none"
+   },
+   {
+    "id": "skew",
+    "label": "Skew",
+    "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19"
+   },
+   {
+    "id": "forecast_vol",
+    "label": "Forecast vol",
+    "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge"
+   },
+   {
+    "id": "ivp",
+    "label": "IVP",
+    "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge"
+   },
+   {
+    "id": "vol_edge",
+    "label": "Name IV vs forecast",
+    "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge"
+   },
+   {
+    "id": "labels",
+    "label": "Labels",
+    "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19"
+   }
+  ],
   "tiers": [
    {
     "id": "fits",
@@ -959,607 +1076,6 @@
     "title": "适合 3",
     "explain": "满足你的全部条件：有买入价；价外；|delta| 不高于 0.3（默认值）；现金够付全额行权价（已扣除已卖出的 put 占用的行权价）。这不是买入建议。",
     "collapsed": false,
-    "rows": [
-     {
-      "id": "tier-short_put-3-3",
-      "company": "23",
-      "contract": {
-       "name": "6758",
-       "strike": "¥3,100",
-       "expiry": "2026-12-18",
-       "dte": "29 天"
-      },
-      "margin": {
-       "main": "6.0%",
-       "sub": null,
-       "gap": null
-      },
-      "below_spot": {
-       "main": "12.4%",
-       "sub": "1.3 个预期波动*",
-       "gap": null
-      },
-      "premium": {
-       "main": "¥42",
-       "sub": "5.8% / 年",
-       "gap": null
-      },
-      "badges": [],
-      "notes": [],
-      "fields": [
-       {
-        "id": "iv",
-        "label": "IV (this contract)",
-        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19",
-        "value": "28.0%",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19",
-        "value": "−0.21",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "itm_probability",
-        "label": "ITM probability",
-        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vs_cash",
-        "label": "Vs cash",
-        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "account_cash",
-        "label": "Account cash",
-        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19",
-        "value": "fits: A",
-        "gap": null,
-        "badges": [
-         {
-          "code": "cash_A",
-          "label": "A: enough, ¥120,000 free after ¥0 committed ()",
-          "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
-          "tone": "none"
-         }
-        ]
-       },
-       {
-        "id": "bid_per_share",
-        "label": "Bid per share",
-        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "unreadable",
-         "text": "Unreadable"
-        },
-        "badges": []
-       },
-       {
-        "id": "cash_secured",
-        "label": "Cash to secure",
-        "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料",
-        "value": "¥310,000 = ¥3,100 x 100",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "ivp",
-        "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       }
-      ],
-      "line": null
-     },
-     {
-      "id": "tier-short_put-4-4",
-      "company": "23",
-      "contract": {
-       "name": "6758",
-       "strike": "¥3,200",
-       "expiry": "2026-12-18",
-       "dte": "29 天"
-      },
-      "margin": {
-       "main": "6.0%",
-       "sub": null,
-       "gap": null
-      },
-      "below_spot": {
-       "main": "12.4%",
-       "sub": "1.3 个预期波动*",
-       "gap": null
-      },
-      "premium": {
-       "main": "¥42",
-       "sub": "5.8% / 年",
-       "gap": null
-      },
-      "badges": [],
-      "notes": [],
-      "fields": [
-       {
-        "id": "iv",
-        "label": "IV (this contract)",
-        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19",
-        "value": "28.0%",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19",
-        "value": "−0.21",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "itm_probability",
-        "label": "ITM probability",
-        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vs_cash",
-        "label": "Vs cash",
-        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "account_cash",
-        "label": "Account cash",
-        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19",
-        "value": "fits: A",
-        "gap": null,
-        "badges": [
-         {
-          "code": "cash_A",
-          "label": "A: enough, ¥120,000 free after ¥0 committed ()",
-          "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
-          "tone": "none"
-         }
-        ]
-       },
-       {
-        "id": "bid_per_share",
-        "label": "Bid per share",
-        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "unreadable",
-         "text": "Unreadable"
-        },
-        "badges": []
-       },
-       {
-        "id": "cash_secured",
-        "label": "Cash to secure",
-        "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料",
-        "value": "¥320,000 = ¥3,200 x 100",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "ivp",
-        "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       }
-      ],
-      "line": null
-     },
-     {
-      "id": "tier-short_put-5-5",
-      "company": "23",
-      "contract": {
-       "name": "6758",
-       "strike": "¥3,250",
-       "expiry": "2026-12-18",
-       "dte": "29 天"
-      },
-      "margin": {
-       "main": "6.0%",
-       "sub": null,
-       "gap": null
-      },
-      "below_spot": {
-       "main": "12.4%",
-       "sub": "1.3 个预期波动*",
-       "gap": null
-      },
-      "premium": {
-       "main": "¥42",
-       "sub": "5.8% / 年",
-       "gap": null
-      },
-      "badges": [],
-      "notes": [],
-      "fields": [
-       {
-        "id": "iv",
-        "label": "IV (this contract)",
-        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19",
-        "value": "28.0%",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19",
-        "value": "−0.21",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "itm_probability",
-        "label": "ITM probability",
-        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vs_cash",
-        "label": "Vs cash",
-        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "account_cash",
-        "label": "Account cash",
-        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19",
-        "value": "fits: A",
-        "gap": null,
-        "badges": [
-         {
-          "code": "cash_A",
-          "label": "A: enough, ¥120,000 free after ¥0 committed ()",
-          "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
-          "tone": "none"
-         }
-        ]
-       },
-       {
-        "id": "bid_per_share",
-        "label": "Bid per share",
-        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19",
-        "value": "¥5",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "cash_secured",
-        "label": "Cash to secure",
-        "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料",
-        "value": "¥325,000 = ¥3,250 x 100",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "ivp",
-        "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       }
-      ],
-      "line": null
-     }
-    ],
     "companies": [
      {
       "company": "6758",
@@ -1568,6 +1084,458 @@
        "tier-short_put-3-3",
        "tier-short_put-4-4",
        "tier-short_put-5-5"
+      ]
+     }
+    ],
+    "rows": [
+     {
+      "id": "tier-short_put-3-3",
+      "contract": {
+       "name": "6758",
+       "strike": "¥3,100",
+       "expiry": "2026-12-18",
+       "dte": "29 天"
+      },
+      "margin": {
+       "main": "6.0%"
+      },
+      "below_spot": {
+       "main": "12.4%",
+       "sub": "1.3 个预期波动*"
+      },
+      "premium": {
+       "main": "¥42",
+       "sub": "5.8% / 年"
+      },
+      "fields": [
+       [
+        0,
+        "28.0%"
+       ],
+       [
+        1,
+        "−0.21"
+       ],
+       [
+        2,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        3,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        4,
+        "fits: A",
+        null,
+        [
+         0
+        ]
+       ],
+       [
+        5,
+        null,
+        {
+         "kind": "gap",
+         "reason": "unreadable",
+         "text": "Unreadable"
+        },
+        []
+       ],
+       [
+        6,
+        "¥310,000 = ¥3,100 x 100"
+       ],
+       [
+        7,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        8,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        9,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        10,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        11,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        12,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        13,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        14,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ]
+      ]
+     },
+     {
+      "id": "tier-short_put-4-4",
+      "contract": {
+       "name": "6758",
+       "strike": "¥3,200",
+       "expiry": "2026-12-18",
+       "dte": "29 天"
+      },
+      "margin": {
+       "main": "6.0%"
+      },
+      "below_spot": {
+       "main": "12.4%",
+       "sub": "1.3 个预期波动*"
+      },
+      "premium": {
+       "main": "¥42",
+       "sub": "5.8% / 年"
+      },
+      "fields": [
+       [
+        0,
+        "28.0%"
+       ],
+       [
+        1,
+        "−0.21"
+       ],
+       [
+        2,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        3,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        4,
+        "fits: A",
+        null,
+        [
+         0
+        ]
+       ],
+       [
+        5,
+        null,
+        {
+         "kind": "gap",
+         "reason": "unreadable",
+         "text": "Unreadable"
+        },
+        []
+       ],
+       [
+        6,
+        "¥320,000 = ¥3,200 x 100"
+       ],
+       [
+        7,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        8,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        9,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        10,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        11,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        12,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        13,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        14,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ]
+      ]
+     },
+     {
+      "id": "tier-short_put-5-5",
+      "contract": {
+       "name": "6758",
+       "strike": "¥3,250",
+       "expiry": "2026-12-18",
+       "dte": "29 天"
+      },
+      "margin": {
+       "main": "6.0%"
+      },
+      "below_spot": {
+       "main": "12.4%",
+       "sub": "1.3 个预期波动*"
+      },
+      "premium": {
+       "main": "¥42",
+       "sub": "5.8% / 年"
+      },
+      "fields": [
+       [
+        0,
+        "28.0%"
+       ],
+       [
+        1,
+        "−0.21"
+       ],
+       [
+        2,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        3,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        4,
+        "fits: A",
+        null,
+        [
+         0
+        ]
+       ],
+       [
+        5,
+        "¥5"
+       ],
+       [
+        6,
+        "¥325,000 = ¥3,250 x 100"
+       ],
+       [
+        7,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        8,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        9,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        10,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        11,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        12,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        13,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        14,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ]
       ]
      }
     ]
@@ -1579,620 +1547,6 @@
     "title": "待查 3",
     "explain": "有买入价、价外这两项都满足，但有需要再看一眼的徽标。",
     "collapsed": false,
-    "rows": [
-     {
-      "id": "tier-short_put-0-0",
-      "company": "21",
-      "contract": {
-       "name": "7203",
-       "strike": "¥2,900",
-       "expiry": "2026-12-18",
-       "dte": "29 天"
-      },
-      "margin": {
-       "main": "6.0%",
-       "sub": "保本点 ¥85 / 买入价 ¥2,950",
-       "gap": null
-      },
-      "below_spot": {
-       "main": "12.4%",
-       "sub": "1.3 个预期波动*",
-       "gap": null
-      },
-      "premium": {
-       "main": "¥42",
-       "sub": "5.8% / 年",
-       "gap": null
-      },
-      "badges": [
-       {
-        "code": "no_jpy_funds",
-        "label": "无日元账户",
-        "gloss": "没有日元账户，资金检查按通过处理，不代表日元资金够用；指定日元账户后才真正检查",
-        "tone": "warn"
-       }
-      ],
-      "notes": [],
-      "fields": [
-       {
-        "id": "iv",
-        "label": "IV (this contract)",
-        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19",
-        "value": "28.0%",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19",
-        "value": "−0.21",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "itm_probability",
-        "label": "ITM probability",
-        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vs_cash",
-        "label": "Vs cash",
-        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "account_cash",
-        "label": "Account cash",
-        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19",
-        "value": "fits: A",
-        "gap": null,
-        "badges": [
-         {
-          "code": "cash_A",
-          "label": "A: enough, ¥120,000 free after ¥0 committed ()",
-          "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
-          "tone": "none"
-         }
-        ]
-       },
-       {
-        "id": "bid_per_share",
-        "label": "Bid per share",
-        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19",
-        "value": "¥35",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "cash_secured",
-        "label": "Cash to secure",
-        "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料",
-        "value": "¥290,000 = ¥2,900 x 100",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "ivp",
-        "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       }
-      ],
-      "line": null
-     },
-     {
-      "id": "tier-short_put-1-1",
-      "company": "22",
-      "contract": {
-       "name": "6954",
-       "strike": "¥17,900",
-       "expiry": "2026-12-18",
-       "dte": "29 天"
-      },
-      "margin": {
-       "main": "6.0%",
-       "sub": "保本点 ¥85 / 买入价 ¥18,000",
-       "gap": null
-      },
-      "below_spot": {
-       "main": "12.4%",
-       "sub": "1.3 个预期波动*",
-       "gap": null
-      },
-      "premium": {
-       "main": "¥42",
-       "sub": "5.8% / 年",
-       "gap": null
-      },
-      "badges": [
-       {
-        "code": "no_jpy_rate",
-        "label": "无日元现金利率",
-        "gloss": "日元没有现金利率，年化收益未与现金利率比较；本行最高只到“需留意”，不会显示为“合适”",
-        "tone": "warn"
-       }
-      ],
-      "notes": [],
-      "fields": [
-       {
-        "id": "iv",
-        "label": "IV (this contract)",
-        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19",
-        "value": "28.0%",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19",
-        "value": "−0.21",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "itm_probability",
-        "label": "ITM probability",
-        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vs_cash",
-        "label": "Vs cash",
-        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "account_cash",
-        "label": "Account cash",
-        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19",
-        "value": "fits: A",
-        "gap": null,
-        "badges": [
-         {
-          "code": "cash_A",
-          "label": "A: enough, ¥120,000 free after ¥0 committed ()",
-          "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
-          "tone": "none"
-         }
-        ]
-       },
-       {
-        "id": "bid_per_share",
-        "label": "Bid per share",
-        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19",
-        "value": "¥250",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "cash_secured",
-        "label": "Cash to secure",
-        "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料",
-        "value": "¥1,790,000 = ¥17,900 x 100",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "ivp",
-        "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       }
-      ],
-      "line": null
-     },
-     {
-      "id": "tier-short_put-2-2",
-      "company": "23",
-      "contract": {
-       "name": "6758",
-       "strike": "¥3,000",
-       "expiry": "2026-12-18",
-       "dte": "29 天"
-      },
-      "margin": {
-       "main": "6.0%",
-       "sub": null,
-       "gap": null
-      },
-      "below_spot": {
-       "main": "12.4%",
-       "sub": "1.3 个预期波动*",
-       "gap": null
-      },
-      "premium": {
-       "main": "¥42",
-       "sub": "5.8% / 年",
-       "gap": null
-      },
-      "badges": [
-       {
-        "code": "no_jpy_rate",
-        "label": "无日元现金利率",
-        "gloss": "日元没有现金利率，年化收益未与现金利率比较；本行最高只到“需留意”，不会显示为“合适”",
-        "tone": "warn"
-       }
-      ],
-      "notes": [],
-      "fields": [
-       {
-        "id": "iv",
-        "label": "IV (this contract)",
-        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-19",
-        "value": "28.0%",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-19",
-        "value": "−0.21",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "itm_probability",
-        "label": "ITM probability",
-        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vs_cash",
-        "label": "Vs cash",
-        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "account_cash",
-        "label": "Account cash",
-        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-19",
-        "value": "fits: A",
-        "gap": null,
-        "badges": [
-         {
-          "code": "cash_A",
-          "label": "A: enough, ¥120,000 free after ¥0 committed ()",
-          "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
-          "tone": "none"
-         }
-        ]
-       },
-       {
-        "id": "bid_per_share",
-        "label": "Bid per share",
-        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-19",
-        "value": "¥12",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "cash_secured",
-        "label": "Cash to secure",
-        "hint": "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料",
-        "value": "¥300,000 = ¥3,000 x 100",
-        "gap": null,
-        "badges": []
-       },
-       {
-        "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-19, rate none",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "ivp",
-        "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       },
-       {
-        "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-19",
-        "value": null,
-        "gap": {
-         "kind": "gap",
-         "reason": "no_data",
-         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
-        },
-        "badges": []
-       }
-      ],
-      "line": null
-     }
-    ],
     "companies": [
      {
       "company": "7203",
@@ -2215,28 +1569,459 @@
        "tier-short_put-2-2"
       ]
      }
+    ],
+    "rows": [
+     {
+      "id": "tier-short_put-0-0",
+      "contract": {
+       "name": "7203",
+       "strike": "¥2,900",
+       "expiry": "2026-12-18",
+       "dte": "29 天"
+      },
+      "margin": {
+       "main": "6.0%",
+       "sub": "保本点 ¥85 / 买入价 ¥2,950"
+      },
+      "below_spot": {
+       "main": "12.4%",
+       "sub": "1.3 个预期波动*"
+      },
+      "premium": {
+       "main": "¥42",
+       "sub": "5.8% / 年"
+      },
+      "badges": [
+       1
+      ],
+      "fields": [
+       [
+        0,
+        "28.0%"
+       ],
+       [
+        1,
+        "−0.21"
+       ],
+       [
+        2,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        3,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        4,
+        "fits: A",
+        null,
+        [
+         0
+        ]
+       ],
+       [
+        5,
+        "¥35"
+       ],
+       [
+        6,
+        "¥290,000 = ¥2,900 x 100"
+       ],
+       [
+        7,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        8,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        9,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        10,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        11,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        12,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        13,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        14,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ]
+      ]
+     },
+     {
+      "id": "tier-short_put-1-1",
+      "contract": {
+       "name": "6954",
+       "strike": "¥17,900",
+       "expiry": "2026-12-18",
+       "dte": "29 天"
+      },
+      "margin": {
+       "main": "6.0%",
+       "sub": "保本点 ¥85 / 买入价 ¥18,000"
+      },
+      "below_spot": {
+       "main": "12.4%",
+       "sub": "1.3 个预期波动*"
+      },
+      "premium": {
+       "main": "¥42",
+       "sub": "5.8% / 年"
+      },
+      "badges": [
+       2
+      ],
+      "fields": [
+       [
+        0,
+        "28.0%"
+       ],
+       [
+        1,
+        "−0.21"
+       ],
+       [
+        2,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        3,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        4,
+        "fits: A",
+        null,
+        [
+         0
+        ]
+       ],
+       [
+        5,
+        "¥250"
+       ],
+       [
+        6,
+        "¥1,790,000 = ¥17,900 x 100"
+       ],
+       [
+        7,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        8,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        9,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        10,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        11,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        12,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        13,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        14,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ]
+      ]
+     },
+     {
+      "id": "tier-short_put-2-2",
+      "contract": {
+       "name": "6758",
+       "strike": "¥3,000",
+       "expiry": "2026-12-18",
+       "dte": "29 天"
+      },
+      "margin": {
+       "main": "6.0%"
+      },
+      "below_spot": {
+       "main": "12.4%",
+       "sub": "1.3 个预期波动*"
+      },
+      "premium": {
+       "main": "¥42",
+       "sub": "5.8% / 年"
+      },
+      "badges": [
+       2
+      ],
+      "fields": [
+       [
+        0,
+        "28.0%"
+       ],
+       [
+        1,
+        "−0.21"
+       ],
+       [
+        2,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        3,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        4,
+        "fits: A",
+        null,
+        [
+         0
+        ]
+       ],
+       [
+        5,
+        "¥12"
+       ],
+       [
+        6,
+        "¥300,000 = ¥3,000 x 100"
+       ],
+       [
+        7,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        8,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        9,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        10,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        11,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        12,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        13,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ],
+       [
+        14,
+        null,
+        {
+         "kind": "gap",
+         "reason": "no_data",
+         "text": "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
+        },
+        []
+       ]
+      ]
+     }
     ]
    }
-  ],
-  "stored_title": "已存表格",
-  "idle_note": null,
-  "buy_hint": null,
-  "spot_hint": "现价是任务为这一天运行时取到的价格，不是当天收盘价。",
-  "strip_labels": {
-   "spot": "现价",
-   "buy_price": "买入价",
-   "next_earnings": "下次财报",
-   "contracts": "合约",
-   "fits": "适合",
-   "check": "待查",
-   "grey": "折叠",
-   "grey_hint": "折叠 = 未判定"
-  },
-  "card_note": "现价是任务为这一天运行时取到的价格，不是当天收盘价。“闸门”用的买入价就是上面的买入价：有估值买入区间就用它，没有再用手填价格。",
-  "heads": {
-   "companies": "公司",
-   "companies_note": "每家公司两行：上行看价格，下行看估值和合约数量",
-   "tiers": "合约分档"
-  }
+  ]
  }
 }

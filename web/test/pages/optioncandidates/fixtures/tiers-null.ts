@@ -1,4 +1,4 @@
-import type { TierView } from '../../../../src/generated/option_candidates_page.v1'
+import type { TierView } from '../../../../src/generated/option_candidates_page.v2'
 import { ok } from './ok'
 import { tiers } from './tiers'
 

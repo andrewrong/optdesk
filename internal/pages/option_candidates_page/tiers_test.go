@@ -178,7 +178,7 @@ func pageSchema(t *testing.T) *jsonschema.Schema {
 	comp := jsonschema.NewCompiler()
 	comp.AssertFormat()
 	comp.UseLoader(fileLoader{})
-	schema, err := comp.Compile(schemaHost + "page.option_candidates_page.v1.json")
+	schema, err := comp.Compile(schemaHost + "page.option_candidates_page.v2.json")
 	if err != nil {
 		t.Fatal(err)
 	}
