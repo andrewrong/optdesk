@@ -77,7 +77,13 @@ func lastDay(b []contracts.PriceBar) contracts.Day {
 	return contracts.Day(b[len(b)-1].SessionDay.Format("2006-01-02"))
 }
 
+// run lifts the report age limit so the fixtures, whose facts are old, keep their percentiles;
+// runLimit keeps the real limit.
 func run(facts []contracts.FundamentalFact, bars []contracts.PriceBar, today contracts.Day) pepbapi.Result {
+	return pepb.New(gonumstats.New())(pepbapi.Input{Facts: facts, Bars: bars, Today: today, StaleReportDays: 100000})
+}
+
+func runLimit(facts []contracts.FundamentalFact, bars []contracts.PriceBar, today contracts.Day) pepbapi.Result {
 	return pepb.New(gonumstats.New())(pepbapi.Input{Facts: facts, Bars: bars, Today: today})
 }
 
@@ -285,4 +291,26 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+func TestStaleReportGivesNoPercentile(t *testing.T) {
+	t.Parallel()
+	// baseFacts end 2022-12-31; 300 bars from 2023-03-01 end 2023-12-26, 360 days later.
+	bars := series("2023-03-01", 300, flat("10"))
+	for _, x := range []pepbapi.Reading{runLimit(baseFacts(), bars, lastDay(bars)).PE, runLimit(baseFacts(), bars, lastDay(bars)).PB} {
+		mustEq(t, x.Kind+" state", x.State, pepbapi.StateOK)
+		mustEq(t, x.Kind+" reason", x.PercentileReason, "report_stale")
+		mustEq(t, x.Kind+" percentile", x.Percentile, "")
+		if len(x.At) != 0 || !strings.Contains(x.Text, "report stale") {
+			t.Fatalf("%s: At=%d text=%q", x.Kind, len(x.At), x.Text)
+		}
+	}
+	// 200 days after the period end is still fresh, 201 is stale.
+	for _, c := range []struct {
+		today, want string
+	}{{"2023-07-19", "too_few_days"}, {"2023-07-20", "report_stale"}} {
+		b := series("2023-03-01", 250, flat("10"))
+		r := runLimit(baseFacts(), b[:int(day(c.today).Sub(day("2023-03-01")).Hours()/24)+1], contracts.Day(c.today)).PE
+		mustEq(t, c.today+" reason", r.PercentileReason, c.want)
+	}
 }

@@ -172,6 +172,32 @@ func TestPepbShortWindowGivesPercentileGap(t *testing.T) {
 	}
 }
 
+func TestPepbStaleReportIsMarkedAndHasNoPercentile(t *testing.T) {
+	t.Parallel()
+	cfg := pepbConfig(&countingFacts{calls: map[string]int{}})
+	cfg.Pepb = func(pepbapi.Input) pepbapi.Result {
+		r := fullReading("pe")
+		r.BasisEnd, r.Percentile, r.PercentileReason, r.At = "2024-06-29", "", "report_stale", nil
+		r.Text = "PE 51.1 on 2026-11-09 (TTM to 2024-06-29, filed 2024-08-02), report stale, no percentile"
+		return pepbapi.Result{PE: r, PB: r}
+	}
+	var page pepbPage
+	if err := json.Unmarshal(buildPepb(t, cfg), &page); err != nil {
+		t.Fatal(err)
+	}
+	pe := page.Pepb.Rows[0].PE
+	if text, _ := pe["text"].(string); !strings.Contains(text, "财报过期") || !strings.Contains(text, "2024-06-29") {
+		t.Fatalf("text = %v", pe["text"])
+	}
+	g, ok := pe["percentile"].(map[string]any)
+	if !ok || g["reason"] != "stale_input" || !strings.Contains(g["text"].(string), "财报过期") {
+		t.Fatalf("percentile = %v", pe["percentile"])
+	}
+	if _, has := g["value"]; has {
+		t.Fatalf("stale report still shows a percentile value: %v", g)
+	}
+}
+
 func TestPepbNoBarsGivesNoDataGaps(t *testing.T) {
 	t.Parallel()
 	cfg := pepbConfig(&countingFacts{calls: map[string]int{}})

@@ -2,7 +2,7 @@ name: checks
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   schedule:
@@ -48,38 +48,9 @@ jobs:
           sh contracts/generate.sh
           git diff --exit-code
           test -z "$(git status --porcelain)" || { git status --short; echo "untracked generated output"; exit 1; }
-      - name: pull request body carries a Contracts line
+      - name: contract changes derived from the diff
         if: github.base_ref != ''
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          # A dependabot PR that changes no contract file is 'Contracts: unchanged'
-          # by definition; dependabot cannot write the line itself.
-          if [ "$PR_AUTHOR" = "dependabot[bot]" ] && \
-             [ -z "$(git diff --name-only "$BASE_SHA"...HEAD -- contracts/schemas contracts/datasets contracts/proto)" ]; then
-            echo "dependabot PR with no contract change: treated as 'Contracts: unchanged'"; exit 0
-          fi
-          line=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | grep -E '^Contracts: ' | head -n 1 || true)
-          if [ -z "$line" ]; then echo "body has no 'Contracts:' line"; exit 1; fi
-          # Accepted: 'Contracts: unchanged', or one or more '<id> rN->rN+1',
-          # '<id> rN (new)', '<id>.vN (new)', '<id> vN (new)' or
-          # '<id> vN amended before first consumer', '<id> vN additive' or '<id> rN|vN retired' entries
-          # (retired: the version has no consumer left and its files are deleted),
-          # (additive: only new rpcs, messages, fields or enum values), comma separated,
-          # optionally followed by '; <note>' (docs/design/week1.md, version rule).
-          entry='[A-Za-z0-9_.-]+( r[0-9]+->r[0-9]+| [rv][0-9]+ \(new\)| \(new\)| v[0-9]+ amended before first consumer| v[0-9]+ additive| [rv][0-9]+ retired)'
-          if [ "$line" != "Contracts: unchanged" ] && \
-             ! printf '%s\n' "$line" | grep -qE "^Contracts: $entry(, $entry)*(; .+)?$"; then
-            echo "Contracts line must be 'Contracts: unchanged' or name each contract as '<id> rN->rN+1', '<id> rN (new)', '<id> vN amended before first consumer', '<id> vN additive' or '<id> vN retired'"; exit 1
-          fi
-          # Only the files that define a contract revision count; fixtures, gendoc,
-          # generate.sh and READMEs under contracts/ change no revision.
-          changed=$(git diff --name-only "$BASE_SHA"...HEAD -- contracts/schemas contracts/datasets contracts/proto)
-          if [ -n "$changed" ] && [ "$line" = "Contracts: unchanged" ]; then
-            echo "contracts/schemas, contracts/datasets or contracts/proto changed but body says unchanged:"; echo "$changed"; exit 1
-          fi
-          if [ -z "$changed" ] && [ "$line" != "Contracts: unchanged" ]; then
-            echo "no contracts/schemas, contracts/datasets or contracts/proto change but body names a contract"; exit 1
-          fi
+        run: go run ./scripts/contracts -base "$BASE_SHA"

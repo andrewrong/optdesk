@@ -17,7 +17,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/report_blocks"
-	"github.com/andrewrong/optdesk/internal/pages/report_page"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -423,11 +422,12 @@ func (fileLoader) Load(url string) (any, error) {
 	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
 }
 
-func validate(t *testing.T, name string, b []byte) {
+// validate checks one block's JSON against its definition (def) in the report_page v2 schema.
+func validate(t *testing.T, name, def string, b []byte) {
 	t.Helper()
 	c := jsonschema.NewCompiler()
 	c.UseLoader(fileLoader{})
-	s, err := c.Compile("https://optdesk.invalid/schemas/page.report_page.v2.json")
+	s, err := c.Compile("https://optdesk.invalid/schemas/page.report_page.v2.json#/$defs/" + def)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,10 +442,6 @@ func validate(t *testing.T, name string, b []byte) {
 
 func TestOutputValidatesAgainstReportSchema(t *testing.T) {
 	t.Parallel()
-	risks, err := os.ReadFile(filepath.Join("..", "report_page", "testdata", "risks_gap.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	full := twoAccounts()
 	full.pos = map[string]map[string][]store.Position{"main": {"2026-11-09": {{Symbol: "AAA", SecType: "stock", Quantity: "100"}}}}
 	full.execs = map[string][]store.Execution{"main": {
@@ -460,15 +456,14 @@ func TestOutputValidatesAgainstReportSchema(t *testing.T) {
 		"nothing": {Zone: zone},
 	}
 	for name, c := range cases {
-		pc := report_page.Config{Market: "US", Slot: "close", Zone: zone,
-			Risks:   func(context.Context, contracts.Day, time.Time) ([]byte, error) { return risks, nil },
-			Actions: report_page.BlockFunc(report_blocks.Actions(c)), AccountMoves: report_page.BlockFunc(report_blocks.AccountMoves(c)),
-			MarketWatch: report_page.BlockFunc(report_blocks.MarketWatch(c)),
+		for def, f := range map[string]report_blocks.BlockFunc{
+			"ActionsBlock": report_blocks.Actions(c), "AccountMovesBlock": report_blocks.AccountMoves(c), "MarketWatchBlock": report_blocks.MarketWatch(c),
+		} {
+			b, err := f(context.Background(), day, at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			validate(t, name+"/"+def, def, b)
 		}
-		b, err := report_page.Build(context.Background(), pc, day, at)
-		if err != nil {
-			t.Fatal(err)
-		}
-		validate(t, name, b)
 	}
 }

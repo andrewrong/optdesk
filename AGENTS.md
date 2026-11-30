@@ -63,3 +63,4 @@ optdesk is written in three languages: Go (services and the command line), Pytho
   (`Contracts: unchanged` when no file under `contracts/schemas`, `contracts/datasets` or `contracts/proto`
   changes). The `test` check reads the body of the event that started the run, so a body edited later is not
   seen until a new commit is pushed.
+- Designs that were deleted from `docs/design` are in git history (`git log --diff-filter=D -- docs/design`).

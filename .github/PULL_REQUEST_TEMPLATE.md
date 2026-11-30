@@ -8,9 +8,7 @@ Link the design section, or write "own implementation, because ..." where code r
 
 ## Contracts
 
-Contracts: unchanged
-
-(Or `Contracts: <id> rN->rN+1` when `contracts/` changes. The checks workflow reads this line.)
+Optional. The checks workflow derives contract changes from the diff (scripts/contracts) and writes them to the job summary. If you add a `Contracts:` line it must match what the diff shows, e.g. `Contracts: <id> rN->rN+1`.
 
 ## Files outside the module
 

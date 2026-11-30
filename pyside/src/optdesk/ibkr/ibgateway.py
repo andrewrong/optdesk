@@ -7,12 +7,12 @@ and `ib.client` and nothing else of ours is. This file returns statuses and
 raises errors, and the transport turns them into records; its log records are
 `quote_failed`, `dividend_failed` (one per target or key that fails with an unexpected
 exception: type name and message only) and `quote_done` (one INFO line per contract).
+Its market-data lines and their reqIds are kept by mktlines.
 """
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
@@ -29,7 +29,8 @@ from optdesk.ibkr.dividends import Release, TickError, TickText, read_dividend
 from optdesk.ibkr.execlog import log_executions_read
 from optdesk.ibkr.farm_probe import history_wait
 from optdesk.ibkr.history import HistoryReader, WireRequest
-from optdesk.ibkr.missing import _number, _open_interest, missing_fields
+from optdesk.ibkr.missing import _number, missing_fields, ticker_fields
+from optdesk.ibkr.mktlines import Flights, ReqBook
 from optdesk.ibkr.model import (
     AccountRows,
     ChainRow,
@@ -58,61 +59,6 @@ _QUOTE_LOG_MAX = 200  # the same for quote_failed
 
 def _log_failed(event: str, exc: Exception, cut: int) -> None:
     _log.error("%s type=%s message=%s", event, type(exc).__name__, str(exc)[:cut])
-
-
-_PRICE_FIELDS = (
-    ("bid", "bid"),
-    ("ask", "ask"),
-    ("last", "last"),
-    ("close", "close"),
-    ("bid_size", "bidSize"),
-    ("ask_size", "askSize"),
-    ("last_size", "lastSize"),
-    ("option_implied_vol", "impliedVolatility"),
-    ("historical_vol", "histVolatility"),
-)
-_GREEK_FIELDS = (
-    ("implied_vol", "impliedVol"),
-    ("delta", "delta"),
-    ("gamma", "gamma"),
-    ("vega", "vega"),
-    ("theta", "theta"),
-    ("und_price", "undPrice"),
-)
-
-
-# The only Quote fields that may be negative; every other field of a ticker is
-# absent when negative, since IB sends -1 for "no value".
-_SIGNED_FIELDS = frozenset({"delta", "gamma", "vega", "theta"})
-
-
-def _first(ticker: Any, *names: str, signed: bool = False) -> float | None:
-    for name in names:
-        number = _number(getattr(ticker, name, None), signed=signed)
-        if number is not None:
-            return number
-    return None
-
-
-def ticker_fields(ticker: Any) -> dict[str, float]:
-    """Read the fields of a ticker that have a value, under the names of Quote."""
-    found: dict[str, float] = {}
-    for name, attribute in _PRICE_FIELDS:
-        number = _first(ticker, attribute)
-        if number is not None:
-            found[name] = number
-    greeks = getattr(ticker, "modelGreeks", None)
-    for name, attribute in _GREEK_FIELDS:
-        number = _first(greeks, attribute, signed=name in _SIGNED_FIELDS)
-        if number is not None:
-            found[name] = number
-    if (volume := _first(ticker, "volume", "callVolume", "putVolume")) is not None:
-        found["volume"] = volume
-    if (interest := _open_interest(ticker)) is not None:
-        found["open_interest"] = interest
-    if (moment := getattr(ticker, "time", None)) is not None:
-        found["event_ts"] = float(moment.timestamp())
-    return found
 
 
 def _decimal_text(strike: float) -> str:
@@ -145,6 +91,10 @@ class _Job:
     def wake(self) -> None:
         self.event.set()
         self.grace.set()
+
+
+_PROBE = ("probe",)  # what a flight shares: one kind of caller only
+_DIVIDEND = ("dividend",)
 
 
 class IbGateway:
@@ -188,6 +138,8 @@ class IbGateway:
         self._generation = 0
         self._data_type = 0
         self._jobs: set[_Job] = set()
+        self._flights = Flights()  # one subscription per conId at a time
+        self._book = ReqBook()  # their reqIds, cancelled by reqId
         self._soft_lost, self._blocked, self._opening = 0, False, False
         self._recovery: asyncio.Future[bool] | None = None
         self._lost = asyncio.Event()
@@ -209,6 +161,7 @@ class IbGateway:
         if previous is not None:
             previous.disconnect()
         ib = self._make_ib()
+        self._book.reset(ib)
         self._install(ib.client)
         ib.client.apiEnd += lambda: self._on_end(ib)
         ib.errorEvent += self._on_error
@@ -321,14 +274,22 @@ class IbGateway:
             Contract(conId=t.con_id, exchange=t.exchange or "SMART")
             for t in spec.probe_targets(targets)
         ]
-        try:
-            tickers = [self._ib.reqMktData(c, "", False, False) for c in contracts]
-            return await spec.look_until(
-                self._clock, lambda: all(ticker_fields(t) for t in tickers)
-            )
-        finally:
-            for contract in contracts:
-                self._cancel(self._ib, contract)
+        ib = self._ib
+
+        async def look(contract: Contract) -> bool:
+            held: list[int] = []
+            ticker = self._book.subscribe(ib, contract, "", held)
+            try:
+                return await spec.look_until(
+                    self._clock, lambda: bool(ticker_fields(ticker))
+                )
+            finally:
+                self._book.cancel(ib, contract, held)
+
+        results = await asyncio.gather(
+            *(self._flights.run(c.conId, _PROBE, partial(look, c)) for c in contracts)
+        )
+        return all(results)
 
     def _current(self, generation: int) -> bool:
         return self._connected and self._generation == generation
@@ -478,8 +439,7 @@ class IbGateway:
         async def one(target: QuoteTarget) -> None:
             while True:
                 try:
-                    async with self._snapshots.lease():
-                        row = await self._quote(row_spec, target, generation)
+                    row = await self._quote(row_spec, target, generation)
                 except (ConnectionError, spec.BrokerError, OrderRefused, NotAllowed):
                     raise  # the read-only guard's refusals are never an answer
                 except Exception as exc:  # noqa: BLE001
@@ -508,12 +468,30 @@ class IbGateway:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            self._sweep_orphans()
 
-    def _cancel(self, ib: Any, contract: Any) -> None:
-        with contextlib.suppress(ConnectionError):  # the session is gone, its lines too
-            ib.cancelMktData(contract)
+    def _sweep_orphans(self) -> None:
+        """Cancel market-data reqIds no request holds, and log the lines in use."""
+        ib = self._ib
+        if ib is None:
+            return
+        self._book.sweep(ib)
+        _log.info("mkt_lines_in_use count=%d", self.mkt_lines_in_use())
+
+    def mkt_lines_in_use(self) -> int:
+        """How many market-data subscriptions of this session are open now."""
+        return self._book.in_use()
 
     async def _quote(
+        self, row_spec: spec.KindSpec, target: QuoteTarget, generation: int
+    ) -> QuoteRow:
+        async def once() -> QuoteRow:
+            async with self._snapshots.lease():
+                return await self._quote_once(row_spec, target, generation)
+
+        return await self._flights.run(target.con_id, ("quote", row_spec), once)
+
+    async def _quote_once(
         self, row_spec: spec.KindSpec, target: QuoteTarget, generation: int
     ) -> QuoteRow:
         con_id = target.con_id
@@ -553,11 +531,16 @@ class IbGateway:
             ticker: Any = None
             watch: Callable[..., None] | None = None
             grace_ended = False
+            held: list[int] = []
             try:
-                ticker = ib.reqMktData(contract, row_spec.generic_ticks, False, False)
-                job.resubscribe = partial(
-                    ib.reqMktData, contract, row_spec.generic_ticks, False, False
-                )
+                ticks = row_spec.generic_ticks
+                ticker = self._book.subscribe(ib, contract, ticks, held)
+
+                def resubscribe() -> None:  # a 1101 dropped the line at IBKR
+                    self._book.forget(held)
+                    self._book.subscribe(ib, contract, ticks, held)
+
+                job.resubscribe = resubscribe
 
                 def watch(*_: object) -> None:
                     fields = ticker_fields(ticker)
@@ -585,7 +568,7 @@ class IbGateway:
                 self._jobs.discard(job)
                 if ticker is not None and watch is not None:
                     ticker.updateEvent -= watch
-                self._pacer.cancel(lambda: self._cancel(ib, contract))
+                self._pacer.cancel(lambda: self._book.cancel(ib, contract, held))
             got = ticker_fields(ticker)
             missing = missing_fields(
                 row_spec, ticker, got, job.error[0] if job.error else 0, grace_ended
@@ -620,7 +603,8 @@ class IbGateway:
     ) -> None:
         """Call on_reading once per key with its tick 456 reading.
 
-        Each key holds a market-data line while it waits; a lost session raises
+        Each conId holds one market-data line while it is read, and keys of
+        one conId share one reading; a lost session raises
         ConnectionError. ib_async drops a tick it cannot parse, so such a key
         is answered as a timeout. Any other exception of a key (not a lost
         session, not a BrokerError) answers that key with status error, code 0.
@@ -628,44 +612,37 @@ class IbGateway:
 
         async def one(key: DividendKey) -> None:
             try:
-                async with self._lines.lease():
-                    await self._pacer.start()
-                    ib, generation = self._session()
-                    con_id = key.con_id
-                    if con_id <= 0:
-                        matches = await self._send_details(
-                            generation,
-                            lambda: ib.reqContractDetailsAsync(
-                                Contract(
-                                    symbol=key.symbol,
-                                    secType=key.sec_type,
-                                    exchange=key.exchange or "SMART",
-                                    currency=key.currency,
-                                )
-                            ),
-                        )
-                        if len(matches) != 1:
-                            await on_reading(
-                                self._unanswered(
-                                    key,
-                                    spec.STATUS_NO_VALUE
-                                    if not matches
-                                    else spec.STATUS_ERROR,
-                                )
+                ib, generation = self._session()
+                con_id = key.con_id
+                if con_id <= 0:
+                    matches = await self._send_details(
+                        generation,
+                        lambda: ib.reqContractDetailsAsync(
+                            Contract(
+                                symbol=key.symbol,
+                                secType=key.sec_type,
+                                exchange=key.exchange or "SMART",
+                                currency=key.currency,
                             )
-                            return
-                        con_id = matches[0].contract.conId
-                    reading = await self._until_lost(
-                        read_dividend(
-                            self._clock,
-                            key,
-                            lambda k, ticks, on_text, on_error: (
-                                self._subscribe_dividend(
-                                    ib, k, con_id, ticks, on_text, on_error
-                                )
-                            ),
-                        )
+                        ),
                     )
+                    if len(matches) != 1:
+                        await on_reading(
+                            self._unanswered(
+                                key,
+                                spec.STATUS_NO_VALUE
+                                if not matches
+                                else spec.STATUS_ERROR,
+                            )
+                        )
+                        return
+                    con_id = matches[0].contract.conId
+                reading = replace(
+                    await self._flights.run(
+                        con_id, _DIVIDEND, partial(self._read_dividend, key, con_id)
+                    ),
+                    key=key,
+                )
             except (ConnectionError, spec.BrokerError):
                 raise
             except Exception as exc:  # noqa: BLE001
@@ -680,6 +657,21 @@ class IbGateway:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            self._sweep_orphans()
+
+    async def _read_dividend(self, key: DividendKey, con_id: int) -> DividendReading:
+        async with self._lines.lease():
+            await self._pacer.start()
+            ib, _ = self._session()
+            return await self._until_lost(
+                read_dividend(
+                    self._clock,
+                    key,
+                    lambda k, ticks, on_text, on_error: self._subscribe_dividend(
+                        ib, k, con_id, ticks, on_text, on_error
+                    ),
+                )
+            )
 
     def _unanswered(self, key: DividendKey, status: str) -> DividendReading:
         return DividendReading(
@@ -705,7 +697,8 @@ class IbGateway:
             exchange=key.exchange or "SMART",
             currency=key.currency,
         )
-        ticker = ib.reqMktData(contract, ticks, False, False)
+        held: list[int] = []
+        ticker = self._book.subscribe(ib, contract, ticks, held)
 
         def watch(*_: object) -> None:
             found = getattr(ticker, "dividends", None)
@@ -718,7 +711,7 @@ class IbGateway:
         def release() -> None:
             self._jobs.discard(job)
             ticker.updateEvent -= watch
-            self._pacer.cancel(lambda: self._cancel(ib, contract))
+            self._pacer.cancel(lambda: self._book.cancel(ib, contract, held))
 
         return release
 

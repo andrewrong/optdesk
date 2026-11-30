@@ -1,5 +1,9 @@
 # Toolchain versions for local and agent sessions (foreman reads this file).
-# Go matches go.mod; Node matches package.json engines.
+# Go matches go.mod; Node matches package.json engines; pnpm matches packageManager.
+# Python 3.12 and uv match ci-pyside (setup-uv, python 3.12).
 [tools]
 go = "1.27.1"
-node = "24.22.1"
+node = "24.22.2"
+pnpm = "10.18.0"
+python = "3.12"
+uv = "latest"
