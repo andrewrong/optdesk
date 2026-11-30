@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { StructuresList, validateStructuresList } from '@/pages/structure/StructuresList'
 import { pages } from '@/shell/pages'
+import { structuresStale } from './structuresPatches'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const dir = path.resolve(import.meta.dirname, '../../../fixtures/structures-list')
@@ -38,6 +39,8 @@ it('registers the page and validates the fixtures', () => {
   )) {
     expect(validateStructuresList(fixture(name)).ok, name).toBe(!name.startsWith('bad-'))
   }
+  // stale.json is no longer a file: it is a patch over bad-version.json
+  expect(validateStructuresList(structuresStale()).ok, 'stale').toBe(true)
 })
 
 type Cell = string | { text: string }

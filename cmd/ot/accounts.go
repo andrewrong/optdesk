@@ -73,29 +73,6 @@ func bookAliasList(b accounts.Book) []string {
 	return list
 }
 
-// checkImportMap loads the book and refuses an importer `--map` whose target is not one of its aliases.
-func (a *app) checkImportMap(m map[string]string) error {
-	book, err := a.loadBook()
-	if err != nil {
-		return err
-	}
-	return checkAliasMap(book, m)
-}
-
-// checkAliasMap refuses a `--map from=to` whose `to` is not an alias of the book.
-func checkAliasMap(b accounts.Book, m map[string]string) error {
-	known := map[string]bool{}
-	for _, al := range b.Aliases() {
-		known[al] = true
-	}
-	for _, to := range m {
-		if !known[to] {
-			return errors.New("--map target is not an alias of accounts.toml")
-		}
-	}
-	return nil
-}
-
 // bookAliases is the alias list of the held lists: every alias of the book in the order of the file. A factory
 // without a book (a test) gives none, which reads no held names.
 func (f *jobFactory) bookAliases() []string {

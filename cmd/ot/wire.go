@@ -227,7 +227,6 @@ type deps struct {
 	newOptionLedgerJob      optionledgerjob.NewOptionLedgerJobFunc
 	loadFlexFile            sources.LoadFlexFileFunc
 	newFlexSource           sources.NewFlexFunc
-	importOptionTrader      optionledgerjob.ImportOptionTraderFunc
 	// option_eod with the held short calls and option_candidates with the dividend reader (Decisions 11 and 12).
 	newOptionEodHeld         optioneod.NewOptionEodHeldSymbolsFunc
 	newOptionCandidatesCalls optioncandidates.NewOptionCandidatesCallsFunc
@@ -265,7 +264,7 @@ func newDeps() deps {
 	realMarkDeps(&d) // position_marks
 	realOpsTodayDeps(&d)
 	d.optionNoticesPage, d.newOptionNotices, d.noticeParams = newOptionNoticesPage, optionnotice.New, optionnotice.DefaultParams
-	d.openOptionLedgerStore, d.newOptionLedgerJob, d.importOptionTrader = openOptionLedgerStore, optionledgerjob.New, optionledgerjob.ImportOptionTrader
+	d.openOptionLedgerStore, d.newOptionLedgerJob = openOptionLedgerStore, optionledgerjob.New
 	d.loadFlexFile, d.newFlexSource = flex.Load, flex.New
 	d.newRuleParams = ruleparam.New
 	d.newSettingsForm = settingsform.New

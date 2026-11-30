@@ -10,16 +10,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/jackc/pgx/v5"
 )
 
+func contractsDay(s string) contracts.Day { return contracts.Day(s) }
+
 const covDayPG = "2026-11-12"
 
-// newCoverageDatabase is newDatabase plus the Up section of 0051.
+// newCoverageDatabase is newDatabase plus the Up sections of 0051 and 0076.
 func newCoverageDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
 	applyMigration(t, connURL(t, name, ""), "0051_coverage_view.sql")
+	applyMigration(t, connURL(t, name, ""), "0076_coverage_before_enable.sql")
 	return name
 }
 
@@ -53,6 +57,7 @@ func covRun(t *testing.T, c *pgx.Conn, id, ds, key, status, errCode, reason stri
 type covRow struct {
 	keys, ok, noValue, expired, missing int
 	missingKeys                         []string
+	notApplicable                       int
 }
 
 func covRead(t *testing.T, name, ds string) covRow {
@@ -69,7 +74,7 @@ func covRead(t *testing.T, name, ds string) covRow {
 	var rows []covRow
 	for _, c := range cells {
 		if c.Dataset == ds {
-			rows = append(rows, covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys})
+			rows = append(rows, covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys, c.NotApplicable})
 		}
 	}
 	if len(rows) != 1 {
@@ -152,5 +157,95 @@ func TestCoverageDown(t *testing.T) {
 	}
 	if n != 0 {
 		t.Fatal(fmt.Sprintf("view still present after Down: %d", n))
+	}
+}
+
+func covExpectDay(t *testing.T, c *pgx.Conn, day, ds, key string) {
+	t.Helper()
+	covExec(t, c, `INSERT INTO ops.capture_expected_key VALUES ($1, 'plan', $2, $3)`, day, ds, key)
+}
+
+func covReadDay(t *testing.T, name, day, ds string) covRow {
+	t.Helper()
+	r, err := OpenCoverage(context.Background(), connURL(t, name, "ot_ro_pages"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	cells, err := r.Cells(context.Background(), contractsDay(day), contractsDay(day))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cells {
+		if c.Dataset == ds {
+			return covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys, c.NotApplicable}
+		}
+	}
+	t.Fatalf("no row of %s on %s", ds, day)
+	return covRow{}
+}
+
+// Days before the first present day of a key are not applicable; a real gap after it stays missing.
+func TestCoverageViewBeforeEnable(t *testing.T) {
+	t.Parallel()
+	name := newCoverageDatabase(t)
+	c := connectAs(t, name, "")
+	ds := "candidates.option_candidate"
+	// edinet:1 was enabled on 11-12; it was backfilled into 11-10 and 11-11 and never present there.
+	// cik:2 is old: present on 11-10, a real gap on 11-11.
+	for _, d := range []string{"2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"} {
+		covExpectDay(t, c, d, ds, "edinet:1")
+		covExpectDay(t, c, d, ds, "cik:2")
+	}
+	covExec(t, c, `INSERT INTO ops.capture_present VALUES ('2026-11-12', $1, 'edinet:1', 'present')`, ds)
+	covExec(t, c, `INSERT INTO ops.capture_present VALUES ('2026-11-10', $1, 'cik:2', 'present')`, ds)
+	covExec(t, c, `INSERT INTO ops.capture_present VALUES ('2026-11-12', $1, 'cik:2', 'present')`, ds)
+
+	// before the enable day: edinet:1 is n/a, cik:2 is ok.
+	got := covReadDay(t, name, "2026-11-10", ds)
+	want := covRow{keys: 1, ok: 1, missingKeys: []string{}, notApplicable: 1}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("11-10 got %+v, want %+v", got, want)
+	}
+	// 11-11: edinet:1 n/a; cik:2 is a real gap.
+	got = covReadDay(t, name, "2026-11-11", ds)
+	want = covRow{keys: 1, missing: 1, missingKeys: []string{"cik:2"}, notApplicable: 1}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("11-11 got %+v, want %+v", got, want)
+	}
+	// after enable: edinet:1 missing on 11-13 is a gap again.
+	got = covReadDay(t, name, "2026-11-13", ds)
+	want = covRow{keys: 2, missing: 2, missingKeys: []string{"cik:2", "edinet:1"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("11-13 got %+v, want %+v", got, want)
+	}
+}
+
+// A day whose keys are all not applicable keeps its row with keys = 0.
+func TestCoverageViewAllNotApplicable(t *testing.T) {
+	t.Parallel()
+	name := newCoverageDatabase(t)
+	c := connectAs(t, name, "")
+	ds := "candidates.option_candidate"
+	covExpectDay(t, c, "2026-11-10", ds, "edinet:1")
+	covExec(t, c, `INSERT INTO ops.capture_expected_key VALUES ('2026-11-12', 'plan', $1, 'edinet:1')`, ds)
+	covExec(t, c, `INSERT INTO ops.capture_present VALUES ('2026-11-12', $1, 'edinet:1', 'present')`, ds)
+	got := covReadDay(t, name, "2026-11-10", ds)
+	want := covRow{missingKeys: []string{}, notApplicable: 1}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+// A key never present has no enable day and stays missing.
+func TestCoverageViewNeverPresentStaysMissing(t *testing.T) {
+	t.Parallel()
+	name := newCoverageDatabase(t)
+	c := connectAs(t, name, "")
+	covExpect(t, c, "obs.series_point", "N")
+	got := covRead(t, name, "obs.series_point")
+	want := covRow{keys: 1, missing: 1, missingKeys: []string{"N"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
