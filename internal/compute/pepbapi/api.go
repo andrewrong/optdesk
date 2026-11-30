@@ -10,6 +10,10 @@ const MinDays = 250
 // StalePriceDays is how old the newest bar may be before no figure is given.
 const StalePriceDays = 5
 
+// StaleReportDays is how many days the period end of the basis may lie before the day; past
+// it the ratio is shown with PercentileReason "report_stale" and no percentile.
+const StaleReportDays = 200
+
 // The states of a Reading.
 const (
 	StateOK      = "ok"
@@ -19,7 +23,7 @@ const (
 
 // Reason codes, stable strings: no_price, price_stale, no_shares, no_income, no_annual,
 // ttm_piece_missing, loss, no_equity, negative_equity, non_usd, share_count_jump,
-// share_count_mismatch; of a percentile and the price points: too_few_days.
+// share_count_mismatch; of a percentile and the price points: too_few_days, report_stale.
 
 // Point is one stored day of the chart: Text one decimal, Value the same number for the chart.
 type Point struct {
@@ -60,6 +64,8 @@ type Input struct {
 	Facts []contracts.FundamentalFact
 	Bars  []contracts.PriceBar
 	Today contracts.Day
+	// StaleReportDays overrides the StaleReportDays limit when above zero.
+	StaleReportDays int
 }
 
 // Result is the PE and the PB reading.

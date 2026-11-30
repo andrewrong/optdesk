@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/atombender/go-jsonschema/pkg/types"
 
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
@@ -327,7 +329,7 @@ func fixtureFuncs() valuationFuncs {
 func fixtureBase(in fixtureInput, view store.ReadingViewReader) companies_page.Config {
 	cfg := companies_page.Config{Today: func() contracts.Day { return contracts.Day(in.Today) }, Read: view, Text: fxFakeOwnerText(in.OwnerText)}
 	for _, s := range in.Subjects {
-		cfg.Subjects = append(cfg.Subjects, companies_page.Subject{Issuer: s.Issuer, Market: s.Market, Symbol: s.Symbol, HandPrice: s.HandPrice})
+		cfg.Subjects = append(cfg.Subjects, shared.Subject{Issuer: s.Issuer, Market: s.Market, Symbol: s.Symbol, HandPrice: s.HandPrice})
 	}
 	return cfg
 }

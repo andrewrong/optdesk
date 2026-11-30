@@ -10,16 +10,18 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
 const timeLayout = "2006-01-02T15:04:05-07:00"
 
 // RiskBlockFunc returns the JSON of the RisksBlock of report_page v2 for a day.
-type RiskBlockFunc func(ctx context.Context, day contracts.Day, generatedAt time.Time) ([]byte, error)
+type RiskBlockFunc = shared.RiskBlockFunc
 
 // BlockFunc returns the JSON of one block of report_page v2 for a day (same shape as RiskBlockFunc).
-type BlockFunc func(ctx context.Context, day contracts.Day, generatedAt time.Time) ([]byte, error)
+type BlockFunc = shared.BlockFunc
 
 // Config is one report: a market (US or JP), a slot (open or close), the owner's zone
 // (generated_at is written in it), the source of the risks block and the sources of the actions,

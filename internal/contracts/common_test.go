@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -111,6 +112,28 @@ func firstBranch(s map[string]any) (map[string]any, bool) {
 	return nil, false
 }
 
+// minimalString builds the smallest valid string of a raw schema.
+func minimalString(t *testing.T, s map[string]any, overrides map[string]string) string {
+	t.Helper()
+	if p, ok := s["pattern"].(string); ok {
+		v, ok := overrides[p]
+		if !ok {
+			t.Fatalf("no override for pattern %q", p)
+		}
+		return v
+	}
+	switch s["format"] {
+	case "uuid":
+		return "00000000-0000-4000-8000-000000000001"
+	case "date":
+		return "2026-01-02"
+	case "date-time":
+		return "2026-01-02T03:04:05+08:00"
+	}
+	minLen, _ := s["minLength"].(float64)
+	return strings.Repeat("x", max(1, int(minLen)))
+}
+
 // minimal builds the smallest valid value of a raw schema from its required lists.
 func minimal(t *testing.T, dir, file string, s map[string]any, overrides map[string]string) any {
 	t.Helper()
@@ -126,6 +149,13 @@ func minimal(t *testing.T, dir, file string, s map[string]any, overrides map[str
 	}
 	if b, ok := firstBranch(s); ok {
 		return minimal(t, dir, file, b, overrides)
+	}
+	if ts, ok := s["type"].([]any); ok && len(ts) > 0 {
+		// a list of types: build a value of the first one
+		one := map[string]any{}
+		maps.Copy(one, s)
+		one["type"] = ts[0]
+		return minimal(t, dir, file, one, overrides)
 	}
 	num := func(key string) float64 {
 		v, _ := s[key].(float64)
@@ -155,17 +185,7 @@ func minimal(t *testing.T, dir, file string, s map[string]any, overrides map[str
 		}
 		return out
 	case "string":
-		if p, ok := s["pattern"].(string); ok {
-			v, ok := overrides[p]
-			if !ok {
-				t.Fatalf("no override for pattern %q", p)
-			}
-			return v
-		}
-		if s["format"] == "date-time" {
-			return "2026-01-02T03:04:05+08:00"
-		}
-		return strings.Repeat("x", max(1, int(num("minLength"))))
+		return minimalString(t, s, overrides)
 	case "integer", "number":
 		return num("minimum")
 	case "boolean":

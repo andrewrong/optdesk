@@ -1,17 +1,15 @@
 // The home page shows the text fields of the payload and its five members as sent. Expected strings are read from
 // the fixture, not written here.
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HomePage, registration } from '@/pages/home/HomePage'
 import { ok } from './home-v2/fixtures/ok'
+import { homeBadMember, homeBadVersion } from './homePatches'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const bad = (name: string) =>
-  JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'home-v2/fixtures', name), 'utf8'))
+// bad-version and bad-member are patches over the ok fixture (see homePatches.ts).
 
 let root: Root | null = null
 let host: HTMLElement
@@ -166,12 +164,12 @@ describe('registration', () => {
   it('accepts ok', () => {
     expect(registration.page.validate(ok).ok).toBe(true)
   })
-  it('refuses bad-version.json', () => {
-    const result = registration.page.validate(bad('bad-version.json'))
+  it('refuses a payload of another version', () => {
+    const result = registration.page.validate(homeBadVersion())
     expect(result.ok).toBe(false)
   })
-  it('refuses bad-member.json with a gap', () => {
-    const result = registration.page.validate(bad('bad-member.json'))
+  it('refuses a member of another version with a gap', () => {
+    const result = registration.page.validate(homeBadMember())
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.gap.text.length).toBeGreaterThan(0)
   })

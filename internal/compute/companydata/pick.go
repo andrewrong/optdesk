@@ -9,8 +9,10 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// The year band is the one of internal/compute/pepb/ttm.go:102-105, repeated on purpose
-// (Decision 3 of docs/design/data-collection.md): this package does not import pepb.
+// The year band is the one of minAnnualDays/maxAnnualDays in internal/compute/pepb/ttm.go,
+// repeated on purpose (Decision 3 of docs/design/data-collection.md): this package does not
+// import pepb. This package counts both ends in (daysBetween below), so its 364..371 is pepb's
+// exclusive 363..371 shifted by one at the floor.
 const (
 	yearMin = 364
 	yearMax = 371

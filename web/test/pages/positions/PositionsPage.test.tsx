@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PositionsPage, validatePositionsPage } from '@/pages/positions/PositionsPage'
 import { pages } from '@/shell/pages'
+import { positionsGap, positionsStale } from './positionsPatches'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -121,8 +122,9 @@ describe('PositionsPage', () => {
 
   it('registers the page and accepts good fixtures while rejecting every bad fixture', () => {
     expect(pages.positions_page).toBeDefined()
-    for (const name of ['ok', 'gap', 'stale'])
-      expect(validatePositionsPage(fixture(`${name}.json`)).ok).toBe(true)
+    expect(validatePositionsPage(fixture('ok.json')).ok).toBe(true)
+    expect(validatePositionsPage(positionsGap()).ok).toBe(true)
+    expect(validatePositionsPage(positionsStale()).ok).toBe(true)
     for (const name of ['version']) {
       expect(validatePositionsPage(fixture(`bad-${name}.json`)).ok).toBe(false)
     }
@@ -130,7 +132,7 @@ describe('PositionsPage', () => {
 
   it('shows every gap once and the supplied notes and stale label', async () => {
     // Source: #1205 CI contract: gap sentences appear once; no replacement price.
-    const payload = fixture('gap.json')
+    const payload = positionsGap()
     await show(payload)
     for (const gap of payload.gaps) expect(host.textContent!.split(gap.text)).toHaveLength(2)
     expect(host.querySelector('[data-gaps]')).not.toBeNull()
@@ -138,7 +140,7 @@ describe('PositionsPage', () => {
     expect(host.querySelector('[data-table=stocks] tbody tr')!.textContent).toContain('no quote †')
     await act(async () => root?.unmount())
     host.remove()
-    const stale = fixture('stale.json')
+    const stale = positionsStale()
     await show(stale)
     expect(host.querySelector('[data-stale]')!.textContent).toBe(stale.stale.text)
   })
@@ -221,7 +223,7 @@ describe('PositionsPage', () => {
     )
     await act(async () => root?.unmount())
     host.remove()
-    const gap = fixture('gap.json')
+    const gap = positionsGap()
     await show(gap)
     expect(host.querySelector('[data-table=trades] [data-table-gap]')!.textContent).toBe(
       gap.views[0].trades.gap.text,

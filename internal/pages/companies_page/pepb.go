@@ -142,7 +142,10 @@ func pepbCell(r pepbapi.Reading, label string) any {
 		WindowDays: r.WindowDays, WindowFrom: r.WindowFrom,
 		AtPercentile: make([]pepbAt, 0, len(r.At)), History: make([]pepbPoint, 0, len(r.History)),
 	}
-	if r.PercentileReason != "" || r.Percentile == "" {
+	if r.PercentileReason == "report_stale" {
+		line.Text = clip(staleReportPrefix + r.Text)
+		line.Percentile = gap{Reason: "stale_input", Text: clip(fmt.Sprintf(staleReportNoPct, r.BasisEnd))}
+	} else if r.PercentileReason != "" || r.Percentile == "" {
 		line.Percentile = gap{Reason: "missing_input", Text: clip(fmt.Sprintf("no percentile: %s, %d days since %s", r.PercentileReason, r.WindowDays, r.WindowFrom))}
 	} else {
 		line.Percentile = pepbFigure{Value: json.Number(r.Percentile), Text: r.Percentile, Unit: "percentile"}

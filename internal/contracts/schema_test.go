@@ -61,6 +61,8 @@ func loadRecords(t *testing.T, name string) ([]map[string]any, []byte) {
 	return recs, b
 }
 
+// TestDatasetFixtures checks the file shape of the dataset fixtures; that each record is valid and an unknown
+// field is rejected is checked by TestContractTable.
 func TestDatasetFixtures(t *testing.T) {
 	t.Parallel()
 
@@ -71,7 +73,6 @@ func TestDatasetFixtures(t *testing.T) {
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s := compileDataset(t, name)
 			recs, raw := loadRecords(t, name)
 			if len(recs) == 0 {
 				t.Fatal("no records")
@@ -82,16 +83,6 @@ func TestDatasetFixtures(t *testing.T) {
 			// one record per line: brackets on their own lines, records between
 			if got := bytes.Count(raw, []byte("\n")); got != len(recs)+2 && got != len(recs)+1 {
 				t.Fatalf("want one record per line, got %d lines for %d records", got, len(recs))
-			}
-			for i, r := range recs {
-				if err := s.Validate(r); err != nil {
-					t.Fatalf("record %d: %v", i, err)
-				}
-				extra := map[string]any{"extra": 1}
-				maps.Copy(extra, r)
-				if err := s.Validate(extra); err == nil {
-					t.Fatalf("record %d with an unknown field must fail", i)
-				}
 			}
 		})
 	}

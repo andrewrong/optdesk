@@ -1,13 +1,8 @@
 package optionledger
 
 import (
-	"context"
-	"io"
-	"time"
-
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/flexsection"
@@ -42,13 +37,6 @@ type OptionLedgerConfig struct {
 
 // NewOptionLedgerJobFunc is the constructor of the option_ledger job (internal/jobs/optionledger).
 type NewOptionLedgerJobFunc func(OptionLedgerStores, OptionLedgerConfig, clock.Clock) (contracts.Job, error)
-
-// ImportOptionTraderFunc imports the JSON Lines export of option-trader's stored Flex rows
-// (internal/jobs/optionledger); aliasMap maps the alias of the file to the alias of the ledger and now is the
-// recording instant.
-type ImportOptionTraderFunc func(
-	ctx context.Context, r io.Reader, w store.OptionLedgerWriter, aliasMap map[string]string, now time.Time,
-) (jobs.ImportResult, error)
 
 // FlexAttributesSHA256Func is the hash of the attributes of one Flex row (internal/jobs/optionledger.AttributesSHA256).
 // The recipe: remove the keys accountId and acctAlias; encode the rest as one JSON object, keys ascending by
