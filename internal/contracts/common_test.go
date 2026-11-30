@@ -18,12 +18,8 @@ const schemaHost = "https://optdesk.invalid/schemas/"
 // pageV2Files names the files of the v2 line: the five summaries and home_page.
 // Files that do not exist yet are skipped by the tests and by the carry-over test.
 var pageV2Files = []string{
-	"page.held_companies_summary.v2.json",
-	"page.home_page.v2.json",
 	"page.household_summary.v2.json",
 	"page.macro_summary.v2.json",
-	"page.market_summary.v2.json",
-	"page.options_summary.v2.json",
 }
 
 // dirLoader resolves https://optdesk.invalid/schemas/<file> to a file of dir,

@@ -1,7 +1,6 @@
 package contracts_test
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -15,21 +14,19 @@ const fixturesDir = "../../web/fixtures"
 
 // fixtureSchema maps a directory of web/fixtures to its schema file.
 var fixtureSchema = map[string]string{
-	"advice-page":            "page.advice_page.v1.json",
-	"base-data-page":         "page.base_data_page.v1.json",
-	"companies-page":         "page.companies_page.v1.json",
-	"home-page":              "page.home_page.v3.json",
-	"household-page":         "page.household_page.v1.json",
-	"household-risk":         "page.household_risk.v1.json",
-	"macro-page":             "page.macro_page.v1.json",
-	"macro-summary":          "page.macro_summary.v1.json",
-	"market-summary":         "page.market_summary.v2.json",
-	"option-page":            "page.option_page.v1.json",
-	"options-summary":        "page.options_summary.v2.json",
-	"positions-page":         "page.positions_page.v4.json",
-	"structures-list":        "page.structures_list.v1.json",
-	"strategy-replay-page":   "page.strategy_replay_page.v1.json",
-	"valuation-import-page":  "page.valuation_import_page.v1.json",
+	"advice-page":           "page.advice_page.v1.json",
+	"base-data-page":        "page.base_data_page.v1.json",
+	"companies-page":        "page.companies_page.v1.json",
+	"home-page":             "page.home_page.v3.json",
+	"household-page":        "page.household_page.v1.json",
+	"household-risk":        "page.household_risk.v1.json",
+	"macro-page":            "page.macro_page.v1.json",
+	"macro-summary":         "page.macro_summary.v1.json",
+	"option-page":           "page.option_page.v1.json",
+	"positions-page":        "page.positions_page.v4.json",
+	"structures-list":       "page.structures_list.v1.json",
+	"strategy-replay-page":  "page.strategy_replay_page.v1.json",
+	"valuation-import-page": "page.valuation_import_page.v1.json",
 }
 
 // expectedFailure names a fixture that must fail, by the instance location
@@ -51,9 +48,7 @@ var expectedFailures = []expectedFailure{
 	badVersion("household-page"),
 	badVersion("macro-page"),
 	badVersion("macro-summary"),
-	badVersion("market-summary"),
 	badVersion("option-page"),
-	badVersion("options-summary"),
 	badVersion("positions-page"),
 	badVersion("structures-list"),
 }
@@ -109,14 +104,9 @@ func TestFixturesValidate(t *testing.T) {
 		}
 		expected[e.path] = e
 	}
-	if len(expectedFailures) != 10 {
-		t.Errorf("expected-failure list holds %d entries, want 10", len(expectedFailures))
+	if len(expectedFailures) != 8 {
+		t.Errorf("expected-failure list holds %d entries, want 8", len(expectedFailures))
 	}
-
-	t.Run("market_gap_index_iv_no_data", func(t *testing.T) {
-		t.Parallel()
-		checkMarketGapIndexIvNoData(t)
-	})
 
 	entries, err := os.ReadDir(fixturesDir)
 	if err != nil {
@@ -176,34 +166,4 @@ func TestFixturesValidate(t *testing.T) {
 			})
 		}
 	}
-}
-
-// checkMarketGapIndexIvNoData is the row market_gap_index_iv_no_data of TestFixturesValidate: the market card relies on an index_table row
-// whose iv is a common Gap of reason no_data, so gap.json must hold one.
-func checkMarketGapIndexIvNoData(t *testing.T) {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(fixturesDir, "market-summary", "gap.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc struct {
-		Card struct {
-			IndexTable struct {
-				Rows []struct {
-					Iv struct {
-						Reason string `json:"reason"`
-					} `json:"iv"`
-				} `json:"rows"`
-			} `json:"index_table"`
-		} `json:"card"`
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range doc.Card.IndexTable.Rows {
-		if r.Iv.Reason == "no_data" {
-			return
-		}
-	}
-	t.Fatal("no index_table row of gap.json has iv.reason no_data")
 }

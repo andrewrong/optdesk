@@ -21,7 +21,6 @@ The schema ids with the `const` of their `schema_version`:
 | page.companies_page.v1 | 1 |
 | page.companies_page.v2 | 2 |
 | page.flex_import.v1 | 1 |
-| page.home_page.v2 | 2 |
 | page.household_page.v1 | 1 |
 | page.household_risk.v1 | 1 |
 | page.job_console.v1 | 1 |
