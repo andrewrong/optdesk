@@ -145,7 +145,7 @@ func tierConfig(rows []store.Candidate, t optiontierapi.Tierer) Config {
 
 func buildTiersOf(t *testing.T, c Config) *tiersView {
 	t.Helper()
-	b, err := Build(context.Background(), c, nil, buildDay, testNow)
+	b, err := buildV1(context.Background(), c, nil, buildDay, testNow)
 	if err != nil {
 		t.Fatal(err)
 	}

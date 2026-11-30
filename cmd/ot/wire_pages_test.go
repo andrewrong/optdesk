@@ -35,7 +35,7 @@ func TestNewOptionDataPageCarriesNotesAndSymbol(t *testing.T) {
 func TestOptionCandidatesPageWiresReader(t *testing.T) {
 	t.Parallel()
 	p := newDeps().optionCandidatesPage(time.UTC, "ot-page", "dev", "candidates", candidateReaders{Cands: demoCandidates{}, Names: demoOption{}})
-	if p.Meta.Name != "option_candidates_page" || p.Meta.Schema != "page.option_candidates_page.v1" {
+	if p.Meta.Name != "option_candidates_page" || p.Meta.Schema != "page.option_candidates_page.v2" {
 		t.Fatalf("meta %+v", p.Meta)
 	}
 	b, err := p.Build(t.Context(), nil, "2026-11-05", time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC))

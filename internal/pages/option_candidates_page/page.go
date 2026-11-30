@@ -65,7 +65,7 @@ type Config struct {
 // NewPage is the option_candidates_page page for c.
 func NewPage(c Config) pages.Page {
 	return pages.Page{
-		Meta: pages.Meta{Name: "option_candidates_page", Schema: "page.option_candidates_page.v1"},
+		Meta: pages.Meta{Name: "option_candidates_page", Schema: "page.option_candidates_page.v2"},
 		Build: func(ctx context.Context, r store.SeriesReader, day contracts.Day, at time.Time) ([]byte, error) {
 			return Build(ctx, c, r, day, at)
 		},

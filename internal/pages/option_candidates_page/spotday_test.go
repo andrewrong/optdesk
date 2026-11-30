@@ -41,7 +41,7 @@ func TestSpotDayFollowsNote(t *testing.T) {
 			res.Companies = []optiontierapi.CompanyCount{{Company: "7", Fits: 1}}
 			c := tierConfig(rows, &fakeTierer{res: res})
 			c.Candidates = fakeReader{rows: map[string][]store.Candidate{string(day) + "/short_put": rows}}
-			b, err := Build(context.Background(), c, nil, day, time.Date(2026, 11, 25, 22, 0, 0, 0, time.UTC))
+			b, err := buildV1(context.Background(), c, nil, day, time.Date(2026, 11, 25, 22, 0, 0, 0, time.UTC))
 			if err != nil {
 				t.Fatal(err)
 			}

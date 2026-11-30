@@ -1,6 +1,6 @@
 {
   "schema": "option_candidates_page",
-  "schema_version": 1,
+  "schema_version": 2,
   "run_id": "run1",
   "build_id": "b1",
   "scope": "s1",
@@ -649,298 +649,6 @@
         "hint": "需要再看一眼的地方"
       }
     ],
-    "tiers": [
-      {
-        "id": "fits",
-        "word": "适合",
-        "icon": "check",
-        "title": "适合 1",
-        "explain": "满足你的全部条件：有买入价；价外；|delta| 不高于 0.3（默认值）；现金只做标记，现有数据算不出全额行权价覆盖。这不是买入建议。",
-        "collapsed": false,
-        "rows": [
-          {
-            "id": "tier-short_put-1-0",
-            "company": "7",
-            "contract": {
-              "name": "AAA",
-              "strike": "$85.00",
-              "expiry": "2026-12-18",
-              "dte": "39 天"
-            },
-            "margin": {
-              "main": "6.0%",
-              "sub": "保本点 $84.58 / 买入价 $90.00",
-              "gap": null
-            },
-            "below_spot": {
-              "main": "12.4%",
-              "sub": "no IV",
-              "gap": null
-            },
-            "premium": {
-              "main": "$42.00",
-              "sub": "5.8% / 年",
-              "gap": null
-            },
-            "badges": [],
-            "notes": [],
-            "fields": [
-              {
-                "id": "iv",
-                "label": "IV (this contract)",
-                "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-09",
-                "value": null,
-                "gap": {
-                  "kind": "gap",
-                  "reason": "missing_input",
-                  "text": "not stored"
-                },
-                "badges": []
-              },
-              {
-                "id": "delta",
-                "label": "Delta (rough chance of assignment)",
-                "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-09",
-                "value": "−0.19",
-                "gap": null,
-                "badges": []
-              },
-              {
-                "id": "itm_probability",
-                "label": "ITM probability",
-                "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-09",
-                "value": "21.8%",
-                "gap": null,
-                "badges": []
-              },
-              {
-                "id": "vs_cash",
-                "label": "Vs cash",
-                "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09",
-                "value": "below 8.0%",
-                "gap": null,
-                "badges": []
-              },
-              {
-                "id": "account_cash",
-                "label": "Account cash",
-                "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09",
-                "value": null,
-                "gap": {
-                  "kind": "gap",
-                  "reason": "no_data",
-                  "text": "No account cash figure"
-                },
-                "badges": []
-              },
-              {
-                "id": "bid_per_share",
-                "label": "Bid per share",
-                "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09",
-                "value": "$0.42",
-                "gap": null,
-                "badges": []
-              },
-              {
-                "id": "below_buy",
-                "label": "Below buy",
-                "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-09",
-                "value": "$0.94 (1.0%)",
-                "gap": null,
-                "badges": []
-              },
-              {
-                "id": "one_sigma",
-                "label": "One-sigma move",
-                "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09",
-                "value": "$8.58 (8.9%)",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "0.9 sigma to break-even",
-                    "gloss": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09",
-                    "tone": "none"
-                  }
-                ]
-              },
-              {
-                "id": "bid_vs_forecast",
-                "label": "Bid vs forecast price",
-                "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none",
-                "value": "+$0.21 per share (+$21.29 per contract)",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "model price $0.73",
-                    "gloss": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none",
-                    "tone": "none"
-                  }
-                ]
-              },
-              {
-                "id": "skew",
-                "label": "Skew",
-                "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-09",
-                "value": "+1.1 pts",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "ATM IV 29.4% at 95.00",
-                    "gloss": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-09",
-                    "tone": "none"
-                  }
-                ]
-              },
-              {
-                "id": "forecast_vol",
-                "label": "Forecast vol",
-                "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-                "value": "27.5%",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "last error 4.1%",
-                    "gloss": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-                    "tone": "none"
-                  },
-                  {
-                    "code": "evidence",
-                    "label": "as of 2026-11-09",
-                    "gloss": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
-                    "tone": "none"
-                  }
-                ]
-              },
-              {
-                "id": "ivp",
-                "label": "IVP",
-                "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-                "value": "58.0%",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "as of 2026-11-09",
-                    "gloss": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
-                    "tone": "none"
-                  }
-                ]
-              },
-              {
-                "id": "vol_edge",
-                "label": "Name IV vs forecast",
-                "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-                "value": "+3.7 pts",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "as of 2026-11-09",
-                    "gloss": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
-                    "tone": "none"
-                  }
-                ]
-              },
-              {
-                "id": "labels",
-                "label": "Labels",
-                "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09",
-                "value": "—",
-                "gap": null,
-                "badges": [
-                  {
-                    "code": "evidence",
-                    "label": "ex-dividend inside the life",
-                    "gloss": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09",
-                    "tone": "none"
-                  }
-                ]
-              }
-            ],
-            "line": null
-          }
-        ],
-        "companies": [
-          {
-            "company": "AAA",
-            "count": 1,
-            "row_ids": [
-              "tier-short_put-1-0"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "check",
-        "word": "待查",
-        "icon": "alert",
-        "title": "待查 0",
-        "explain": "无：没有行满足有买入价、价外两项条件却带有需要再看一眼的徽标。",
-        "collapsed": false,
-        "rows": [],
-        "companies": []
-      },
-      {
-        "id": "grey_no_buy_price",
-        "word": "未判定",
-        "icon": "minus",
-        "title": "1 行：没有买入价",
-        "explain": "没有估值买入区间，也没有手填买入价，无法判断保本点是否合适；不是被隐藏，只是没评判。",
-        "collapsed": true,
-        "rows": [
-          {
-            "id": "tier-short_put-5-1",
-            "company": "8",
-            "contract": {
-              "name": "BBB",
-              "strike": "$40.00",
-              "expiry": "2026-12-18",
-              "dte": "39 天"
-            },
-            "margin": {
-              "main": "No buy price set",
-              "sub": null,
-              "gap": {
-                "kind": "gap",
-                "reason": "no_data",
-                "text": "No buy price set"
-              }
-            },
-            "below_spot": {
-              "main": "not formed",
-              "sub": null,
-              "gap": {
-                "kind": "gap",
-                "reason": "no_data",
-                "text": "not formed"
-              }
-            },
-            "premium": {
-              "main": "$540.00",
-              "sub": "22.4% / 年",
-              "gap": null
-            },
-            "badges": [],
-            "notes": [],
-            "fields": [],
-            "line": "BBB $40.00 2026-12-18; Bid $0.50; BE $96.50; yield 22.4%/yr"
-          }
-        ],
-        "companies": [
-          {
-            "company": "BBB",
-            "count": 1,
-            "row_ids": [
-              "tier-short_put-5-1"
-            ]
-          }
-        ]
-      }
-    ],
     "stored_title": "已存表格",
     "idle_note": "1 家公司没有买入价和估值档案：BBB（它们的行在“没有买入价”一组，按公司折叠）",
     "buy_hint": "有公司没有买入价：导入估值，或在“公司 \u003e 关注列表”手填一个买入价，有了买入价才会被评判。",
@@ -960,6 +668,328 @@
       "companies": "公司",
       "companies_note": "每家公司两行：上行看价格，下行看估值和合约数量",
       "tiers": "合约分档"
-    }
+    },
+    "badge_defs": [
+      {
+        "code": "evidence",
+        "label": "0.9 sigma to break-even",
+        "gloss": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "model price $0.73",
+        "gloss": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "ATM IV 29.4% at 95.00",
+        "gloss": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-09",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "last error 4.1%",
+        "gloss": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "as of 2026-11-09",
+        "gloss": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "as of 2026-11-09",
+        "gloss": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "as of 2026-11-09",
+        "gloss": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge",
+        "tone": "none"
+      },
+      {
+        "code": "evidence",
+        "label": "ex-dividend inside the life",
+        "gloss": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09",
+        "tone": "none"
+      }
+    ],
+    "field_defs": [
+      {
+        "id": "iv",
+        "label": "IV (this contract)",
+        "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-09"
+      },
+      {
+        "id": "delta",
+        "label": "Delta (rough chance of assignment)",
+        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-09"
+      },
+      {
+        "id": "itm_probability",
+        "label": "ITM probability",
+        "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-09"
+      },
+      {
+        "id": "vs_cash",
+        "label": "Vs cash",
+        "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09"
+      },
+      {
+        "id": "account_cash",
+        "label": "Account cash",
+        "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09"
+      },
+      {
+        "id": "bid_per_share",
+        "label": "Bid per share",
+        "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09"
+      },
+      {
+        "id": "below_buy",
+        "label": "Below buy",
+        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-09"
+      },
+      {
+        "id": "one_sigma",
+        "label": "One-sigma move",
+        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09"
+      },
+      {
+        "id": "bid_vs_forecast",
+        "label": "Bid vs forecast price",
+        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none"
+      },
+      {
+        "id": "skew",
+        "label": "Skew",
+        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-09"
+      },
+      {
+        "id": "forecast_vol",
+        "label": "Forecast vol",
+        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge"
+      },
+      {
+        "id": "ivp",
+        "label": "IVP",
+        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge"
+      },
+      {
+        "id": "vol_edge",
+        "label": "Name IV vs forecast",
+        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge"
+      },
+      {
+        "id": "labels",
+        "label": "Labels",
+        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09"
+      }
+    ],
+    "tiers": [
+      {
+        "id": "fits",
+        "word": "适合",
+        "icon": "check",
+        "title": "适合 1",
+        "explain": "满足你的全部条件：有买入价；价外；|delta| 不高于 0.3（默认值）；现金只做标记，现有数据算不出全额行权价覆盖。这不是买入建议。",
+        "collapsed": false,
+        "companies": [
+          {
+            "company": "AAA",
+            "count": 1,
+            "row_ids": [
+              "tier-short_put-1-0"
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "tier-short_put-1-0",
+            "contract": {
+              "name": "AAA",
+              "strike": "$85.00",
+              "expiry": "2026-12-18",
+              "dte": "39 天"
+            },
+            "margin": {
+              "main": "6.0%",
+              "sub": "保本点 $84.58 / 买入价 $90.00"
+            },
+            "below_spot": {
+              "main": "12.4%",
+              "sub": "no IV"
+            },
+            "premium": {
+              "main": "$42.00",
+              "sub": "5.8% / 年"
+            },
+            "fields": [
+              [
+                0,
+                null,
+                {
+                  "kind": "gap",
+                  "reason": "missing_input",
+                  "text": "not stored"
+                },
+                []
+              ],
+              [
+                1,
+                "−0.19"
+              ],
+              [
+                2,
+                "21.8%"
+              ],
+              [
+                3,
+                "below 8.0%"
+              ],
+              [
+                4,
+                null,
+                {
+                  "kind": "gap",
+                  "reason": "no_data",
+                  "text": "No account cash figure"
+                },
+                []
+              ],
+              [
+                5,
+                "$0.42"
+              ],
+              [
+                6,
+                "$0.94 (1.0%)"
+              ],
+              [
+                7,
+                "$8.58 (8.9%)",
+                null,
+                [
+                  0
+                ]
+              ],
+              [
+                8,
+                "+$0.21 per share (+$21.29 per contract)",
+                null,
+                [
+                  1
+                ]
+              ],
+              [
+                9,
+                "+1.1 pts",
+                null,
+                [
+                  2
+                ]
+              ],
+              [
+                10,
+                "27.5%",
+                null,
+                [
+                  3,
+                  4
+                ]
+              ],
+              [
+                11,
+                "58.0%",
+                null,
+                [
+                  5
+                ]
+              ],
+              [
+                12,
+                "+3.7 pts",
+                null,
+                [
+                  6
+                ]
+              ],
+              [
+                13,
+                "—",
+                null,
+                [
+                  7
+                ]
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "check",
+        "word": "待查",
+        "icon": "alert",
+        "title": "待查 0",
+        "explain": "无：没有行满足有买入价、价外两项条件却带有需要再看一眼的徽标。",
+        "collapsed": false,
+        "companies": [],
+        "rows": []
+      },
+      {
+        "id": "grey_no_buy_price",
+        "word": "未判定",
+        "icon": "minus",
+        "title": "1 行：没有买入价",
+        "explain": "没有估值买入区间，也没有手填买入价，无法判断保本点是否合适；不是被隐藏，只是没评判。",
+        "collapsed": true,
+        "companies": [
+          {
+            "company": "BBB",
+            "count": 1,
+            "row_ids": [
+              "tier-short_put-5-1"
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "id": "tier-short_put-5-1",
+            "contract": {
+              "name": "BBB",
+              "strike": "$40.00",
+              "expiry": "2026-12-18",
+              "dte": "39 天"
+            },
+            "margin": {
+              "main": "No buy price set",
+              "gap": {
+                "kind": "gap",
+                "reason": "no_data",
+                "text": "No buy price set"
+              }
+            },
+            "below_spot": {
+              "main": "not formed",
+              "gap": {
+                "kind": "gap",
+                "reason": "no_data",
+                "text": "not formed"
+              }
+            },
+            "premium": {
+              "main": "$540.00",
+              "sub": "22.4% / 年"
+            },
+            "line": "BBB $40.00 2026-12-18; Bid $0.50; BE $96.50; yield 22.4%/yr"
+          }
+        ]
+      }
+    ]
   }
 }

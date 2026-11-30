@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import type { Badge as BadgeT, Company, TierView, Verdict } from '@/generated/option_candidates_page.v1'
+import type { Badge as BadgeT, Company, TierView, Verdict } from '@/generated/option_candidates_page.v2'
 
 export type StripLabels = NonNullable<TierView['strip_labels']>
 

@@ -1,4 +1,4 @@
-import type { OptionCandidatesPage, ValueCell } from '../../../../src/generated/option_candidates_page.v1'
+import type { OptionCandidatesPage, ValueCell } from '../../../../src/generated/option_candidates_page.v2'
 
 const cell = (text: string, value: number | null = null, badges: string[] = []): ValueCell => ({
   text,
@@ -11,10 +11,10 @@ const columns = [
   { id: 'yield', label: 'ok annualised', align: 'right' as const, hint: 'ok Annualised hint' },
 ]
 
-// Synthetic option_candidates_page fixture written from contracts/schemas/page.option_candidates_page.v1.json alone.
+// Synthetic option_candidates_page fixture written from contracts/schemas/page.option_candidates_page.v2.json alone.
 export const ok = {
   schema: 'option_candidates_page',
-  schema_version: 1,
+  schema_version: 2,
   run_id: 'run-demo-0001',
   build_id: 'build-demo-0001',
   scope: 'demo',

@@ -1,4 +1,4 @@
-import type { OptionCandidatesPage, ValueCell } from '../../../../src/generated/option_candidates_page.v1'
+import type { OptionCandidatesPage, ValueCell } from '../../../../src/generated/option_candidates_page.v2'
 import { ok } from './ok'
 import { shortlist } from './shortlist'
 import { tiers } from './tiers'

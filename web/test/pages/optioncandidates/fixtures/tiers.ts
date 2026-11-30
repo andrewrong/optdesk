@@ -1,4 +1,5 @@
 import type { TierView, Badge, Field, Pair, TierRow } from '../../../../src/generated/option_candidates_page.v1'
+import { tiersV2 } from './v2'
 
 const badge = (code: string, tone: Badge['tone'] = 'warn'): Badge => ({
   code,
@@ -30,8 +31,8 @@ const row = (id: string, over: Partial<TierRow> = {}): TierRow => ({
   ...over,
 })
 
-// Synthetic TierView written from the schema alone: fits, check and one grey group.
-export const tiers: TierView = {
+// Synthetic TierView written from the v1 schema alone: fits, check and one grey group. tiers is it as page v2 sends it.
+export const tiersV1: TierView = {
   chain_day: '2026-11-17',
   companies: [
     {
@@ -141,3 +142,5 @@ export const tiers: TierView = {
     },
   ],
 }
+
+export const tiers = tiersV2(tiersV1)

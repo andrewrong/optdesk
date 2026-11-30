@@ -31,20 +31,22 @@ const (
 
 var updateBig = flag.Bool("update-big", false, "rewrite testdata/big_visible.golden.txt")
 
-func bigScenario() Config {
+func bigScenario() Config { return bigScenarioOf(bigCompanies) }
+
+// bigScenarioOf is bigScenario with n companies of bigPerCompany short puts each.
+func bigScenarioOf(n int) Config {
 	var rows []store.Candidate
 	var vs []optiontierapi.Verdict
 	var res optiontierapi.Result
 	names := map[int]string{}
-	type pos struct{ i int }
 	shown := map[int][]string{}
 	folded := map[int][]string{}
 	counts := map[int]*optiontierapi.CompanyCount{}
-	for c := 0; c < bigCompanies; c++ {
+	for c := range n {
 		uid := 100 + c
 		names[uid] = fmt.Sprintf("C%02d", c)
 		counts[uid] = &optiontierapi.CompanyCount{Company: strconv.Itoa(uid)}
-		for j := 0; j < bigPerCompany; j++ {
+		for j := range bigPerCompany {
 			n := c*bigPerCompany + j + 1
 			strike := fmt.Sprintf("%d.00", 40+j)
 			row := tierPut(n, "blocked", strike, fmt.Sprintf("0.%02d", 10+j))
@@ -56,17 +58,17 @@ func bigScenario() Config {
 			rows = append(rows, row)
 			key := keyOf(rows, len(rows)-1)
 			var v optiontierapi.Verdict
-			switch {
-			case j%5 == 0:
+			switch j % 5 {
+			case 0:
 				v = fitsVerdict(key)
 				counts[uid].Fits++
-			case j%5 == 1:
+			case 1:
 				v = checkVerdict(key, "no_open_interest")
 				counts[uid].Check++
-			case j%5 == 2:
+			case 2:
 				v = greyVerdict(key, "in_the_money")
 				counts[uid].Grey++
-			case j%5 == 3:
+			case 3:
 				v = greyVerdict(key, "no_buy_price")
 				v.MarginPct, v.Why = "", map[string]string{"margin": "no_buy_price"}
 				counts[uid].Grey++
@@ -86,7 +88,7 @@ func bigScenario() Config {
 	res = resultOf(vs...)
 	res.Params = bandParams
 	res.Companies = nil
-	for c := 0; c < bigCompanies; c++ {
+	for c := range n {
 		uid := 100 + c
 		res.Companies = append(res.Companies, *counts[uid])
 		res.Blocks = append(res.Blocks, optiontierapi.CompanyBlock{
@@ -97,7 +99,7 @@ func bigScenario() Config {
 		})
 	}
 	res.Common = []string{"earnings_unconfirmed"}
-	res.Kept = []optiontierapi.Kept{{Code: "no_buy_price", N: bigCompanies * bigPerCompany / 5}}
+	res.Kept = []optiontierapi.Kept{{Code: "no_buy_price", N: n * bigPerCompany / 5}}
 	cf := tierConfig(rows, blockTierer{res: res})
 	cf.Names = &namesFake{names: names}
 	cf.Figures = &tierFigs{}
@@ -110,6 +112,16 @@ func bigScenario() Config {
 func bigPage(t *testing.T) []byte {
 	t.Helper()
 	return buildBytes2(t, bigScenario())
+}
+
+// bigPageV1 is the page of bigScenario in the v1 shape, as the builder wrote it before v2.
+func bigPageV1(t *testing.T) []byte {
+	t.Helper()
+	b, err := buildV1(t.Context(), bigScenario(), nil, buildDay, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func buildBytes2(t *testing.T, c Config) []byte {
@@ -244,6 +256,63 @@ func (v *vis) legend(items []any) {
 	}
 }
 
+// blocks lists the company blocks of the by_company layout: strip, shown rows, folded lines.
+func (v *vis) blocks(by obj, companies, rows map[string]obj, labels obj) {
+	v.columns(arr(by, "columns"))
+	for _, it := range arr(by, "blocks") {
+		b := it.(obj)
+		c := companies[get(b, "company").(string)]
+		if c == nil {
+			continue
+		}
+		vd := sub(b, "verdict")
+		v.add("block", get(b, "company"), get(vd, "id"), get(vd, "glyph"), get(vd, "word"), get(vd, "tone"),
+			get(b, "best_yield"), get(b, "verdict_text"))
+		v.company(c, labels, vd)
+		for _, id := range arr(b, "row_ids") {
+			if r := rows[id.(string)]; r != nil {
+				v.row(nil, r, true)
+			}
+		}
+		f := sub(b, "folded")
+		if f == nil {
+			continue
+		}
+		v.add("folded", get(f, "title"), get(f, "summary"))
+		for _, id := range arr(f, "row_ids") {
+			if r := rows[id.(string)]; r != nil {
+				v.add("folded-line", get(r, "id"), get(r, "line"))
+			}
+		}
+	}
+}
+
+// tiers lists the tier sections of the layout without by_company.
+func (v *vis) tiers(tv obj, rows map[string]obj) {
+	if h := sub(tv, "heads"); h != nil {
+		v.add("heads_tiers", get(h, "tiers"))
+	}
+	v.columns(arr(tv, "columns"))
+	for _, it := range arr(tv, "tiers") {
+		t := it.(obj)
+		v.add("tier", get(t, "id"), get(t, "word"), get(t, "icon"), get(t, "title"), get(t, "explain"), get(t, "collapsed"))
+		cos := arr(t, "companies")
+		if len(cos) == 0 {
+			for _, r := range arr(t, "rows") {
+				v.row(t, r.(obj), false)
+			}
+			continue
+		}
+		for _, c := range cos {
+			co := c.(obj)
+			v.add("tier-company", get(co, "company"), get(co, "count"))
+			for _, id := range arr(co, "row_ids") {
+				v.row(t, rows[id.(string)], false)
+			}
+		}
+	}
+}
+
 // visibleOf lists the content the web page shows for short_put_tiers (a decoded object), in render order.
 func visibleOf(tv obj) string {
 	v := &vis{}
@@ -282,31 +351,7 @@ func visibleOf(tv obj) string {
 		companies[get(it.(obj), "key").(string)] = it.(obj)
 	}
 	if by != nil {
-		v.columns(arr(by, "columns"))
-		for _, it := range arr(by, "blocks") {
-			b := it.(obj)
-			c := companies[get(b, "company").(string)]
-			if c == nil {
-				continue
-			}
-			vd := sub(b, "verdict")
-			v.add("block", get(b, "company"), get(vd, "id"), get(vd, "glyph"), get(vd, "word"), get(vd, "tone"),
-				get(b, "best_yield"), get(b, "verdict_text"))
-			v.company(c, labels, vd)
-			for _, id := range arr(b, "row_ids") {
-				if r := rows[id.(string)]; r != nil {
-					v.row(nil, r, true)
-				}
-			}
-			if f := sub(b, "folded"); f != nil {
-				v.add("folded", get(f, "title"), get(f, "summary"))
-				for _, id := range arr(f, "row_ids") {
-					if r := rows[id.(string)]; r != nil {
-						v.add("folded-line", get(r, "id"), get(r, "line"))
-					}
-				}
-			}
-		}
+		v.blocks(by, companies, rows, labels)
 	} else {
 		for _, it := range arr(tv, "companies") {
 			v.company(it.(obj), labels, nil)
@@ -314,36 +359,17 @@ func visibleOf(tv obj) string {
 	}
 	v.add("card_note", get(tv, "card_note"))
 	if by == nil {
-		if h := sub(tv, "heads"); h != nil {
-			v.add("heads_tiers", get(h, "tiers"))
-		}
-		v.columns(arr(tv, "columns"))
-		for _, it := range arr(tv, "tiers") {
-			t := it.(obj)
-			v.add("tier", get(t, "id"), get(t, "word"), get(t, "icon"), get(t, "title"), get(t, "explain"), get(t, "collapsed"))
-			if cos := arr(t, "companies"); len(cos) > 0 {
-				for _, c := range cos {
-					co := c.(obj)
-					v.add("tier-company", get(co, "company"), get(co, "count"))
-					for _, id := range arr(co, "row_ids") {
-						v.row(t, rows[id.(string)], false)
-					}
-				}
-			} else {
-				for _, r := range arr(t, "rows") {
-					v.row(t, r.(obj), false)
-				}
-			}
-		}
+		v.tiers(tv, rows)
 	}
 	v.add("idle_note", get(tv, "idle_note"))
 	v.add("stored_title", get(tv, "stored_title"))
 	return v.buf.String()
 }
 
-// pageVisible is visibleOf of the short_put_tiers of a page, followed by the digest of the rest of the page
-// (everything but the short_put_tiers key), which a change of the tiers must not touch.
-func pageVisible(t *testing.T, page []byte) string {
+// tierKeys are the page keys of the two tier views.
+var tierKeys = []string{"short_put_tiers", "short_put_tiers_jpy"}
+
+func decodePage(t *testing.T, page []byte) obj {
 	t.Helper()
 	dec := json.NewDecoder(bytes.NewReader(page))
 	dec.UseNumber()
@@ -351,18 +377,58 @@ func pageVisible(t *testing.T, page []byte) string {
 	if err := dec.Decode(&top); err != nil {
 		t.Fatal(err)
 	}
+	return top
+}
+
+// tiersVisible is visibleOf of a decoded tier view of either shape: a v2 view (it has badge_defs) is first read
+// back to the v1 shape in place.
+func tiersVisible(tv obj) string {
+	if _, v2 := tv["badge_defs"]; v2 {
+		expandTiersV2(tv)
+	}
+	return visibleOf(tv)
+}
+
+// restDigest is the digest of the page without the given keys, at schema_version 1 (the golden is of the v1 page;
+// the version number is the one other difference of v2).
+func restDigest(top obj, drop ...string) string {
+	for _, k := range drop {
+		delete(top, k)
+	}
+	top["schema_version"] = json.Number("1")
+	rest, _ := json.Marshal(top) // map keys are sorted
+	sum := sha256.Sum256(rest)
+	return "rest-of-page sha256/u32 | " + strconv.FormatUint(uint64(binary.BigEndian.Uint32(sum[:4])), 10) + "\n"
+}
+
+// pageVisible is visibleOf of the short_put_tiers of a page (v1 or v2), followed by the digest of the rest of the
+// page (everything but the short_put_tiers key), which a change of the tiers must not touch.
+func pageVisible(t *testing.T, page []byte) string {
+	t.Helper()
+	top := decodePage(t, page)
 	tv, _ := top["short_put_tiers"].(obj)
 	if tv == nil {
 		t.Fatal("no short_put_tiers")
 	}
-	delete(top, "short_put_tiers")
-	rest, _ := json.Marshal(top) // map keys are sorted
-	sum := sha256.Sum256(rest)
-	return visibleOf(tv) + "rest-of-page sha256/u32 | " + strconv.FormatUint(uint64(binary.BigEndian.Uint32(sum[:4])), 10) + "\n"
+	return tiersVisible(tv) + restDigest(top, "short_put_tiers")
+}
+
+// allVisible is what the web shows of both tier views of a page (v1 or v2) and the digest of the rest.
+func allVisible(t *testing.T, page []byte) string {
+	t.Helper()
+	top := decodePage(t, page)
+	var b strings.Builder
+	for _, k := range tierKeys {
+		b.WriteString("== " + k + "\n")
+		if tv, ok := top[k].(obj); ok {
+			b.WriteString(tiersVisible(tv))
+		}
+	}
+	return b.String() + restDigest(top, tierKeys...)
 }
 
 func TestBigFixtureShape(t *testing.T) {
-	page := bigPage(t)
+	page := bigPageV1(t)
 	var p struct {
 		Tiers *tiersView `json:"short_put_tiers"`
 	}
@@ -493,8 +559,10 @@ func measure(t *testing.T, page []byte) composition {
 	return c
 }
 
+// TestBigByteComposition measures the page as it was before v2 (the v1 page of the same view model), so the
+// numbers stay those the v2 shape was designed from.
 func TestBigByteComposition(t *testing.T) {
-	page := bigPage(t)
+	page := bigPageV1(t)
 	c := measure(t, page)
 	keys := func(m map[string]int) []string {
 		var ks []string

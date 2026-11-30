@@ -1,4 +1,5 @@
 import type { Company, TierRow, TierView, Verdict } from '../../../../src/generated/option_candidates_page.v1'
+import { tiersV2 } from './v2'
 
 const company = (key: string, buy: string | null): Company => ({
   key,
@@ -31,8 +32,8 @@ const row = (id: string, co: string, over: Partial<TierRow> = {}): TierRow => ({
 
 const verdict = (id: Verdict['id'], word: string, glyph: string, tone: Verdict['tone']): Verdict => ({ id, word, glyph, tone })
 
-// Synthetic by_company TierView written from the schema: four companies, one per verdict that matters.
-export const bycompany: TierView = {
+// Synthetic by_company TierView written from the v1 schema: four companies, one per verdict that matters.
+export const bycompanyV1: TierView = {
   chain_day: '2026-11-17',
   companies: [company('AAA', '$90.00'), company('BBB', '$80.00'), company('CCC', '$95.00'), company('DDD', null)],
   common: [],
@@ -150,5 +151,9 @@ export const bycompany: TierView = {
 }
 
 // The same payload without the by_company layout: the tier sections draw, each with its companies lines.
-export const tierCompanies: TierView = structuredClone(bycompany)
-delete tierCompanies.by_company
+export const tierCompaniesV1: TierView = structuredClone(bycompanyV1)
+delete tierCompaniesV1.by_company
+
+// The two as page v2 sends them; without by_company every row keeps its cells.
+export const bycompany = tiersV2(bycompanyV1)
+export const tierCompanies = tiersV2(tierCompaniesV1)

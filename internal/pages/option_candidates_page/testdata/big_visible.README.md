@@ -25,3 +25,16 @@ Label, hint and gloss overlap with `fields` (they sit inside field and badge obj
 about 4.0 MB, 62% of the tiers: every distinct text is sent once per row that carries it, so a dictionary plus
 references removes almost all of it. Nothing else is unused at row level, so dropping unread fields saves little;
 the full rows (whose values differ per row) remain after dedup and are the floor for the v2 size.
+
+## v2 (page.option_candidates_page.v2)
+
+The builder writes v2: badge and field texts once in `badge_defs` / `field_defs` with indexes in the rows, `company`
+dropped, and each row keeping only what the web reads of it in its layout (a folded row of the company blocks is
+its id and line). The v2 page of this fixture is 1,184,028 bytes (v1 7,258,397); `TestV2ShowsWhatV1Showed` and
+`TestBigVisibleGolden` show that the web sees the same content line by line.
+
+`TestFullSizeFirstScreenUnder2MB` scales the fixture to 115 companies, whose v1 `short_put_tiers` (18,543,761
+bytes) is at least the 11-30 page's 18.45 MB: v2 sends 1,071,537 bytes of `short_put_tiers`, and with the rest of
+the 11-30 page (at most 113,130 bytes) the first-screen response is 1,184,667 bytes, under 2,000,000. The fixture's
+own stored table at that size (2.3 MB, every tier row being a stored row) is a fixture artifact the 11-30 page did
+not have and is not part of `short_put_tiers`, which is all this change touches.

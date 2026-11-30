@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Hint, ShortListRows } from '@/pages/candidates/ShortListRows'
-import type { ShortList as ShortListT } from '@/generated/option_candidates_page.v1'
+import type { ShortList as ShortListT } from '@/generated/option_candidates_page.v2'
 
 export function ShortList({ list }: { list: ShortListT | null | undefined }) {
   if (!list) return null

@@ -1,10 +1,11 @@
 // One company block of the by_company layout (docs/design/candidates-by-company.md#5): the strip with the verdict, the
 // rows named by row_ids in payload order, then the folded rows under one closed accordion. A row is found by id in
-// tiers[].rows (a join, the only data step); every text is a payload field.
+// tiers[].rows (a join, the only data step); every text is a payload field. A drawn row's badges and fields
+// are looked up in the TierView's badge_defs and field_defs (page v2); a folded row is its line.
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { CompanyStrip } from '@/pages/candidates/CompanyStrip'
 import { DataRow } from '@/pages/candidates/TierRows'
-import type { CompanyBlock as BlockT, TierRow, TierView } from '@/generated/option_candidates_page.v1'
+import type { CompanyBlock as BlockT, TierRow, TierView } from '@/generated/option_candidates_page.v2'
 
 function rowsOf(tiers: TierView, ids: string[]): TierRow[] {
   const all = tiers.tiers.flatMap((tier) => tier.rows)
@@ -23,7 +24,7 @@ export function CompanyBlock({ block, tiers }: { block: BlockT; tiers: TierView 
         verdict={{ verdict: block.verdict, text: block.verdict_text, bestYield: block.best_yield }}
       />
       {rowsOf(tiers, block.row_ids).map((row) => (
-        <DataRow key={row.id} tier={null} row={row} fit />
+        <DataRow key={row.id} tier={null} row={row} defs={tiers} fit />
       ))}
       {folded ? (
         <Accordion type="single" collapsible data-block-folded>

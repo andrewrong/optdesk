@@ -1,4 +1,4 @@
-import type { Badge, Pair, ShortList, ShortRow } from '../../../../src/generated/option_candidates_page.v1'
+import type { Badge, Pair, ShortList, ShortRow } from '../../../../src/generated/option_candidates_page.v2'
 
 const pair = (main: string, sub: string | null = null): Pair => ({ main, sub, gap: null })
 const gapPair = (text: string): Pair => ({ main: text, sub: null, gap: { kind: 'gap', reason: 'no_data', text } })

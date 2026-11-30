@@ -280,7 +280,7 @@ func TestOutputValidatesAgainstSchema(t *testing.T) {
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
 	c.UseLoader(fileLoader{})
-	schema, err := c.Compile(schemaHost + "page.option_candidates_page.v1.json")
+	schema, err := c.Compile(schemaHost + "page.option_candidates_page.v2.json")
 	if err != nil {
 		t.Fatal(err)
 	}

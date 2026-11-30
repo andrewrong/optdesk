@@ -1,4 +1,4 @@
-import type { OptionCandidatesPage } from '../../../../src/generated/option_candidates_page.v1'
+import type { OptionCandidatesPage } from '../../../../src/generated/option_candidates_page.v2'
 import { ok } from './ok'
 
 // The first group has no rows in its lookback: its cause is shown once and no table.

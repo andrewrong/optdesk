@@ -12,6 +12,7 @@
     "nameoutcomes.ts",
     "tiers-null.ts",
     "tiers.ts",
-    "valueline.ts"
+    "valueline.ts",
+    "v2.ts"
   ]
 }

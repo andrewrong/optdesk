@@ -128,7 +128,7 @@ func evConfig(rows []store.Candidate, e optionevidenceapi.Evaluator) Config {
 
 func buildOut(t *testing.T, c Config, series store.SeriesReader) outPage {
 	t.Helper()
-	b, err := Build(context.Background(), c, series, buildDay, time.Date(2026, 11, 9, 22, 0, 0, 0, time.UTC))
+	b, err := buildV1(context.Background(), c, series, buildDay, time.Date(2026, 11, 9, 22, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}

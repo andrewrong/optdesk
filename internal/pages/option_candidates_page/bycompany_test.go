@@ -149,12 +149,17 @@ func TestShownPlusFoldedIsAllRows(t *testing.T) {
 		t.Fatal("no by_company")
 	}
 	byCompany := map[string]map[string]int{}
+	keyOf := map[string]string{} // the v2 row has no company: its contract name is the ticker of its company
+	for _, c := range v.Companies {
+		keyOf[c.Ticker] = c.Key
+	}
 	for _, tv := range v.Tiers {
 		for _, r := range tv.Rows {
-			if byCompany[r.Company] == nil {
-				byCompany[r.Company] = map[string]int{}
+			k := keyOf[r.Contract.Name]
+			if byCompany[k] == nil {
+				byCompany[k] = map[string]int{}
 			}
-			byCompany[r.Company][r.ID]++
+			byCompany[k][r.ID]++
 		}
 	}
 	for _, b := range v.ByCompany.Blocks {
@@ -321,16 +326,16 @@ func TestHeadingNote(t *testing.T) {
 func TestByCompanyGolden(t *testing.T) {
 	t.Parallel()
 	c, _ := blockScenario()
-	got, err := Build(context.Background(), c, nil, buildDay, testNow)
+	raw, err := Build(context.Background(), c, nil, buildDay, testNow)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var page map[string]json.RawMessage
-	if err := json.Unmarshal(got, &page); err != nil {
+	if err := json.Unmarshal(raw, &page); err != nil {
 		t.Fatal(err)
 	}
 	var doc any
-	if err := json.Unmarshal(got, &doc); err != nil {
+	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
 	if err := pageSchema(t).Validate(doc); err != nil {
@@ -358,4 +363,23 @@ func aboveBuyVerdict(key string) optiontierapi.Verdict {
 	v := fitsVerdict(key)
 	v.Notes = []string{"above_buy_price"}
 	return v
+}
+
+// TestContractsFixtureV2: contracts/fixtures/page.option_candidates_page.v2.ok.json (checked against the v2 schema
+// by the contracts table test) is the page Build writes for blockScenario, indented by two spaces. After an
+// intended change, rewrite it from this page.
+func TestContractsFixtureV2(t *testing.T) {
+	t.Parallel()
+	c, _ := blockScenario()
+	raw, err := Build(context.Background(), c, nil, buildDay, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile("../../../contracts/fixtures/page.option_candidates_page.v2.ok.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(compact(t, want), compact(t, raw)) {
+		t.Error("the v2 contracts fixture is not the page Build writes for blockScenario")
+	}
 }
