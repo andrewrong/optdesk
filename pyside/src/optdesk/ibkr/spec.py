@@ -54,6 +54,11 @@ CODES_FARM_OK = frozenset({CODE_FARM_OK, CODE_HMDS_OK, CODE_SEC_DEF_OK})
 # option for PROBE_WAIT_S; the sum of the intervals is the deadline of the wait.
 PROBE_INTERVALS_S = (5.0, 10.0, 20.0)
 PROBE_WAIT_S = 5.0
+# After a lost session: the unfinished items wait this long, from the start of
+# the batch, for the session to come back and are asked again; then they end
+# `disconnected`. The same deadline as the 10197 wait.
+RECOVERY_DEADLINE_S = sum(PROBE_INTERVALS_S)
+RECOVERY_POLL_S = 1.0
 
 # What a session code does to the session (the table `_session_code` applies).
 LOSS, RESTORE, RESTORE_NEW, END, BLOCK, NOTHING = (

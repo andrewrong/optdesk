@@ -352,6 +352,7 @@ func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 // stored final rows are returned with the new ones, so the postcondition counts the whole batch. On a cancel the rows
 // in hand are returned with the error.
 func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, contracts.TypedError) {
+	started := p.d.Clock.Now()
 	chain := newChainCache(p.d.Contracts)
 	final, ask, prior, err := p.resume(ctx, b.items, chain)
 	if err != nil {
@@ -373,6 +374,7 @@ func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, sto
 	}
 	r := c.Pull(ctx, ts)
 	c.logger().Info(r.Summary.String(), "key", b.subject)
+	logKeyTiming(c.logger(), b.subject, p.d.Clock.Now().Sub(started), r)
 	rows := slices.Concat(final, r.Rows)
 	if r.Err != nil {
 		return nil, prior.counts, asTyped(r.Err, contracts.Retryable)
@@ -457,4 +459,13 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 // inRange is whether the numbers of the manifest are usable.
 func (m pullTable) inRange() bool {
 	return m.ID != "" && len(m.Slot) == 4 && m.Chunk >= 1 && m.MaxPerKey >= 1 && m.BudgetMinutes >= 1 && m.MinOKShare >= 0 && m.MinOKShare <= 1
+}
+
+// logKeyTiming writes the one structured line of a finished key: where its time went. quote_ms is the time inside
+// broker snapshot calls, write_ms the time in the store writes, total_ms the whole key, and wait_ms the rest (store
+// reads, waiting for a slot or the rate limit). Every figure is in whole milliseconds.
+func logKeyTiming(l *slog.Logger, key string, total time.Duration, r Result) {
+	wait := max(total-r.QuoteTime-r.WriteTime, 0)
+	l.Info("option_open key timing", "key", key, "wait_ms", wait.Milliseconds(), "quote_ms", r.QuoteTime.Milliseconds(),
+		"write_ms", r.WriteTime.Milliseconds(), "total_ms", total.Milliseconds())
 }
