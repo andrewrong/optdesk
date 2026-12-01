@@ -4,6 +4,7 @@ import { BarsSourceNote } from '@/components/BarsSourceNote'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/market_state_page'
 import { ExcessBars } from './ExcessBars'
+import { GlobalAssets } from './GlobalAssets'
 import { MarketRows } from './MarketRows'
 import { RotationMap } from './RotationMap'
 import { SectorTable } from './SectorTable'
@@ -23,6 +24,7 @@ export function MarketStatePage({ payload }: { payload: Payload }) {
       </header>
       <MarketRows block={payload.market} />
       {'vol_gap' in payload && payload.vol_gap ? <VolGap block={payload.vol_gap} /> : null}
+      {'global_assets' in payload && payload.global_assets ? <GlobalAssets block={payload.global_assets} /> : null}
       <SectorTable block={payload.sectors} />
       <RotationMap block={payload.sectors} />
       <BarsSourceNote payload={payload} />

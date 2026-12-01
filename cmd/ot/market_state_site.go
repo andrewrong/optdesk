@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute/liquidity"
 	"github.com/andrewrong/optdesk/internal/compute/marketstate"
+	"github.com/andrewrong/optdesk/internal/compute/pagefig"
 	"github.com/andrewrong/optdesk/internal/compute/talibind"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
@@ -78,7 +79,7 @@ func openMarketStateIndexIDs(ctx context.Context, a *app, track func(io.Closer, 
 	return market_state_page.IndexIDReader(s), true
 }
 
-// marketStateSymbols are the funds (group sector) and SMH (group industry) of the manifest of bars_refresh, in its
+// marketStateSymbols are the funds (group sector), SMH (group industry) and the global assets (group proxy) of the manifest of bars_refresh, in its
 // order. An unreadable manifest gives none (the sector block is then a gap).
 func marketStateSymbols() []market_state_page.Symbol {
 	m, err := barsrefresh.DefaultManifest()
@@ -92,6 +93,8 @@ func marketStateSymbols() []market_state_page.Symbol {
 			out = append(out, market_state_page.Symbol{Symbol: s.Symbol, Label: s.Label, Group: market_state_page.GroupSector})
 		case barsrefresh.GroupIndustry:
 			out = append(out, market_state_page.Symbol{Symbol: s.Symbol, Label: s.Label, Group: market_state_page.GroupIndustry})
+		case barsrefresh.GroupProxy:
+			out = append(out, market_state_page.Symbol{Symbol: s.Symbol, Label: s.Label, Group: market_state_page.GroupProxy})
 		}
 	}
 	return out
@@ -109,7 +112,7 @@ func marketStateConfig(a *app, rd siteReaders) market_state_page.Config {
 		Figures: a.deps.computeFigures, Units: a.deps.computeUnits, Rules: a.deps.computeRules,
 		Indicators:   talibind.New(),
 		MarketParams: marketstate.TrialParams(), LiquidityParams: liquidity.TrialParams(),
-		Symbols: marketStateSymbols(),
+		Symbols: marketStateSymbols(), Global: pagefig.NewGlobal,
 	}
 	if rd.bars != nil {
 		c.Bars = rd.bars
