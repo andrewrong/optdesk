@@ -376,22 +376,6 @@ func fakeCompute(cfg *Config) {
 		}
 		return valuationapi.ReturnResult{State: valuationapi.StateOK, Lines: fourLines(costs, "0.062", "0.084")}
 	}
-	cfg.Questions = func(f valuationapi.Filings, _ contracts.Day) valuationapi.QuestionsResult {
-		if f.Currency == "JPY" {
-			m := func(k, r string) valuationapi.Question {
-				return valuationapi.Question{Key: k, State: valuationapi.StateMissingInput, Reason: r}
-			}
-			return valuationapi.QuestionsResult{Questions: []valuationapi.Question{
-				m("Q1", "no tangible capital"), m("Q2", "no tangible capital"), m("Q3", "no gross margin"), m("Q4", "no operating cash flow"),
-			}}
-		}
-		ok := func(k, v string) valuationapi.Question {
-			return valuationapi.Question{Key: k, State: valuationapi.StateOK, Value: v}
-		}
-		return valuationapi.QuestionsResult{Questions: []valuationapi.Question{
-			ok("Q1", "0.182"), ok("Q2", "0.41"), ok("Q3", "0.065"), ok("Q4", "1.12"),
-		}}
-	}
 	cfg.Diagnosis = func(f valuationapi.Filings, _ contracts.Day) valuationapi.DiagnosisResult {
 		if f.Currency != "JPY" {
 			return valuationapi.DiagnosisResult{}
@@ -456,12 +440,10 @@ func TestBuildEqualsOkFixture(t *testing.T) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	// Only these three blocks belong to this builder; the rest of the document is another
+	// Only this block belongs to this builder; the rest of the document is another
 	// entry's.
 	keys := []string{
 		"core",
-		"diagnosis",
-		"questions",
 	}
 	for _, key := range keys {
 		var w bytes.Buffer
