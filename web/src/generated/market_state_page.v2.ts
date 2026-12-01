@@ -80,6 +80,7 @@ export interface MarketStatePage {
    */
   bars_source_note?: string;
   vol_gap?: VolGap;
+  global_assets?: GlobalAssets;
 }
 /**
  * The data time of one source behind the card.
@@ -348,4 +349,21 @@ export interface VolGapRow {
    * The data day of the figure in words, or the reason there is none.
    */
   day_text: string;
+}
+/**
+ * The global assets of the bars_refresh manifest (stocks, bonds, gold, commodities, oil), one row each with its one-day and five-day change in percent, or the Gap of the reason; the sector funds are in sectors. Optional.
+ */
+export interface GlobalAssets {
+  title: Text1;
+  /**
+   * The data day of the closes in words, or that there is none.
+   */
+  day_text: string;
+  rows: GlobalAssetRow[];
+}
+export interface GlobalAssetRow {
+  symbol: Text1;
+  label: Text1;
+  day: FigureOrGap;
+  five_day: FigureOrGap;
 }

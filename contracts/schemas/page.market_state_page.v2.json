@@ -108,6 +108,10 @@
     "vol_gap": {
       "description": "Implied minus 20-day realised volatility of SPX, NDX and RUT, in volatility points; the producer's text. Optional.",
       "$ref": "#/$defs/VolGap"
+    },
+    "global_assets": {
+      "description": "The global assets of the bars_refresh manifest (stocks, bonds, gold, commodities, oil), one row each with its one-day and five-day change in percent, or the Gap of the reason; the sector funds are in sectors. Optional.",
+      "$ref": "#/$defs/GlobalAssets"
     }
   },
   "$defs": {
@@ -742,6 +746,54 @@
         "day_text": {
           "description": "The data day of the figure in words, or the reason there is none.",
           "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "GlobalAssets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "day_text",
+        "rows"
+      ],
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "day_text": {
+          "description": "The data day of the closes in words, or that there is none.",
+          "$ref": "#/$defs/Text"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GlobalAssetRow"
+          }
+        }
+      }
+    },
+    "GlobalAssetRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "label",
+        "day",
+        "five_day"
+      ],
+      "properties": {
+        "symbol": {
+          "$ref": "#/$defs/Text"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "day": {
+          "$ref": "#/$defs/FigureOrGap"
+        },
+        "five_day": {
+          "$ref": "#/$defs/FigureOrGap"
         }
       }
     }
