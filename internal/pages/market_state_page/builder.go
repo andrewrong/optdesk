@@ -178,25 +178,32 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	if len(vm.Gaps) > 0 {
 		vm.RunStatus = "partial"
 	}
+	vm.DataTimes, vm.Stale = dataTimesOf(days, d, c.Zone)
+	return json.Marshal(vm)
+}
+
+// dataTimesOf lists the data day per source and labels the oldest one.
+func dataTimesOf(days dataDays, d time.Time, zone *time.Location) ([]sourceTime, *staleLabel) {
+	out := []sourceTime{}
 	var oldest time.Time
 	for _, s := range days.sources() {
 		t, err := time.Parse(dayLayout, days[s])
 		if err != nil {
 			continue
 		}
-		vm.DataTimes = append(vm.DataTimes, sourceTime{Source: s, DataTime: midnight(t, c.Zone)})
+		out = append(out, sourceTime{Source: s, DataTime: midnight(t, zone)})
 		if oldest.IsZero() || t.Before(oldest) {
 			oldest = t
 		}
 	}
-	if !oldest.IsZero() {
-		vm.Stale = &staleLabel{
-			DataTime: midnight(oldest, c.Zone),
-			IsStale:  int(d.Sub(oldest).Hours()/24) > staleDisplayDays,
-			Text:     staleLabelPrefix + oldest.Format("01-02"),
-		}
+	if oldest.IsZero() {
+		return out, nil
 	}
-	return json.Marshal(vm)
+	return out, &staleLabel{
+		DataTime: midnight(oldest, zone),
+		IsStale:  int(d.Sub(oldest).Hours()/24) > staleDisplayDays,
+		Text:     staleLabelPrefix + oldest.Format("01-02"),
+	}
 }
 
 func validate(c Config, r store.SeriesReader) error {

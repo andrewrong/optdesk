@@ -143,26 +143,17 @@ func readBars(ctx context.Context, c Config, d time.Time) (barsIn, error) {
 	if out.bench, err = closes(spySymbol, spySymbol); err != nil {
 		return barsIn{}, err
 	}
-	for _, s := range funds {
-		in, err := closes(s.Symbol, s.Label)
-		if err != nil {
-			return barsIn{}, err
+	for _, g := range []struct {
+		syms []Symbol
+		dst  *[]blockapi.CloseIn
+	}{{funds, &out.funds}, {industry, &out.industry}, {proxies, &out.proxies}} {
+		for _, s := range g.syms {
+			in, err := closes(s.Symbol, s.Label)
+			if err != nil {
+				return barsIn{}, err
+			}
+			*g.dst = append(*g.dst, in)
 		}
-		out.funds = append(out.funds, in)
-	}
-	for _, s := range industry {
-		in, err := closes(s.Symbol, s.Label)
-		if err != nil {
-			return barsIn{}, err
-		}
-		out.industry = append(out.industry, in)
-	}
-	for _, s := range proxies {
-		in, err := closes(s.Symbol, s.Label)
-		if err != nil {
-			return barsIn{}, err
-		}
-		out.proxies = append(out.proxies, in)
 	}
 	out.rows = read
 	return out, nil
