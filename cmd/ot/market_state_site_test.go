@@ -142,8 +142,8 @@ type msPage struct {
 func TestMSRouteBuildsRealFigures(t *testing.T) {
 	t.Parallel()
 	a := msApp(t)
-	if got := len(marketStateSymbols()); got != 12 {
-		t.Fatalf("manifest gives %d symbols, want 11 funds and SMH", got)
+	if got := len(marketStateSymbols()); got != 17 {
+		t.Fatalf("manifest gives %d symbols, want 5 global assets, 11 funds and SMH", got)
 	}
 	body, err := buildMarketState(t.Context(), a, msClock, msDay, msReaders())
 	if err != nil {

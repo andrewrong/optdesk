@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/compute/liquidityapi"
 	"github.com/andrewrong/optdesk/internal/compute/marketstateapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -19,6 +20,7 @@ import (
 const (
 	GroupSector   = "sector"
 	GroupIndustry = "industry"
+	GroupProxy    = "proxy" // a global asset: stocks, bonds, gold, commodities, oil
 )
 
 // Symbol is one listed fund: its ticker, its label and its group, sector or industry.
@@ -52,7 +54,8 @@ type Config struct {
 	Indicators            compute.Indicators // copied into marketstateapi.Input; nil leaves the average and band lines empty
 	MarketParams          marketstateapi.Params
 	LiquidityParams       liquidityapi.Params
-	Symbols               []Symbol // the funds (group sector) and SMH (group industry), in page order
+	Symbols               []Symbol                      // the funds (group sector), SMH (group industry) and the global assets (group proxy), in page order
+	Global                blockapi.NewGlobalFiguresFunc // nil gives the gap no_reader on the global assets rows
 }
 
 // NewPage is the market_state_page page for c; its Symbols are copied at construction.

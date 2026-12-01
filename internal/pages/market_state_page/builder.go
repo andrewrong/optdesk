@@ -103,6 +103,7 @@ type viewModel struct {
 	Freshness     string       `json:"freshness_text"`
 	Market        marketBlock  `json:"market"`
 	Sectors       sectorBlock  `json:"sectors"`
+	GlobalAssets  *globalBlock `json:"global_assets,omitempty"`
 	VolGap        *volGap      `json:"vol_gap,omitempty"`
 	// BarsSource and BarsSourceNote are left out when every bar is ibkr.
 	BarsSource     string `json:"bars_source,omitempty"`
@@ -152,6 +153,10 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	if err != nil {
 		return nil, err
 	}
+	ga := buildGlobal(c, bars, day)
+	if ga.DataDay != "" {
+		days.add(spySymbol, ga.DataDay)
+	}
 	sec := buildSectors(c, ms, bars.ok && c.Market != nil)
 	if sec.EndDayText != "" {
 		days.add(spySymbol, sec.EndDayText)
@@ -162,35 +167,43 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 		GeneratedAt: generatedAt.In(c.Zone).Format(timeLayout),
 		DataTimes:   []sourceTime{}, RunStatus: "ok",
 		Title: pageTitle, Notes: []string{}, Day: string(day),
-		Freshness: freshnessText(sec.EndDayText),
-		Market:    marketBlock{Title: marketTitle, Rows: rows},
-		Sectors:   sec.sectorBlock,
-		VolGap:    vg,
+		Freshness:    freshnessText(sec.EndDayText),
+		Market:       marketBlock{Title: marketTitle, Rows: rows},
+		Sectors:      sec.sectorBlock,
+		GlobalAssets: ga.globalBlock,
+		VolGap:       vg,
 	}
 	vm.BarsSource, vm.BarsSourceNote = barsSourceOf(bars, nd)
 	vm.Gaps = collectGaps(vm)
 	if len(vm.Gaps) > 0 {
 		vm.RunStatus = "partial"
 	}
+	vm.DataTimes, vm.Stale = dataTimesOf(days, d, c.Zone)
+	return json.Marshal(vm)
+}
+
+// dataTimesOf lists the data day per source and labels the oldest one.
+func dataTimesOf(days dataDays, d time.Time, zone *time.Location) ([]sourceTime, *staleLabel) {
+	out := []sourceTime{}
 	var oldest time.Time
 	for _, s := range days.sources() {
 		t, err := time.Parse(dayLayout, days[s])
 		if err != nil {
 			continue
 		}
-		vm.DataTimes = append(vm.DataTimes, sourceTime{Source: s, DataTime: midnight(t, c.Zone)})
+		out = append(out, sourceTime{Source: s, DataTime: midnight(t, zone)})
 		if oldest.IsZero() || t.Before(oldest) {
 			oldest = t
 		}
 	}
-	if !oldest.IsZero() {
-		vm.Stale = &staleLabel{
-			DataTime: midnight(oldest, c.Zone),
-			IsStale:  int(d.Sub(oldest).Hours()/24) > staleDisplayDays,
-			Text:     staleLabelPrefix + oldest.Format("01-02"),
-		}
+	if oldest.IsZero() {
+		return out, nil
 	}
-	return json.Marshal(vm)
+	return out, &staleLabel{
+		DataTime: midnight(oldest, zone),
+		IsStale:  int(d.Sub(oldest).Hours()/24) > staleDisplayDays,
+		Text:     staleLabelPrefix + oldest.Format("01-02"),
+	}
 }
 
 func validate(c Config, r store.SeriesReader) error {
@@ -313,6 +326,9 @@ func collectGaps(vm viewModel) []gap {
 	}
 	if g, ok := vm.Sectors.EndDay.(gap); ok {
 		out = append(out, g)
+	}
+	if vm.GlobalAssets != nil {
+		out = append(out, vm.GlobalAssets.gaps()...)
 	}
 	return out
 }

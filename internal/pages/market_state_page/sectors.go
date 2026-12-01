@@ -62,6 +62,7 @@ type barsIn struct {
 	rows            []contracts.PriceBar // every bar row read, for shared.BarSourceOf
 	bench           blockapi.CloseIn
 	funds, industry []blockapi.CloseIn
+	proxies         []blockapi.CloseIn // the global assets of group proxy, in manifest order
 }
 
 // listed splits the configured symbols into funds and industry funds; SMH is always among the
@@ -83,6 +84,17 @@ func (c Config) listed() (funds, industry []Symbol) {
 	return funds, append(industry, Symbol{Symbol: smhSymbol, Label: smhLabel, Group: GroupIndustry})
 }
 
+// proxies are the configured symbols of group proxy: the global assets, in manifest order.
+func (c Config) proxies() []Symbol {
+	var out []Symbol
+	for _, s := range c.Symbols {
+		if s.Group == GroupProxy {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // readBars reads the trades closes of SPY and the listed funds for barsLookback calendar days
 // before d, newest first. Without a bar reader or a stock-id reader nothing is read.
 func readBars(ctx context.Context, c Config, d time.Time) (barsIn, error) {
@@ -91,8 +103,11 @@ func readBars(ctx context.Context, c Config, d time.Time) (barsIn, error) {
 	}
 	funds, industry := c.listed()
 	names := []string{spySymbol}
-	for _, s := range append(append([]Symbol{}, funds...), industry...) {
-		names = append(names, s.Symbol)
+	proxies := c.proxies()
+	for _, s := range slices.Concat(funds, industry, proxies) {
+		if !slices.Contains(names, s.Symbol) {
+			names = append(names, s.Symbol)
+		}
 	}
 	rows, err := c.StockIDs.StockIDs(ctx, names)
 	if err != nil {
@@ -128,19 +143,17 @@ func readBars(ctx context.Context, c Config, d time.Time) (barsIn, error) {
 	if out.bench, err = closes(spySymbol, spySymbol); err != nil {
 		return barsIn{}, err
 	}
-	for _, s := range funds {
-		in, err := closes(s.Symbol, s.Label)
-		if err != nil {
-			return barsIn{}, err
+	for _, g := range []struct {
+		syms []Symbol
+		dst  *[]blockapi.CloseIn
+	}{{funds, &out.funds}, {industry, &out.industry}, {proxies, &out.proxies}} {
+		for _, s := range g.syms {
+			in, err := closes(s.Symbol, s.Label)
+			if err != nil {
+				return barsIn{}, err
+			}
+			*g.dst = append(*g.dst, in)
 		}
-		out.funds = append(out.funds, in)
-	}
-	for _, s := range industry {
-		in, err := closes(s.Symbol, s.Label)
-		if err != nil {
-			return barsIn{}, err
-		}
-		out.industry = append(out.industry, in)
 	}
 	out.rows = read
 	return out, nil
