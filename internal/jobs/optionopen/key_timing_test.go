@@ -23,7 +23,7 @@ func TestKeyEndLogsTheTimeSplit(t *testing.T) {
 		t.Fatal(res.Err)
 	}
 	var line string
-	for _, l := range strings.Split(buf.String(), "\n") {
+	for l := range strings.SplitSeq(buf.String(), "\n") {
 		if strings.Contains(l, "option_open key timing") {
 			line = l
 		}

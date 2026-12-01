@@ -662,7 +662,7 @@ def test_a_restore_before_the_deadline_retries_only_the_unfinished_item() -> Non
             in_use.append(gateway.mkt_lines_in_use())
             return original(*args)
 
-        fake.reqMktData = watch  # type: ignore[method-assign]
+        fake.reqMktData = watch  # type: ignore[method-assign,assignment]
         before = len(fake.subscribed)
         fake.errorEvent.emit(-1, 1100, "lost", None)
         await batch.clock.advance(3)
