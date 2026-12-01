@@ -136,7 +136,8 @@ type RiskClassResult struct {
 	OldestSpotDay contracts.Day
 }
 
-// RiskExcluded is a holding not stressed; Reason is no_class, no_vol, stale_mark, expired, not_in_ledger or no_capture.
+// RiskExcluded is a holding not stressed. Reason is no_class, no_vol, no_price (a share with no unexpired price),
+// stale_mark, expired, not_in_ledger or no_capture.
 type RiskExcluded struct{ Underlying, Currency, Reason string }
 
 // RiskTotal is the sum of the class worsts in one currency, a loss as a positive number; it exists only when

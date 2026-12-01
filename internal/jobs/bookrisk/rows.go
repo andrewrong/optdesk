@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -118,6 +119,7 @@ func bookRows(h header, runs []aliasRun) []strategyresult.Row {
 	type sum struct {
 		total      *big.Rat
 		incomplete []string
+		reasons    []string // "alias: reason" of each incomplete alias
 	}
 	house := map[string]*sum{}
 	sumOf := func(m map[string]*sum, cur string) *sum {
@@ -132,6 +134,7 @@ func bookRows(h header, runs []aliasRun) []strategyresult.Row {
 				map[string]string{"reason": "read_failed"}))
 			s := sumOf(house, defaultCurrency)
 			s.incomplete = append(s.incomplete, r.alias)
+			s.reasons = append(s.reasons, r.alias+": read_failed")
 			continue
 		}
 		for _, cur := range r.currencies() {
@@ -146,6 +149,7 @@ func bookRows(h header, runs []aliasRun) []strategyresult.Row {
 				s.total.Add(s.total, v)
 			} else {
 				s.incomplete = append(s.incomplete, r.alias)
+				s.reasons = append(s.reasons, r.alias+": "+facts["unknown_reason"])
 			}
 		}
 	}
@@ -163,6 +167,8 @@ func bookRows(h header, runs []aliasRun) []strategyresult.Row {
 			facts["worst_loss_"+cur] = s.total.FloatString(2)
 		} else {
 			facts["incomplete_aliases"] = joinSorted(s.incomplete)
+			slices.Sort(s.reasons)
+			facts["unknown_reason"] = strings.Join(s.reasons, "; ")
 		}
 		rows = append(rows, h.row(strategyBook, ruleBook, "household:"+cur, 0, status, "[]", "[]", facts))
 	}
@@ -220,6 +226,9 @@ func aliasFacts(r aliasRun, cur string) (facts map[string]string, total string, 
 			facts["not_stressed_"+c] = strconv.Itoa(n)
 		}
 	}
+	if !ok {
+		facts["unknown_reason"] = unknownReason(r, cur)
+	}
 	if r.book.Funds == nil {
 		facts["reason"] = "no_funds" // no account.value of the day or the day before: no loss-against-liquidity pair
 	}
@@ -228,6 +237,34 @@ func aliasFacts(r aliasRun, cur string) (facts map[string]string, total string, 
 		facts["equity_loss_vs_excess_liquidity"] = string(b)
 	}
 	return facts, total, ok
+}
+
+// unknownReason says why the currency of an alias has no total: the reasons of its excluded holdings with their
+// counts (no_price, stale_mark, ...) and the holdings of the currency that were not stressed at all (a currency
+// with no class or no price), e.g. "no_price x2; not_stressed x1".
+func unknownReason(r aliasRun, cur string) string {
+	counts := map[string]int{}
+	for _, e := range r.out.Excluded {
+		if e.Currency == cur {
+			counts[e.Reason]++
+		}
+	}
+	if n := r.out.NotStressed[cur]; n > 0 {
+		counts["not_stressed"] = n
+	}
+	if len(counts) == 0 {
+		return "no_total"
+	}
+	names := make([]string, 0, len(counts))
+	for k := range counts {
+		names = append(names, k)
+	}
+	slices.Sort(names)
+	parts := make([]string, 0, len(names))
+	for _, k := range names {
+		parts = append(parts, k+" x"+strconv.Itoa(counts[k]))
+	}
+	return strings.Join(parts, "; ")
 }
 
 func excludedFact(ex []strategy.RiskExcluded, cur string) string {
