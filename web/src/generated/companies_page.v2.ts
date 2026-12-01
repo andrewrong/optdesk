@@ -656,14 +656,13 @@ export type Sentence1 = string | null;
 export type Title4 = string;
 
 /**
- * companies_page v1 plus core, diagnosis and questions, each the block or a Gap (docs/design/valuation.md#Decisions 12).
+ * companies_page v1 plus core, the block or a Gap (docs/design/valuation.md#Decisions 12).
  */
 export interface CompaniesPageV2 {
   build_id: BuildId;
   changes: ChangesBlock | null;
   core: CoreBlock | Gap;
   data_times: DataTimes;
-  diagnosis: DiagnosisBlock | Gap;
   gaps: Gaps;
   generated_at: GeneratedAt;
   glance: GlanceBlock | null;
@@ -674,7 +673,6 @@ export interface CompaniesPageV2 {
    * Optional: PE and PB of each company from stored filings and bars, or a Gap.
    */
   pepb?: PepbBlock | Gap;
-  questions: QuestionsBlock | Gap;
   run_id: RunId;
   run_status: RunStatus;
   schema: Schema;
@@ -808,136 +806,6 @@ export interface ReturnPoint {
 export interface SourceTime {
   data_time: DataTime;
   source: Source;
-}
-export interface DiagnosisBlock {
-  basis_note: Text;
-  /**
-   * @maxItems 10
-   */
-  groups:
-    | []
-    | [DiagGroup]
-    | [DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup]
-    | [DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup, DiagGroup];
-}
-export interface DiagGroup {
-  /**
-   * Class named by the producer; the view orders groups by array position.
-   */
-  key: string;
-  title: Text;
-  /**
-   * @maxItems 12
-   */
-  columns:
-    | []
-    | [Text]
-    | [Text, Text]
-    | [Text, Text, Text]
-    | [Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text];
-  /**
-   * @maxItems 200
-   */
-  rows: (DiagRow | Gap)[];
-  /**
-   * @maxItems 20
-   */
-  legend:
-    | []
-    | [Text]
-    | [Text, Text]
-    | [Text, Text, Text]
-    | [Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text, Text]
-    | [
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text,
-        Text
-      ];
-}
-/**
- * Ten-year ratios and ranks as produced text (metric id: assigned by compute).
- */
-export interface DiagRow {
-  symbol: Text;
-  latest_fy: Text;
-  latest: Text;
-  rank_text: Text;
-  extra: Text;
-  usual: Text;
-  /**
-   * @maxItems 12
-   */
-  years:
-    | []
-    | [YearRow]
-    | [YearRow, YearRow]
-    | [YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow]
-    | [YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow, YearRow];
-}
-export interface YearRow {
-  fy: Text;
-  revenue: Text;
-  margin: Text;
-  extra: Text;
-  /**
-   * Width of the mini bar, 0 to 100 (metric id: assigned by compute)
-   */
-  bar_percent: number;
 }
 /**
  * ``note`` is the price-lines state sentence, present only when the lines are not usable.
@@ -1073,39 +941,6 @@ export interface PepbHistoryPoint {
   day: Day;
   value: number;
   text: Text;
-}
-export interface QuestionsBlock {
-  basis_note: Text;
-  /**
-   * @maxItems 200
-   */
-  rows: QuestionRow[];
-}
-/**
- * Q1 to Q4 as figures from filings or a Gap; Q5 has no figure.
- */
-export interface QuestionRow {
-  symbol: Text;
-  /**
-   * Return on tangible capital.
-   */
-  q1: Figure | Gap;
-  /**
-   * Growth cost.
-   */
-  q2: Figure | Gap;
-  /**
-   * Pricing power.
-   */
-  q3: Figure | Gap;
-  /**
-   * Cash behind profit.
-   */
-  q4: Figure | Gap;
-  /**
-   * The owner's own text for the fifth question, or a Gap when none is entered.
-   */
-  fifth: Text | Gap;
 }
 /**
  * The times and the label; the browser only compares its clock with stale_after.

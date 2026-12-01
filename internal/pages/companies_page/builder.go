@@ -36,7 +36,6 @@ type Subject = shared.Subject
 // OwnerText gives the owner's own words. ok is false when none is entered.
 type OwnerText interface {
 	Moat(ctx context.Context, symbol string) (text string, ok bool, err error)
-	FifthQuestion(ctx context.Context, symbol string) (text string, ok bool, err error)
 }
 
 // PriceOverride gives the owner's own price line of a symbol, shown labelled as his. ok is false
@@ -64,8 +63,8 @@ type Config struct {
 	Band          valuationapi.BandFunc
 	ImpliedGrowth valuationapi.ImpliedGrowthFunc
 	ReturnAtPrice valuationapi.ReturnAtPriceFunc
-	Questions     valuationapi.QuestionsFunc
-	Diagnosis     valuationapi.DiagnosisFunc
+	// Diagnosis only tells the core block whether a company is cyclical; no diagnosis block is built.
+	Diagnosis valuationapi.DiagnosisFunc
 
 	Text     OwnerText
 	Override PriceOverride
@@ -151,8 +150,6 @@ type viewModel struct {
 	Gaps          []gap          `json:"gaps"`
 	Stale         stale          `json:"stale"`
 	Core          any            `json:"core"`
-	Diagnosis     any            `json:"diagnosis"`
-	Questions     any            `json:"questions"`
 	Pepb          any            `json:"pepb,omitempty"`
 }
 
@@ -162,7 +159,7 @@ var columns = []column{{Text: columnCompany}, {Text: columnPriceLine, Numeric: t
 
 // Build returns the page.companies_page.v2 JSON read through cfg. generatedAt is written in the
 // zone of cfg (+08:00 when none). The price line cell of every row is read from the band; the
-// core, diagnosis and questions blocks are built from the compute functions and are gaps while
+// core block is built from the compute functions and is a gap while
 // a reader or function they need is not set.
 func Build(ctx context.Context, cfg Config, generatedAt time.Time) ([]byte, error) {
 	if cfg.Today == nil {
@@ -181,9 +178,7 @@ func Build(ctx context.Context, cfg Config, generatedAt time.Time) ([]byte, erro
 		RunID: "companies-" + string(today), BuildID: "companies-" + string(today), Scope: "companies",
 		DataTimes: []sourceTime{}, RunStatus: "ok", Title: pageTitle,
 		Notes: []string{lastGloss}, Gaps: []gap{},
-		Core:      gap{Reason: "not_built", Text: fmt.Sprintf(notBuiltText, "core")},
-		Diagnosis: gap{Reason: "not_built", Text: fmt.Sprintf(notBuiltText, "diagnosis")},
-		Questions: gap{Reason: "not_built", Text: fmt.Sprintf(notBuiltText, "questions")},
+		Core: gap{Reason: "not_built", Text: fmt.Sprintf(notBuiltText, "core")},
 	}
 	at := generatedAt.In(cfg.zoneAt(generatedAt))
 	vm.GeneratedAt = at.Format("2006-01-02T15:04:05-07:00")
@@ -264,7 +259,7 @@ func (c Config) fillStatus(vm *viewModel, today contracts.Day, generatedAt time.
 		return fmt.Errorf("companies_page: today %q: %w", today, err)
 	}
 	vm.DataTimes = []sourceTime{{Source: "companies", DataTime: day.Format("2006-01-02T15:04:05-07:00")}}
-	if len(vm.Gaps) > 0 || vm.Unvalued != nil || isGap(vm.Core) || isGap(vm.Diagnosis) || isGap(vm.Questions) {
+	if len(vm.Gaps) > 0 || vm.Unvalued != nil || isGap(vm.Core) {
 		vm.RunStatus = "partial"
 	}
 	return nil
@@ -276,7 +271,7 @@ func isGap(block any) bool {
 	return ok
 }
 
-// fillBlocks builds the core, diagnosis and questions blocks; they stay gaps while a reader or
+// fillBlocks builds the core block; it stays a gap while a reader or
 // function the band needs is not set.
 func (c Config) fillBlocks(ctx context.Context, vm *viewModel, today contracts.Day) error {
 	if c.pepbOn() {
@@ -292,11 +287,7 @@ func (c Config) fillBlocks(ctx context.Context, vm *viewModel, today contracts.D
 	if err != nil {
 		return err
 	}
-	if vm.Core, err = c.coreBlockOf(ctx, figs, today); err != nil {
-		return err
-	}
-	vm.Diagnosis = c.diagnosisBlockOf(figs)
-	vm.Questions, err = c.questionsBlockOf(ctx, figs, today)
+	vm.Core, err = c.coreBlockOf(ctx, figs, today)
 	return err
 }
 

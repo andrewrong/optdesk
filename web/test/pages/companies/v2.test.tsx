@@ -1,4 +1,4 @@
-// Issue #691: the companies page v2 shows the core, diagnosis and questions blocks and the price-line label as
+// Issue #691: the companies page v2 shows the core block and the price-line label as
 // the payload wrote them. The contract fixtures are the reference; the browser computes nothing.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -27,7 +27,7 @@ afterEach(async () => {
 })
 const block = (name: string) => host.querySelector(`[data-block="${name}"]`)?.textContent ?? ''
 
-it('ok fixture renders the three blocks', async () => {
+it('ok fixture renders the core block, not diagnosis or questions', async () => {
   const payload = fixture('../contracts/fixtures', 'page.companies_page.v2.ok.json')
   expect(validateCompaniesPage(payload).ok).toBe(true)
   await show(payload)
@@ -35,9 +35,8 @@ it('ok fixture renders the three blocks', async () => {
   for (const text of ['6.2% a year', 'Spending earns', 'US 10-year 4.15%', 'Quotes of 11-06']) {
     expect(core).toContain(text)
   }
-  expect(block('diagnosis')).toContain('inventory 18% of revenue')
-  expect(block('questions')).toContain('18.2%')
-  expect(block('questions')).toContain('Management has repaid debt every year since 2019.')
+  expect(host.querySelector('[data-block="diagnosis"]')).toBeNull()
+  expect(host.querySelector('[data-block="questions"]')).toBeNull()
   expect(block('watch_list')).toContain('band')
   expect(block('watch_list')).toContain('150')
 })
@@ -45,8 +44,8 @@ it('ok fixture renders the three blocks', async () => {
 it('gap fixture renders gaps', async () => {
   await show(fixture('../contracts/fixtures', 'page.companies_page.v2.gap.json'))
   expect(block('core')).toContain('core block not built')
-  expect(block('diagnosis')).toContain('diagnosis block not built')
-  expect(block('questions')).toContain('no filings reader')
+  expect(host.querySelector('[data-block="diagnosis"]')).toBeNull()
+  expect(host.querySelector('[data-block="questions"]')).toBeNull()
 })
 
 it('v1 document still renders', async () => {
@@ -61,12 +60,9 @@ it('fixed titles and column heads read Chinese', async () => {
   await show(fixture('../contracts/fixtures', 'page.companies_page.v2.ok.json'))
   const title = (name: string) => host.querySelector(`[data-block="${name}"] [data-slot="card-title"]`)?.textContent
   expect(title('core')).toBe('核心 (Core)')
-  expect(title('diagnosis')).toBe('诊断 (Diagnosis)')
-  expect(title('questions')).toBe('问题 (Questions)')
   const heads = (name: string) =>
     Array.from(host.querySelectorAll(`[data-block="${name}"] th`)).map((th) => th.textContent)
   expect(heads('core')).toEqual(['公司', '成本', '情形', '回报'])
-  expect(heads('questions')[0]).toBe('公司')
 })
 
 it('pepb card title reads Chinese', async () => {

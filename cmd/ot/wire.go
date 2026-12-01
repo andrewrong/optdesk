@@ -758,7 +758,7 @@ func newCompaniesPage(base companies_page.Config, in companiesInputs, fn valuati
 		cfg.Series = in.Series
 	}
 	cfg.StandardOf, cfg.BuildFilings, cfg.Band, cfg.ImpliedGrowth = fn.StandardOf, fn.BuildFilings, fn.Band, fn.ImpliedGrowth
-	cfg.ReturnAtPrice, cfg.Questions, cfg.Diagnosis = fn.ReturnAtPrice, fn.Questions, fn.Diagnosis
+	cfg.ReturnAtPrice, cfg.Diagnosis = fn.ReturnAtPrice, fn.Diagnosis
 	if in.Catalog != nil && in.Names != nil {
 		res := &symbolIDs{catalog: in.Catalog, names: in.Names, stocks: in.Stocks}
 		if in.Bars != nil {
