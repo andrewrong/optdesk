@@ -43,6 +43,18 @@ describe('CompanyBlock', () => {
     expect(none.querySelector('[data-best-yield]')).toBeNull()
   })
 
+  it('TestCompanyNameLinksToStockPage', async () => {
+    const linked = await show(
+      <CompanyBlock block={{ ...block('AAA'), stock_url: '/options/stock/AAA' }} tiers={bycompany} />,
+    )
+    const a = linked.querySelector('[data-stock-link]')!
+    expect(a.getAttribute('href')).toBe('/options/stock/AAA')
+    expect(a.textContent).toBe('AAA')
+    const plain = await draw('AAA')
+    expect(plain.querySelector('[data-stock-link]')).toBeNull()
+    expect(plain.querySelector('[data-company]')!.textContent).toContain('AAA')
+  })
+
   it('TestFoldedClosedWithSummary', async () => {
     const page = await draw('AAA')
     const f = block('AAA').folded!

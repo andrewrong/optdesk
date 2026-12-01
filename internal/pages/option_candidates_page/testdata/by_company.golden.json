@@ -99,7 +99,8 @@
           "tier-short_put-4-3",
           "tier-short_put-3-2"
         ]
-      }
+      },
+      "stock_url": "/options/stock/AAA"
     },
     {
       "company": "9",
@@ -131,7 +132,8 @@
           "tier-short_put-9-8",
           "tier-short_put-10-9"
         ]
-      }
+      },
+      "stock_url": "/options/stock/CCC"
     },
     {
       "company": "8",
@@ -160,7 +162,8 @@
         "row_ids": [
           "tier-short_put-6-5"
         ]
-      }
+      },
+      "stock_url": "/options/stock/BBB"
     },
     {
       "company": "10",
@@ -187,7 +190,8 @@
           "tier-short_put-11-10",
           "tier-short_put-12-11"
         ]
-      }
+      },
+      "stock_url": "/options/stock/DDD"
     }
   ]
 }
