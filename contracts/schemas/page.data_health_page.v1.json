@@ -20,7 +20,8 @@
     "failures_none_text": {"$ref": "#/$defs/Text"},
     "running": {"type": "array", "items": {"$ref": "#/$defs/Running"}},
     "gateways": {"type": "array", "items": {"$ref": "#/$defs/Gateway"}},
-    "data_check": {"oneOf": [{"$ref": "#/$defs/DataCheck"}, {"type": "null"}]}
+    "data_check": {"oneOf": [{"$ref": "#/$defs/DataCheck"}, {"type": "null"}]},
+    "option_open": {"$ref": "#/$defs/OptionOpen"}
   },
   "$defs": {
     "Text": {"type": "string", "minLength": 1, "maxLength": 600},
@@ -65,6 +66,35 @@
       }
     },
     "Count": {"type": "integer", "minimum": 0},
+    "NullableText": {"oneOf": [{"type": "string", "minLength": 1, "maxLength": 200}, {"type": "null"}]},
+    "OptionOpen": {
+      "description": "The newest run of each market key of the option-open datasets with its reason code, and a row for each job that is not wired (detail is the NAME of the missing key, never a value). Rows are the producer's, in its order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "day", "notes", "rows"],
+      "properties": {
+        "title": {"$ref": "#/$defs/Text"},
+        "day": {"$ref": "#/$defs/Day"},
+        "notes": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}},
+        "rows": {"type": "array", "items": {"$ref": "#/$defs/OptionOpenRow"}}
+      }
+    },
+    "OptionOpenRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset", "key", "market", "status", "error_code", "reason_code", "returned_n", "usable_n", "detail"],
+      "properties": {
+        "dataset": {"$ref": "#/$defs/Text"},
+        "key": {"$ref": "#/$defs/Text"},
+        "market": {"$ref": "#/$defs/Text"},
+        "status": {"$ref": "#/$defs/Text"},
+        "error_code": {"$ref": "#/$defs/NullableText"},
+        "reason_code": {"$ref": "#/$defs/NullableText"},
+        "returned_n": {"$ref": "#/$defs/Count"},
+        "usable_n": {"$ref": "#/$defs/Count"},
+        "detail": {"$ref": "#/$defs/NullableText"}
+      }
+    },
     "DataCheck": {
       "type": "object",
       "additionalProperties": false,
@@ -123,7 +153,7 @@
       "required": ["kind", "reason", "text"],
       "properties": {
         "kind": {"const": "gap"},
-        "reason": {"enum": ["coverage_unavailable", "failures_unavailable", "data_check_unavailable"]},
+        "reason": {"enum": ["coverage_unavailable", "failures_unavailable", "data_check_unavailable", "option_open_unavailable"]},
         "text": {"type": "string", "minLength": 1, "maxLength": 200}
       }
     },

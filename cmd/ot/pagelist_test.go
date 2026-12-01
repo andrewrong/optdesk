@@ -45,7 +45,6 @@ func TestPageNamedUnknown(t *testing.T) {
 		`home_page, household_page, ` +
 		`household_risk, macro_page, market_page, ` +
 		`market_state_page, ` +
-		`ops_today_page, ` +
 		`option_candidates_page, option_notices_page, option_page, option_pnl_page, option_tracking_page, positions_page, report_page, ` +
 		`spread_legs_page, strategy_replay_page, ` +
 		`valuation_company, valuation_form, valuation_import_page, valuation_params, valuation_table`
@@ -115,7 +114,6 @@ func TestUnknownPageListsReports(t *testing.T) {
 		`home_page, household_page, ` +
 		`household_risk, macro_page, market_page, ` +
 		`market_state_page, ` +
-		`ops_today_page, ` +
 		`option_candidates_page, option_notices_page, option_page, option_pnl_page, option_tracking_page, positions_page, report_page, ` +
 		`spread_legs_page, strategy_replay_page, ` +
 		`valuation_company, valuation_form, valuation_import_page, valuation_params, valuation_table`
@@ -139,7 +137,7 @@ func TestUnknownPageListsAll(t *testing.T) {
 		}
 	}
 	for _, n := range []string{"macro_rates", "macro_page", "report_page", "market_page",
-		"option_candidates_page", "option_notices_page", "option_pnl_page", "option_tracking_page", "ops_today_page"} {
+		"option_candidates_page", "option_notices_page", "option_pnl_page", "option_tracking_page"} {
 		if !strings.Contains(msg, n) {
 			t.Errorf("%q missing from %s", n, msg)
 		}

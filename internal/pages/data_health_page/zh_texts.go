@@ -140,3 +140,9 @@ const (
 	zhEvAgeHours   = "已经 %d 小时没有补上"
 	zhEvReadFailed = "%d 次读取失败"
 )
+
+// The option-open block (moved from the retired ops_today page): constants only. The title reads "中文 English".
+const (
+	zhOptionOpenTitle   = "今日期权开盘运行 Today's option-open runs"
+	zhOptionOpenGapText = "无法读取期权开盘的运行记录，所以这一块缺席，不代表没有运行。"
+)

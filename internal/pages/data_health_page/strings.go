@@ -1,11 +1,12 @@
 package data_health_page
 
 const (
-	pageName    = "data_health_page"
-	runID       = "data_health"
-	timeLayout  = "2006-01-02T15:04:05-07:00"
-	fredDataset = "obs.series_point"
-	gapReason   = "coverage_unavailable"
+	pageName      = "data_health_page"
+	runID         = "data_health"
+	timeLayout    = "2006-01-02T15:04:05-07:00"
+	fredDataset   = "obs.series_point"
+	gapReason     = "coverage_unavailable"
+	gapOptionOpen = "option_open_unavailable"
 )
 
 // glossary is the list of Decision 12, plus the repair values of a cell.

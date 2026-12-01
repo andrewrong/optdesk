@@ -20,6 +20,7 @@ export type RepeatedFailure = {
   last_class: string;
   class_text: Text;
 };
+export type NullableText = string | null;
 
 /**
  * View model of the data health page: the coverage of each dataset over the window, cell by cell, and the repair each cell offers. The builder computes every state, count, age and text; the view computes nothing.
@@ -39,6 +40,7 @@ export interface DataHealthPage {
   running?: Running[];
   gateways?: Gateway[];
   data_check?: DataCheck | null;
+  option_open?: OptionOpen;
 }
 export interface Form {
   post_path: "/owner-job-console";
@@ -128,7 +130,7 @@ export interface GlossaryRow {
 }
 export interface Gap {
   kind: "gap";
-  reason: "coverage_unavailable" | "failures_unavailable" | "data_check_unavailable";
+  reason: "coverage_unavailable" | "failures_unavailable" | "data_check_unavailable" | "option_open_unavailable";
   text: string;
 }
 export interface Running {
@@ -180,4 +182,24 @@ export interface DataCheckFinding {
   is_new: boolean;
   evidence_text: Text;
   why_text: Text;
+}
+/**
+ * The newest run of each market key of the option-open datasets with its reason code, and a row for each job that is not wired (detail is the NAME of the missing key, never a value). Rows are the producer's, in its order.
+ */
+export interface OptionOpen {
+  title: Text;
+  day: Day;
+  notes: string[];
+  rows: OptionOpenRow[];
+}
+export interface OptionOpenRow {
+  dataset: Text;
+  key: Text;
+  market: Text;
+  status: Text;
+  error_code: NullableText;
+  reason_code: NullableText;
+  returned_n: Count;
+  usable_n: Count;
+  detail: NullableText;
 }

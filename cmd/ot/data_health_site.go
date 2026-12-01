@@ -136,7 +136,7 @@ func buildDataHealth(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 		form = &data_health_page.Form{PostPath: "/" + jobConsolePostRoute, Expires: tok.Expires, MAC: tok.MAC}
 	}
 	src, _ := gatewaySourceOf(a)
-	return data_health_page.Build(ctx, data_health_page.Input{
+	return data_health_page.Build(ctx, data_health_page.Input{OptionOpen: optionReasonReader(rd),
 		Now: clk.Now().UTC(), Today: day, Cov: cov, Checks: checks, Jobs: dataHealthJobs(), Form: form,
 		Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
 	})
@@ -164,7 +164,8 @@ func dataHealthPageNamed(ctx context.Context, a *app) (pages.Page, func(), error
 		cov, _ := siteReaderOf[coverage.Reader](rd, siteDataHealthKey)
 		checks, _ := siteReaderOf[finding.Reader](rd, siteDataHealthChecksKey)
 		return data_health_page.Build(ctx, data_health_page.Input{Now: now.UTC(), Today: day, Cov: cov, Checks: checks, Jobs: dataHealthJobs(),
-			Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src))})
+			Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
+			OptionOpen: optionReasonReader(rd)})
 	}
 	return pages.Page{Meta: pages.Meta{Name: dataHealthName, Schema: "page.data_health_page.v1"}, Build: build}, closeFn, nil
 }

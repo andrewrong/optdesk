@@ -1,29 +1,27 @@
-// Package ops_today_page builds page.ops_today_page.v1, the same-morning page: the newest run of each market key
-// of the option-open datasets with its reason code, and one row for each job that is not wired
+// option_open.go is the option-open block of the data health page: the newest run of each market key of the
+// option-open datasets with its reason code, and one row for each job that is not wired
 // (docs/design/option-open-gap-jp.md, Decision 11). It renders rows a producer wrote; it computes nothing.
-package ops_today_page
+package data_health_page
 
 import (
-	"encoding/json"
+	"context"
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/runview"
 )
 
 const (
-	pageName    = "ops_today_page"
-	idText      = "ops_today"
-	timeLayout  = "2006-01-02T15:04:05-07:00"
-	maxText     = 200
 	statusFinal = "not_wired"
 	suffixJP    = ".jp"
 	marketJP    = "jp"
 	marketUS    = "us"
 	runningText = "running"
+	maxText     = 200
 )
 
-// listed is the closed set of datasets the page shows (Decision 11); a run of any other dataset is not listed.
+// listed is the closed set of datasets the block shows (Decision 11); a run of any other dataset is not listed.
 var listed = map[string]bool{
 	"plan.option_open_item": true, "plan.option_open_item.jp": true,
 	"obs.option_open": true, "obs.option_open.jp": true,
@@ -43,25 +41,12 @@ type row struct {
 	Detail     *string `json:"detail"`
 }
 
-type section struct {
-	Rows []row `json:"rows"`
-}
-
-type viewModel struct {
-	Schema        string     `json:"schema"`
-	SchemaVersion int        `json:"schema_version"`
-	RunID         string     `json:"run_id"`
-	BuildID       string     `json:"build_id"`
-	Scope         string     `json:"scope"`
-	GeneratedAt   string     `json:"generated_at"`
-	DataTimes     []struct{} `json:"data_times"`
-	RunStatus     string     `json:"run_status"`
-	Stale         *struct{}  `json:"stale"`
-	Title         string     `json:"title"`
-	Notes         []string   `json:"notes"`
-	Gaps          []struct{} `json:"gaps"`
-	Day           string     `json:"day"`
-	Today         section    `json:"today"`
+// OptionOpenVM is the option-open block: the session day, the coverage line in notes and the rows.
+type OptionOpenVM struct {
+	Title string   `json:"title"`
+	Day   string   `json:"day"`
+	Notes []string `json:"notes"`
+	Rows  []row    `json:"rows"`
 }
 
 type runKey struct{ dataset, key string }
@@ -74,11 +59,33 @@ func market(dataset string) string {
 	return marketUS
 }
 
-// Build returns the JSON of page.ops_today_page.v1: for each (dataset, key) of the listed datasets the newest
-// finished run (a running row is skipped), joined to the reasons of the same dataset and key, then one row for
-// each reason of the not_wired set (key = its scope, detail = the NAME of the missing key). The session day is the
-// day of the first listed run, else the UTC date of now; generated_at is now.
-func Build(runs []runview.Row, reasons []runview.Reason, now time.Time) ([]byte, error) {
+// optionOpenBlock reads the runs and the reasons of the day and the not_wired set from r. A nil r gives no block
+// and no gap; a read error gives no block and the gap option_open_unavailable.
+func optionOpenBlock(ctx context.Context, r runview.Reader, day contracts.Day, now time.Time) (*OptionOpenVM, *Gap) {
+	if r == nil {
+		return nil, nil
+	}
+	gap := &Gap{Kind: "gap", Reason: gapOptionOpen, Text: zhOptionOpenGapText}
+	runs, err := r.RunsOn(ctx, day)
+	if err != nil {
+		return nil, gap
+	}
+	reasons, err := r.ReasonsOn(ctx, day)
+	if err != nil {
+		return nil, gap
+	}
+	nw, err := r.NotWired(ctx)
+	if err != nil {
+		return nil, gap
+	}
+	return buildOptionOpen(runs, append(reasons, nw...), now), nil
+}
+
+// buildOptionOpen is the block: for each (dataset, key) of the listed datasets the newest finished run (a running
+// row is skipped), joined to the reasons of the same dataset and key, then one row for each reason of the
+// not_wired set (key = its scope, detail = the NAME of the missing key). The session day is the day of the first
+// listed run, else the UTC date of now.
+func buildOptionOpen(runs []runview.Row, reasons []runview.Reason, now time.Time) *OptionOpenVM {
 	newest := map[runKey]runview.Row{}
 	var order []runKey
 	for _, r := range runs {
@@ -95,7 +102,7 @@ func Build(runs []runview.Row, reasons []runview.Reason, now time.Time) ([]byte,
 		}
 	}
 	rows := []row{}
-	day := now.UTC().Format("2006-01-02")
+	day := now.UTC().Format(dayFormat)
 	for i, k := range order {
 		r := newest[k]
 		if i == 0 {
@@ -111,13 +118,10 @@ func Build(runs []runview.Row, reasons []runview.Reason, now time.Time) ([]byte,
 			ReasonCode: text(re.Code), Detail: text(re.Detail)})
 	}
 	notes := []string{}
-	if line := coverage(runs); line != "" {
+	if line := captureLine(runs); line != "" {
 		notes = append(notes, line)
 	}
-	vm := viewModel{Schema: pageName, SchemaVersion: 1, RunID: idText, BuildID: idText, Scope: idText,
-		GeneratedAt: now.Format(timeLayout), DataTimes: []struct{}{}, RunStatus: "ok", Title: pageTitle,
-		Notes: notes, Gaps: []struct{}{}, Day: day, Today: section{Rows: rows}}
-	return json.Marshal(vm)
+	return &OptionOpenVM{Title: zhOptionOpenTitle, Day: day, Notes: notes, Rows: rows}
 }
 
 // runRow joins one run to the reasons of its dataset and key (subject = key), one detail each.
@@ -145,7 +149,7 @@ func runRow(r runview.Row, reasons []runview.Reason) row {
 		ReasonCode: text(code), ReturnedN: r.Returned, UsableN: r.Usable, Detail: text(strings.Join(details, "; "))}
 }
 
-// text is nil for an empty string and is cut to the schema's 200 runes otherwise.
+// text is nil for an empty string and is cut to 200 runes otherwise.
 func text(s string) *string {
 	if s == "" {
 		return nil

@@ -458,7 +458,7 @@ func siteHandler(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHan
 			postOwnerFlexImport(a, clk, rd, newHandler, w, r)
 			return
 		}
-		if redirectOptions(w, r) {
+		if redirectOptions(w, r) || redirectOpsToday(w, r) {
 			return
 		}
 		pagesH.ServeHTTP(w, r)
