@@ -95,6 +95,10 @@ func conID(c broker.Contract) int64 {
 	if c.Right == "P" {
 		id++
 	}
+	// the broker's con_id is unique per series: two expiries of one strike never share one
+	if e, err := strconv.ParseInt(c.Expiry, 10, 64); err == nil && e%100 != 6 {
+		id += e % 100 * 100000
+	}
 	return id
 }
 
