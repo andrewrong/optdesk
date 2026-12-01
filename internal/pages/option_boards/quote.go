@@ -115,11 +115,6 @@ func (q quoteSource) archive(instrumentID int) quote {
 	return quote{AsOf: archiveText(day), Source: sourceArchive}
 }
 
-// chainQuote is the quote of a chain row; its cells are stored close bids of several contracts.
-func (q quoteSource) chainQuote() quote {
-	return quote{AsOf: archiveText(string(q.day)), Source: sourceArchive}
-}
-
 // archiveText is "close archive, 11 Nov" of a day text; a text that is not a day is shown as it is.
 func archiveText(day string) string {
 	t, err := time.Parse(time.DateOnly, day)
@@ -169,14 +164,6 @@ func (q quoteSource) live(instrumentID int) *livePrices {
 		}
 	}
 	return p
-}
-
-// textPtr is nil for the gap text, else a pointer to the text; the table cells read stored decimals as pointers.
-func textPtr(s string) *string {
-	if s == gapText {
-		return nil
-	}
-	return &s
 }
 
 // DeltaText is the delta as displayed: signed with the minus sign, or "n/a".
