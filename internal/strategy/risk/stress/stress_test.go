@@ -295,3 +295,14 @@ func TestStressNewUnparsableRateIsNoVolNotIntrinsic(t *testing.T) {
 		t.Fatalf("total with an unparsable rate: %+v", o.Totals)
 	}
 }
+
+func TestStressNewShareWithoutPriceIsNoPriceNotNoVol(t *testing.T) {
+	t.Parallel()
+	o := stressIt(book(shares("AAA", "equity", "100", "")))
+	if len(o.Excluded) != 1 || o.Excluded[0].Reason != "no_price" {
+		t.Fatalf("excluded %+v", o.Excluded)
+	}
+	if _, ok := total(o, "USD"); ok {
+		t.Fatal("a book with an unpriced share has a total")
+	}
+}
