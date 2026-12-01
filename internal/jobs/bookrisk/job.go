@@ -169,8 +169,11 @@ func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration)
 	return j.calendar, j.anchor, j.zone, j.offset
 }
 
-// After is the job whose put rows of the day the fit rows read.
-func (j *job) After() []string { return []string{"option_candidates"} }
+// After is the jobs whose output the run reads: option_candidates (its put rows of the day, read by the fit rows)
+// and position_marks (the share valuations). Naming position_marks is what makes the reconciler run this job once
+// more when the marks of the day end after its run (rerunMarked, finishedBeforeUpstream): the valuation is written
+// forty minutes after the close with a ten minute bound, so it can end after the run at forty-five.
+func (j *job) After() []string { return []string{"option_candidates", "position_marks"} }
 
 // RunBound is the longest time one run may take.
 func (j *job) RunBound() time.Duration { return j.bound }

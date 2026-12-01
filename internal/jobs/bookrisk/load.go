@@ -125,7 +125,7 @@ func (j *job) load(ctx context.Context, alias string, day contracts.Day) (loaded
 		book.Currency = funds.Currency
 	}
 	book.Holdings = append(book.Holdings, j.optionHoldings(sr, quotes, terms, day)...)
-	stocks, err := j.stockHoldings(ctx, alias, day, in, cp, quotes)
+	stocks, err := j.stockHoldings(ctx, alias, day, days, in, cp, quotes)
 	if err != nil {
 		return l, err
 	}
@@ -362,10 +362,11 @@ func (j *job) optionHoldings(sr compute.StructureResult, qs []compute.StructureQ
 
 // stockHoldings are the STOCK rows of the capture; an alias with no capture has the share lines its ledger
 // carries (the cycles), with a spot only when a quote of the symbol gives one. The price of a share is the
-// UnderlyingClose of a quote of its symbol, else the stored mark of its ConID.
-func (j *job) stockHoldings(ctx context.Context, alias string, day contracts.Day, in compute.StructureInput, cp captured,
-	qs []compute.StructureQuote) ([]strategy.RiskHolding, error) {
-	var marks map[int64]mark.PositionMark
+// UnderlyingClose of a quote of its symbol, else the newest usable price of the stored marks of its ConID that is
+// not older than the allowed sessions (stockMark); with neither the share has no spot and is left out as no_price.
+func (j *job) stockHoldings(ctx context.Context, alias string, day contracts.Day, days []contracts.Day,
+	in compute.StructureInput, cp captured, qs []compute.StructureQuote) ([]strategy.RiskHolding, error) {
+	marks := map[contracts.Day]map[int64]mark.PositionMark{}
 	var out []strategy.RiskHolding
 	for _, p := range cp.stocks {
 		if v, ok := new(big.Rat).SetString(p.Quantity); !ok || v.Sign() == 0 {
@@ -375,25 +376,10 @@ func (j *job) stockHoldings(ctx context.Context, alias string, day contracts.Day
 			Quantity: p.Quantity, Multiplier: "1"}
 		if spot, at, ok := newestSpot(qs, p.Symbol, day); ok {
 			h.Spot, h.Mark, h.SpotDay, h.MarkDay, h.MarkUsable = spot, spot, at, at, true
-		} else if j.st.Marks != nil {
-			if marks == nil {
-				ms, err := j.st.Marks.Marks(ctx, alias, string(day))
-				if err != nil {
-					return nil, fmt.Errorf("read marks: %w", err)
-				}
-				marks = map[int64]mark.PositionMark{}
-				for _, m := range ms {
-					marks[m.ConID] = m
-				}
-			}
-			if m, ok := marks[p.ConID]; ok {
-				usable := m.Status == "ok" && m.Basis != mark.BasisNone && m.Price != ""
-				h.MarkUsable = usable
-				if usable {
-					h.Spot, h.Mark = m.Price, m.Price
-				}
-				h.SpotDay, h.MarkDay = contracts.Day(m.SessionDay), contracts.Day(m.SessionDay)
-			}
+		} else if m, ok, err := j.stockMark(ctx, alias, p.ConID, day, days, marks); err != nil {
+			return nil, err
+		} else if ok {
+			h.Spot, h.Mark, h.SpotDay, h.MarkDay, h.MarkUsable = m.price, m.price, m.day, m.day, true
 		}
 		out = append(out, h)
 	}
@@ -506,4 +492,60 @@ func (j *job) rate(ctx context.Context, day contracts.Day) (string, error) {
 		bestDay, text = od, strconv.FormatFloat(*p.Value, 'f', -1, 64)
 	}
 	return text, nil
+}
+
+// stockPrice is a usable price of a share and the session day it is of.
+type stockPrice struct {
+	price string
+	day   contracts.Day
+}
+
+// stockMark is the newest price of the share con_id not older than max_mark_age_sessions sessions before day: per
+// session day, newest first, the stored price of an ok mark with a basis, else its close. cache holds the marks of
+// the days read. ok is false when no day has one, so the share has no price at all.
+func (j *job) stockMark(ctx context.Context, alias string, conID int64, day contracts.Day, days []contracts.Day,
+	cache map[contracts.Day]map[int64]mark.PositionMark) (stockPrice, bool, error) {
+	if j.st.Marks == nil {
+		return stockPrice{}, false, nil
+	}
+	old := sessionsOld(days, day)
+	for i := len(days) - 1; i >= 0 && old(days[i]) <= j.m.Params.MaxMarkAgeSessions; i-- {
+		d := days[i]
+		byCon, seen := cache[d]
+		if !seen {
+			ms, err := j.st.Marks.Marks(ctx, alias, string(d))
+			if err != nil {
+				return stockPrice{}, false, fmt.Errorf("read marks: %w", err)
+			}
+			byCon = map[int64]mark.PositionMark{}
+			for _, m := range ms {
+				byCon[m.ConID] = m
+			}
+			cache[d] = byCon
+		}
+		m, has := byCon[conID]
+		if !has {
+			continue
+		}
+		if p, ok := markPrice(m); ok {
+			return stockPrice{price: p, day: d}, true, nil
+		}
+	}
+	return stockPrice{}, false, nil
+}
+
+// markPrice is the price of a stored mark: its price when the mark is ok with a basis, else its close; a value
+// that is not a positive number is no price.
+func markPrice(m mark.PositionMark) (string, bool) {
+	cands := []string{}
+	if m.Status == "ok" && m.Basis != mark.BasisNone {
+		cands = append(cands, m.Price)
+	}
+	cands = append(cands, m.Close)
+	for _, c := range cands {
+		if v, ok := new(big.Rat).SetString(c); ok && v.Sign() > 0 {
+			return c, true
+		}
+	}
+	return "", false
 }
