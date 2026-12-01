@@ -32,10 +32,8 @@ func TestNilReadersGiveGaps(t *testing.T) {
 				Cells []testCell `json:"cells"`
 			} `json:"rows"`
 		} `json:"watch_list"`
-		Core      map[string]any `json:"core"`
-		Diagnosis map[string]any `json:"diagnosis"`
-		Questions map[string]any `json:"questions"`
-		Gaps      []struct {
+		Core map[string]any `json:"core"`
+		Gaps []struct {
 			Reason string `json:"reason"`
 		} `json:"gaps"`
 		RunStatus string `json:"run_status"`
@@ -59,9 +57,16 @@ func TestNilReadersGiveGaps(t *testing.T) {
 	if len(page.Gaps) != 1 || page.Gaps[0].Reason != "no_reader" {
 		t.Fatalf("gaps = %+v", page.Gaps)
 	}
-	for name, blk := range map[string]map[string]any{"core": page.Core, "diagnosis": page.Diagnosis, "questions": page.Questions} {
-		if blk["reason"] != "not_built" {
-			t.Fatalf("%s = %v, want a not_built gap", name, blk)
+	if page.Core["reason"] != "not_built" {
+		t.Fatalf("core = %v, want a not_built gap", page.Core)
+	}
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(b, &top); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"diagnosis", "questions"} {
+		if _, ok := top[key]; ok {
+			t.Errorf("payload still has the %q key", key)
 		}
 	}
 }

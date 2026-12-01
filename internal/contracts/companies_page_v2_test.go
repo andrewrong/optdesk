@@ -60,11 +60,19 @@ func TestCompaniesPageV2Fixtures(t *testing.T) {
 	})
 	t.Run("blocks-are-required", func(t *testing.T) {
 		t.Parallel()
-		for _, key := range []string{"core", "diagnosis", "questions"} {
+		page := companiesV2Fixture(t, "ok")
+		delete(page, "core")
+		if s.Validate(page) == nil {
+			t.Error("page without core validates")
+		}
+	})
+	t.Run("removed-blocks-fail", func(t *testing.T) {
+		t.Parallel()
+		for _, key := range []string{"diagnosis", "questions"} {
 			page := companiesV2Fixture(t, "ok")
-			delete(page, key)
+			page[key] = map[string]any{}
 			if s.Validate(page) == nil {
-				t.Errorf("page without %s validates", key)
+				t.Errorf("page with %s validates", key)
 			}
 		}
 	})

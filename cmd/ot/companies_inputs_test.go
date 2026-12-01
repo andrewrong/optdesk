@@ -257,12 +257,6 @@ func fxFourLines(costs []string, stays, earns string) []valuationapi.ReturnLine 
 // fixtureFuncs return the figures of the fixture for SYN1 (US, told by its SEC facts) and SYN2 (JP, EDINET).
 func fixtureFuncs() valuationFuncs {
 	jp := func(f valuationapi.Filings) bool { return f.Currency == "JPY" }
-	miss := func(k, r string) valuationapi.Question {
-		return valuationapi.Question{Key: k, State: valuationapi.StateMissingInput, Reason: r}
-	}
-	ok := func(k, v string) valuationapi.Question {
-		return valuationapi.Question{Key: k, State: valuationapi.StateOK, Value: v}
-	}
 	dok := func(k, v string) valuationapi.DiagnosisFigure {
 		return valuationapi.DiagnosisFigure{Key: k, State: valuationapi.StateOK, Value: v}
 	}
@@ -301,14 +295,6 @@ func fixtureFuncs() valuationFuncs {
 				return valuationapi.ReturnResult{State: valuationapi.StateMissingInput, Reasons: []string{"no diluted share count"}}
 			}
 			return valuationapi.ReturnResult{State: valuationapi.StateOK, Lines: fxFourLines(costs, "0.062", "0.084")}
-		},
-		Questions: func(f valuationapi.Filings, _ contracts.Day) valuationapi.QuestionsResult {
-			if jp(f) {
-				return valuationapi.QuestionsResult{Questions: []valuationapi.Question{
-					miss("Q1", "no tangible capital"), miss("Q2", "no tangible capital"), miss("Q3", "no gross margin"), miss("Q4", "no operating cash flow"),
-				}}
-			}
-			return valuationapi.QuestionsResult{Questions: []valuationapi.Question{ok("Q1", "0.182"), ok("Q2", "0.41"), ok("Q3", "0.065"), ok("Q4", "1.12")}}
 		},
 		Diagnosis: func(f valuationapi.Filings, _ contracts.Day) valuationapi.DiagnosisResult {
 			if !jp(f) {
@@ -355,7 +341,7 @@ func TestPageOverFixtureInputs(t *testing.T) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"core", "diagnosis", "questions"} {
+	for _, key := range []string{"core"} {
 		var w bytes.Buffer
 		if err := json.Compact(&w, want[key]); err != nil {
 			t.Fatal(err)
