@@ -619,6 +619,10 @@ export interface CompanyBlock {
   verdict: Verdict;
   verdict_text: Text1;
   best_yield: Text1 | null;
+  /**
+   * Address of the company's one-stock option page; left out when the company has no usable key.
+   */
+  stock_url?: string;
   row_ids: Text1[];
   folded: Folded | null;
 }

@@ -383,3 +383,53 @@ func TestContractsFixtureV2(t *testing.T) {
 		t.Error("the v2 contracts fixture is not the page Build writes for blockScenario")
 	}
 }
+
+func TestBlockStockURL(t *testing.T) {
+	t.Parallel()
+	c, _ := blockScenario()
+	v := buildTiersOf(t, c)
+	tickers := map[string]string{}
+	for _, cv := range v.Companies {
+		tickers[cv.Key] = cv.Ticker
+	}
+	for _, b := range v.ByCompany.Blocks {
+		if want := "/options/stock/" + tickers[b.Company]; b.StockURL != want {
+			t.Errorf("block %s: stock_url %q, want %q", b.Company, b.StockURL, want)
+		}
+	}
+}
+
+func TestStockURLOf(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, ticker, want string }{
+		{"plain", "AAPL", "/options/stock/AAPL"},
+		{"dash and underscore", "BRK-B_1", "/options/stock/BRK-B_1"},
+		{"empty", "", ""},
+		{"dot", "BRK.B", ""},
+		{"space", "A B", ""},
+		{"slash", "a/b", ""},
+		{"non ascii", "苹果", ""},
+		{"too long", strings.Repeat("x", 65), ""},
+		{"longest", strings.Repeat("x", 64), "/options/stock/" + strings.Repeat("x", 64)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := stockURLOf(tt.ticker); got != tt.want {
+				t.Errorf("stockURLOf(%q) = %q, want %q", tt.ticker, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBlockWithoutKeyHasNoStockURL(t *testing.T) {
+	t.Parallel()
+	b := blockViewOf(optiontierapi.CompanyBlock{Company: "7", State: optiontierapi.StateBlocked}, companyView{Key: "7", Ticker: "BRK.B"}, optiontierapi.Params{})
+	raw, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "stock_url") {
+		t.Errorf("block without a usable key carries stock_url: %s", raw)
+	}
+}

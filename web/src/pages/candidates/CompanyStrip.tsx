@@ -15,7 +15,7 @@ const verdictVariants = { success: 'success', warn: 'warn', muted: 'outline' } a
 const verdictEdges = { success: 'border-l-success', warn: 'border-l-warn', muted: 'border-l-muted-foreground' } as const
 
 // What a by_company block gives the strip: the verdict, its text as the third line, and the best yield.
-export type StripVerdict = { verdict: Verdict; text: string; bestYield: string | null }
+export type StripVerdict = { verdict: Verdict; text: string; bestYield: string | null; stockUrl?: string }
 
 const edges = { fits: 'border-l-success', check: 'border-l-warn', grey: 'border-l-muted-foreground' } as const
 
@@ -71,7 +71,13 @@ export function CompanyStrip({ company, labels, verdict }: { company: Company; l
               {verdict.bestYield}
             </span>
           ) : null}
-          <span className="num font-semibold">{company.ticker}</span>
+          {verdict?.stockUrl ? (
+            <a href={verdict.stockUrl} data-stock-link className="num font-semibold underline-offset-2 hover:underline">
+              {company.ticker}
+            </a>
+          ) : (
+            <span className="num font-semibold">{company.ticker}</span>
+          )}
           <span data-buy className="flex items-center gap-2">
             {labels ? <span className="text-muted-foreground">{labels.buy_price}</span> : null}
             <span className="num">{company.buy_price ?? company.price_note}</span>

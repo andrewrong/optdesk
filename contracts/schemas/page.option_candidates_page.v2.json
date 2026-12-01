@@ -1717,6 +1717,11 @@
             }
           ]
         },
+        "stock_url": {
+          "description": "Address of the company's one-stock option page; left out when the company has no usable key.",
+          "type": "string",
+          "pattern": "^/options/stock/[A-Za-z0-9_-]{1,64}$"
+        },
         "row_ids": {
           "type": "array",
           "items": {

@@ -1,6 +1,7 @@
 package option_candidates_page
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,6 +50,19 @@ type blockView struct {
 	BestYield   *string     `json:"best_yield"`
 	RowIDs      []string    `json:"row_ids"`
 	Folded      *foldedView `json:"folded"`
+	// StockURL is the address of the company's one-stock option page; left out when the company has no usable key.
+	StockURL string `json:"stock_url,omitempty"`
+}
+
+// stockKeyRE is the key of the one-stock page route (docs/contracts/ot/pages/stock_option_page.md).
+var stockKeyRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// stockURLOf is the address of the one-stock option page of a ticker, or "" when the ticker is not a valid route key.
+func stockURLOf(ticker string) string {
+	if !stockKeyRE.MatchString(ticker) {
+		return ""
+	}
+	return "/options/stock/" + ticker
 }
 
 const (
@@ -145,7 +159,7 @@ func blockViewOf(cb optiontierapi.CompanyBlock, cv companyView, p optiontierapi.
 	}
 	b := blockView{
 		Company: cb.Company, Verdict: spec, VerdictText: verdictTextOf(spec.ID, cb, cv, p),
-		RowIDs: append([]string{}, cb.Shown...),
+		RowIDs: append([]string{}, cb.Shown...), StockURL: stockURLOf(cv.Ticker),
 	}
 	if cb.Best != "" {
 		best := zhBestYieldHead + fixedOr(cb.Best, 1) + zhBestYieldTail

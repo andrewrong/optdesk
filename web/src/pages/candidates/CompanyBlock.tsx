@@ -21,7 +21,7 @@ export function CompanyBlock({ block, tiers }: { block: BlockT; tiers: TierView 
       <CompanyStrip
         company={company}
         labels={tiers.strip_labels}
-        verdict={{ verdict: block.verdict, text: block.verdict_text, bestYield: block.best_yield }}
+        verdict={{ verdict: block.verdict, text: block.verdict_text, bestYield: block.best_yield, stockUrl: block.stock_url }}
       />
       {rowsOf(tiers, block.row_ids).map((row) => (
         <DataRow key={row.id} tier={null} row={row} defs={tiers} fit />
