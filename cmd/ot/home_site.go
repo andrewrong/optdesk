@@ -207,8 +207,7 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 			Macro: "/macro", Market: "/" + siteMarketStateRoute, Household: "/" + siteHouseholdRoute,
 			Companies: "/" + siteCompaniesRoute, Options: "/" + siteOptionRoute,
 		},
-		ReportLinks: []home_page.Link{},
-		Household:   hh, Companies: co, Macro: ma, Market: mk, Options: op, HoursNotices: notices,
+		Household: hh, Companies: co, Macro: ma, Market: mk, Options: op, HoursNotices: notices,
 	}, now)
 }
 

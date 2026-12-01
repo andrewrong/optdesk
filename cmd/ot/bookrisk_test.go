@@ -62,7 +62,7 @@ func newBookRiskRig(t *testing.T, env string) *bookRiskRig {
 	}
 	d.newOptionLedger = func() compute.OptionLedger { return nil }
 	d.newOptionStructures = func() compute.OptionStructures { return nil }
-	d.ext = map[string]any{extReportGlobal: reportGlobalDeps{openStockIDs: func(_ context.Context, dsn string) (stockIDStore, error) {
+	d.ext = map[string]any{extStockIDs: stockIDDeps{openStockIDs: func(_ context.Context, dsn string) (stockIDStore, error) {
 		b.dsns = append(b.dsns, dsn)
 		return bookRiskStockIDs{}, nil
 	}}, extBookRisk: bookRiskDeps{newJob: func(st bookrisk.Stores, _ clock.Clock) (contracts.Job, error) {

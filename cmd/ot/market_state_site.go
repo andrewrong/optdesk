@@ -40,7 +40,7 @@ func init() {
 // openMarketStateIDs opens the stock id reader with the pages line, through the opener of the report. Without an
 // opener or the line it gives no reader and goes on: the sector rows are then the gap no_reader.
 func openMarketStateIDs(ctx context.Context, a *app, track func(io.Closer, error) bool) (any, bool) {
-	open := reportStockIDOpener(a)
+	open := stockIDOpener(a)
 	if open == nil {
 		return nil, true
 	}

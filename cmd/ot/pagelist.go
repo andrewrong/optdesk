@@ -50,7 +50,6 @@ func builtPages() map[string]builtPage {
 			}
 			return a.deps.macroPage(a.profile.Zone, buildIDOf(version), read), closeRead, nil
 		}},
-		reportName: {noSeriesDB: true, build: reportPage},
 		marketName: {build: func(ctx context.Context, a *app, _, _ string) (pages.Page, func(), error) {
 			return marketPage(ctx, a)
 		}},
@@ -58,7 +57,7 @@ func builtPages() map[string]builtPage {
 }
 
 // pageReadsSeries reports whether the page name reads the series store: every built page does
-// except report_page.
+// (none is exempt today).
 func pageReadsSeries(name string) bool {
 	return !builtPages()[name].noSeriesDB
 }

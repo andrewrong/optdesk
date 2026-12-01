@@ -110,7 +110,7 @@ func TestEveryRouteAnswersBelow500(t *testing.T) {
 		a, logs := testApp(t, "OT_UNUSED=1\n")
 		a.deps = newDeps()                                                    // the page constructors of the real wiring; the readers are the set's
 		a.deps.openSeries, a.deps.openAccount, a.deps.openBar = nil, nil, nil // no store is opened: the report blocks are gaps
-		delete(a.deps.ext, extReportGlobal)
+		delete(a.deps.ext, extStockIDs)
 		h := siteHandler(a, householdClock, "2026-11-05", s.rd, echoHandler, http.NotFoundHandler())
 		for _, p := range paths {
 			rec := httptest.NewRecorder()
@@ -136,9 +136,9 @@ func TestNilReadersMarketAndReportArePages(t *testing.T) {
 	a, _ := testApp(t, "OT_UNUSED=1\n")
 	a.deps = newDeps()
 	a.deps.openSeries, a.deps.openAccount, a.deps.openBar = nil, nil, nil
-	delete(a.deps.ext, extReportGlobal)
+	delete(a.deps.ext, extStockIDs)
 	h := siteHandler(a, householdClock, "2026-11-05", siteReaders{}, echoHandler, http.NotFoundHandler())
-	for _, p := range []string{"/market", "/report?market=us&slot=open", "/company-data", "/company-quarters", "/settings"} {
+	for _, p := range []string{"/market", "/company-data", "/company-quarters", "/settings"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, nil))
 		if rec.Code != http.StatusOK {
