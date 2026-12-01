@@ -14,7 +14,6 @@ const fixturesDir = "../../web/fixtures"
 
 // fixtureSchema maps a directory of web/fixtures to its schema file.
 var fixtureSchema = map[string]string{
-	"advice-page":           "page.advice_page.v1.json",
 	"base-data-page":        "page.base_data_page.v1.json",
 	"companies-page":        "page.companies_page.v1.json",
 	"home-page":             "page.home_page.v3.json",
@@ -22,7 +21,6 @@ var fixtureSchema = map[string]string{
 	"household-risk":        "page.household_risk.v1.json",
 	"macro-page":            "page.macro_page.v1.json",
 	"macro-summary":         "page.macro_summary.v1.json",
-	"option-page":           "page.option_page.v1.json",
 	"positions-page":        "page.positions_page.v4.json",
 	"structures-list":       "page.structures_list.v1.json",
 	"strategy-replay-page":  "page.strategy_replay_page.v1.json",
@@ -43,12 +41,10 @@ func badVersion(dir string) expectedFailure {
 
 // expectedFailures holds exactly the bad-version.json file of each fixture directory.
 var expectedFailures = []expectedFailure{
-	badVersion("advice-page"),
 	badVersion("companies-page"),
 	badVersion("household-page"),
 	badVersion("macro-page"),
 	badVersion("macro-summary"),
-	badVersion("option-page"),
 	badVersion("positions-page"),
 	badVersion("structures-list"),
 }
@@ -104,8 +100,8 @@ func TestFixturesValidate(t *testing.T) {
 		}
 		expected[e.path] = e
 	}
-	if len(expectedFailures) != 8 {
-		t.Errorf("expected-failure list holds %d entries, want 8", len(expectedFailures))
+	if len(expectedFailures) != 6 {
+		t.Errorf("expected-failure list holds %d entries, want 6", len(expectedFailures))
 	}
 
 	entries, err := os.ReadDir(fixturesDir)

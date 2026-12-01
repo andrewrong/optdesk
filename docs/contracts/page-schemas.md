@@ -8,7 +8,7 @@ The generated TypeScript types follow `docs/design/generated-index.md#generated-
 
 ## Inputs
 
-- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 15 copies, in file name order. `page.macro_rates.v1.json` is not in it.
+- `contracts/schemas/carryover.sha256`: one line `<sha256>  contracts/schemas/<file>` for each of the 13 copies, in file name order. `page.macro_rates.v1.json` is not in it.
 - `web/fixtures/<dir>/*.json`: the page fixtures that the migrated front end follows.
 
 ## Outputs
@@ -17,7 +17,6 @@ The schema ids with the `const` of their `schema_version`:
 
 | schema id | schema_version |
 |---|---|
-| page.advice_page.v1 | 1 |
 | page.companies_page.v1 | 1 |
 | page.companies_page.v2 | 2 |
 | page.flex_import.v1 | 1 |
@@ -35,11 +34,7 @@ The schema ids with the `const` of their `schema_version`:
 | page.strategy_replay_page.v1 | 1 |
 | page.macro_page.v1 | 1 |
 | page.macro_page.v2 | 2 |
-| page.macro_rates.v1 | "1" (a string) |
-| page.macro_rates.v3 | 3 |
 | page.macro_summary.v1 | 1 |
-| page.option_page.v1 | 1 |
-| page.option_page.v2 | 2 |
 | page.option_result_page.v1 | 1 |
 | page.positions_page.v1 | 1 |
 | page.positions_page.v2 | 2 |

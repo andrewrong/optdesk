@@ -492,3 +492,21 @@ con_id = 265598
 		t.Fatalf("without an open-row reader: %+v", g)
 	}
 }
+
+// zzzNames names every underlying id ZZZ, so a page that was given the reader prints the ticker.
+type zzzNames struct{}
+
+func (zzzNames) InstrumentNames(_ context.Context, ids []int64) ([]store.InstrumentName, error) {
+	out := make([]store.InstrumentName, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, store.InstrumentName{InstrumentID: id, Type: "stock", Name: "ZZZ"})
+	}
+	return out, nil
+}
+
+type cCandsReader struct {
+	demoCandidates
+	closeCounter
+}
+
+func (c cCandsReader) Close() error { return c.closeCounter.Close() }

@@ -1,8 +1,6 @@
 {
   "marker": "synthetic-v1",
   "files": [
-    {"path": "page.macro_rates.v1.input.json", "sha256": "e9d774b175d2d79557c3088ed0df60d3be6a10102499070910bdaec9dc091f37"},
-    {"path": "page.macro_rates.v1.golden.json", "sha256": "5095a03bc11d6b40fbcd2e18a758bfcbde2ae5bba199d2dbe21a12a1fcf860cb"},
     {"path": "master.session_day.r1.json", "sha256": "6f0d26b7c3edf0f7aa49431ec2eb61d5d2155695a6687086bb9cb92f877d3db7"},
     {"path": "obs.series_point.r1.json", "sha256": "fe9262691eab0bb18a63c8fee4bb8892d2806cb79a10c7374d4b50a40d802dea"},
     {"path": "obs.option_eod.r1.json", "sha256": "750708b292a56a203b988099a1aa2c7a2ef096721455370a287f4707a4ee8d75"},
@@ -24,11 +22,6 @@
     {"path": "page.options_summary.v4.ok.json", "sha256": "bfcc929661aa81521ea54ddd5db1289ac4e9dc62b364ab6c878a6ffacefebe4f"},
     {"path": "page.options_summary.v4.gap.json", "sha256": "471b3d4208a7991f11b62de1666e812255482716a57c789f57941e96bf0da7cd"},
     {"path": "page.options_summary.v4.stale.json", "sha256": "099a4ad1827badafafa24c88aab601a2d8481352bc706125a0ad07b4ac8fe1d5"},
-    {"path": "page.macro_rates.v3.golden.json", "sha256": "cd25fa7eb4c157c033bf7e7377ab73d11ff5b5f0cc60b27e7d1456e5ae3a8172"},
-    {"path": "page.macro_rates.v3.gap.json", "sha256": "33feb337e9736a69a6a7d0685a82462890d4388940ae964b53229473ed72ee27"},
-    {"path": "page.macro_rates.v3.stale.json", "sha256": "52dbdd6ff85ecc51544cf746429940196db81aa6341b9e26318aaeb9b38b29dd"},
-    {"path": "page.macro_rates.v3.bad-version.json", "sha256": "6969354073660dd36b21fd9930ce564ca75261579293bf98f2b437301996ee6f"},
-    {"path": "page.macro_rates.v3.seven.json", "sha256": "84dee32d7c28e248dc269feb4630c4b546246ba3c3591a30dc16bef25a530276"},
     {"path": "page.sample_page.v1.ok.json", "sha256": "044aeefeda80373cc41113728893c8e1b1b4e5fb1a1aee1eddbd482a0576a247"},
     {"path": "page.sample_page.v1.bad-version.json", "sha256": "6c790618b2f53d2d037f9b79468a140dd85e2e37f0272762e47af1de7c764a54"},
     {"path": "candidates.option_candidate.r1.json", "sha256": "6fd8ea37312f946656bf76214fefcc15842f2d505184830e1ea0bfbea43f5974", "git_blob": "d086872da8e5f8a4ca046b0a04585a69ab88dfcf"},

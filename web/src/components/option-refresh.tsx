@@ -7,7 +7,7 @@ import { Info, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import type { Refresh } from '@/generated/option_page.v2'
+import type { Refresh } from '@/generated/stock_option_page.v3'
 
 export function OptionRefresh({ refresh }: { refresh: Refresh | undefined }) {
   const [running, setRunning] = useState(false)

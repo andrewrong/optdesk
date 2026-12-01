@@ -50,7 +50,7 @@ func TestSamplePageV1Fixtures(t *testing.T) {
 	})
 	t.Run("every-page-name", func(t *testing.T) {
 		t.Parallel()
-		for _, p := range []string{"home_page", "household_page", "positions_page", "household_risk", "option_page", "advice_page"} {
+		for _, p := range []string{"home_page", "household_page", "positions_page", "household_risk"} {
 			m := loadSamplePageV1(t, "ok")
 			m["page"] = p
 			if err := s.Validate(m); err != nil {

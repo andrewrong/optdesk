@@ -22,7 +22,8 @@ func TestNewDepsFilled(t *testing.T) {
 	v := reflect.ValueOf(newDeps())
 	for i := range v.NumField() {
 		// openIndexIDs is nil by design until the index-ids-bind issue sets its default.
-		if v.Type().Field(i).Name == "openIndexIDs" {
+		// pageList is empty by design: every page is built through the table of pages and the registered families.
+		if n := v.Type().Field(i).Name; n == "openIndexIDs" || n == "pageList" {
 			continue
 		}
 		if v.Field(i).IsNil() {

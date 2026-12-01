@@ -12,7 +12,7 @@ import { discoverCards, pages } from '@/shell/pages'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const OK = JSON.parse(
-  readFileSync(path.resolve(import.meta.dirname, '../../fixtures/advice-page/ok.json'), 'utf8'),
+  readFileSync(path.resolve(import.meta.dirname, '../../fixtures/household-page/ok.json'), 'utf8'),
 )
 const HELLO_TEXT = 'option-trader web shell, dev page, not a report'
 
@@ -41,8 +41,7 @@ afterEach(async () => {
 })
 
 describe('page registry', () => {
-  it('has the advice and household pages', () => {
-    expect(Object.keys(pages)).toContain('advice_page')
+  it('has the household page', () => {
     expect(Object.keys(pages)).toContain('household_page')
   })
 
@@ -55,7 +54,7 @@ describe('page registry', () => {
     expect(host.querySelector('nav[aria-label="Main navigation"]')).not.toBeNull()
   })
 
-  it('renders the advice page for an advice_page payload', async () => {
+  it('renders the household page for a household_page payload', async () => {
     await show(OK)
     expect(host.textContent).toContain(OK.title)
     expect(host.textContent).not.toContain(HELLO_TEXT)
@@ -105,11 +104,11 @@ describe('discoverCards', () => {
     ).toThrow(/Duplicate page schema "x_page"/)
   })
 
-  // No page is explicit: all 12 schemas, option_data_page included, come from the glob of the page files.
+  // No page is explicit: all 10 schemas, option_data_page included, come from the glob of the page files.
   it('registers every page file by its glob: no page is explicit', () => {
     for (const schema of [
-      'macro_page', 'household_page', 'companies_page', 'advice_page', 'macro_summary',
-      'option_page', 'tracking', 'positions_page', 'structures_list',
+      'macro_page', 'household_page', 'companies_page', 'macro_summary',
+      'tracking', 'positions_page', 'structures_list',
       'option_data_page', 'options_summary', 'market_summary',
     ]) {
       expect(pages[schema], schema).toBeDefined()

@@ -402,6 +402,9 @@ func withPositionsRules(a *app, rd siteReaders) siteReaders {
 	return rd
 }
 
+// siteOptionRoute is the address of the route that redirects to options/candidates.
+const siteOptionRoute = "options"
+
 // redirectOptions answers a GET or HEAD of the route options with a 302 to options/candidates and reports whether it did.
 func redirectOptions(w http.ResponseWriter, r *http.Request) bool {
 	if strings.TrimPrefix(r.URL.Path, "/") != siteOptionRoute || (r.Method != http.MethodGet && r.Method != http.MethodHead) {

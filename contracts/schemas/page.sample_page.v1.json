@@ -9,6 +9,6 @@
   "properties": {
     "schema": {"const": "sample_page"},
     "schema_version": {"const": 1},
-    "page": {"enum": ["home_page", "household_page", "positions_page", "household_risk", "option_page", "advice_page"]}
+    "page": {"enum": ["home_page", "household_page", "positions_page", "household_risk"]}
   }
 }

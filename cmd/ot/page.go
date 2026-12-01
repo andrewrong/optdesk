@@ -52,7 +52,7 @@ func runPage(a *app, args []string) error {
 	fs := flag.NewFlagSet("page", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dayFlag := fs.String("day", "", "day YYYY-MM-DD (default: today in "+marketZone+")")
-	name := fs.String("name", "macro_rates", "page name")
+	name := fs.String("name", "market_state_page", "page name")
 	out := fs.String("out", "", "file to write (default: standard output)")
 	market := fs.String("market", "", "market us or jp (report_page only)")
 	slot := fs.String("slot", "", "slot open or close (report_page only)")

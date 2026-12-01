@@ -7,7 +7,6 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '@/shell/App'
-import optionPage from '../../fixtures/option-page/ok.json'
 import positions from '../../fixtures/positions-page/ok.json'
 import { ok as candidates } from '../pages/optioncandidates/fixtures/ok'
 import { ok as pnl } from '../pages/optionpnl/fixtures/ok'
@@ -21,7 +20,6 @@ const jobConsole: unknown = JSON.parse(
 
 const PAGES: [string, unknown][] = [
   ['positions', positions],
-  ['options', optionPage],
   ['options/candidates', candidates],
   ['job-console', jobConsole],
   ['options/tracking', tracking],
@@ -39,7 +37,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-describe('tables of the five pages', () => {
+describe('tables of the pages', () => {
   it.each(PAGES)('%s: every table sits inside the always-visible scrollbar container', async (_name, payload) => {
     vi.stubGlobal(
       'ResizeObserver',

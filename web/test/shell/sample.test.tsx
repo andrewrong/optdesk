@@ -17,10 +17,8 @@ const NAMES = [
   'household_page',
   'positions_page',
   'household_risk',
-  'option_page',
-  'advice_page',
 ] as const
-const BAR = ['/home', '/macro', '/household', '/positions', '/risk', '/options', '/options/data', '/advice']
+const BAR = ['/home', '/macro', '/household', '/positions', '/risk', '/options', '/options/data']
 const fixtureJson = (dir: string): unknown =>
   JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../../fixtures', dir, 'ok.json'), 'utf8'))
 const marker = (page: string, version = 1) => ({ schema: 'sample_page', schema_version: version, page })
@@ -98,12 +96,10 @@ describe('sample pages', () => {
     await expect(show(marker('home_page', 2))).rejects.toThrow()
   })
 
-  it('maps the six names to the fixture files', () => {
+  it('maps the four names to the fixture files', () => {
     expect(Object.keys(samples).sort()).toEqual([...NAMES].sort())
-    expect(samples['advice_page']).toEqual(fixtureJson('advice-page'))
     expect(samples['household_page']).toEqual(fixtureJson('household-page'))
     expect(samples['positions_page']).toEqual(fixtureJson('positions-page'))
-    expect(samples['option_page']).toEqual(fixtureJson('option-page'))
   })
 
   it('home-page/ok.json is the TS ok (a v3 payload) with bar links only and no report links', () => {
