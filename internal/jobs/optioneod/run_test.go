@@ -95,6 +95,11 @@ func conID(c broker.Contract) int64 {
 	if c.Right == "P" {
 		id++
 	}
+	// the conId of the session expiry is the bare strike id; any other expiry is a different contract
+	if c.Expiry != "" && c.Expiry != "20261106" {
+		e, _ := strconv.ParseInt(c.Expiry, 10, 64)
+		id += e * 100000
+	}
 	return id
 }
 

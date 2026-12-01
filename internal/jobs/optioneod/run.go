@@ -231,6 +231,7 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 			return terr
 		}
 	}
+	listed = r.dedupe(u, listed)
 	capture := captureID(r.day, k, r.slot)
 	var tl tally
 	var chunkErr contracts.TypedError
@@ -242,6 +243,26 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 	}
 	r.writeReasons(ctx, k, &tl)
 	return chunkErr
+}
+
+// dedupe keeps the first contract of each conId, in order: the broker can list one contract twice and each copy would
+// take a market data line. A contract without a conId is never merged. The dropped count is logged when above zero.
+func (r *runState) dedupe(u underlying, listed []broker.Contract) []broker.Contract {
+	seen := make(map[int64]struct{}, len(listed))
+	out := make([]broker.Contract, 0, len(listed))
+	for _, c := range listed {
+		if c.ConID != 0 {
+			if _, dup := seen[c.ConID]; dup {
+				continue
+			}
+			seen[c.ConID] = struct{}{}
+		}
+		out = append(out, c)
+	}
+	if n := len(listed) - len(out); n > 0 {
+		r.j.log().Info("optioneod: duplicate contracts dropped", "symbol", u.Symbol, "dropped", n)
+	}
+	return out
 }
 
 // writeReasons replaces the reason rows of the key with its tally; a key that stored nothing, or a job without a
