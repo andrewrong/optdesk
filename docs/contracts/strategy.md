@@ -79,7 +79,7 @@ Fact keys:
 
 ### Reason words
 
-`no_class`, `no_vol`, `stale_mark`, `expired`, `not_in_ledger`, `no_capture` (exclusions of a holding); `no_funds`, `no_fx`, `no_rule`,
+`no_class`, `no_vol`, `no_price` (a share with no unexpired price), `stale_mark`, `expired`, `not_in_ledger`, `no_capture` (exclusions of a holding); `no_funds`, `no_fx`, `no_rule`,
 `capital` (of `fit_capital`: `unknown no_funds`, `unknown no_fx`, `no_rule` for a structure no formula covers, `block capital`).
 
 ## Replay
