@@ -22,6 +22,7 @@ from typing import Any
 
 from ib_async import IB, Contract, RequestError
 
+from optdesk.ibkr import quote_recovery as qr
 from optdesk.ibkr import resolve_check, spec
 from optdesk.ibkr.accounts import drop_resubscribe, read_account, read_executions
 from optdesk.ibkr.api import DividendKey, DividendReading, HistoryBar, HistoryRequest
@@ -93,7 +94,6 @@ class _Job:
         self.grace.set()
 
 
-_PROBE = ("probe",)  # what a flight shares: one kind of caller only
 _DIVIDEND = ("dividend",)
 
 
@@ -129,7 +129,7 @@ class IbGateway:
         self._id_in_use = False
         self._alias = ""  # the configured name, set by ProbedGateway
         self._pacer = MessagePacer(self._clock)
-        self._lines = LineBudget(lines)
+        self._lines = LineBudget(lines, self._clock)
         self._snapshots = LineBudget(snapshots)
         self._lane = DetailsLane(self._clock)
         self._history = HistoryReader(self._clock)
@@ -141,6 +141,7 @@ class IbGateway:
         self._flights = Flights()  # one subscription per conId at a time
         self._book = ReqBook()  # their reqIds, cancelled by reqId
         self._soft_lost, self._blocked, self._opening = 0, False, False
+        self._losses = 0  # sessions lost so far
         self._recovery: asyncio.Future[bool] | None = None
         self._lost = asyncio.Event()
         self._account_lock = asyncio.Lock()
@@ -204,6 +205,7 @@ class IbGateway:
         if self._ib is not ib:
             return
         self._connected, self._soft_lost = False, soft
+        self._losses += 1
         self._lost.set()
         for job in self._jobs:
             job.lost = True
@@ -270,26 +272,9 @@ class IbGateway:
         return back
 
     async def _probe_data(self, targets: Sequence[QuoteTarget]) -> bool:
-        contracts = [
-            Contract(conId=t.con_id, exchange=t.exchange or "SMART")
-            for t in spec.probe_targets(targets)
-        ]
-        ib = self._ib
-
-        async def look(contract: Contract) -> bool:
-            held: list[int] = []
-            ticker = self._book.subscribe(ib, contract, "", held)
-            try:
-                return await spec.look_until(
-                    self._clock, lambda: bool(ticker_fields(ticker))
-                )
-            finally:
-                self._book.cancel(ib, contract, held)
-
-        results = await asyncio.gather(
-            *(self._flights.run(c.conId, _PROBE, partial(look, c)) for c in contracts)
+        return await qr.probe_data(
+            self._clock, self._flights, self._book, self._ib, targets
         )
-        return all(results)
 
     def _current(self, generation: int) -> bool:
         return self._connected and self._generation == generation
@@ -434,31 +419,18 @@ class IbGateway:
         on_quote: Callable[[QuoteRow], Awaitable[None]],
     ) -> None:
         row_spec = spec.kind_spec(kind)
-        generation = self._generation
+        deadline = self._clock.monotonic() + spec.RECOVERY_DEADLINE_S
+        self._lines.take_stats()  # the peak of this batch counts from here
 
         async def one(target: QuoteTarget) -> None:
-            while True:
-                try:
-                    row = await self._quote(row_spec, target, generation)
-                except (ConnectionError, spec.BrokerError, OrderRefused, NotAllowed):
-                    raise  # the read-only guard's refusals are never an answer
-                except Exception as exc:  # noqa: BLE001
-                    _log_failed("quote_failed", exc, _QUOTE_LOG_MAX)
-                    ts = self._clock.now().timestamp()
-                    row = QuoteRow(
-                        target.con_id,
-                        spec.STATUS_ERROR,
-                        self._data_type,
-                        generation,
-                        ts,
-                        ts,
-                        ts,
-                    )
-                if row.status != _HELD:
-                    break
-                if not await self._market_data_back(targets):  # the deadline:
-                    row = replace(row, status=spec.STATUS_DISCONNECTED)
-                    break
+            row = await qr.settle_item(
+                clock=self._clock,
+                deadline=deadline,
+                try_once=partial(self._try_quote, row_spec, target, targets),
+                connected=lambda: self._connected,
+                losses=lambda: self._losses,
+                release=partial(self._release_before_retry, target),
+            )
             await on_quote(row)
 
         tasks = [asyncio.ensure_future(one(target)) for target in targets]
@@ -469,6 +441,41 @@ class IbGateway:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             self._sweep_orphans()
+            qr.log_batch_lines(kind, self._lines)
+
+    async def _try_quote(
+        self,
+        row_spec: spec.KindSpec,
+        target: QuoteTarget,
+        targets: Sequence[QuoteTarget],
+    ) -> QuoteRow:
+        generation = self._generation  # one try on the session as it is now
+        while True:
+            try:
+                row = await self._quote(row_spec, target, generation)
+            except (ConnectionError, spec.BrokerError, OrderRefused, NotAllowed):
+                raise  # the read-only guard's refusals are never an answer
+            except Exception as exc:  # noqa: BLE001
+                _log_failed("quote_failed", exc, _QUOTE_LOG_MAX)
+                ts = self._clock.now().timestamp()
+                return QuoteRow(
+                    target.con_id,
+                    spec.STATUS_ERROR,
+                    self._data_type,
+                    generation,
+                    ts,
+                    ts,
+                    ts,
+                )
+            if row.status != _HELD:
+                return row
+            if not await self._market_data_back(targets):  # the deadline:
+                return replace(row, status=spec.STATUS_DISCONNECTED)
+
+    async def _release_before_retry(self, target: QuoteTarget) -> None:
+        await asyncio.sleep(0)  # the pacer sends a cancel on the next turn
+        self._sweep_orphans()
+        qr.log_retry(target.con_id, self.mkt_lines_in_use(), self._lines)
 
     def _sweep_orphans(self) -> None:
         """Cancel market-data reqIds no request holds, and log the lines in use."""
@@ -587,7 +594,7 @@ class IbGateway:
         if job.blocked:  # 10197: the line is cancelled, the item is held
             return answer(_HELD)
         if job.lost or not self._current(generation):
-            return row(spec.STATUS_DISCONNECTED, sent=sent)
+            return answer(spec.STATUS_DISCONNECTED)  # quotes in hand are kept
         if job.error is not None:
             code, text = job.error
             status = spec.classify_error(code).quote_status
