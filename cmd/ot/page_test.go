@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
