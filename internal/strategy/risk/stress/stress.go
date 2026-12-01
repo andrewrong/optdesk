@@ -179,6 +179,9 @@ func (s stresser) holding(b strategy.RiskBook, h strategy.RiskHolding, mv []*big
 	mult, okm := parseDec(h.Multiplier)
 	spot, oks := parseDec(h.Spot)
 	if !okq || !okm || !oks || spot.Sign() <= 0 {
+		if h.Option == nil {
+			return nil, nil, "no_price" // a share with no unexpired price: no price, not a volatility
+		}
 		return nil, nil, "no_vol"
 	}
 	pnl, cash = zeros(), zeros()

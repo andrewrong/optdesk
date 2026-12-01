@@ -569,3 +569,71 @@ func TestBookRiskNewAliasWithoutFundsCarriesNoFundsReason(t *testing.T) {
 		t.Fatalf("an alias with funds carries reason %q", f["reason"])
 	}
 }
+
+func TestBookRiskNewUnknownCurrencyRowsSayWhy(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	w.addPut("mine", "AAA", "USD")
+	w.capture["mine"] = append(w.capture["mine"],
+		store.Position{Symbol: "JPN", SecType: "STOCK", Currency: "JPY", ConID: 8, Quantity: "100"})
+	w.totals["mine"] = map[string]string{"USD": "100.00"}
+	w.excluded["mine"] = []strategy.RiskExcluded{{Underlying: "JPN", Currency: "JPY", Reason: "no_price"}}
+	rows := w.run(t)
+	jpy := rows["book_risk/mine:JPY"]
+	if jpy.Status != "unknown" || !strings.Contains(factsOf(t, jpy)["unknown_reason"], "no_price") {
+		t.Fatalf("JPY row %s %v", jpy.Status, factsOf(t, jpy))
+	}
+	house := rows["book_risk/household:JPY"]
+	if got := factsOf(t, house)["unknown_reason"]; !strings.Contains(got, "mine: no_price") {
+		t.Fatalf("household reason %q", got)
+	}
+	if usd := rows["book_risk/mine:USD"]; usd.Status != "ok" || factsOf(t, usd)["unknown_reason"] != "" {
+		t.Fatalf("USD row %s %v", usd.Status, factsOf(t, usd))
+	}
+}
+
+func TestBookRiskNewLateMarkGivesANewRunThatUsesIt(t *testing.T) {
+	t.Parallel()
+	w := newWorld()
+	w.addPut("mine", "AAA", "USD")
+	w.capture["mine"] = append(w.capture["mine"],
+		store.Position{Symbol: "BBB", SecType: "STOCK", Currency: "USD", ConID: 6, Quantity: "10"})
+	j := w.newJob(t)
+	if res := j.Run(context.Background(), runDay, nil); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	first := w.lastInsert()
+	if spot := shareSpot(w.books["mine"], "BBB"); spot != "" {
+		t.Fatalf("first run priced the share at %q before any mark", spot)
+	}
+	w.mu.Lock()
+	w.marks["mine"] = []mark.PositionMark{{ConID: 6, Price: "20.25", Status: "ok", Basis: "mid", SessionDay: "2026-11-06"}}
+	w.mu.Unlock()
+	if res := j.Run(context.Background(), runDay, nil); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	second := w.lastInsert()
+	if len(first) == 0 || len(second) == 0 || first[0].RunID == second[0].RunID {
+		t.Fatalf("run ids %v / %v", first, second)
+	}
+	if spot := shareSpot(w.books["mine"], "BBB"); spot != "20.25" {
+		t.Fatalf("second run priced the share at %q", spot)
+	}
+}
+
+func shareSpot(b strategy.RiskBook, symbol string) string {
+	for _, h := range b.Holdings {
+		if h.Option == nil && h.Underlying == symbol {
+			return h.Spot
+		}
+	}
+	return "?"
+}
+
+func TestBookRiskNewRunsAfterPositionMarks(t *testing.T) {
+	t.Parallel()
+	d, ok := any(newWorld().newJob(t)).(interface{ After() []string })
+	if !ok || !slices.Contains(d.After(), "position_marks") || !slices.Contains(d.After(), "option_candidates") {
+		t.Fatalf("After() = %v", d)
+	}
+}

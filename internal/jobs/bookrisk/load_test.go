@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
+	"github.com/andrewrong/optdesk/internal/strategy"
 )
 
 func jsonUnmarshal(s string, v any) error { return json.Unmarshal([]byte(s), v) }
@@ -261,5 +262,70 @@ func TestBookRiskQuotesUseStockInstrumentID(t *testing.T) {
 	j.st.StockIDs = nil
 	if qs, _, err := j.quotes(context.Background(), w.positions["mine"], "2026-11-06"); err != nil || len(qs) != 0 {
 		t.Fatalf("nil StockIDs: quotes = %+v, %v", qs, err)
+	}
+}
+
+// marksByDay answers the marks of the world by session day: a day not in the map has none.
+type marksByDay struct {
+	days map[string][]mark.PositionMark
+}
+
+func (m marksByDay) Marks(_ context.Context, _, day string) ([]mark.PositionMark, error) {
+	return m.days[day], nil
+}
+
+func (w *world) stockHolding(t *testing.T, st Stores, symbol string) strategy.RiskHolding {
+	t.Helper()
+	j, err := New(st, fixedClock{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := j.(*job).load(context.Background(), "mine", runDay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range l.book.Holdings {
+		if h.Option == nil && h.Underlying == symbol {
+			return h
+		}
+	}
+	t.Fatalf("no share holding %s", symbol)
+	return strategy.RiskHolding{}
+}
+
+func TestBookRiskNewShareWithoutQuoteUsesUnexpiredCloseAndRecordsItsDay(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		days      map[string][]mark.PositionMark
+		wantSpot  string
+		wantDay   contracts.Day
+		wantUsage bool
+	}{
+		{"close of an earlier day", map[string][]mark.PositionMark{
+			"2026-11-05": {{ConID: 6, Price: "", Close: "21.5", Status: "ok", Basis: "none", SessionDay: "2026-11-05"}}},
+			"21.5", "2026-11-05", true},
+		{"today's mark wins over an older one", map[string][]mark.PositionMark{
+			"2026-11-06": {{ConID: 6, Price: "30", Status: "ok", Basis: "mid", SessionDay: "2026-11-06"}},
+			"2026-11-05": {{ConID: 6, Price: "21.5", Status: "ok", Basis: "mid", SessionDay: "2026-11-05"}}},
+			"30", "2026-11-06", true},
+		{"a price older than the limit is no price", map[string][]mark.PositionMark{
+			"2026-10-20": {{ConID: 6, Price: "21.5", Status: "ok", Basis: "mid", SessionDay: "2026-10-20"}}},
+			"", "", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld()
+			w.addPut("mine", "AAA", "USD")
+			w.capture["mine"] = append(w.capture["mine"],
+				store.Position{Symbol: "BBB", SecType: "STOCK", Currency: "USD", ConID: 6, Quantity: "10"})
+			st := w.stores()
+			st.Marks = marksByDay{tc.days}
+			h := w.stockHolding(t, st, "BBB")
+			if h.Spot != tc.wantSpot || h.SpotDay != tc.wantDay || h.MarkDay != tc.wantDay || h.MarkUsable != tc.wantUsage {
+				t.Fatalf("holding %+v", h)
+			}
+		})
 	}
 }
