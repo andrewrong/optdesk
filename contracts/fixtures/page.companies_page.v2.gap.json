@@ -67,13 +67,5 @@
   "core": {
     "reason": "not_built",
     "text": "core block not built"
-  },
-  "diagnosis": {
-    "reason": "not_built",
-    "text": "diagnosis block not built"
-  },
-  "questions": {
-    "reason": "no_reader",
-    "text": "no filings reader"
   }
 }
