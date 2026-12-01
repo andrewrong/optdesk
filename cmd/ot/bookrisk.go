@@ -118,7 +118,7 @@ func (a *app) bookRiskJob(ctx context.Context, cfg runOnceConfig, f jobFactory, 
 // openBookRiskStockIDs opens the stock id reader (store/instrument.StockIDs) with the pages line; without the
 // opener or the line it is nil and the book has no option quotes. What it opens goes to extra.
 func openBookRiskStockIDs(ctx context.Context, cfg runOnceConfig, d deps, extra *closerSet) (bookrisk.StockIDReader, error) {
-	gd, ok := d.ext[extReportGlobal].(reportGlobalDeps)
+	gd, ok := d.ext[extStockIDs].(stockIDDeps)
 	if !ok || gd.openStockIDs == nil || cfg.pagesDSN == "" {
 		return nil, nil
 	}

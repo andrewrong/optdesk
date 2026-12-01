@@ -54,13 +54,11 @@ func runPage(a *app, args []string) error {
 	dayFlag := fs.String("day", "", "day YYYY-MM-DD (default: today in "+marketZone+")")
 	name := fs.String("name", "macro_rates", "page name")
 	out := fs.String("out", "", "file to write (default: standard output)")
-	market := fs.String("market", "", "market us or jp (report_page only)")
-	slot := fs.String("slot", "", "slot open or close (report_page only)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	ctx := context.Background()
-	page, closePage, err := pageNamedWith(a, *name, *market, *slot)
+	page, closePage, err := pageNamed(a, *name)
 	if err != nil {
 		return err
 	}

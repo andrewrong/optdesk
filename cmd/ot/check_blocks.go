@@ -30,7 +30,6 @@ func mustBlockTable(b []byte) map[string][]string {
 // pageDayKeys names the field of each page that holds its data day. A page not listed (market_page,
 // option_data_page) declares its day only in data_times.
 var pageDayKeys = map[string]string{
-	"report_page":            "session_date",
 	"option_candidates_page": "chain_day",
 	"option_notices_page":    "day",
 	"option_tracking_page":   "as_of",
@@ -41,8 +40,7 @@ var pageDayKeys = map[string]string{
 }
 
 // pageMetaKeys are the top-level keys of a flat page that are not blocks: the fields of its schema besides the
-// blocks of the table. Any other top-level key of such a page is an unknown block. report_page keeps its blocks
-// under "blocks", so it needs no list.
+// blocks of the table. Any other top-level key of such a page is an unknown block.
 var pageMetaKeys = map[string][]string{
 	"market_page": {"build_id", "data_times", "gaps", "generated_at", "notes", "run_id", "run_status", "schema", "schema_version",
 		"scope", "sentence", "stale", "stale_after", "title"},
@@ -70,19 +68,9 @@ var pageMetaKeys = map[string][]string{
 	"job_console": {"form", "gaps", "generated_at", "refresh_seconds", "schema", "schema_version", "selected", "sentence", "title"},
 }
 
-// blockNames are the top-level block names of a page body: the keys of its `blocks` object when it has one
-// (report_page), else its top-level keys that are not meta fields of the page.
+// blockNames are the top-level block names of a page body: its top-level keys that are not meta fields of the page.
 func blockNames(page string, body map[string]json.RawMessage) map[string]bool {
 	names := map[string]bool{}
-	if raw, ok := body["blocks"]; ok && page == "report_page" {
-		var inner map[string]json.RawMessage
-		if json.Unmarshal(raw, &inner) == nil {
-			for k := range inner {
-				names[k] = true
-			}
-		}
-		return names
-	}
 	meta := map[string]bool{}
 	for _, k := range pageMetaKeys[page] {
 		meta[k] = true

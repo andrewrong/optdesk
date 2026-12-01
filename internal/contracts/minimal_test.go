@@ -31,7 +31,6 @@ import (
 var selfCheckFiles = []string{
 	"page.household_risk.v1.json",
 	"page.option_result_page.v1.json",
-	"page.report_page.v2.json",
 	"page.stock_option_page.v1.json",
 	"page.structure_detail.v3.json",
 }
