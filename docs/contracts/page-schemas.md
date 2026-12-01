@@ -45,7 +45,6 @@ The schema ids with the `const` of their `schema_version`:
 | page.positions_page.v2 | 2 |
 | page.positions_page.v3 | 3 |
 | page.positions_page.v4 | 4 (the optional `accounts` was added without a version change) |
-| page.report_page.v2 | 2 |
 | page.settings_page.v2 | 2 |
 | page.spread_legs_page.v1 | 1 |
 | page.stock_option_page.v1 | 1 |

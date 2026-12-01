@@ -9,9 +9,9 @@ export type Payload = PayloadV1 | CompaniesPageV2
 export type Result = Checked<Payload>
 
 const checkVersion = placeholderValidate<Payload>(SUPPORTED_VERSIONS)
-const V2_BLOCKS = ['core', 'diagnosis', 'questions'] as const
+const V2_BLOCKS = ['core'] as const
 
-// A version 2 document carries the three v2 blocks (each the block or a Gap); one without them is not v2.
+// A version 2 document carries the core block (the block or a Gap); one without them is not v2.
 export const validate = (input: unknown): Result => {
   const checked = checkVersion(input)
   if (!checked.ok || (checked.payload as { schema_version: number }).schema_version !== 2) {

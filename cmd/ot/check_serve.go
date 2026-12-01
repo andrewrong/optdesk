@@ -30,13 +30,8 @@ type serveRoute struct {
 	page  string // the schema name the body declares
 }
 
-// serveRoutes are the routes of siteHandler that serve a page of the table in check_blocks.json. /report is
-// called for every variant: market us|jp and slot open|close.
+// serveRoutes are the routes of siteHandler that serve a page of the table in check_blocks.json.
 var serveRoutes = []serveRoute{
-	{"report_page.us.open", "/report?market=us&slot=open", "report_page"},
-	{"report_page.us.close", "/report?market=us&slot=close", "report_page"},
-	{"report_page.jp.open", "/report?market=jp&slot=open", "report_page"},
-	{"report_page.jp.close", "/report?market=jp&slot=close", "report_page"},
 	{"market_page", "/market", "market_page"},
 	{"macro_page", "/macro", "macro_page"},
 	{"option_candidates_page", "/" + siteCandidatesRoute, "option_candidates_page"},
@@ -101,12 +96,6 @@ func checkServe(ctx context.Context, e *checkEnv) {
 // buildRoute runs the builder the route of siteHandler runs, with the arguments siteHandler gives it.
 func buildRoute(ctx context.Context, a *app, clk clock.Clock, rd siteReaders, rt serveRoute) ([]byte, error) {
 	switch rt.page {
-	case "report_page":
-		u, err := url.Parse(rt.path)
-		if err != nil {
-			return nil, err
-		}
-		return buildReport(ctx, a, clk, "", rd.view, u.Query())
 	case "market_page":
 		return buildMarket(ctx, a, clk, "", rd)
 	case "macro_page":
@@ -209,10 +198,6 @@ func (rc *routeChecker) check(ctx context.Context, rt serveRoute) {
 	name := "serve." + rt.label
 	fail := func(suffix, reason string) {
 		e.c.emit(Result{Status: statusFail, Check: name + suffix, Reason: reason})
-	}
-	if rt.page == "report_page" && e.a.profile.Zone == nil {
-		fail(".status", "report_page needs OT_ZONE")
-		return
 	}
 	rec := httptest.NewRecorder()
 	rc.h.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, rt.path, nil))

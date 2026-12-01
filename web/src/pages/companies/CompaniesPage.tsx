@@ -66,11 +66,9 @@ const rowOf = (cells: Cells) =>
       },
     ]),
   )
-const figureCell = (v: { text: string } | Gap | string) =>
-  typeof v === 'string' ? { text: v } : v
 
 function V2Blocks({ payload }: { payload: CompaniesPageV2 }) {
-  const { core, diagnosis, questions } = payload
+  const { core } = payload
   return (
     <>
       <Section name="core" title="核心 (Core)">
@@ -116,62 +114,6 @@ function V2Blocks({ payload }: { payload: CompaniesPageV2 }) {
               ))}
             </ul>
             <p className="text-xs text-muted-foreground">{core.snapshot_text}</p>
-          </>
-        )}
-      </Section>
-      <Section name="diagnosis" title="诊断 (Diagnosis)">
-        {isGap(diagnosis) ? (
-          <p data-gap>{diagnosis.text}</p>
-        ) : (
-          <>
-            <p className="text-xs text-muted-foreground">{diagnosis.basis_note}</p>
-            {diagnosis.groups.map((group) => {
-              const columns = group.columns.map((label, i) => ({ id: `c${i}`, label }))
-              const rows = group.rows.map((r) => {
-                if (isGap(r)) return { c0: r }
-                const cells = [r.symbol, r.latest_fy, r.latest, r.rank_text]
-                return Object.fromEntries(
-                  cells.map((text, i) => [
-                    `c${i}`,
-                    { text, note: i === 0 ? `${r.extra} · ${r.usual}` : undefined },
-                  ]),
-                )
-              })
-              return (
-                <div key={group.key} data-group={group.key} className="space-y-2">
-                  <h3 className="font-medium">{group.title}</h3>
-                  <DataTable columns={columns} rows={rows} />
-                  <ul className="list-disc pl-4">
-                    {group.legend.map((line, i) => (
-                      <li key={`${i}-${line}`}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            })}
-          </>
-        )}
-      </Section>
-      <Section name="questions" title="问题 (Questions)">
-        {isGap(questions) ? (
-          <p data-gap>{questions.text}</p>
-        ) : (
-          <>
-            <p className="text-xs text-muted-foreground">{questions.basis_note}</p>
-            <DataTable
-              columns={['公司', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5'].map((label, i) => ({
-                id: `c${i}`,
-                label,
-              }))}
-              rows={questions.rows.map((row) => ({
-                c0: { text: row.symbol },
-                c1: figureCell(row.q1),
-                c2: figureCell(row.q2),
-                c3: figureCell(row.q3),
-                c4: figureCell(row.q4),
-                c5: figureCell(row.fifth),
-              }))}
-            />
           </>
         )}
       </Section>

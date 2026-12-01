@@ -3,7 +3,6 @@ package companies_page
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -22,9 +21,8 @@ import (
 var (
 	hundred = decimal.NewFromInt(100)
 
-	treasuryBarMax  = decimal.NewFromInt(10)
-	returnBarMax    = decimal.NewFromInt(20)
-	diagnosisBarMax = decimal.NewFromInt(10)
+	treasuryBarMax = decimal.NewFromInt(10)
+	returnBarMax   = decimal.NewFromInt(20)
 )
 
 const (
@@ -88,18 +86,18 @@ var assumptions = map[string]string{
 	valuationapi.LineSpendingEarnsAnalyst: "Spending earns, analyst path",
 }
 
-// subjectFigs holds what the compute functions gave for one subject; the three blocks read it.
+// subjectFigs holds what the compute functions gave for one subject; the blocks read it.
 type subjectFigs struct {
 	sub     Subject
 	fr      valuationapi.FilingsResult
-	refused string // why no filings were read, empty when they were
-	diag    valuationapi.DiagnosisResult
+	refused string                       // why no filings were read, empty when they were
+	diag    valuationapi.DiagnosisResult // read for the cyclical flag of the core rows only
 }
 
 // hasYears reports whether filings exist to run the figures on.
 func (s subjectFigs) hasYears() bool { return s.refused == "" && len(s.fr.Filings.Years) > 0 }
 
-// gather reads the facts of every subject once and runs BuildFilings and, when set, Diagnosis.
+// gather reads the facts of every subject once and runs BuildFilings.
 func (c Config) gather(ctx context.Context, today contracts.Day) ([]subjectFigs, error) {
 	out := make([]subjectFigs, 0, len(c.Subjects))
 	for _, s := range c.Subjects {
@@ -356,42 +354,4 @@ func (c Config) treasuryOf(ctx context.Context, figs []subjectFigs, today contra
 		return blockGap(reasonNoData, "US 10-year yield is not a number"), nil
 	}
 	return treasury{Text: "US 10-year " + v.String() + "%", MarkerPercent: marker(v, treasuryBarMax)}, nil
-}
-
-// fyLabel is FY<year> from the fiscal year end.
-func fyLabel(end string) string {
-	if len(end) < 4 {
-		return end
-	}
-	return "FY" + end[:4]
-}
-
-// grouped is a whole number with a comma every three digits.
-func grouped(d decimal.Decimal) string {
-	s := d.RoundBank(0).StringFixed(0)
-	neg := strings.HasPrefix(s, "-")
-	s = strings.TrimPrefix(s, "-")
-	var b strings.Builder
-	for i, r := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	if neg {
-		return "-" + b.String()
-	}
-	return b.String()
-}
-
-// sortedEnds returns the fiscal year ends found under a key prefix, newest first.
-func sortedEnds(figs map[string]valuationapi.DiagnosisFigure, name string) []string {
-	var ends []string
-	for k := range figs {
-		if after, ok := strings.CutPrefix(k, name+"@"); ok {
-			ends = append(ends, after)
-		}
-	}
-	sort.Sort(sort.Reverse(sort.StringSlice(ends)))
-	return ends
 }
