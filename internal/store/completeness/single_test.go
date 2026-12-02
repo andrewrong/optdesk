@@ -53,8 +53,8 @@ func TestSingleDefinition(t *testing.T) {
 	}
 	for name := range owned {
 		paths := found[name]
-		if len(paths) != 1 || !strings.Contains(paths[0], "completeness/types.go") {
-			t.Errorf("type %s must be defined once, in completeness/types.go; found %v", name, paths)
+		if len(paths) != 1 || !strings.Contains(paths[0], "completeness/api.go") {
+			t.Errorf("type %s must be defined once, in completeness/api.go; found %v", name, paths)
 		}
 	}
 }
