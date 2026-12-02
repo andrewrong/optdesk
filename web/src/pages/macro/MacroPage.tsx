@@ -9,7 +9,6 @@ import {
 } from '@/components/data-table/data-table'
 import { MissingValue } from '@/components/data-table/missing-value'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -37,7 +36,7 @@ const EVENTS: Column[] = [
   { id: 'days_to', label: '距今天数' },
   { id: 'window', label: '事件窗口' },
 ]
-const INDICATOR_HEADS = ['指标 · 时效', '最新值', '变化', '数据日', '来源', '详情']
+const INDICATOR_HEADS = ['指标 · 时效', '最新值', '变化', '数据日', '来源']
 // Group headings; the payload sends the key only (docs/design/macro-page-v2.md Decision 5).
 const GROUP_TITLE = {
   rates: '利率与曲线 (Rates and curve)',
@@ -81,13 +80,6 @@ function IndicatorRow({ indicator }: { indicator: Indicator }) {
         {indicator.data_day}
       </TableCell>
       <TableCell className="py-1.5">{indicator.source_text}</TableCell>
-      <TableCell className="py-1.5">
-        {indicator.detail_href && (
-          <Button asChild variant="link" size="sm">
-            <a href={indicator.detail_href}>详情</a>
-          </Button>
-        )}
-      </TableCell>
     </TableRow>
   )
 }
@@ -102,6 +94,13 @@ function groupRows(indicators: Indicator[]) {
     else groups.push({ key, rows: [indicator] })
   }
   return groups
+}
+
+// The previous and actual columns carry Python's hint on the value kinds, when the payload has one.
+function eventColumns(payload: Payload): Column[] {
+  const hint = 'events_hint' in payload ? payload.events_hint : undefined
+  if (!hint) return EVENTS
+  return EVENTS.map((c) => (c.id === 'previous' || c.id === 'actual' ? { ...c, hint } : c))
 }
 
 export function MacroPage({ payload }: { payload: Payload }) {
@@ -127,7 +126,7 @@ export function MacroPage({ payload }: { payload: Payload }) {
           <CardTitle>{payload.events_title}</CardTitle>
         </CardHeader>
         <CardContent className="min-w-0">
-          <DataTable columns={EVENTS} rows={events} />
+          <DataTable columns={eventColumns(payload)} rows={events} />
         </CardContent>
       </Card>
       <Card className="min-w-0" data-indicators>

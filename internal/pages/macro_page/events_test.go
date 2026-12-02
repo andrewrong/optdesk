@@ -74,6 +74,7 @@ func buildEvents(t *testing.T, f *fakeEvents) map[string]any {
 	c := cfg("A")
 	if f != nil {
 		c.Events = f
+		c.EventFutureDays = 60
 	}
 	return build(t, fakeReader{}, c, eventsDay)
 }
@@ -143,48 +144,13 @@ func TestEventsConventionTexts(t *testing.T) {
 	}
 }
 
-func TestEventsWindow60AndCap(t *testing.T) {
-	t.Parallel()
-	f := healthy()
-	f.events = append(f.events,
-		macroevent.Event{Kind: "cpi", Source: "fred", Date: "2027-01-04"}, // day + 60
-		macroevent.Event{Kind: "ppi", Source: "fred", Date: "2027-01-05"}, // day + 61
-	)
-	m := buildEvents(t, f)
-	r := eventRows(m)
-	if len(r) != 1 || r[0]["date"] != "2027-01-04" {
-		t.Fatalf("rows %v", r)
-	}
-	if _, ok := gapWithPrefix(m, "Events after"); ok {
-		t.Error("truncation gap with one row")
-	}
-
-	f = healthy()
-	for i := range 21 {
-		d := contracts.Day(fmt.Sprintf("2026-12-%02d", 1+i))
-		f.events = append(f.events, macroevent.Event{Kind: "h41", Source: "fred", Date: d, RunDay: "2026-11-04"})
-	}
-	m = buildEvents(t, f)
-	if n := len(eventRows(m)); n != 20 {
-		t.Fatalf("rows %d", n)
-	}
-	want := fmt.Sprintf(gapEventsNotShown, "2026-12-20", 20, 21)
-	found := false
-	for _, g := range gapTexts(m) {
-		found = found || g == want
-	}
-	if !found {
-		t.Errorf("truncation gap %q not in %v", want, gapTexts(m))
-	}
-}
-
 func TestEventsNilReaderKeepsGap(t *testing.T) {
 	t.Parallel()
 	m := buildEvents(t, nil)
 	if m["events_title"] != "\u672c\u5468\u548c\u4e0b\u5468 This week and next" {
 		t.Errorf("title %v", m["events_title"])
 	}
-	if m["sentence"] != "Macro indicators come from stored series; ease and events: no data yet." {
+	if m["sentence"] != sentenceNone {
 		t.Errorf("sentence %v", m["sentence"])
 	}
 	if _, ok := gapWithPrefix(m, "Event calendar: no data yet"); !ok {
@@ -201,10 +167,10 @@ func TestEventsReaderDropsOldGap(t *testing.T) {
 	if _, ok := gapWithPrefix(m, "Event calendar: no data yet"); ok {
 		t.Errorf("old gap kept: %v", gapTexts(m))
 	}
-	if m["events_title"] != "\u672a\u6765 60 \u5929\uff0c\u65e5\u671f\u6309\u53d1\u5e03\u65b9\u6240\u5728\u65f6\u533a\uff08ET\u3001JST\uff09" {
+	if m["events_title"] != "\u8fd1 7 \u5929\u4e0e\u672a\u6765 60 \u5929" {
 		t.Errorf("title %v", m["events_title"])
 	}
-	if m["sentence"] != "Macro indicators come from stored series; ease: no data yet." {
+	if m["sentence"] != sentenceNoEv {
 		t.Errorf("sentence %v", m["sentence"])
 	}
 	if got := gapTexts(m); len(got) != 1 || got[0] != "Ease: no data yet" {
@@ -322,6 +288,7 @@ func windowBuild(t *testing.T, ev *fakeEvents, w WindowFunc) map[string]any {
 	t.Helper()
 	c := cfg("A")
 	c.Events, c.Window = ev, w
+	c.EventFutureDays = 60
 	return buildWith(t, fakeReader{}, c)
 }
 
@@ -353,6 +320,7 @@ func TestEventWindowFlag(t *testing.T) {
 	// no Window: no new field
 	c := cfg("A")
 	c.Events = ev
+	c.EventFutureDays = 60
 	for _, r := range eventRows(buildWith(t, fakeReader{}, c)) {
 		if _, ok := r["days_to"]; ok {
 			t.Fatalf("days_to without Window: %v", r)
@@ -399,6 +367,7 @@ func TestMacroGapTextsAreChinese(t *testing.T) {
 	}
 	c := cfg("U")
 	c.Events = f
+	c.EventFutureDays = 60
 	c.Liquidity = fixedFunc(fullResult())
 	r := fakeReader{points: map[string][]contracts.SeriesPoint{"U": {pt(t, "2026-11-04", "2026-11-04", "index", f64(1))},
 		"CPIAUCNS": monthlySeries(t, "CPIAUCNS", "index_points", "2025-01-01", 21, yoyIndex)}}
@@ -449,5 +418,49 @@ func TestMergedLineListsNoNameWhenNothingFits(t *testing.T) {
 	got := mergedLine(gapPrefixStale, []string{strings.Repeat("x", 250), "y"})
 	if want := gapPrefixStale + fmt.Sprintf(gapMoreAfterPrefix, 2); got != want {
 		t.Errorf("line %q, want %q", got, want)
+	}
+}
+
+// TestHintsAndLanguage: the page prose carries no design wording, the notes and the sentence are Chinese, the notes agree
+// with the rows (release times are shown, so the note does not say there are none), and the previous-value hint is on the
+// events table as well as in the lead.
+func TestHintsAndLanguage(t *testing.T) {
+	t.Parallel()
+	c := liqConfig(fullResult())
+	c.Events = healthy()
+	c.Window = func(context.Context, time.Time) (int, bool) { return 45, true }
+	m := liqBuild(t, c)
+	han := func(s string) bool {
+		return strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Han, r) })
+	}
+
+	var prose []string
+	for _, n := range m["notes"].([]any) {
+		prose = append(prose, n.(string))
+	}
+	prose = append(prose, m["sentence"].(string), m["events_hint"].(string))
+	for _, row := range m["lead"].(map[string]any)["rows"].([]any) {
+		prose = append(prose, row.(map[string]any)["hint"].(string))
+	}
+	for _, s := range prose {
+		for _, bad := range []string{"\u540c\u4e00\u5957", "\u8bbe\u8ba1", "Decision", "design"} {
+			if strings.Contains(s, bad) {
+				t.Errorf("%q holds design wording %q", s, bad)
+			}
+		}
+	}
+	for _, n := range m["notes"].([]any) {
+		if !han(n.(string)) {
+			t.Errorf("note %q is not Chinese", n)
+		}
+	}
+	if !han(m["sentence"].(string)) {
+		t.Errorf("sentence %v is not Chinese", m["sentence"])
+	}
+	if strings.Contains(prose[0], "no release time") {
+		t.Errorf("note contradicts the release times of the rows: %q", prose[0])
+	}
+	if m["events_hint"] != hintEventValues {
+		t.Errorf("events_hint %v", m["events_hint"])
 	}
 }

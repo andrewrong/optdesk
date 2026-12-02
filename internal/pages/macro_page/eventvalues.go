@@ -358,8 +358,8 @@ func periodCells(spec kindSpec, m map[string]*series, ed, d time.Time) eventCell
 		return c.withActual(f, g)
 	}
 	s := m[spec.ids[0]]
-	if !s.last.Equal(prev) {
-		g := gap{Reason: "stale", Text: "latest stored: " + s.last.Format(dayLayout)}
+	if s.last.Before(prev) {
+		g := gap{Reason: "stale", Text: fmt.Sprintf(gapLatestStored, s.last.Format(dayLayout))}
 		c.Previous, c.PreviousFigure = g, g
 	} else {
 		f, g := spec.figure(m, prev)
@@ -384,7 +384,7 @@ func fomcCells(spec kindSpec, m map[string]*series, ed, d time.Time) eventCells 
 	}
 	last := m["DFEDTARU"].last
 	if d.Sub(last) > staleFetchDays*24*time.Hour {
-		g := gap{Reason: "stale", Text: "latest stored: " + last.Format(dayLayout)}
+		g := gap{Reason: "stale", Text: fmt.Sprintf(gapLatestStored, last.Format(dayLayout))}
 		c.Previous, c.PreviousFigure = g, g
 	} else {
 		f, g := spec.figure(m, last)

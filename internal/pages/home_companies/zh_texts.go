@@ -7,6 +7,8 @@ const (
 
 	noReaderText    = "未设置读取器"
 	notComputedText = "尚未计算，随下一次数据运行给出"
+	// notConfiguredText is the reason of a figure the configuration no longer computes.
+	notConfiguredText = "未配置计算"
 	// missingInputText takes the stored reason word.
 	missingInputText = "缺少输入（%s）"
 	bandFewYearsText = "需要 5 年基本面数据，已存数据不足；载入 5 年后显示"

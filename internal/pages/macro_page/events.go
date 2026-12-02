@@ -15,10 +15,11 @@ import (
 // Design: docs/design/macro-events.md, Decisions 2, 3, 8 and 9.
 
 const (
-	// eventWindowDays is the window of the page: the page day through the page day plus this many days.
+	// eventWindowDays is how far ahead the stored events are read: the lead block and the gaps look this far. The
+	// table lists only the window of Config.
 	eventWindowDays = 60
-	// eventPastDays is how many days before the page day the table still lists events (macro-event-values Decision 10).
-	eventPastDays = 7
+	// defaultEventDays is the default of Config.EventPastDays and Config.EventFutureDays (macro-event-values Decision 10).
+	defaultEventDays = 7
 	// maxEvents is the maxItems of the events array in the schema.
 	maxEvents = 20
 	// staleFetchDays: a FRED kind whose newest run day is more than this many days old is stale.
@@ -98,10 +99,11 @@ func newEventRow(e macroevent.Event, cells eventCells, figures bool) eventRow {
 
 // eventBlock reads the stored events of the window and the gaps that say what is missing from them. An error of
 // the reader is an error, never a gap.
-func eventBlock(ctx context.Context, r store.SeriesReader, rd macroevent.Reader, d time.Time, figures bool) ([]eventRow, []macroevent.Event, []gap, error) {
+func eventBlock(ctx context.Context, r store.SeriesReader, rd macroevent.Reader, d time.Time, figures bool,
+	pastDays, futureDays int) ([]eventRow, []macroevent.Event, []gap, error) {
 	day := contracts.Day(d.Format(dayLayout))
 	end := d.AddDate(0, 0, eventWindowDays)
-	from := contracts.Day(d.AddDate(0, 0, -eventPastDays).Format(dayLayout))
+	from := contracts.Day(d.AddDate(0, 0, -max(pastDays, 0)).Format(dayLayout))
 	events, err := rd.Between(ctx, from, contracts.Day(end.Format(dayLayout)))
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("macro_page: read events: %w", err)
@@ -115,10 +117,7 @@ func eventBlock(ctx context.Context, r store.SeriesReader, rd macroevent.Reader,
 		return nil, nil, nil, err
 	}
 
-	shown := events
-	if len(shown) > maxEvents {
-		shown = shown[:maxEvents]
-	}
+	shown, future := windowRows(events, d, pastDays, futureDays)
 	cells, err := eventValues(ctx, r, rd, shown, d)
 	if err != nil {
 		return nil, nil, nil, err
@@ -138,11 +137,37 @@ func eventBlock(ctx context.Context, r store.SeriesReader, rd macroevent.Reader,
 	add("no_data", gapPrefixNone, none)
 	add("stale_input", gapPrefixHeld, held)
 	add("no_data", gapPrefixNotEntered, notEntered(entered, d.Year(), end.Year()))
-	if len(events) > maxEvents {
+	if future > maxEvents {
 		gaps = append(gaps, gap{Reason: "missing_input", Text: fmt.Sprintf(gapEventsNotShown,
-			rows[len(rows)-1].Date, maxEvents, len(events))})
+			rows[len(rows)-1].Date, maxEvents, future)})
 	}
 	return rows, events, gaps, nil
+}
+
+// windowRows picks the rows of the table from the stored events (in date order): the events of the page day through
+// futureDays after it come first and fill the cap; the events of the pastDays before it take the places that are left,
+// the latest first, so a past row never pushes a coming one out. It returns the rows in date order and the number of
+// coming events in the window.
+func windowRows(events []macroevent.Event, d time.Time, pastDays, futureDays int) ([]macroevent.Event, int) {
+	day := d.Format(dayLayout)
+	last := d.AddDate(0, 0, futureDays).Format(dayLayout)
+	var past, future []macroevent.Event
+	for _, e := range events {
+		switch {
+		case string(e.Date) < day:
+			past = append(past, e)
+		case string(e.Date) <= last:
+			future = append(future, e)
+		}
+	}
+	total := len(future)
+	if len(future) > maxEvents {
+		future = future[:maxEvents]
+	}
+	if room := maxEvents - len(future); len(past) > room {
+		past = past[len(past)-room:]
+	}
+	return append(past, future...), total
 }
 
 // kindGaps sorts the kinds into the three lists of Decision 8 that come from Reader.Kinds, in table order.
@@ -228,16 +253,32 @@ func withEvents(ctx context.Context, r store.SeriesReader, c Config, d time.Time
 	if c.Events == nil {
 		return nil, nil
 	}
-	rows, events, gaps, err := eventBlock(ctx, r, c.Events, d, c.Liquidity != nil)
+	pastDays, futureDays := eventDays(c)
+	rows, events, gaps, err := eventBlock(ctx, r, c.Events, d, c.Liquidity != nil, pastDays, futureDays)
 	if err != nil {
 		return nil, err
 	}
 	vm.events = events
-	vm.EventsTitle = eventsTitleWithReader
-	vm.Sentence = sentenceEv
+	vm.EventsTitle = fmt.Sprintf(eventsTitleFormat, pastDays, futureDays)
+	vm.Sentence = sentenceNoEv
+	if c.Liquidity != nil {
+		vm.EventsHint = hintEventValues
+	}
 	vm.Gaps = vm.Gaps[:1]
 	vm.Events = rows
 	return gaps, nil
+}
+
+// eventDays is the past and future days of the table: the Config values, 7 when zero or negative.
+func eventDays(c Config) (past, future int) {
+	past, future = c.EventPastDays, c.EventFutureDays
+	if past <= 0 {
+		past = defaultEventDays
+	}
+	if future <= 0 {
+		future = defaultEventDays
+	}
+	return past, future
 }
 
 // markWindow writes days_to and in_window on each row: in_window is true when the days to the event are zero or more

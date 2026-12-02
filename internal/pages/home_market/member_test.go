@@ -639,3 +639,26 @@ func TestCardTextsAreChinese(t *testing.T) {
 		}
 	}
 }
+
+func TestDateLabelsIvRvNamesReadingDataDay(t *testing.T) {
+	t.Parallel()
+	diff := diffAll()
+	r := diffReading("2026-11-06", "0.032000")
+	older := "2026-11-04"
+	r.Parameters[0].ValueTag = &older // stored on 11-06, built from the data of 11-04
+	diff["SPX"] = r
+	d := parse(t, build(t, configAll(nil, nil, diff), fullSeries()))
+	for _, row := range d.Card.IndexTable.Rows {
+		cell, _ := row["iv_minus_rv20"].(map[string]any)
+		want := "+4.1"
+		if row["name"] == "SPX" {
+			want = "+3.2 (11-04)"
+		}
+		if row["name"] == "RUT" {
+			want = "−1.4"
+		}
+		if cell["text"] != want {
+			t.Errorf("%v iv_minus_rv20 text = %v, want %q", row["name"], cell["text"], want)
+		}
+	}
+}

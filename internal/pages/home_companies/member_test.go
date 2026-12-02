@@ -373,7 +373,7 @@ func (f fakeFigures) Moves(in []blockapi.CloseIn) []blockapi.MoveLine {
 func sixBars() []contracts.PriceBar {
 	var out []contracts.PriceBar
 	for i := range 6 {
-		d := time.Date(2026, 11, 3+i, 0, 0, 0, 0, time.UTC)
+		d := time.Date(2026, 11, 5+i, 0, 0, 0, 0, time.UTC)
 		out = append(out, contracts.PriceBar{Close: strconv.Itoa(100 + i), SessionDay: types.SerializableDate{Time: d}})
 	}
 	return out
@@ -671,5 +671,80 @@ func TestCompaniesCardGapsAreChinese(t *testing.T) {
 				t.Errorf("checked %d texts, want gaps of the card and the row", gaps)
 			}
 		})
+	}
+}
+
+func TestCardDateIsHonest(t *testing.T) {
+	t.Parallel()
+	view := fakeView{rows: map[key][]contracts.ReadingRecord{
+		{"valuation.buy_band", "DEMOA"}: {rec("valuation.buy_band", "DEMOA", "2026-11-04", "142.5", "ok")},
+		{"market.hv30_own", "DEMOA"}:    {rec("market.hv30_own", "DEMOA", "2026-11-10", "0.31", "ok")},
+	}}
+	m, _ := build(t, config(home_companies.Config{
+		Rows: []home_companies.Row{{Issuer: "cik:0000000001", Market: "US", Symbol: "DEMOA"}},
+		Read: view,
+	}))
+	c := m["card"].(map[string]any)
+	if got := c["stale"].(map[string]any)["text"]; got != "Data of 11-04 to 11-10" {
+		t.Errorf("stale text = %v, want the range of the inputs", got)
+	}
+	if got := c["stale"].(map[string]any)["data_time"]; got != "2026-11-04T00:00:00+08:00" {
+		t.Errorf("data_time = %v, want the oldest input day", got)
+	}
+	if got := c["data_times_text"]; got != "Data day 11-04 to 11-10" {
+		t.Errorf("data_times_text = %v", got)
+	}
+}
+
+func TestCardDateCountsDailyBarsAndMarksChange(t *testing.T) {
+	t.Parallel()
+	old := []contracts.PriceBar{}
+	for i := range 6 {
+		d := time.Date(2026, 11, 2+i, 0, 0, 0, 0, time.UTC)
+		old = append(old, contracts.PriceBar{Close: strconv.Itoa(100 + i), SessionDay: types.SerializableDate{Time: d}})
+	}
+	cfg := config(home_companies.Config{
+		Rows:    []home_companies.Row{{Issuer: "cik:0000000001", Market: "JP", Symbol: "DEMOJ", InstrumentID: 9}},
+		Read:    fakeView{rows: map[key][]contracts.ReadingRecord{{"market.hv30_own", "DEMOJ"}: {rec("market.hv30_own", "DEMOJ", "2026-11-10", "0.3", "ok")}}},
+		Bars:    &fakeBars{bars: old},
+		Figures: fakeFiguresFunc(compute.FigureValue{Value: "1.50"}, compute.FigureValue{Value: "2.00"}),
+	})
+	m, _ := build(t, cfg)
+	c := m["card"].(map[string]any)
+	if got := c["stale"].(map[string]any)["text"]; got != "Data of 11-07 to 11-10" {
+		t.Errorf("stale text = %v, want the bar day as the oldest input", got)
+	}
+	row := c["rows"].([]any)[0].(map[string]any)
+	if got := row["day_change"].(map[string]any)["text"]; got != "+1.50% · 11-07" {
+		t.Errorf("day_change text = %v, want the bar day marked", got)
+	}
+	if got := row["five_day_change"].(map[string]any)["text"]; got != "+2.00% · 11-07" {
+		t.Errorf("five_day_change text = %v", got)
+	}
+}
+
+func TestNotConfiguredText(t *testing.T) {
+	t.Parallel()
+	m, _ := build(t, config(home_companies.Config{
+		Rows: []home_companies.Row{
+			{Market: "US", Symbol: "SGOV", BandOff: true, VolatilityOff: true},
+			{Market: "US", Symbol: "DEMOB"},
+		},
+		Read: fakeView{},
+	}))
+	rows := m["card"].(map[string]any)["rows"].([]any)
+	text := func(v any) string { return v.(map[string]any)["text"].(string) }
+	off := rows[0].(map[string]any)
+	vol := off["volatility"].(map[string]any)
+	for name, got := range map[string]string{
+		"band": text(off["price"]), "hv30": text(vol["hv30"]), "iv30": text(vol["iv30"]), "ivp": text(vol["ivp"]),
+	} {
+		if !strings.HasSuffix(got, "未配置计算") || strings.Contains(got, "随下一次") {
+			t.Errorf("%s text = %q, want 未配置计算", name, got)
+		}
+	}
+	on := rows[1].(map[string]any)
+	if got := text(on["price"]); !strings.Contains(got, "尚未计算") {
+		t.Errorf("a configured row keeps the pending text, got %q", got)
 	}
 }

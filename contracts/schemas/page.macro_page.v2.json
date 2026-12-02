@@ -790,6 +790,12 @@
       "title": "Events",
       "type": "array"
     },
+    "events_hint": {
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Events Hint",
+      "type": "string"
+    },
     "events_title": {
       "maxLength": 200,
       "minLength": 1,

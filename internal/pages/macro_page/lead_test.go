@@ -78,6 +78,7 @@ func leadCfg(ev *fakeEvents) Config {
 	c.Window = windowOf45(true)
 	if ev != nil {
 		c.Events = ev
+		c.EventFutureDays = 60
 	}
 	return c
 }
@@ -96,10 +97,10 @@ func TestLeadRowsKeepOrder(t *testing.T) {
 	if tb["text"] != "4.9%" || tb["data_day"] != "2026-11-04" || tb["state"] != "ok" {
 		t.Fatalf("tbill %v", tb)
 	}
-	if tb["change_text"] != "+0.50 pp vs five sessions" {
+	if tb["change_text"] != "+0.50 pp vs 5 trading days" {
 		t.Fatalf("tbill change %v", tb["change_text"])
 	}
-	if rows[1]["change_text"] != "-0.10 pp vs five sessions" {
+	if rows[1]["change_text"] != "-0.10 pp vs 5 trading days" {
 		t.Fatalf("hy change %v", rows[1]["change_text"])
 	}
 	if h, _ := tb["hint"].(string); h == "" {

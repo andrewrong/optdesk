@@ -14,10 +14,6 @@ import (
 // Design: docs/design/macro-page-v2.md#decisions 5, 6 and 10.
 
 const (
-	// monthlyFreshnessDays is the freshness limit of a monthly series.
-	monthlyFreshnessDays = 100
-	// weeklyFreshnessDays is the freshness limit of a weekly series: published on the Wednesday after the week's Friday.
-	weeklyFreshnessDays = 14
 	// changeBack is the number of observations a daily change looks back.
 	changeBack = 5
 	// groupLookbackDays is how far before the page day a grouped series is read: a monthly series needs two points.
@@ -39,7 +35,9 @@ type seriesSpec struct {
 	unit    string
 	monthly bool
 	weekly  bool
-	hint    string
+	// weeklyData marks a series observed once a week: its change looks back weeks, not trading days.
+	weeklyData bool
+	hint       string
 }
 
 // seriesSpecs is the one table of the grouped series. A series not in it is a daily percent series without a hint.
@@ -52,7 +50,7 @@ var seriesSpecs = map[string]seriesSpec{
 	"T10Y3M":          {unit: unitPercent, hint: hintT10Y3M},
 	"T10YIE":          {unit: unitPercent, hint: hintT10YIE},
 	"BAMLH0A0HYM2":    {unit: unitPercent, hint: hintHySpread},
-	"NFCI":            {unit: unitIndex, weekly: true, hint: hintNFCI},
+	"NFCI":            {unit: unitIndex, weekly: true, weeklyData: true, hint: hintNFCI},
 	"DTWEXBGS":        {unit: unitIndex, weekly: true, hint: hintDTWEXBGS},
 	"DEXJPUS":         {unit: unitJPY, weekly: true, hint: hintDEXJPUS},
 	"IRLTLT01JPM156N": {unit: unitPercent, monthly: true, hint: hintIRLTJP},
@@ -124,7 +122,15 @@ func changeOf(obs []obsPoint, sp seriesSpec) string {
 	if sp.monthly {
 		return changeText(obs, 1, sp.unit, "previous month")
 	}
-	return changeText(obs, changeBack, sp.unit, "five sessions")
+	return changeText(obs, changeBack, sp.unit, backWords(sp.weeklyData))
+}
+
+// backWords names the lookback of a change of changeBack observations in the unit of the series.
+func backWords(weekly bool) string {
+	if weekly {
+		return "5 weeks"
+	}
+	return "5 trading days"
 }
 
 func specOf(id string) seriesSpec {
@@ -151,11 +157,12 @@ type groupDay struct {
 	day     time.Time
 	monthly bool
 	weekly  bool
+	late    bool
 }
 
 // buildGroups reads the series of every group and returns their rows in order, and the day of each series that has a
 // point. An error of a read is an error.
-func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d time.Time) ([]indicatorRow, []groupDay, error) {
+func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d time.Time, late lateness) ([]indicatorRow, []groupDay, error) {
 	var rows []indicatorRow
 	var days []groupDay
 	for _, g := range groups {
@@ -164,10 +171,11 @@ func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d ti
 			if err != nil {
 				return nil, nil, err
 			}
-			rows = append(rows, groupRow(g.Key, ind, obs, d))
+			isLate := len(obs) > 0 && late.stale(ind.SeriesID, obs[len(obs)-1].day)
+			rows = append(rows, groupRow(g.Key, ind, obs, isLate))
 			if len(obs) > 0 {
 				sp := specOf(ind.SeriesID)
-				days = append(days, groupDay{ind.SeriesID, ind.Name, obs[len(obs)-1].day, sp.monthly, sp.weekly})
+				days = append(days, groupDay{ind.SeriesID, ind.Name, obs[len(obs)-1].day, sp.monthly, sp.weekly, isLate})
 			}
 		}
 	}
@@ -175,7 +183,7 @@ func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d ti
 }
 
 // groupRow is one row of a group: the old fields of row plus group, change, data day and hint.
-func groupRow(key string, ind Indicator, obs []obsPoint, d time.Time) indicatorRow {
+func groupRow(key string, ind Indicator, obs []obsPoint, late bool) indicatorRow {
 	sp := specOf(ind.SeriesID)
 	out := indicatorRow{Name: ind.Name, SourceText: ind.SourceText, Group: key, Hint: sp.hint}
 	if ind.DetailHref != "" {
@@ -194,13 +202,7 @@ func groupRow(key string, ind Indicator, obs []obsPoint, d time.Time) indicatorR
 	if c := changeOf(obs, sp); c != "" {
 		out.ChangeText = &c
 	}
-	limit := dailyFreshnessDays
-	if sp.monthly {
-		limit = monthlyFreshnessDays
-	} else if sp.weekly {
-		limit = weeklyFreshnessDays
-	}
-	if d.Sub(last.day) > time.Duration(limit)*24*time.Hour {
+	if late {
 		out.Status, out.Label = "late", labelLate
 	} else {
 		out.Status, out.Label = "good", labelOnTime

@@ -538,3 +538,36 @@ func TestCardTextsAreChinese(t *testing.T) {
 		}
 	}
 }
+
+func TestCardDateIsHonest(t *testing.T) {
+	t.Parallel()
+	r := row(t, day, "55", "steady")
+	extra := `[{"param":"hy_oas.data_day","value_num":null,"value_tag":"2026-11-05"},` +
+		`{"param":"nfci.data_day","value_num":null,"value_tag":"2026-10-30"},` +
+		`{"param":"band","value_num":null,"value_tag":"steady"}]`
+	r.Parameters = nil
+	if err := json.Unmarshal([]byte(extra), &r.Parameters); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Card struct {
+			Stale struct {
+				DataTime string `json:"data_time"`
+				Text     string
+			}
+			DataTimesText string `json:"data_times_text"`
+		}
+	}
+	if err := json.Unmarshal(build(t, readerOf(r)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.Card.Stale.Text; got != "Data day 10-30 to 11-05" {
+		t.Errorf("stale text = %q, want the range of the inputs", got)
+	}
+	if got := doc.Card.Stale.DataTime; !strings.HasPrefix(got, "2026-10-30") {
+		t.Errorf("data_time = %q, want the oldest input day", got)
+	}
+	if !strings.Contains(doc.Card.DataTimesText, "10-30 to 11-05") {
+		t.Errorf("data_times_text = %q", doc.Card.DataTimesText)
+	}
+}

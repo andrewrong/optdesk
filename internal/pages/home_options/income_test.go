@@ -350,7 +350,7 @@ func TestCaptionsMatchDefinition(t *testing.T) {
 	}
 }
 
-func TestLedgerAsOfIsLatestTradeDay(t *testing.T) {
+func TestDateLabelsLedgerAsOfIsLatestTradeDay(t *testing.T) {
 	t.Parallel()
 	f := jpyBook("2026-11-30")
 	l := ledger{recorded: time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)} // imported 12-01

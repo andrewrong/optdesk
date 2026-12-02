@@ -104,7 +104,7 @@ func rateRow(key, label, id string, obs []obsPoint, hint string) leadRow {
 	last := obs[len(obs)-1]
 	day := last.day.Format(dayLayout)
 	row := leadRow{Key: key, Label: label, Text: valueText(last.value, unitPercent), DataDay: &day, Hint: hint, State: "ok"}
-	if c := changeText(obs, changeBack, unitPercent, "five sessions"); c != "" {
+	if c := changeText(obs, changeBack, unitPercent, backWords(false)); c != "" {
 		row.ChangeText = &c
 	}
 	return row

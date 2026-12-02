@@ -354,6 +354,7 @@ export type NameText = string;
 export type Previous = string | Gap;
 export type PreviousFigure = EventFigure | Gap;
 export type WhenText = string;
+export type EventsHint = string;
 export type EventsTitle = string;
 /**
  * @maxItems 20
@@ -803,6 +804,7 @@ export interface MacroPageV2 {
   ease: Ease;
   ease_title: EaseTitle;
   events: Events;
+  events_hint?: EventsHint;
   events_title: EventsTitle;
   gaps: Gaps;
   generated_at: Timestamp;

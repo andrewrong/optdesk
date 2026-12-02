@@ -120,7 +120,7 @@ func indicator(m map[string]any, i int) map[string]any {
 const golden = `{"schema":"macro_page","schema_version":1,"run_id":"run-1","build_id":"build-1",` +
 	`"scope":"macro","generated_at":"2026-11-06T00:00:00+08:00",` +
 	`"data_times":[{"source":"DGS10","data_time":"2026-11-04T00:00:00+08:00"}],` +
-	`"run_status":"partial","title":"` + "\u5b8f\u89c2" + ` Macro","sentence":"Macro indicators come from stored series; ease and events: no data yet.",` +
+	`"run_status":"partial","title":"` + "\u5b8f\u89c2" + ` Macro","sentence":"` + sentenceNone + `",` +
 	`"ease_title":"` + "\u5bbd\u677e\u5ea6" + ` Ease",` +
 	`"events_title":"` + "\u672c\u5468\u548c\u4e0b\u5468" + ` This week and next",` +
 	`"indicators_title":"` + "\u6307\u6807" + ` Indicators","notes_title":"` + "\u8bf4\u660e" + ` Notes",` +
@@ -128,11 +128,11 @@ const golden = `{"schema":"macro_page","schema_version":1,"run_id":"run-1","buil
 	`"latest":{"value":4.3,"text":"4.3%","unit":"percent"},"status":"good","label":"` + "\u6309\u65f6" + ` On time",` +
 	`"source_text":"FRED","detail_href":"/indicator/DGS10"},{"name":"Name DGS2",` +
 	`"latest":{"reason":"no_data","text":"no data yet"},"status":"missing","label":"n/a",` +
-	`"source_text":"FRED","detail_href":null}],"notes":["Dates come from the FRED release calendar and central bank schedules; dates only, no release times.",` +
-	`"Each indicator is the latest stored period of its series; a series with none stored shows n/a."],"gaps":[{"reason":"no_data",` +
+	`"source_text":"FRED","detail_href":null}],"notes":["` + noteEventDates + `",` +
+	`"` + noteLatestPeriod + `"],"gaps":[{"reason":"no_data",` +
 	`"text":"Ease: no data yet"},{"reason":"no_data","text":"Event calendar: no data yet"}],` +
 	`"stale":{"data_time":"2026-11-04T00:00:00+08:00",` +
-	`"stale_after":"2026-11-08T09:30:00+08:00","text":"Data day 11-04, Name DGS10 (daily series, FRED publishes with a lag)"}}`
+	`"stale_after":"2026-11-05T09:30:00+08:00","text":"Data day 11-04, Name DGS10 (FRED publishes with a lag)"}}`
 
 func TestBuildGolden(t *testing.T) {
 	t.Parallel()
@@ -164,7 +164,6 @@ func TestIndicatorStatus(t *testing.T) {
 	}{
 		{"good", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "percent", new(4.5))}, "good", "\u6309\u65f6 On time", "unit"},
 		{"good at limit", []contracts.SeriesPoint{pt(t, "2026-10-30", "2026-10-30", "percent", f64(4))}, "good", "\u6309\u65f6 On time", "unit"},
-		{"late", []contracts.SeriesPoint{pt(t, "2026-10-29", "2026-10-29", "percent", f64(4))}, "late", "\u5ef6\u8fdf Late", "unit"},
 		{"missing", nil, "missing", "n/a", "reason"},
 		{"nil value only", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "percent", nil)}, "missing", "n/a", "reason"},
 		{"other unit", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "index", f64(1))}, "good", "\u6309\u65f6 On time", "reason"},
@@ -223,10 +222,10 @@ func TestStaleLabel(t *testing.T) {
 		dt, sa, tx string
 		nTimes     int
 	}{
-		{"one", one, []string{"A"}, "2026-11-04T00:00:00+08:00", "2026-11-08T09:30:00+08:00", "Data day 11-04, Name A (daily series, FRED publishes with a lag)", 1},
-		{"two", two, []string{"A", "B"}, "2026-11-02T00:00:00+08:00", "2026-11-06T09:30:00+08:00",
-			"Data day 11-02, Name B (daily series, FRED publishes with a lag)", 2},
-		{"none", fakeReader{}, []string{"A"}, "2026-11-05T00:00:00+08:00", "2026-11-09T09:30:00+08:00", "No data day", 0},
+		{"one", one, []string{"A"}, "2026-11-04T00:00:00+08:00", "2026-11-05T09:30:00+08:00", "Data day 11-04, Name A (FRED publishes with a lag)", 1},
+		{"two", two, []string{"A", "B"}, "2026-11-02T00:00:00+08:00", "2026-11-03T09:30:00+08:00",
+			"Data day 11-02, Name B (FRED publishes with a lag)", 2},
+		{"none", fakeReader{}, []string{"A"}, "2026-11-05T00:00:00+08:00", "2026-11-06T09:30:00+08:00", "No data day", 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -297,11 +296,11 @@ func TestBuildErrors(t *testing.T) {
 func TestBuildSentenceDropsEaseWhenFilled(t *testing.T) {
 	t.Parallel()
 	m := easeBuild(t, easeRow(t, easeDay, "56.42", "steady"))
-	if m["sentence"] != "Macro indicators come from stored series; events: no data yet." {
+	if m["sentence"] != sentenceNoEase {
 		t.Errorf("sentence %v", m["sentence"])
 	}
 	m = easeBuild(t)
-	if m["sentence"] != "Macro indicators come from stored series; ease and events: no data yet." {
+	if m["sentence"] != sentenceNone {
 		t.Errorf("sentence without a reading %v", m["sentence"])
 	}
 }
@@ -350,7 +349,7 @@ func TestWeeklySeriesDoesNotSetStale(t *testing.T) {
 	}
 	m := buildWith(t, r, c)
 	s := m["stale"].(map[string]any)
-	if s["text"] != "Data day 11-04, ff (daily series, FRED publishes with a lag)" {
+	if s["text"] != "Data day 11-04, ff (FRED publishes with a lag)" {
 		t.Fatalf("stale = %v", s)
 	}
 	found := false
@@ -371,7 +370,7 @@ func TestH10SeriesDoNotSetStale(t *testing.T) {
 	r.points["DEXJPUS"] = daily(t, "2026-10-30", 10, 150, -1)
 	m := buildWith(t, r, groupCfg())
 	s := m["stale"].(map[string]any)
-	if s["text"] != "Data day 11-04, 10y (daily series, FRED publishes with a lag)" {
+	if s["text"] != "Data day 11-04, 10y (FRED publishes with a lag)" {
 		t.Fatalf("stale = %v", s)
 	}
 	times := fmt.Sprint(m["data_times"])
@@ -382,24 +381,6 @@ func TestH10SeriesDoNotSetStale(t *testing.T) {
 	}
 	if !strings.Contains(times, "10-30") {
 		t.Fatalf("data_times lacks the own day: %v", times)
-	}
-}
-
-func TestStaleTextNamesReason(t *testing.T) {
-	t.Parallel()
-	r := fakeReader{points: map[string][]contracts.SeriesPoint{"DGS10": {pt(t, "2026-11-03", "2026-11-03", "percent", f64(1))}}}
-	cases := []struct{ name, day, want string }{
-		{"inside limit", "2026-11-05", "Data day 11-03, Name DGS10 (daily series, FRED publishes with a lag)"},
-		{"past limit", "2026-11-10", "Data day 11-03, Name DGS10 is late (daily series, limit 6 days)"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			m := build(t, r, cfg("DGS10"), tc.day)
-			if got := m["stale"].(map[string]any)["text"]; got != tc.want {
-				t.Fatalf("text = %q, want %q", got, tc.want)
-			}
-		})
 	}
 }
 

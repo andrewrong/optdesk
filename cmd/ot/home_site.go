@@ -85,12 +85,15 @@ func homeInstrumentID(ctx context.Context, ids *symbolIDs, symbol string) (int64
 func homeRows(ctx context.Context, a *app, rd siteReaders, now time.Time) ([]home_companies.Row, error) {
 	rows := []home_companies.Row{}
 	ids := homeResolver(a, rd)
-	add := func(s shared.Subject) error {
+	add := func(s shared.Subject, bandOff, volOff bool) error {
 		id, err := homeInstrumentID(ctx, ids, s.Symbol)
 		if err != nil {
 			return err
 		}
-		rows = append(rows, home_companies.Row{Issuer: s.Issuer, Market: s.Market, Symbol: s.Symbol, HandPrice: s.HandPrice, InstrumentID: id})
+		rows = append(rows, home_companies.Row{
+			Issuer: s.Issuer, Market: s.Market, Symbol: s.Symbol, HandPrice: s.HandPrice, InstrumentID: id,
+			BandOff: bandOff, VolatilityOff: volOff,
+		})
 		return nil
 	}
 	if a.profile.Name == "demo" {
@@ -99,7 +102,7 @@ func homeRows(ctx context.Context, a *app, rd siteReaders, now time.Time) ([]hom
 			return nil, err
 		}
 		for _, s := range subjects {
-			if err := add(s); err != nil {
+			if err := add(s, false, false); err != nil {
 				return nil, err
 			}
 		}
@@ -125,7 +128,11 @@ func homeRows(ctx context.Context, a *app, rd siteReaders, now time.Time) ([]hom
 		if !held[r.Symbol] {
 			continue
 		}
-		if err := add(shared.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice}); err != nil {
+		// docs/design/underlyings.md Decision 6: fundamentals feed the band and options the volatility
+		// figures, and only an active name is followed by either group.
+		active := r.Status == underlying.StatusActive
+		subject := shared.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice}
+		if err := add(subject, !active || !r.Fundamentals || r.Issuer == "", !active || !r.Options); err != nil {
 			return nil, err
 		}
 	}
