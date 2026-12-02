@@ -21,6 +21,16 @@ from optdesk.contracts.genpb.ibkr.v1.account_pb2_grpc import (
     AccountServiceStub,
     add_AccountServiceServicer_to_server,
 )
+from optdesk.contracts.genpb.ibkr.v1.calendar_pb2 import (
+    SessionDay,
+    SessionDaysRequest,
+    SessionDaysResponse,
+)
+from optdesk.contracts.genpb.ibkr.v1.calendar_pb2_grpc import (
+    CalendarServiceServicer,
+    CalendarServiceStub,
+    add_CalendarServiceServicer_to_server,
+)
 from optdesk.contracts.genpb.ibkr.v1.chains_pb2 import (
     Chain,
     ListChainsRequest,
@@ -172,6 +182,8 @@ __all__ = [
     "BarKind",
     "BarsRequest",
     "BarsResponse",
+    "CalendarServiceServicer",
+    "CalendarServiceStub",
     "Chain",
     "ContractKey",
     "ContractSpec",
@@ -202,11 +214,15 @@ __all__ = [
     "ResolveStatus",
     "Right",
     "SecType",
+    "SessionDay",
+    "SessionDaysRequest",
+    "SessionDaysResponse",
     "SessionServiceServicer",
     "SessionServiceStub",
     "SnapshotRequest",
     "SnapshotResponse",
     "add_AccountServiceServicer_to_server",
+    "add_CalendarServiceServicer_to_server",
     "add_ContractsServiceServicer_to_server",
     "add_MarketDataServiceServicer_to_server",
     "add_ReferenceServiceServicer_to_server",

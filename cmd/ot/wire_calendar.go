@@ -2,16 +2,13 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/broker/grpcbroker"
 	"github.com/andrewrong/optdesk/internal/clock"
-	"github.com/andrewrong/optdesk/internal/clock/calendarcli"
 	"github.com/andrewrong/optdesk/internal/clock/ibkrhours"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/calendarhours"
@@ -116,52 +113,30 @@ func (jc *jobCtx) hoursStore(ctx context.Context, a *app, id string) hoursnotice
 	return f.hours
 }
 
-// envCalendarProject names the optional line of .env that sets the directory of the pyside project.
-const envCalendarProject = "OT_CALENDAR_PROJECT"
+// envCalendarSocket names the optional line of .env that sets the Unix socket of the pyside CalendarService; without
+// it calendar_refresh dials the broker socket $OT_HOME/run/ibkr.sock.
+const envCalendarSocket = "OT_CALENDAR_SOCKET"
 
-// calendarCommand is the command of calendar_refresh up to the arguments calendarcli adds:
-// `uv run --locked --project <project> python -m optdesk.calendar`; project must be absolute so that
-// the child starts from any working directory.
-func calendarCommand(uv, project string) []string {
-	return []string{uv, "run", "--locked", "--project", project, "python", "-m", "optdesk.calendar"}
+// newCalendarSourceFunc builds the session source over the socket at the path (grpcbroker.NewCalendarSource).
+type newCalendarSourceFunc func(socketPath string) clock.SessionSource
+
+// newCalendarSource adapts grpcbroker.NewCalendarSource to newCalendarSourceFunc.
+func newCalendarSource(socketPath string) clock.SessionSource {
+	return grpcbroker.NewCalendarSource(socketPath)
 }
 
-// hasPyproject tells whether dir holds the pyproject.toml of the calendar generator; a package variable so that
-// the tests, whose working directory has no pyside directory, can stand in for the checkout.
-var hasPyproject = func(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, "pyproject.toml"))
-	return err == nil
+// calendarSocketPath is the socket calendar_refresh dials: the line OT_CALENDAR_SOCKET, else the broker socket.
+func (c runOnceConfig) calendarSocketPath() string {
+	if c.calendarSocket != "" {
+		return c.calendarSocket
+	}
+	return c.socketPath
 }
 
-// calendarProjectDir returns the absolute pyside project directory: the line OT_CALENDAR_PROJECT, or
-// pyside under the working directory of ot. It fails when the directory holds no pyproject.toml.
-func (f jobFactory) calendarProjectDir() (string, error) {
-	dir := f.project
-	if dir == "" {
-		dir = "pyside"
-	}
-	dir, err := filepath.Abs(dir)
-	if err != nil {
-		return "", fmt.Errorf("calendar_refresh: resolve the project directory failed, set %s: %w", envCalendarProject, err)
-	}
-	if !hasPyproject(dir) {
-		return "", errors.New("calendar_refresh: the pyside project has no pyproject.toml, set the line OT_CALENDAR_PROJECT or run ot from the checkout")
-	}
-	return dir, nil
-}
-
-// calendarRefresh builds calendar_refresh over the loader store; the command is the uv program of the .env
-// line (default uv) and calendarCommand, run by calendarcli.Exec in the default temporary directory.
+// calendarRefresh builds calendar_refresh over the loader store; the session source asks the CalendarService of
+// pyside. It is lazy: nothing is dialed or read here, so a pyside that is down or absent never stops the build.
 func (f jobFactory) calendarRefresh() (contracts.Job, error) {
-	uv := f.uv
-	if uv == "" {
-		uv = "uv"
-	}
-	dir, err := f.calendarProjectDir()
-	if err != nil {
-		return nil, err
-	}
-	src := f.d.newCommandSessionSource(calendarCommand(uv, dir), "", calendarcli.Exec)
+	src := f.d.newCalendarSource(f.calendarSocket)
 	// The log handler passes only the keys of profile.logFields, so the change is one value of "status".
 	obs := func(c clock.SessionDayChange) {
 		f.log.Info("calendar change", "component", "ot", "job", "calendar_refresh",

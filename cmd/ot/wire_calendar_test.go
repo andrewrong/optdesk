@@ -1,77 +1,228 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/atombender/go-jsonschema/pkg/types"
+	"google.golang.org/grpc"
 
 	"github.com/andrewrong/optdesk/internal/clock"
+	"github.com/andrewrong/optdesk/internal/clock/calendar"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	pb "github.com/andrewrong/optdesk/internal/contracts/genpb"
+	"github.com/andrewrong/optdesk/internal/jobs/calendarrefresh"
 )
 
-func TestCalendarJobGetsLoaderStore(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, fullEnv)
-	if err := runWired(r.a, nil); err != nil {
-		t.Fatal(err)
-	}
-	if r.dsn["sd-loader"] != "loader-dsn" || r.dsn["sd"] != "run-dsn" {
-		t.Fatalf("loader store opened with %q, window store with %q", r.dsn["sd-loader"], r.dsn["sd"])
-	}
-	if r.calStore == nil || r.calStore != r.loader {
-		t.Fatal("the store handed to calendar_refresh is not the one opened with the loader line")
-	}
-	if r.compute.SessionDays == nil || r.compute.SessionDays == r.loader {
-		t.Fatal("the compute job reads the loader store, not the runner store")
-	}
+// fakeCalendarServer is the CalendarService of pyside: every day Monday to Friday is a session of 14:30-21:00Z.
+type fakeCalendarServer struct {
+	pb.UnimplementedCalendarServiceServer
+	mu    sync.Mutex
+	calls int
+	asked []string
 }
 
-func TestCalendarChangeIsLogged(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, fullEnv)
-	if err := runWired(r.a, nil); err != nil {
-		t.Fatal(err)
+func (s *fakeCalendarServer) SessionDays(_ context.Context, r *pb.SessionDaysRequest) (*pb.SessionDaysResponse, error) {
+	s.mu.Lock()
+	s.calls++
+	s.asked = append(s.asked, r.GetCalendarId()+" "+r.GetFromDay()+" "+r.GetToDay())
+	s.mu.Unlock()
+	first, _ := time.Parse(time.DateOnly, r.GetFromDay())
+	last, _ := time.Parse(time.DateOnly, r.GetToDay())
+	resp := &pb.SessionDaysResponse{GeneratorVersion: "1"}
+	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
+		row := &pb.SessionDay{CalendarId: r.GetCalendarId(), Day: d.Format(time.DateOnly),
+			OpenAt: d.Format("2006-01-02") + "T00:00:00Z", CloseAt: d.Format("2006-01-02") + "T00:00:00Z"}
+		if wd := d.Weekday(); wd != time.Saturday && wd != time.Sunday {
+			row.IsSession = true
+			row.OpenAt, row.CloseAt = d.Format("2006-01-02")+"T14:30:00Z", d.Format("2006-01-02")+"T21:00:00Z"
+		}
+		resp.Days = append(resp.Days, row)
 	}
-	if r.observer == nil {
-		t.Fatal("no observer")
-	}
-	after := contracts.SessionDay{CalendarID: "XNYS", IsSession: true, EarlyClose: true}
-	r.observer(clock.SessionDayChange{Day: "2026-11-27", After: &after})
-	r.observer(clock.SessionDayChange{Day: "2026-11-28"})
-	log := r.log.String()
-	if n := strings.Count(log, "calendar change"); n != 2 || !strings.Contains(log, "2026-11-27") || !strings.Contains(log, "2026-11-28") {
-		t.Fatalf("log %q", log)
-	}
+	return resp, nil
 }
 
-func TestCalendarUvPathSetting(t *testing.T) {
-	t.Parallel()
-	abs, err := filepath.Abs("pyside")
+func serveCalendar(t *testing.T) (string, *fakeCalendarServer) {
+	t.Helper()
+	sock := filepath.Join(shortTempDir(t), "p.sock")
+	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", sock)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixed := []string{"run", "--locked", "--project", abs, "python", "-m", "optdesk.calendar"}
-	for name, tc := range map[string]struct{ env, program string }{
-		"absent": {fullEnv, "uv"},
-		"set":    {fullEnv + "OT_CALENDAR_UV=/opt/tools/uv\n", "/opt/tools/uv"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			r := newRig(t, tc.env)
-			if err := runWired(r.a, nil); err != nil {
-				t.Fatal(err)
-			}
-			if len(r.argv) == 0 || r.argv[0] != tc.program || !slices.Equal(r.argv[1:], fixed) {
-				t.Fatalf("argv %v", r.argv)
-			}
-		})
+	fake := &fakeCalendarServer{}
+	srv := grpc.NewServer()
+	pb.RegisterCalendarServiceServer(srv, fake)
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(srv.Stop)
+	return sock, fake
+}
+
+// memSessionDays is the loader store in memory.
+type memSessionDays struct {
+	mu   sync.Mutex
+	rows map[string]contracts.SessionDay
+}
+
+func (m *memSessionDays) SessionDays(_ context.Context, id string, from, to contracts.Day) ([]contracts.SessionDay, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []contracts.SessionDay
+	for d := mustDay(string(from)); !d.After(mustDay(string(to))); d = d.AddDate(0, 0, 1) {
+		if r, ok := m.rows[id+d.Format(time.DateOnly)]; ok {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (m *memSessionDays) UpsertSessionDays(_ context.Context, rows []contracts.SessionDay) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, r := range rows {
+		m.rows[r.CalendarID+r.SessionDay.Format(time.DateOnly)] = r
+	}
+	return nil
+}
+
+func (m *memSessionDays) Close() error { return nil }
+
+func mustDay(s string) time.Time {
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return d
+}
+
+// calendarFactory is the factory of the real wiring of calendar_refresh (real source and job, in-memory store)
+// over the socket; the working directory of the test holds no pyside directory.
+func calendarFactory(t *testing.T, socket string, st *memSessionDays) jobFactory {
+	t.Helper()
+	d := deps{newCalendarSource: newCalendarSource, newCalendarRefresh: calendarrefresh.New, newDiffer: calendar.NewDiffer}
+	return jobFactory{d: d, clk: fakeClock{time.Date(2026, 11, 6, 2, 0, 0, 0, time.UTC)}, loader: st,
+		project: t.TempDir(), calendarSocket: socket,
+		log: slog.New(slog.DiscardHandler)}
+}
+
+func newMemSessionDays() *memSessionDays {
+	return &memSessionDays{rows: map[string]contracts.SessionDay{}}
+}
+
+func TestCalendarRefreshRPC(t *testing.T) {
+	t.Parallel()
+	sock, fake := serveCalendar(t)
+	st := newMemSessionDays()
+	job, err := calendarFactory(t, sock, st).calendarRefresh()
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := job.Run(context.Background(), "2026-11-06", nil)
+	if res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if fake.calls != 1 || !strings.HasPrefix(fake.asked[0], "XNYS 2026-10-29 ") {
+		t.Fatalf("calls %d asked %v", fake.calls, fake.asked)
+	}
+	if res.Returned == 0 || len(st.rows) != res.Returned {
+		t.Fatalf("returned %d, stored %d", res.Returned, len(st.rows))
+	}
+	fri := st.rows["XNYS2026-11-06"]
+	if !fri.IsSession || fri.OpenAt.UTC().Format(time.RFC3339) != "2026-11-06T14:30:00Z" {
+		t.Fatalf("friday %+v", fri)
+	}
+	if sat := st.rows["XNYS2026-11-07"]; sat.IsSession {
+		t.Fatalf("saturday %+v", sat)
 	}
 }
 
-// init is the one write of hasPyproject, before any test runs.
-func init() { hasPyproject = testHasProject }
+func TestCalendarRefreshPysideUnreachable(t *testing.T) {
+	t.Parallel()
+	st := newMemSessionDays()
+	keep := contracts.SessionDay{CalendarID: "XNYS", SessionDay: types.SerializableDate{Time: mustDay("2026-11-06")}, IsSession: true}
+	st.rows["XNYS2026-11-06"] = keep
+	f := calendarFactory(t, filepath.Join(shortTempDir(t), "absent.sock"), st)
+	job, err := f.calendarRefresh()
+	if err != nil {
+		t.Fatalf("building the job with pyside down failed: %v", err)
+	}
+	res := job.Run(context.Background(), "2026-11-06", nil)
+	var te contracts.TypedError
+	if !errors.As(res.Err, &te) || te.Kind() != contracts.Retryable {
+		t.Fatalf("err %v, want a retryable error", res.Err)
+	}
+	if len(st.rows) != 1 || st.rows["XNYS2026-11-06"] != keep {
+		t.Fatalf("the stored calendar changed: %v", st.rows)
+	}
+	// The next run, with pyside up, works with the same job.
+	sock, _ := serveCalendar(t)
+	job2, _ := calendarFactory(t, sock, st).calendarRefresh()
+	if res := job2.Run(context.Background(), "2026-11-06", nil); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+}
+
+// TestSchedulerStartsWithoutPyside: a release with only bin/ot has no pyside directory; the scheduler wiring still
+// builds calendar_refresh (which then writes the calendar through the socket) and only recon_bars is left out.
+func TestSchedulerStartsWithoutPyside(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, fullEnv+"OT_CALENDAR_SOCKET=/run/pyside.sock\nOT_PG_DSN_RECON=recon-dsn\nOT_REFBARS_PROJECT="+t.TempDir()+"\n")
+	if err := runWired(r.a, nil); err != nil {
+		t.Fatalf("wiring without a pyside directory failed: %v", err)
+	}
+	if r.calSocket != "/run/pyside.sock" {
+		t.Fatalf("calendar socket %q", r.calSocket)
+	}
+	if r.calStore == nil {
+		t.Fatal("calendar_refresh was not built")
+	}
+	if log := r.log.String(); !strings.Contains(log, "job left out") || !strings.Contains(log, "recon_bars") {
+		t.Fatalf("recon_bars is not reported as left out: %q", log)
+	}
+	sock, _ := serveCalendar(t)
+	st := newMemSessionDays()
+	job, err := calendarFactory(t, sock, st).calendarRefresh()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := job.Run(context.Background(), "2026-11-06", nil); res.Err != nil || len(st.rows) == 0 {
+		t.Fatalf("run %v, rows %d", res.Err, len(st.rows))
+	}
+}
+
+func TestCalendarSocketDefaultsToBrokerSocket(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		cfg  runOnceConfig
+		want string
+	}{
+		"default": {runOnceConfig{socketPath: "/h/run/ibkr.sock"}, "/h/run/ibkr.sock"},
+		"line":    {runOnceConfig{socketPath: "/h/run/ibkr.sock", calendarSocket: "/h/run/ibkr-a.sock"}, "/h/run/ibkr-a.sock"},
+	} {
+		if got := tc.cfg.calendarSocketPath(); got != tc.want {
+			t.Fatalf("%s: %q", name, got)
+		}
+	}
+}
+
+func TestReconBarsHeldWithoutPysideProject(t *testing.T) {
+	t.Parallel()
+	f := calendarFactory(t, "", newMemSessionDays())
+	if _, err := f.barSource("yfinance"); !errors.Is(err, errNoRefbarsProject) {
+		t.Fatalf("err %v", err)
+	}
+	func(clock.SessionSource) {}(newCalendarSource(""))
+}
+
+// init is the one write of hasRefbarsProject, before any test runs.
+func init() { hasRefbarsProject = testHasProject }
 
 // testHasProject stands for the pyside directory of the checkout, which the working directory of a test
 // (cmd/ot) does not hold; any other directory is looked at for real.
@@ -81,88 +232,4 @@ func testHasProject(dir string) bool {
 	}
 	_, err := os.Stat(filepath.Join(dir, "pyproject.toml"))
 	return err == nil
-}
-
-func calendarArgv(t *testing.T, env string) ([]string, error) {
-	t.Helper()
-	r := newRig(t, env)
-	err := runWired(r.a, nil)
-	return r.argv, err
-}
-
-func TestCalendarCommandIsAbsolute(t *testing.T) {
-	t.Parallel()
-	argv, err := calendarArgv(t, fullEnv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(argv) != 8 || argv[1] != "run" || argv[2] != "--locked" || argv[3] != "--project" {
-		t.Fatalf("argv %v", argv)
-	}
-	abs := argv[4]
-	if !filepath.IsAbs(abs) {
-		t.Fatalf("project %q is not absolute", abs)
-	}
-	tail := []string{"--calendar", "XNYS", "--from", "2026-11-09", "--to", "2026-11-11", "--out", "FILE"}
-	full := append(slices.Clone(argv), tail...)
-	want := append([]string{"uv", "run", "--locked", "--project", abs, "python", "-m", "optdesk.calendar"}, tail...)
-	if !slices.Equal(full, want) {
-		t.Fatalf("argv %v", full)
-	}
-	src, err := os.ReadFile(filepath.Join("..", "..", "pyside", "src", "optdesk", "calendar", "cli.py"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	declared := map[string]bool{}
-	for _, m := range regexp.MustCompile(`add_argument\("(--[a-z]+)"`).FindAllSubmatch(src, -1) {
-		declared[string(m[1])] = true
-	}
-	for _, a := range full[slices.Index(full, "optdesk.calendar")+1:] {
-		if strings.HasPrefix(a, "--") && !declared[a] {
-			t.Fatalf("flag %s is not declared by cli.py (%v)", a, declared)
-		}
-	}
-	for f := range declared {
-		if !slices.Contains(full, f) {
-			t.Fatalf("cli.py declares %s, the command does not pass it", f)
-		}
-	}
-}
-
-func TestCalendarProjectLine(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "pyproject.toml"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	argv, err := calendarArgv(t, fullEnv+"OT_CALENDAR_PROJECT="+dir+"\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if argv[4] != dir {
-		t.Fatalf("project %q, want %q", argv[4], dir)
-	}
-	argv, err = calendarArgv(t, fullEnv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !filepath.IsAbs(argv[4]) || !strings.HasSuffix(argv[4], "/pyside") {
-		t.Fatalf("default project %q", argv[4])
-	}
-}
-
-func TestCalendarProjectMissing(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	r := newRig(t, fullEnv+"OT_CALENDAR_PROJECT="+dir+"\n")
-	err := runWired(r.a, nil)
-	if err == nil || !strings.Contains(err.Error(), "OT_CALENDAR_PROJECT") {
-		t.Fatalf("err %v", err)
-	}
-	if strings.Contains(err.Error(), dir) {
-		t.Fatalf("error holds the path: %v", err)
-	}
-	if r.argv != nil {
-		t.Fatalf("the job was built: %v", r.argv)
-	}
 }

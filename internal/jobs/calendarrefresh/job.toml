@@ -1,4 +1,4 @@
-# Manifest of the calendar_refresh job. The command line of the session source is the wiring's.
+# Manifest of the calendar_refresh job. The session source is the wiring's (an RPC to pyside).
 version = 1
 id = "calendar_refresh"
 

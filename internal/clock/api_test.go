@@ -49,10 +49,8 @@ var (
 	_ clock.NewClockFunc    = func() clock.Clock { return clockwork.NewFakeClock() }
 	_ clock.NewCalendarFunc = func(s clock.SessionSource) clock.Calendar { return fakeCalendar{s} }
 
-	_ clock.SessionDayDiffer            = fakeDiffer{}
-	_ clock.NewSessionDayDifferFunc     = func() clock.SessionDayDiffer { return fakeDiffer{} }
-	_ clock.CommandFunc                 = fakeCommand{}.run
-	_ clock.NewCommandSessionSourceFunc = newFakeCommandSource
+	_ clock.SessionDayDiffer        = fakeDiffer{}
+	_ clock.NewSessionDayDifferFunc = func() clock.SessionDayDiffer { return fakeDiffer{} }
 )
 
 // fakeDiffer reports each row of fresh beyond old as added and each row of old beyond fresh as removed.
@@ -73,41 +71,6 @@ func (fakeDiffer) Diff(old, fresh []contracts.SessionDay) []clock.SessionDayChan
 		}
 	}
 	return out
-}
-
-// fakeCommand records the argv it was run with and answers a fixed result.
-type fakeCommand struct {
-	got  *[]string
-	code int
-	err  error
-}
-
-func (f fakeCommand) run(_ context.Context, argv []string) (int, error) {
-	if f.got != nil {
-		*f.got = argv
-	}
-	return f.code, f.err
-}
-
-// commandSource is a source that fails when the command does.
-type commandSource struct {
-	argv []string
-	run  clock.CommandFunc
-}
-
-func (s commandSource) SessionDays(ctx context.Context, id string, from, to contracts.Day) ([]contracts.SessionDay, error) {
-	code, err := s.run(ctx, append(append([]string{}, s.argv...), "--calendar", id, "--from", string(from), "--to", string(to)))
-	if err != nil {
-		return nil, err
-	}
-	if code != 0 {
-		return nil, unknownCal{}
-	}
-	return nil, nil
-}
-
-func newFakeCommandSource(argv []string, _ string, run clock.CommandFunc) clock.SessionSource {
-	return commandSource{argv: argv, run: run}
 }
 
 func TestClockContract(t *testing.T) {
@@ -150,23 +113,6 @@ func TestSessionDayDifferContract(t *testing.T) {
 	removed := d.Diff([]contracts.SessionDay{row}, nil)
 	if len(removed) != 1 || removed[0].Before == nil || removed[0].After != nil {
 		t.Fatalf("removed: %+v", removed)
-	}
-}
-
-func TestCommandSessionSourceContract(t *testing.T) {
-	t.Parallel()
-	var got []string
-	var run clock.CommandFunc = fakeCommand{got: &got}.run
-	src := clock.NewCommandSessionSourceFunc(newFakeCommandSource)([]string{"uv", "run"}, t.TempDir(), run)
-	if _, err := src.SessionDays(context.Background(), "XNYS", "2026-11-02", "2026-11-30"); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) < 2 || got[0] != "uv" || got[1] != "run" {
-		t.Fatalf("argv %v", got)
-	}
-	failing := newFakeCommandSource(nil, t.TempDir(), fakeCommand{err: context.Canceled}.run)
-	if _, err := failing.SessionDays(context.Background(), "XNYS", "2026-11-02", "2026-11-02"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("want start error, got %v", err)
 	}
 }
 
