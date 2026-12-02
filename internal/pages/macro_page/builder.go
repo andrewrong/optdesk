@@ -74,9 +74,12 @@ type Config struct {
 	// never a gap.
 	Read compute.ReadingFunc
 	// Events is optional. Nil keeps the page as it is: no event rows, the events gap and the old title.
-	// With it, Build lists the stored events of the next 60 days and the gaps in them (events.go); an
+	// With it, Build lists the stored events of the window (EventPastDays, EventFutureDays) and the gaps in them (events.go); an
 	// error of Events is an error of Build, never a gap.
 	Events macroevent.Reader
+	// EventPastDays and EventFutureDays are the days before and after the page day that the event table lists
+	// (macro-events Decision 10). Zero takes the default of 7 each; the title says the days.
+	EventPastDays, EventFutureDays int
 	// Liquidity is optional. Nil keeps the page as it is (page.macro_page.v1, no liquidity field, no series read
 	// for the block). With it, Build reads the fourteen series of liquidityapi.Input, calls it once and writes
 	// page.macro_page.v2 with the funding and credit block (liquidity.go). LiquidityParams and Net go into its

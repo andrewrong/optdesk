@@ -78,6 +78,7 @@ func leadCfg(ev *fakeEvents) Config {
 	c.Window = windowOf45(true)
 	if ev != nil {
 		c.Events = ev
+		c.EventFutureDays = 60
 	}
 	return c
 }

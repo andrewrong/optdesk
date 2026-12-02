@@ -52,26 +52,27 @@ const (
 
 // The gap texts of the event value cells and of the indicator unit. The first two take the id and the label.
 const (
-	gapValueNoNumber   = "%s %s 尚未公布（已存档但没有数值）"
+	gapValueNoNumber   = "%s %s 源未公布（已存档但没有数值，如停摆空缺）"
 	gapValueNotStored  = "%s %s 没有存档"
 	gapEventDateUnread = "事件日期读不出来"
 	gapEarlierEstimate = "更早的估计值没有存档（只保留最新版本）"
 	gapNotYetReleased  = "尚未发布"
 	gapNotYetPublished = "FRED 尚未发布"
 	gapUnitUnknown     = "单位未知"
+	gapLatestStored    = "最新存档：%s"
 )
 
 // The title of the event table and the release-time texts of its rows; the clock times and the zone codes stay as they are.
 const (
-	eventsTitleWithReader = "未来 60 天，日期按发布方所在时区（ET、JST）"
-	whenET830             = "通常 8:30 ET"
-	whenET1000            = "通常 10:00 ET"
-	whenET1630            = "通常 4:30 pm ET"
-	whenET1400            = "通常 2:00 pm ET"
-	whenJSTMidday         = "通常中午前后 JST，日期按 JST"
-	whenDateOnly          = "仅日期"
-	whenHighSuffix        = "，重要"
-	whenReadPrefix        = "，读取于 "
+	eventsTitleFormat = "近 %d 天与未来 %d 天"
+	whenET830         = "通常 8:30 ET"
+	whenET1000        = "通常 10:00 ET"
+	whenET1630        = "通常 4:30 pm ET"
+	whenET1400        = "通常 2:00 pm ET"
+	whenJSTMidday     = "通常中午前后 JST，日期按 JST"
+	whenDateOnly      = "仅日期"
+	whenHighSuffix    = "，重要"
+	whenReadPrefix    = "，读取于 "
 )
 
 // The page title, the card titles and the two status labels of an indicator row: the Chinese word with the English beside it.

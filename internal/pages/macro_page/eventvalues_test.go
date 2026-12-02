@@ -49,6 +49,7 @@ func valuesBuild(t *testing.T, r fakeReader, events ...macroevent.Event) map[str
 	ev.events = append(ev.events, events...)
 	c := cfg("A")
 	c.Events = ev
+	c.EventFutureDays = 60
 	out := map[string]map[string]any{}
 	for _, row := range eventRows(buildWith(t, r, c)) {
 		out[row["name_text"].(string)+" "+row["date"].(string)] = row
@@ -265,7 +266,7 @@ func TestEventValuesGaps(t *testing.T) {
 	rows := valuesBuild(t, fakeReader{points: map[string][]contracts.SeriesPoint{"CPIAUCNS": cpi}},
 		evAt("cpi", "2026-12-10"), evAt("pce", "2026-11-13"))
 	// the Dec release expects Nov, so its previous is Oct; the newest stored is Sep
-	if reason, text := cellGap(t, rows["CPI 2026-12-10"]["previous"]); reason != "stale" || text != "latest stored: 2026-09-01" {
+	if reason, text := cellGap(t, rows["CPI 2026-12-10"]["previous"]); reason != "stale" || text != "\u6700\u65b0\u5b58\u6863\uff1a2026-09-01" {
 		t.Errorf("stale previous %s %q", reason, text)
 	}
 	if reason, text := cellGap(t, rows["PCE 2026-11-13"]["previous_figure"]); reason != "no_data" || !strings.Contains(text, "PCEPI") {
@@ -279,6 +280,7 @@ func TestEventValuesGaps(t *testing.T) {
 	ev.events = append(ev.events, evAt("cpi", "2026-11-12"))
 	c := cfg("A")
 	c.Events = ev
+	c.EventFutureDays = 60
 	c.Liquidity = fixedFunc(fullResult())
 	if _, err := Build(t.Context(), errSeries{}, c, eventsDay, fixedAt); err == nil || !strings.Contains(err.Error(), "CPIAUCNS") {
 		t.Fatalf("want a read error naming the series, got %v", err)

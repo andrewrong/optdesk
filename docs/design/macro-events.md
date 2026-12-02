@@ -188,3 +188,7 @@ Design session verdict 1 (`events-verdict-1.md`, dispatcher window's scratchpad)
 - The same-day no-op rule and its test are dropped (Decision 5, entry 2); the job is idempotent without it.
 - The demo golden file stays unchanged: the title and sentence change only with a reader (Decision 9, entry 3).
 - Gap count agrees at five (Decisions 8 and 9); the BLS times and their page are named (Decision 2); the rejected client and per-row text are in Left out; hand-file dates are checked by shape (entry 2 item 5); the test seam is the reader parameter (entry 4 item 3).
+
+## Revision 4 (R-optdesk-73/S3): the table window
+
+Decision 9 is amended for the table only. The table lists the events from page day − `Config.EventPastDays` through page day + `Config.EventFutureDays` (default 7 and 7); `events_title` is "近 N 天与未来 M 天" with those numbers. The reader still reads 60 days ahead for the lead block and the gaps. The cap of 20 (schema) is filled by the coming events first; past rows take only the places that are left, so a past row never pushes a coming one out, and the "not shown" gap counts the coming events only. The "no dates stored" line names every FRED kind whose last stored date is not after the page day. A previous value that is stale says "最新存档：<day>" and appears only when the newest stored period is older than the period before the expected one; a stored point with no value reads "源未公布". Tests: `TestEventsWindowAndCap`, `TestMissingEventDatesAllNamed`, `TestPrevValueTexts`.
