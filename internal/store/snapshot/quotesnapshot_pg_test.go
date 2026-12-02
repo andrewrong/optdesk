@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -24,7 +26,7 @@ import (
 func newQuoteDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, pgEnv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -41,7 +43,7 @@ func newQuoteDatabase(t *testing.T) string {
 		if !have {
 			verb = "CREATE"
 		}
-		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 			t.Fatalf("%s role %s: %v", strings.ToLower(verb), r, err)
 		}
 	}
@@ -66,7 +68,7 @@ func newQuoteDatabase(t *testing.T) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	ext, err := pgx.Connect(ctx, connURL(t, name, ""))
+	ext, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatalf("connect new database: %v", err)
 	}
@@ -76,7 +78,7 @@ func newQuoteDatabase(t *testing.T) string {
 		t.Fatalf("create extension: %v", err)
 	}
 	for _, f := range []string{"0002_series.sql", "0003_ops_ledger.sql", "0007_quote_snapshot.sql"} {
-		applyMigration(t, connURL(t, name, ""), f)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
 	for _, r := range []string{"ot_runner", "ot_ro_pages", "ot_w_quote_snapshot"} {
 		if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO `+r); err != nil {
@@ -88,7 +90,7 @@ func newQuoteDatabase(t *testing.T) string {
 
 func openQuoteAs(t *testing.T, name, user string) quoteStoreForTest {
 	t.Helper()
-	s, err := OpenQuoteSnapshot(context.Background(), connURL(t, name, user))
+	s, err := OpenQuoteSnapshot(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatal(err)
 	}

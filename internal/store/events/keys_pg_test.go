@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -41,7 +43,7 @@ const migrationLockKey = 8008
 func lockMigrations(t *testing.T) func() {
 	t.Helper()
 	ctx := context.Background()
-	c, err := pgx.Connect(ctx, connURL(t, os.Getenv("PGDATABASE"), ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -69,14 +71,14 @@ func applyMigration(t *testing.T, name, file string) {
 
 func execAdmin(t *testing.T, name, sql string, args ...any) {
 	t.Helper()
-	if _, err := pgxAs(t, name).Exec(context.Background(), sql, args...); err != nil {
+	if _, err := pgtest.ConnAs(t, name).Exec(context.Background(), sql, args...); err != nil {
 		t.Fatalf("%.60s: %v", sql, err)
 	}
 }
 
 func connectAs(t *testing.T, name, role string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, role))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, role))
 	if err != nil {
 		t.Fatalf("connect as %s: %v", role, err)
 	}
@@ -104,7 +106,7 @@ type dividendsPG interface {
 
 func openEarnings(t *testing.T, name, role string) earningsPG {
 	t.Helper()
-	s, err := OpenEarningsDate(context.Background(), connURL(t, name, role))
+	s, err := OpenEarningsDate(context.Background(), pgtest.ConnURL(t, name, role))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +120,7 @@ func openEarnings(t *testing.T, name, role string) earningsPG {
 
 func openDividends(t *testing.T, name, role string) dividendsPG {
 	t.Helper()
-	s, err := OpenDividend(context.Background(), connURL(t, name, role))
+	s, err := OpenDividend(context.Background(), pgtest.ConnURL(t, name, role))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func openDividends(t *testing.T, name, role string) dividendsPG {
 func tableCount(t *testing.T, name, table string) int {
 	t.Helper()
 	var n int
-	if err := pgxAs(t, name).QueryRow(context.Background(), `SELECT count(*) FROM `+table).Scan(&n); err != nil {
+	if err := pgtest.ConnAs(t, name).QueryRow(context.Background(), `SELECT count(*) FROM `+table).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -465,7 +467,7 @@ func TestMigrationKeepsNewestPerKey(t *testing.T) {
 	applyMigration(t, name, "0046_fundamentals_keys.sql")
 	var est, amount string
 	ctx := context.Background()
-	c := pgxAs(t, name)
+	c := pgtest.ConnAs(t, name)
 	if err := c.QueryRow(ctx, `SELECT estimate FROM obs.earnings_date`).Scan(&est); err != nil || est != "3.00" {
 		t.Errorf("estimate = %q, %v; want the newest row of the key", est, err)
 	}
@@ -490,7 +492,7 @@ func TestMigrationUnknownInstrumentAnswerBecomesNoValue(t *testing.T) {
 	applyMigration(t, name, "0046_fundamentals_keys.sql")
 	var status string
 	var exDate *string
-	err := pgxAs(t, name).QueryRow(context.Background(),
+	err := pgtest.ConnAs(t, name).QueryRow(context.Background(),
 		`SELECT status, ex_date::text FROM obs.dividend_check WHERE instrument_id = 999`).Scan(&status, &exDate)
 	if err != nil || status != "no_value" || exDate != nil {
 		t.Errorf("answer = %q, %v, %v; want no_value without an ex-date", status, exDate, err)

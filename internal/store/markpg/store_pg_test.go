@@ -6,47 +6,18 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
-
-const rolePassword = "pg-test-only"
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -58,7 +29,7 @@ func newDatabase(t *testing.T) string {
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
 	}
-	admin, err := pgx.Connect(ctx, connURL(t, cfg.Database, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -71,7 +42,7 @@ func newDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -101,7 +72,7 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c := pgxAs(t, name)
+	c := pgtest.ConnAs(t, name)
 	if _, err := c.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS rd; CREATE SCHEMA IF NOT EXISTS account`); err != nil {
 		t.Fatal(err)
 	}
@@ -118,16 +89,6 @@ func newDatabase(t *testing.T) string {
 	return name
 }
 
-func pgxAs(t *testing.T, name string) *pgx.Conn {
-	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(func() { _ = c.Close(context.Background()) })
-	return c
-}
-
 func mk(capture string, con int64, attempt int, basis, price string, at time.Time) mark.PositionMark {
 	return mark.PositionMark{CaptureID: capture, Alias: "main", MarkedAt: at, SessionDay: "2026-11-09", ConID: con,
 		Attempt: attempt, Currency: "USD", Basis: basis, Price: price, Status: "ok"}
@@ -137,7 +98,7 @@ func TestStoreWriteAndReadBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_posmark"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_posmark"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +141,7 @@ func TestRolesCannotUpdateAndPagesReadTheViewOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_posmark"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_posmark"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +150,7 @@ func TestRolesCannotUpdateAndPagesReadTheViewOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, user := range []string{"ot_w_posmark", "ot_ro_pages", "ot_runner"} {
-		c, err := pgx.Connect(ctx, connURL(t, name, user))
+		c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, user))
 		if err != nil {
 			t.Fatal(err)
 		}

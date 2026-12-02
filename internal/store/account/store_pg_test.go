@@ -6,41 +6,18 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/store"
 )
-
-const rolePassword = "pg-test-only"
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	for _, v := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
-		if os.Getenv(v) == "" {
-			t.Fatalf("missing environment variable %s", v)
-		}
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(os.Getenv("PGUSER"), os.Getenv("PGPASSWORD")),
-		Host:   os.Getenv("PGHOST") + ":" + os.Getenv("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := os.Getenv("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -48,7 +25,7 @@ var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, os.Getenv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -61,7 +38,7 @@ func newDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -91,7 +68,7 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c := pgxAs(t, name)
+	c := pgtest.ConnAs(t, name)
 	if _, err := c.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS rd`); err != nil {
 		t.Fatal(err)
 	}
@@ -102,16 +79,6 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return name
-}
-
-func pgxAs(t *testing.T, name string) *pgx.Conn {
-	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(func() { _ = c.Close(context.Background()) })
-	return c
 }
 
 func count(t *testing.T, c *pgx.Conn, table string) int {
@@ -127,12 +94,12 @@ func TestAccountStore(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_account"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_account"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = st.Close() }()
-	admin := pgxAs(t, name)
+	admin := pgtest.ConnAs(t, name)
 
 	at := time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)
 	c := store.Capture{

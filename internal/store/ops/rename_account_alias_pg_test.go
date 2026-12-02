@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -28,9 +30,9 @@ func renameDatabase(t *testing.T) *pgx.Conn {
 	t.Helper()
 	name := newDatabase(t)
 	for _, f := range []string{"0018_candidates.sql", "0019_account.sql", "0022_optionledger.sql", "0024_flex_section.sql", "0026_position_mark.sql", "0027_candidate_settings_version.sql"} {
-		applyMigration(t, connURL(t, name, ""), f)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
-	applyMigration(t, connURL(t, name, ""), "0037_account_alias_rename.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0037_account_alias_rename.sql")
 	return connectAs(t, name, "")
 }
 

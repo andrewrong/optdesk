@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -39,7 +41,7 @@ func TestInsertFredRateForMissingKey(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("insert = %d, %v", n, err)
 	}
-	if src, rate := storedSource(ctx, t, pgxAs(t, name)); src != "fred_h10" || rate != "153.42" {
+	if src, rate := storedSource(ctx, t, pgtest.ConnAs(t, name)); src != "fred_h10" || rate != "153.42" {
 		t.Errorf("stored %s %s", src, rate)
 	}
 }
@@ -56,7 +58,7 @@ func TestInsertNeverReplacesIbkrRate(t *testing.T) {
 	if err != nil || n != 0 {
 		t.Fatalf("fill insert = %d, %v", n, err)
 	}
-	if src, rate := storedSource(ctx, t, pgxAs(t, name)); src != "ibkr_midpoint" || rate != "153.425" {
+	if src, rate := storedSource(ctx, t, pgtest.ConnAs(t, name)); src != "ibkr_midpoint" || rate != "153.425" {
 		t.Errorf("stored %s %s", src, rate)
 	}
 }
@@ -71,7 +73,7 @@ func TestSourceOutsideListRefused(t *testing.T) {
 	if _, err := st.InsertFxRates(ctx, []contracts.FxRate{r}); err == nil {
 		t.Fatal("source outside the list accepted")
 	}
-	if c := count(t, pgxAs(t, name), "obs.fx_rate"); c != 0 {
+	if c := count(t, pgtest.ConnAs(t, name), "obs.fx_rate"); c != 0 {
 		t.Errorf("rows = %d", c)
 	}
 }
@@ -88,7 +90,7 @@ func TestUpsertReplacesFredRate(t *testing.T) {
 	if err != nil || c != (bar.FxWriteCount{Written: 1}) {
 		t.Fatalf("upsert over fred = %+v, %v", c, err)
 	}
-	if src, _ := storedSource(ctx, t, pgxAs(t, name)); src != "ibkr_midpoint" {
+	if src, _ := storedSource(ctx, t, pgtest.ConnAs(t, name)); src != "ibkr_midpoint" {
 		t.Errorf("source = %s", src)
 	}
 	c, err = st.UpsertFxRates(ctx, []contracts.FxRate{fxRow("2026-11-05", "153.425")}, "run2")
@@ -115,7 +117,7 @@ func TestMigrationDownRefusesFredRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	admin := pgxAs(t, name)
+	admin := pgtest.ConnAs(t, name)
 	if _, err := admin.Exec(ctx, `INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at)
 		VALUES ('USDJPY', '2026-11-05', 153.4, 'fred_h10', '2026-11-06T21:00:00Z')`); err != nil {
 		t.Fatal(err)
@@ -123,7 +125,7 @@ func TestMigrationDownRefusesFredRows(t *testing.T) {
 	if _, err := admin.Exec(ctx, downPart(t)); err == nil {
 		t.Fatal("Down ran over a fred_h10 row")
 	}
-	if src, _ := storedSource(ctx, t, pgxAs(t, name)); src != "fred_h10" {
+	if src, _ := storedSource(ctx, t, pgtest.ConnAs(t, name)); src != "fred_h10" {
 		t.Errorf("source = %s", src)
 	}
 	if _, err := admin.Exec(ctx, `DELETE FROM obs.fx_rate`); err != nil {

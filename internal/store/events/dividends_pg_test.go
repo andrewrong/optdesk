@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -17,7 +19,7 @@ func TestInsertDividendUpsertsOneRowPerDayPG(t *testing.T) {
 	ctx := context.Background()
 	name := newDatabase(t)
 	seedInstrument(t, name, divInstrument)
-	w, err := OpenDividend(ctx, connURL(t, name, "ot_w_events"))
+	w, err := OpenDividend(ctx, pgtest.ConnURL(t, name, "ot_w_events"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +31,7 @@ func TestInsertDividendUpsertsOneRowPerDayPG(t *testing.T) {
 		t.Fatalf("second answer of one day: %v", err)
 	}
 	var n int
-	if err := pgxAs(t, name).QueryRow(ctx, `SELECT count(*) FROM obs.dividend_check`).Scan(&n); err != nil || n != 1 {
+	if err := pgtest.ConnAs(t, name).QueryRow(ctx, `SELECT count(*) FROM obs.dividend_check`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("%d answers, %v; want 1", n, err)
 	}
 	got, err := w.Dividends(ctx, divInstrument, "2026-11-09", "2026-11-09")
@@ -43,7 +45,7 @@ func TestDividendReaderReadsTheViewOnBothRolesPG(t *testing.T) {
 	ctx := context.Background()
 	name := newDatabase(t)
 	seedInstrument(t, name, divInstrument)
-	w, err := OpenDividend(ctx, connURL(t, name, "ot_w_events"))
+	w, err := OpenDividend(ctx, pgtest.ConnURL(t, name, "ot_w_events"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +57,7 @@ func TestDividendReaderReadsTheViewOnBothRolesPG(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p, err := OpenDividend(ctx, connURL(t, name, "ot_ro_pages"))
+	p, err := OpenDividend(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +75,7 @@ func TestDividendRolesCannotReadTableOrPageWriteOrChangeRowsPG(t *testing.T) {
 	ctx := context.Background()
 	name := newDatabase(t)
 	for _, role := range []string{"ot_w_events", "ot_ro_pages"} {
-		c, err := pgx.Connect(ctx, connURL(t, name, role))
+		c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, role))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +89,7 @@ func TestDividendRolesCannotReadTableOrPageWriteOrChangeRowsPG(t *testing.T) {
 		}
 		_ = c.Close(ctx)
 	}
-	p, err := OpenDividend(ctx, connURL(t, name, "ot_ro_pages"))
+	p, err := OpenDividend(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

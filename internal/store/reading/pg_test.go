@@ -6,41 +6,18 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
 )
-
-const rolePassword = "pg-test-only"
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	for _, v := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
-		if os.Getenv(v) == "" {
-			t.Fatalf("missing environment variable %s", v)
-		}
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(os.Getenv("PGUSER"), os.Getenv("PGPASSWORD")),
-		Host:   os.Getenv("PGHOST") + ":" + os.Getenv("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := os.Getenv("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -54,7 +31,7 @@ func newDatabase(t *testing.T) string {
 func newDatabaseWith(t *testing.T, files ...string) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, os.Getenv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -67,7 +44,7 @@ func newDatabaseWith(t *testing.T, files ...string) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -92,7 +69,7 @@ func newDatabaseWith(t *testing.T, files ...string) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +93,7 @@ func TestInsertAndWinnerPG(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_readings"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_readings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,16 +129,16 @@ func TestInsertAndWinnerPG(t *testing.T) {
 	if got, _ = st.LatestReadings(ctx, one.Name, one.SubjectKind, one.Subject, "2026-11-01", "2026-11-30"); len(got) != 1 || got[0].Rev != 2 {
 		t.Errorf("latest after missing = %+v", got)
 	}
-	admin := pgxAs(t, name, "")
+	admin := pgtest.ConnAs(t, name)
 	var rev int
 	if err := admin.QueryRow(ctx, `SELECT rev FROM rd.reading_r1 WHERE name = $1`, one.Name).Scan(&rev); err != nil || rev != 2 {
 		t.Errorf("winner rev = %d, %v; want 2", rev, err)
 	}
 }
 
-func pgxAs(t *testing.T, name, user string) *pgx.Conn {
+func connectAs(t *testing.T, name, user string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, user))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatalf("connect as %q: %v", user, err)
 	}
@@ -173,7 +150,7 @@ func TestGrantsPG(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	w := pgxAs(t, name, "ot_w_readings")
+	w := connectAs(t, name, "ot_w_readings")
 	for _, sql := range []string{
 		`UPDATE readings.reading SET name = name`, `DELETE FROM readings.reading`, `TRUNCATE readings.reading`,
 		`SELECT 1 FROM master.session_day`,
@@ -185,7 +162,7 @@ func TestGrantsPG(t *testing.T) {
 	if _, err := w.Exec(ctx, `SELECT * FROM rd.reading_r1`); err != nil {
 		t.Errorf("ot_w_readings cannot read the view: %v", err)
 	}
-	pages := pgxAs(t, name, "ot_ro_pages")
+	pages := connectAs(t, name, "ot_ro_pages")
 	if _, err := pages.Exec(ctx, `SELECT * FROM rd.reading_r1`); err != nil {
 		t.Errorf("ot_ro_pages cannot read the view: %v", err)
 	}
@@ -194,7 +171,7 @@ func TestGrantsPG(t *testing.T) {
 			t.Errorf("ot_ro_pages may run %s", sql)
 		}
 	}
-	runner := pgxAs(t, name, "ot_runner")
+	runner := connectAs(t, name, "ot_runner")
 	for _, sql := range []string{`SELECT 1 FROM rd.reading_r1`, `SELECT 1 FROM readings.reading`} {
 		if _, err := runner.Exec(ctx, sql); err == nil {
 			t.Errorf("ot_runner may run %s", sql)

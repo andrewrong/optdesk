@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/store"
@@ -94,7 +96,7 @@ func TestBackfillStockRowsPG(t *testing.T) {
 	seedSetting(t, owner, "7203", "JP", "SMART", "JPY", "Toyota Motor", "edinet:E02144", conIDp(2), 1)
 	seedSetting(t, owner, "AAPB", "US", "ARCA", "USD", "Apple Leveraged", "cik:0000320193", conIDp(4), 1)
 	seedSetting(t, owner, "BAD", "US", "NYSE", "USD", "Bad Issuer Co", "cik:12", conIDp(5), 1)
-	applyMigration(t, connURL(t, name, ""), "0044_instrument_company.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0044_instrument_company.sql")
 
 	got := readStocks(t, owner)
 	if len(got) != 6 {
@@ -142,7 +144,7 @@ func TestBackfillTieAndNewestPG(t *testing.T) {
 	seedSetting(t, owner, "OLD", "US", "NYSE", "USD", "New version", "", nil, 1)
 	seedSetting(t, owner, "VER", "US", "NYSE", "USD", "v1", "", conIDp(12), 5)
 	seedSetting(t, owner, "VER", "US", "NYSE", "USD", "v2", "", conIDp(12), 1)
-	applyMigration(t, connURL(t, name, ""), "0044_instrument_company.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0044_instrument_company.sql")
 	got := readStocks(t, owner)
 	if got[tie].name != "Name of AA" {
 		t.Errorf("tie = %q, want the smaller name_key AA", got[tie].name)
@@ -164,7 +166,7 @@ func TestBackfillSymbolPG(t *testing.T) {
 	if _, err := owner.Exec(context.Background(), `INSERT INTO master.instrument_identifier (instrument_id, scheme, value, valid_from) VALUES ($1, 'osi', 'AAPL  261120C00200000', now())`, withOSI); err != nil {
 		t.Fatal(err)
 	}
-	applyMigration(t, connURL(t, name, ""), "0044_instrument_company.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0044_instrument_company.sql")
 	want := map[int64]string{stk: "AAPL", withOSI: "AAPL  261120C00200000", noOSI: "other option"}
 	for id, sym := range want {
 		var got string

@@ -5,6 +5,8 @@ package instrument
 import (
 	"context"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 )
 
 // newNamesDatabase is newDatabase (0001 to 0008) with 0009 and 0010 applied, and a stock and an option seeded by the owner.
@@ -12,7 +14,7 @@ func newNamesDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
 	for _, m := range []string{"0009_master_option_terms.sql", "0010_instrument_names_view.sql"} {
-		applyMigration(t, connURL(t, name, ""), m)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), m)
 	}
 	owner := connectAs(t, name, "")
 	for _, row := range [][2]string{{"stock", "SPY"}, {"option", "SPY C"}} {
@@ -27,7 +29,7 @@ VALUES ($1, $2, 'USD', 'XNYS', 'XNYS', 'active', 0.01, 100, now())`, row[0], row
 func TestInstrumentNamesPG(t *testing.T) {
 	name := newNamesDatabase(t)
 	ctx := context.Background()
-	s, err := OpenInstrumentNames(ctx, connURL(t, name, "ot_ro_pages"))
+	s, err := OpenInstrumentNames(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

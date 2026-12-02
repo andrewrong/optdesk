@@ -7,14 +7,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -22,36 +21,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
 )
-
-const rolePassword = "pg-test-only"
-
-// connURL builds the URL of database dbname on the server the libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD,
-// PGSSLMODE) name; pgx reads them itself, so no variable is read here. user "" is the administrator.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 // adminDatabase is the database the administrator connects to (PGDATABASE).
 func adminDatabase(t *testing.T) string {
@@ -69,7 +38,7 @@ var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, adminDatabase(t), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, adminDatabase(t), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -82,7 +51,7 @@ func newDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -112,7 +81,7 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c := pgxAs(t, name)
+	c := pgtest.ConnAs(t, name)
 	if _, err := c.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS rd`); err != nil {
 		t.Fatal(err)
 	}
@@ -123,16 +92,6 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return name
-}
-
-func pgxAs(t *testing.T, name string) *pgx.Conn {
-	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(func() { _ = c.Close(context.Background()) })
-	return c
 }
 
 // dbNow is the database's clock: set_at comes from it, so the test asks it and holds no clock.
@@ -149,12 +108,12 @@ func TestSettingsRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_settings"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_settings"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = st.Close() }()
-	admin := pgxAs(t, name)
+	admin := pgtest.ConnAs(t, name)
 
 	n, err := st.Apply(ctx, ownerset.Change{
 		Params:     []ownerset.ParamValue{{Key: "min_dte", Value: "21"}, {Key: "max_dte", Value: "45"}},
@@ -176,7 +135,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if got := count(t, admin, "settings.rule_param"); got != 3 {
 		t.Errorf("rule_param rows = %d, want 3", got)
 	}
-	checkPageRole(t, connURL(t, name, "ot_ro_pages"), later)
+	checkPageRole(t, pgtest.ConnURL(t, name, "ot_ro_pages"), later)
 }
 
 func checkReads(t *testing.T, st ownerset.Store, first, later time.Time) {

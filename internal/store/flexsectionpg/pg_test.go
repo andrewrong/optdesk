@@ -7,12 +7,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -20,43 +21,13 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/flexsection"
 )
 
-// env reads one process environment variable (the pg tests take their connection from PG*).
-func env(k string) string {
-	v, _ := os.LookupEnv(k)
-	return v
-}
-
-const rolePassword = "pg-test-only"
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	for _, v := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
-		if env(v) == "" {
-			t.Fatalf("missing environment variable %s", v)
-		}
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(env("PGUSER"), env("PGPASSWORD")),
-		Host:   env("PGHOST") + ":" + env("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := env("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
-
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
 // newDatabase makes a throwaway database with the roles and migrations 0022 and 0024, dropped in t.Cleanup.
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, env("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -69,7 +40,7 @@ func newDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -94,7 +65,7 @@ func newDatabase(t *testing.T) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +90,7 @@ func TestPGRecordAndRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_optionledger"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_optionledger"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +121,7 @@ func TestWriterRoleCannotUpdate(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_optionledger"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_optionledger"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +131,7 @@ func TestWriterRoleCannotUpdate(t *testing.T) {
 	if _, err := st.RecordSections(ctx, "f1", []flexsection.Row{row}, status); err != nil {
 		t.Fatal(err)
 	}
-	c, err := pgx.Connect(ctx, connURL(t, name, "ot_w_optionledger"))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_w_optionledger"))
 	if err != nil {
 		t.Fatal(err)
 	}

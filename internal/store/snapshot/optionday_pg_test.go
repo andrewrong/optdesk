@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
@@ -79,7 +81,7 @@ func TestOptionDayReaderChain(t *testing.T) {
 	if _, err := p.Exec(context.Background(), `SELECT count(*) FROM obs.option_day`); err == nil {
 		t.Fatal("ot_ro_pages reads the table")
 	}
-	r, err := OpenDayReader(context.Background(), connURL(t, name, "ot_ro_pages"))
+	r, err := OpenDayReader(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

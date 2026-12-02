@@ -6,49 +6,20 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 )
 
 const (
-	rolePassword  = "pg-test-only"
 	migrationFile = "../../../migrations/0074_gateway_state.sql"
 )
-
-// connURL builds the URL of database dbname on the server the libpq variables name; user "" is the administrator.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -60,7 +31,7 @@ func newDatabase(t *testing.T) string {
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
 	}
-	admin, err := pgx.Connect(ctx, connURL(t, cfg.Database, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -73,7 +44,7 @@ func newDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -103,7 +74,7 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,12 +92,12 @@ func newDatabase(t *testing.T) string {
 func openStores(t *testing.T) (w, r *Store) {
 	t.Helper()
 	name := newDatabase(t)
-	w, err := Open(context.Background(), connURL(t, name, "ot_runner"))
+	w, err := Open(context.Background(), pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = w.Close() })
-	r, err = Open(context.Background(), connURL(t, name, "ot_ro_pages"))
+	r, err = Open(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

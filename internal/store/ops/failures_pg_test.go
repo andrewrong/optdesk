@@ -9,6 +9,8 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -46,7 +48,7 @@ func okRun(key, day string, minute int) fRun {
 
 func failuresRead(t *testing.T, name string, from, to contracts.Day) []coverage.Failure {
 	t.Helper()
-	r, err := OpenCoverage(context.Background(), connURL(t, name, "ot_ro_pages"))
+	r, err := OpenCoverage(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

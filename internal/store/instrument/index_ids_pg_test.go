@@ -5,6 +5,8 @@ package instrument
 import (
 	"context"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 )
 
 func TestIndexIDsPG(t *testing.T) {
@@ -17,7 +19,7 @@ VALUES ('index', $1, 'USD', 'XNYS', 'XNYS', 'active', 0.01, 1, now())`, n); err 
 			t.Fatal(err)
 		}
 	}
-	s, err := OpenIndexIDs(ctx, connURL(t, name, "ot_ro_pages"))
+	s, err := OpenIndexIDs(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

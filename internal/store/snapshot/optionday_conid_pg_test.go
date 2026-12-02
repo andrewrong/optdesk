@@ -5,6 +5,8 @@ package snapshot
 import (
 	"context"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 )
 
 // conidFixtureDatabase is newDatabase with the master tables the view reads and migration 0055 applied. The stub of
@@ -34,7 +36,7 @@ func conidFixtureDatabase(t *testing.T) string {
 			t.Fatalf("%s: %v", s, err)
 		}
 	}
-	applyMigration(t, connURL(t, name, ""), "0055_option_conid_view.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0055_option_conid_view.sql")
 	return name
 }
 
@@ -62,7 +64,7 @@ func TestOptionConidViewMapsIdentifier(t *testing.T) {
 		t.Fatalf("view %v, want conid 5001 -> 900001 and 5002 -> 900002 only (a closed row and a stock are out)", got)
 	}
 	// The reader over the view, as the role, maps a conid to its row of obs.option_day.
-	r, err := OpenConidDayReader(context.Background(), connURL(t, name, "ot_ro_pages"))
+	r, err := OpenConidDayReader(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

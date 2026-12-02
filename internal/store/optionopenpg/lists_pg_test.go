@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -26,7 +28,7 @@ func listStore(t *testing.T) openquote.OptionListStore {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +45,7 @@ func listStore(t *testing.T) openquote.OptionListStore {
 	if _, err := c.Exec(ctx, strings.Replace(band, "-- +goose Up", "", 1)); err != nil {
 		t.Fatalf("apply 0036 band columns: %v", err)
 	}
-	w, err := Open(ctx, connURL(t, name, "ot_w_option_open"))
+	w, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}

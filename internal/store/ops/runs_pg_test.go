@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -32,7 +34,7 @@ func newRunsDatabase(t *testing.T) string {
 	}
 	up = "CREATE TABLE ops.option_run_reason" + tail
 	ctx := context.Background()
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +49,7 @@ func TestRunViewReadByBothRolesPG(t *testing.T) {
 	t.Parallel()
 	name := newRunsDatabase(t)
 	ctx := context.Background()
-	led, err := Open(ctx, connURL(t, name, "ot_runner"))
+	led, err := Open(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +61,7 @@ func TestRunViewReadByBothRolesPG(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, role := range []string{"ot_runner", "ot_ro_pages"} {
-		r, err := OpenRuns(ctx, connURL(t, name, role))
+		r, err := OpenRuns(ctx, pgtest.ConnURL(t, name, role))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +80,7 @@ func TestReasonsReplaceAndNotWiredPG(t *testing.T) {
 	t.Parallel()
 	name := newRunsDatabase(t)
 	ctx := context.Background()
-	w, err := OpenRuns(ctx, connURL(t, name, "ot_runner"))
+	w, err := OpenRuns(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +127,7 @@ func TestFieldReasonCodesPG(t *testing.T) {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func TestFieldReasonCodesPG(t *testing.T) {
 	if _, err := c.Exec(ctx, up); err != nil {
 		t.Fatalf("apply 0038: %v", err)
 	}
-	w, err := OpenRuns(ctx, connURL(t, name, "ot_runner"))
+	w, err := OpenRuns(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}

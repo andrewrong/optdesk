@@ -7,41 +7,18 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
-
-const rolePassword = "pg-test-only"
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	for _, v := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
-		if os.Getenv(v) == "" {
-			t.Fatalf("missing environment variable %s", v)
-		}
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(os.Getenv("PGUSER"), os.Getenv("PGPASSWORD")),
-		Host:   os.Getenv("PGHOST") + ":" + os.Getenv("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := os.Getenv("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -54,7 +31,7 @@ func newDatabase(t *testing.T) string { return newDatabaseWith(t, keysMigrations
 func newDatabaseWith(t *testing.T, files []string) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, os.Getenv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -63,7 +40,7 @@ func newDatabaseWith(t *testing.T, files []string) string {
 	}
 	for _, r := range keysRoles {
 		const create = `DO $$ BEGIN CREATE ROLE %s LOGIN PASSWORD '%s'; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`
-		if _, err := admin.Exec(ctx, fmt.Sprintf(create, r, rolePassword)); err != nil {
+		if _, err := admin.Exec(ctx, fmt.Sprintf(create, r, pgtest.RolePassword)); err != nil {
 			t.Fatalf("create role %s: %v", r, err)
 		}
 	}
@@ -87,7 +64,7 @@ func newDatabaseWith(t *testing.T, files []string) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	ext, err := pgx.Connect(ctx, connURL(t, name, ""))
+	ext, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,20 +89,10 @@ func newDatabaseWith(t *testing.T, files []string) string {
 	return name
 }
 
-func pgxAs(t *testing.T, name string) *pgx.Conn {
-	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(func() { _ = c.Close(context.Background()) })
-	return c
-}
-
 func count(t *testing.T, name string) int {
 	t.Helper()
 	var n int
-	if err := pgxAs(t, name).QueryRow(context.Background(), `SELECT count(*) FROM obs.earnings_check`).Scan(&n); err != nil {
+	if err := pgtest.ConnAs(t, name).QueryRow(context.Background(), `SELECT count(*) FROM obs.earnings_check`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -135,7 +102,7 @@ func TestInsertEarningsDateUpsertsOneRowPerDayPG(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	w, err := OpenEarningsDate(ctx, connURL(t, name, "ot_w_events"))
+	w, err := OpenEarningsDate(ctx, pgtest.ConnURL(t, name, "ot_w_events"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +126,7 @@ func TestReaderReadsTheViewOnBothRolesPG(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	w, err := OpenEarningsDate(ctx, connURL(t, name, "ot_w_events"))
+	w, err := OpenEarningsDate(ctx, pgtest.ConnURL(t, name, "ot_w_events"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +138,7 @@ func TestReaderReadsTheViewOnBothRolesPG(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p, err := OpenEarningsDate(ctx, connURL(t, name, "ot_ro_pages"))
+	p, err := OpenEarningsDate(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +156,7 @@ func TestRolesCannotReadTableOrPageWriteOrChangeRowsPG(t *testing.T) {
 	ctx := context.Background()
 	name := newDatabase(t)
 	for _, role := range []string{"ot_w_events", "ot_ro_pages"} {
-		c, err := pgx.Connect(ctx, connURL(t, name, role))
+		c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, role))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -203,7 +170,7 @@ func TestRolesCannotReadTableOrPageWriteOrChangeRowsPG(t *testing.T) {
 		}
 		_ = c.Close(ctx)
 	}
-	p, err := OpenEarningsDate(ctx, connURL(t, name, "ot_ro_pages"))
+	p, err := OpenEarningsDate(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
