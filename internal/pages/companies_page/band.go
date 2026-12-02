@@ -12,6 +12,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 const (
@@ -186,12 +187,7 @@ func signed(sign string, d decimal.Decimal) string {
 	text := d.Round(2).Abs().StringFixed(2)
 	whole, frac, _ := strings.Cut(text, ".")
 	var b strings.Builder
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	out := sign + b.String() + "." + frac
 	if d.Round(2).IsNegative() {
 		out = "-" + out

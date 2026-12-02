@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 const (
@@ -155,12 +156,7 @@ func groupThousands(text string) string {
 	}
 	whole := m[2]
 	var b strings.Builder
-	for i, c := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(c)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	out := m[1] + b.String()
 	if m[3] != "" {
 		out += "." + m[3]

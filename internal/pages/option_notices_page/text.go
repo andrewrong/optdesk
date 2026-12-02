@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 // Texts of the page. Option terms stay English, other text is Chinese.
@@ -151,12 +152,7 @@ func moneyBody(amount string) (string, bool) {
 	if neg && s != "000" {
 		b.WriteByte('-')
 	}
-	for i, c := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(c)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	return b.String() + "." + frac, true
 }
 

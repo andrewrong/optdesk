@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/shopspring/decimal"
 )
 
@@ -111,12 +112,7 @@ func siteMoney(d decimal.Decimal) string {
 	digits := r.Abs().StringFixed(2)
 	whole, frac, _ := strings.Cut(digits, ".")
 	var b strings.Builder
-	for i, ch := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(ch)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	sign := ""
 	if r.IsNegative() {
 		sign = "−"

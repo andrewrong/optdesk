@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/andrewrong/optdesk/internal/compute/optionshortlistapi"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -75,14 +76,10 @@ func caveatOf(stale int) *string {
 // thousands is n with a comma between each three digits.
 func thousands(n int) string {
 	s := strconv.Itoa(n)
-	out := make([]byte, 0, len(s)+len(s)/3)
-	for i := 0; i < len(s); i++ {
-		if i > 0 && (len(s)-i)%3 == 0 && s[i-1] != '-' {
-			out = append(out, ',')
-		}
-		out = append(out, s[i])
+	if n < 0 {
+		return "-" + shared.GroupDigits(s[1:])
 	}
-	return string(out)
+	return shared.GroupDigits(s)
 }
 
 func rangeText(lo, hi, suffix string) string {

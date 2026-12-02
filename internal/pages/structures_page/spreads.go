@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/spreadlegsapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 // Design: docs/design/spread-legs.md#3-legs-3-page.
@@ -374,12 +375,7 @@ func signedMoney(d decimal.Decimal) string {
 	r := d.RoundBank(2)
 	whole, frac, _ := strings.Cut(r.Abs().StringFixed(2), ".")
 	var b strings.Builder
-	for i, ch := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(ch)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	sign := ""
 	switch {
 	case r.IsNegative():

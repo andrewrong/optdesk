@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 // The JSON shapes of page.household_page.v1. Numbers are json.Number: the decimal text the figures
@@ -251,12 +252,7 @@ func moneyText(sym, value string) string {
 		b.WriteString("\u2212")
 	}
 	b.WriteString(sym)
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	if hasFrac {
 		b.WriteString("." + frac)
 	}

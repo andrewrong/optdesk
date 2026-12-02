@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 // Texts of the page. Option terms stay English, other text is Chinese.
@@ -65,12 +67,7 @@ func moneyText(s, currency string) string {
 	r := d.Round(2)
 	whole, frac, _ := strings.Cut(r.Abs().StringFixed(2), ".")
 	var b strings.Builder
-	for i, c := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(c)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	sym := currency + " "
 	switch currency {
 	case "USD":
