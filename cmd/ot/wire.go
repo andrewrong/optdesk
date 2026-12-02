@@ -61,7 +61,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/companies_page"
 	"github.com/andrewrong/optdesk/internal/pages/embed"
-	"github.com/andrewrong/optdesk/internal/pages/market_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_data_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_result_page"
@@ -165,7 +164,6 @@ type deps struct {
 	ownerDSN                func(adminDSN string) (string, error)
 	readEnv                 store.ReadEnvFunc
 	macroPage               func(zone *time.Location, buildID string, read compute.ReadingFunc) pages.Page
-	marketPage              func(zone *time.Location, runID, buildID, scope string, readings compute.ReadingFunc) pages.Page
 	optionDataPage          func(zone *time.Location, buildID string, in sitePageInput) pages.Page
 	openCandidate           openCandidateFunc
 	openOldCandidate        openCandidateFunc
@@ -275,8 +273,6 @@ func newDeps() deps {
 }
 
 // newBaseDeps returns the real constructors of the fields of deps other than ext.
-//
-//nolint:funlen // one flat table of constructors
 func newBaseDeps() deps {
 	stats, sops := gonumstats.New(), own.NewSeriesOps()
 	rl := rules.New()
@@ -321,7 +317,6 @@ func newBaseDeps() deps {
 		ownerDSN:                setup.OwnerDSN,
 		readEnv:                 setup.ReadEnv,
 		macroPage:               newMacroPage,
-		marketPage:              newMarketPageOf,
 		optionDataPage:          newOptionDataPage,
 		openCandidate:           openResultCandidateStore,
 		openOldCandidate:        openOldCandidateStore,
@@ -369,11 +364,6 @@ func openBarStore(ctx context.Context, dsn string) (bar.BarStore, error) {
 		return nil, err
 	}
 	return s, nil
-}
-
-// newMarketPageOf builds the page market_page in zone from the plain arguments; the one place that names market_page.Config.
-func newMarketPageOf(zone *time.Location, runID, buildID, scope string, readings compute.ReadingFunc) pages.Page {
-	return market_page.NewPage(market_page.Config{RunID: runID, BuildID: buildID, Scope: scope, Zone: zone, Readings: readings})
 }
 
 // newOptionTrackingPage builds the page option_tracking_page in zone from the plain arguments; the one place

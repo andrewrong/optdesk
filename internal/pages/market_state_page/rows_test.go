@@ -268,3 +268,19 @@ func TestVixPercentileOfOtherDayIsGap(t *testing.T) {
 		})
 	}
 }
+
+// TestVixTermRowPinned fixes the vix_term row: VIX over VIX3M as a two-decimal ratio, with its history.
+func TestVixTermRowPinned(t *testing.T) {
+	t.Parallel()
+	row := obj(marketRows(build(t, fullConfig(t, sampleResult())))[4])
+	if row["id"] != "vix_term" {
+		t.Fatalf("row id %v", row["id"])
+	}
+	if got := obj(row["figure"])["text"]; got != "VIX is 0.92 of VIX3M on Nov 13" {
+		t.Errorf("figure text %q", got)
+	}
+	h := obj(row["history"])
+	if pts, _ := h["points"].([]any); len(pts) == 0 {
+		t.Errorf("history has no points: %v", h)
+	}
+}

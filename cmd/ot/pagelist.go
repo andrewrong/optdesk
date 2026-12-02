@@ -50,9 +50,6 @@ func builtPages() map[string]builtPage {
 			}
 			return a.deps.macroPage(a.profile.Zone, buildIDOf(version), read), closeRead, nil
 		}},
-		marketName: {build: func(ctx context.Context, a *app, _, _ string) (pages.Page, func(), error) {
-			return marketPage(ctx, a)
-		}},
 	}
 }
 

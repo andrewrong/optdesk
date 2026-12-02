@@ -43,7 +43,7 @@ func TestPageNamedUnknown(t *testing.T) {
 	want := `unknown page "nosuch"; known pages: alpha, base_data_page, beta, companies_page, company_data_page, company_quarters_page, ` +
 		`data_health_page, held_family_page, ` +
 		`home_page, household_page, ` +
-		`household_risk, macro_page, market_page, ` +
+		`household_risk, macro_page, ` +
 		`market_state_page, ` +
 		`option_candidates_page, option_notices_page, option_pnl_page, option_tracking_page, positions_page, ` +
 		`spread_legs_page, strategy_replay_page, ` +
@@ -112,7 +112,7 @@ func TestUnknownPageListsReports(t *testing.T) {
 	want := `unknown page "nosuch"; known pages: alpha, base_data_page, companies_page, company_data_page, company_quarters_page, ` +
 		`data_health_page, held_family_page, ` +
 		`home_page, household_page, ` +
-		`household_risk, macro_page, market_page, ` +
+		`household_risk, macro_page, ` +
 		`market_state_page, ` +
 		`option_candidates_page, option_notices_page, option_pnl_page, option_tracking_page, positions_page, ` +
 		`spread_legs_page, strategy_replay_page, ` +
@@ -136,7 +136,7 @@ func TestUnknownPageListsAll(t *testing.T) {
 			t.Errorf("%q missing from %s", n, msg)
 		}
 	}
-	for _, n := range []string{"market_state_page", "macro_page", "market_page",
+	for _, n := range []string{"market_state_page", "macro_page",
 		"option_candidates_page", "option_notices_page", "option_pnl_page", "option_tracking_page"} {
 		if !strings.Contains(msg, n) {
 			t.Errorf("%q missing from %s", n, msg)

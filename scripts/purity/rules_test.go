@@ -77,15 +77,12 @@ var table = []row{
 		Banned: []string{"internal/compute/ease", "internal/pages/macro_page", "database/sql", "os", "sort",
 			"internal/jobs", "internal/notify"}}},
 	{"internal/pages/home_market", withClock(rule{
-		Banned: []string{"internal/pages/market_page", "database/sql", "os", "internal/notify", "internal/jobs"},
+		Banned: []string{"database/sql", "os", "internal/notify", "internal/jobs"},
 		Text:   noMathCompute}, clockNow, "time.Now")},
 	{"internal/pages/home_options", rule{
 		Banned: []string{"math/big", "math", "strconv", "internal/pages/option_tracking_page", "database/sql", "os",
 			"sort", "internal/jobs", "internal/notify", "internal/compute/optionledger"},
 		Float: floatIdent, Clock: clockNowSinceUntil}},
-	{"internal/pages/market_page", rule{
-		Banned: []string{"internal/store/bar", "internal/jobs", "internal/compute/figures", "database/sql", "os"},
-		Text:   noMathCompute}},
 	{"internal/pages/market_state_page", rule{
 		Match: matchEnds,
 		Banned: []string{"internal/compute/marketstate", "internal/compute/liquidity", "internal/compute/figures",

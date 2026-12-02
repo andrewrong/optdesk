@@ -131,18 +131,32 @@ func TestEveryRouteAnswersBelow500(t *testing.T) {
 	}
 }
 
-func TestNilReadersMarketAndReportArePages(t *testing.T) {
+func TestNilReadersCompanyAndSettingsArePages(t *testing.T) {
 	t.Parallel()
 	a, _ := testApp(t, "OT_UNUSED=1\n")
 	a.deps = newDeps()
 	a.deps.openSeries, a.deps.openAccount, a.deps.openBar = nil, nil, nil
 	delete(a.deps.ext, extStockIDs)
 	h := siteHandler(a, householdClock, "2026-11-05", siteReaders{}, echoHandler, http.NotFoundHandler())
-	for _, p := range []string{"/market", "/company-data", "/company-quarters", "/settings"} {
+	for _, p := range []string{"/company-data", "/company-quarters", "/settings"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, nil))
 		if rec.Code != http.StatusOK {
 			t.Errorf("GET %s answered %d", p, rec.Code)
 		}
+	}
+}
+
+func TestRetiredMarketRouteIs404(t *testing.T) {
+	t.Parallel()
+	a, _ := testApp(t, "OT_UNUSED=1\n")
+	a.deps = newDeps()
+	a.deps.openSeries, a.deps.openAccount, a.deps.openBar = nil, nil, nil
+	delete(a.deps.ext, extStockIDs)
+	h := siteHandler(a, householdClock, "2026-11-05", siteReaders{}, echoHandler, http.NotFoundHandler())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/market", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET /market answered %d, want 404", rec.Code)
 	}
 }
