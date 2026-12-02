@@ -3,46 +3,31 @@ package valuation_params_page
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/andrewrong/optdesk/internal/compute/valuelinesapi"
-	"github.com/andrewrong/optdesk/internal/store/valuation"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/andrewrong/optdesk/internal/compute/valuelinesapi"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
+	"github.com/andrewrong/optdesk/internal/store/valuation"
 )
 
 const (
-	schemaDir  = "../../../contracts/schemas/"
 	schemaHost = "https://optdesk.invalid/schemas/"
 )
-
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(schemaDir + file)
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
 
 func validate(t *testing.T, b []byte) map[string]any {
 	t.Helper()
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	s, err := c.Compile(schemaHost + "page.valuation_params_page.v1.json")
 	if err != nil {
 		t.Fatal(err)

@@ -12,10 +12,12 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
 	"github.com/andrewrong/optdesk/internal/compute/optiontierapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/store"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 func TestTiersFromTierer(t *testing.T) {
@@ -177,7 +179,7 @@ func pageSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
 	comp := jsonschema.NewCompiler()
 	comp.AssertFormat()
-	comp.UseLoader(fileLoader{})
+	comp.UseLoader(pagestest.FileLoader{})
 	schema, err := comp.Compile(schemaHost + "page.option_candidates_page.v2.json")
 	if err != nil {
 		t.Fatal(err)

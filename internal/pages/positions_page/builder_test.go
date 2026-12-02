@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/compute/pagefig"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/pages/positions_page"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
@@ -183,16 +184,6 @@ func TestMeta(t *testing.T) {
 	}
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "schemas", filepath.Base(url)))
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 // validate checks b against the schema with the views and role rules of issue 18 (one to eight views,
 // any non-empty key, label and role text), so that it holds before and after that issue lands.
 func validate(t *testing.T, b []byte) {
@@ -216,7 +207,7 @@ func validate(t *testing.T, b []byte) {
 
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	if err := c.AddResource("https://optdesk.invalid/schemas/page.positions_page.v4.json", doc); err != nil {
 		t.Fatal(err)
 	}

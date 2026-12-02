@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/household_page"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -356,22 +355,11 @@ func TestPageMeta(t *testing.T) {
 	}
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file := filepath.Base(url)
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "schemas", file))
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func validate(t *testing.T, b []byte) {
 	t.Helper()
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	s, err := c.Compile("https://optdesk.invalid/schemas/page.household_page.v1.json")
 	if err != nil {
 		t.Fatal(err)

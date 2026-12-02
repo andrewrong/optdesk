@@ -14,9 +14,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andrewrong/optdesk/internal/compute/optionevidenceapi"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/andrewrong/optdesk/internal/compute/optionevidenceapi"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 func TestEvidenceColumnsOnShortPut(t *testing.T) {
@@ -264,7 +266,7 @@ func TestEvidenceValidatesSchema(t *testing.T) {
 	t.Parallel()
 	comp := jsonschema.NewCompiler()
 	comp.AssertFormat()
-	comp.UseLoader(fileLoader{})
+	comp.UseLoader(pagestest.FileLoader{})
 	schema, err := comp.Compile(schemaHost + "page.option_candidates_page.v2.json")
 	if err != nil {
 		t.Fatal(err)

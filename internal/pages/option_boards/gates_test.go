@@ -1,7 +1,6 @@
 package option_boards
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -26,39 +25,5 @@ func TestParseGates(t *testing.T) {
 		if _, err := parseGates(bad); err == nil {
 			t.Errorf("parseGates(%q) want an error", bad)
 		}
-	}
-}
-
-func TestParseMarks(t *testing.T) {
-	t.Parallel()
-	marks, err := parseMarks(`["earnings_unconfirmed","earnings_beyond_horizon","itm"]`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"Earnings date not confirmed", "Earnings passed, none within 60 days", "itm"}
-	if got := markBadges(marks); !reflect.DeepEqual(got, want) {
-		t.Errorf("badges = %v, want %v", got, want)
-	}
-	if _, err := parseMarks(`null`); err == nil {
-		t.Error("null marks want an error")
-	}
-}
-
-func TestMarkBadgesHideBuySource(t *testing.T) {
-	t.Parallel()
-	got := markBadges([]string{"buy_from_valuation", "itm"})
-	if want := []string{"itm"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("badges = %v, want %v", got, want)
-	}
-	if got := markBadges([]string{"buy_from_hand", "buy_from_valuation"}); len(got) != 0 {
-		t.Errorf("only buy source marks: badges = %v, want none", got)
-	}
-}
-
-func TestMarkBadgesUnknownStillRaw(t *testing.T) {
-	t.Parallel()
-	got := markBadges([]string{"some_future_mark"})
-	if want := []string{"some_future_mark"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("badges = %v, want %v", got, want)
 	}
 }

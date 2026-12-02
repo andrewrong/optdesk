@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
-
-	"github.com/andrewrong/optdesk/internal/compute/buypriceapi"
 )
 
 var (
@@ -67,40 +65,4 @@ func gateStatus(gates []gateResult, name string) (status string, ok bool) {
 		}
 	}
 	return "", false
-}
-
-// parseMarks reads the stored JSON array text of the marks.
-func parseMarks(text string) ([]string, error) {
-	var marks []string
-	if err := json.Unmarshal([]byte(text), &marks); err != nil || marks == nil {
-		return nil, errBadGates
-	}
-	return marks, nil
-}
-
-// markTexts are the badge texts of the marks of option-candidates.md Decision 3.
-var markTexts = map[string]string{
-	"earnings_unconfirmed":    "Earnings date not confirmed",
-	"earnings_beyond_horizon": "Earnings passed, none within 60 days",
-}
-
-// markText is the Chinese badge text of a mark; a mark with no text is shown as it is stored.
-func markText(mark string) string {
-	if s, ok := markTexts[mark]; ok {
-		return s
-	}
-	return mark
-}
-
-// markBadges is the badge text of each mark, in the stored order. The two buy source marks are not badges: the
-// candidates page shows them, and a row with only them stays Passed.
-func markBadges(marks []string) []string {
-	out := make([]string, 0, len(marks))
-	for _, m := range marks {
-		if m == buypriceapi.MarkValuation || m == buypriceapi.MarkHand {
-			continue
-		}
-		out = append(out, markText(m))
-	}
-	return out
 }
