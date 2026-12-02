@@ -93,7 +93,31 @@ func (r *runState) yfinanceKey(
 	} else if terr := r.upsert(ctx, rows); terr != nil {
 		return 0, 0, terr
 	}
+	if terr := r.requireRunDay(ctx, key, c, pair, res); terr != nil {
+		return len(rows), len(rows), terr
+	}
 	return len(rows), len(rows), nil
+}
+
+// requireRunDay is a Retryable failure when the session of the run day is over in the calendar of the key
+// (XTKS closes at 15:30 JST, from the session_day close_at of the calendar) and the answer holds no bar of
+// that day: the source is late, so the key must not count as present. The rows of the other days are
+// already written. A day that is no session, or whose close is ahead of the clock, needs no bar.
+func (r *runState) requireRunDay(ctx context.Context, key string, c broker.Contract, pair sources.BarPair, res sources.BarResult) contracts.TypedError {
+	for _, b := range res.Bars {
+		if b.Pair == pair && b.Day == r.day {
+			return nil
+		}
+	}
+	closed, err := r.sessionClosed(ctx, c.Currency, r.day)
+	if err != nil {
+		return newErr(contracts.Retryable, "%s: session calendar: %v", key, err)
+	}
+	if !closed {
+		return nil
+	}
+	r.j.log.Warn("bars_refresh yfinance answer has no bar of the run day after the close", "key", key, "day", string(r.day))
+	return newErr(contracts.Retryable, "%s: yfinance has no bar of %s after the session close; retry later", key, string(r.day))
 }
 
 // askYfinance makes one DailyBars call for the pair from the day from to the run day, with actions and the

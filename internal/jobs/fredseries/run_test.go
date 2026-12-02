@@ -74,13 +74,21 @@ func val(v float64) contracts.SeriesPoint {
 	return contracts.SeriesPoint{SeriesID: "DGS10", Status: "present", Value: &v}
 }
 
+// valOn is a valued DGS10 point observed on day.
+func valOn(v float64, day string) contracts.SeriesPoint {
+	p := val(v)
+	d, _ := time.Parse("2006-01-02", day)
+	p.ObservationDate = types.SerializableDate{Time: d}
+	return p
+}
+
 var keys = []contracts.ExpectedKey{{DatasetID: "obs.series_point", SubjectKey: "DGS10"}}
 
 func TestRunWritesOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	day := contracts.Day("2026-11-05")
-	points := []contracts.SeriesPoint{val(4.1), {SeriesID: "DGS10", Status: "no_value"}}
+	points := []contracts.SeriesPoint{valOn(4.1, "2026-11-05"), {SeriesID: "DGS10", Status: "no_value"}}
 
 	src := &fakeSource{results: []fetchResult{{points: points}}}
 	w := &fakeWriter{}
@@ -133,7 +141,7 @@ func TestPlanLateRunRecovery(t *testing.T) {
 
 	src := &fakeSource{results: []fetchResult{
 		{err: &kindErr{kind: contracts.Retryable}},
-		{points: []contracts.SeriesPoint{val(4.2)}},
+		{points: []contracts.SeriesPoint{valOn(4.2, "2026-11-05")}},
 	}}
 	w := &fakeWriter{}
 	j, err := New(src, w, clk)
@@ -260,7 +268,10 @@ func TestRunWithoutUpsertIsRetryable(t *testing.T) {
 func TestRunUpsertsOnceWithWrittenBy(t *testing.T) {
 	t.Parallel()
 	w := &fakeWriter{}
-	src := &fakeSource{results: []fetchResult{{points: []contracts.SeriesPoint{val(4.1)}}, {points: []contracts.SeriesPoint{val(5.2)}}}}
+	src := &fakeSource{results: []fetchResult{
+		{points: []contracts.SeriesPoint{valOn(4.1, "2026-11-05")}},
+		{points: []contracts.SeriesPoint{valOn(5.2, "2026-11-05")}},
+	}}
 	j, err := New(src, w, fakeClock{})
 	if err != nil {
 		t.Fatal(err)
@@ -436,5 +447,35 @@ func TestRunReaderErrorKeepsLookback(t *testing.T) {
 		if p.From != want[p.SeriesIDs[0]] {
 			t.Fatalf("ids %v From = %s", p.SeriesIDs, p.From)
 		}
+	}
+}
+
+func TestRunDailyKeyNeedsTheRunDayPoint(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		points []contracts.SeriesPoint
+		usable int
+	}{
+		{"only an earlier point", []contracts.SeriesPoint{valOn(4.0, "2026-11-04")}, 0},
+		{"only a later point", []contracts.SeriesPoint{valOn(4.0, "2026-11-06")}, 0},
+		{"earlier and run day", []contracts.SeriesPoint{valOn(4.0, "2026-11-04"), valOn(4.1, "2026-11-05")}, 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			w := &fakeWriter{}
+			j, err := New(&fakeSource{results: []fetchResult{{points: tc.points}}}, w, fakeClock{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			res := j.Run(context.Background(), "2026-11-05", keys)
+			if res.Err != nil || res.Usable != tc.usable || res.Returned != len(tc.points) {
+				t.Fatalf("result = %+v", res)
+			}
+			if len(w.calls) != 1 || len(w.calls[0]) != len(tc.points) {
+				t.Fatalf("points are written whatever their day: calls = %v", w.calls)
+			}
+		})
 	}
 }

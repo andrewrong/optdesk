@@ -94,7 +94,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 	}
 	res := contracts.JobResult{Returned: len(points)}
 	for _, p := range points {
-		if p.Value != nil {
+		if j.usableOn(p, day) {
 			res.Usable++
 		}
 	}
@@ -138,4 +138,17 @@ func daysBefore(day contracts.Day, n int) contracts.Day {
 		return day
 	}
 	return contracts.Day(t.AddDate(0, 0, -n).Format("2006-01-02"))
+}
+
+// usableOn reports whether p completes the run day: a valued point, and for a daily series one whose
+// observation date is the run day. A later or earlier point of a window fetch is still written, but a
+// daily key whose run day has no valued point stays open (retry before the window closes).
+func (j *job) usableOn(p contracts.SeriesPoint, day contracts.Day) bool {
+	if p.Value == nil {
+		return false
+	}
+	if !slices.Contains(j.m.Daily, p.SeriesID) {
+		return true
+	}
+	return p.ObservationDate.Format(dayLayout) == string(day)
 }
