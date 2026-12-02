@@ -98,35 +98,6 @@ func TestChangeFiveSessions(t *testing.T) {
 	}
 }
 
-func TestMonthlyLateAfter100Days(t *testing.T) {
-	t.Parallel()
-	cases := []struct{ day, status string }{{"2026-07-28", "good"}, {"2026-07-27", "late"}}
-	for _, tc := range cases {
-		t.Run(tc.day, func(t *testing.T) {
-			t.Parallel()
-			r := groupSeries(t)
-			r.points["IRLTLT01JPM156N"] = monthly(t, "2026-06-01", tc.day)
-			// 2026-11-05 minus 2026-07-28 is 100 days, minus 2026-07-27 is 101.
-			m := buildWith(t, r, groupCfg())
-			if got := indicator(m, 5)["status"]; got != tc.status {
-				t.Fatalf("status %v", got)
-			}
-			if indicator(m, 5)["latest"].(map[string]any)["value"] == nil {
-				t.Fatal("a late row keeps its figure")
-			}
-		})
-	}
-	r := groupSeries(t)
-	r.points["DGS10"] = daily(t, "2026-10-30", 10, 4, 0.1)
-	if got := indicator(buildWith(t, r, groupCfg()), 0)["status"]; got != "good" {
-		t.Fatalf("daily at 6 days %v", got)
-	}
-	r.points["DGS10"] = daily(t, "2026-10-29", 10, 4, 0.1)
-	if got := indicator(buildWith(t, r, groupCfg()), 0)["status"]; got != "late" {
-		t.Fatalf("daily at 7 days %v", got)
-	}
-}
-
 func TestMissingEarlierPointNoChange(t *testing.T) {
 	t.Parallel()
 	r := groupSeries(t)
@@ -207,30 +178,6 @@ func TestGroupsOnlyPageKeepsDataDay(t *testing.T) {
 	}
 }
 
-func TestWeeklyLateAfter14Days(t *testing.T) {
-	t.Parallel()
-	// The page day is 2026-11-05.
-	cases := []struct{ day, status, label string }{
-		{"2026-10-31", "good", "\u6309\u65f6 On time"}, // 5 days
-		{"2026-10-22", "good", "\u6309\u65f6 On time"}, // 14 days
-		{"2026-10-21", "late", "\u5ef6\u8fdf Late"},    // 15 days
-	}
-	for _, tc := range cases {
-		t.Run(tc.day, func(t *testing.T) {
-			t.Parallel()
-			r := groupSeries(t)
-			r.points["NFCI"] = monthly(t, tc.day)
-			row := indicator(buildWith(t, r, groupCfg()), 2)
-			if row["status"] != tc.status || row["label"] != tc.label {
-				t.Fatalf("row %v", row)
-			}
-			if row["data_day"] != tc.day {
-				t.Fatalf("data_day %v", row["data_day"])
-			}
-		})
-	}
-}
-
 func TestNFCIPrintedAsIndex(t *testing.T) {
 	t.Parallel()
 	r := groupSeries(t)
@@ -246,100 +193,5 @@ func TestNFCIPrintedAsIndex(t *testing.T) {
 	}
 	if got := row["change_text"]; got != "+0.05 index points vs five sessions" {
 		t.Fatalf("change %v", got)
-	}
-}
-
-func TestH10LateAfter14Days(t *testing.T) {
-	t.Parallel()
-	// The page day is 2026-11-05.
-	cases := []struct{ day, status, label string }{
-		{"2026-10-31", "good", "\u6309\u65f6 On time"}, // 5 days
-		{"2026-10-22", "good", "\u6309\u65f6 On time"}, // 14 days
-		{"2026-10-21", "late", "\u5ef6\u8fdf Late"},    // 15 days
-	}
-	for _, id := range []string{"DTWEXBGS", "DEXJPUS"} {
-		pos := map[string]int{"DTWEXBGS": 3, "DEXJPUS": 4}[id]
-		for _, tc := range cases {
-			t.Run(id+"/"+tc.day, func(t *testing.T) {
-				t.Parallel()
-				r := groupSeries(t)
-				r.points[id] = monthly(t, tc.day)
-				row := indicator(buildWith(t, r, groupCfg()), pos)
-				if row["status"] != tc.status || row["label"] != tc.label {
-					t.Fatalf("row %v", row)
-				}
-				if row["data_day"] != tc.day {
-					t.Fatalf("data_day %v", row["data_day"])
-				}
-			})
-		}
-	}
-}
-
-func TestRhythmLimitsPerSeries(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name, id, obs, status, label string
-	}{
-		{"weekly 6 days", "DEXJPUS", "2026-11-14", "good", "\u6309\u65f6 On time"},
-		{"monthly 40 days", "IRLTLT01JPM156N", "2026-10-11", "good", "\u6309\u65f6 On time"},
-		{"daily 7 days", "DGS10", "2026-11-13", "late", "\u5ef6\u8fdf Late"},
-		{"daily 5 days", "DGS10", "2026-11-15", "good", "\u6309\u65f6 On time"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			r := fakeReader{points: map[string][]contracts.SeriesPoint{tc.id: {pt(t, tc.obs, tc.obs, "percent", f64(1))}}}
-			ind := indicator(build(t, r, cfg(tc.id), "2026-11-20"), 0)
-			if ind["status"] != tc.status || ind["label"] != tc.label {
-				t.Fatalf("status/label = %v/%v, want %s/%s", ind["status"], ind["label"], tc.status, tc.label)
-			}
-		})
-	}
-}
-
-func TestGroupedDailyBannerAgreesWithRow(t *testing.T) {
-	t.Parallel()
-	r := fakeReader{points: map[string][]contracts.SeriesPoint{
-		"DGS10": {pt(t, "2026-10-31", "2026-10-31", "percent", f64(4))}, // 5 days old, grouped
-	}}
-	m := buildWith(t, r, groupCfg())
-	var late bool
-	for _, x := range m["indicators"].([]any) {
-		if row := x.(map[string]any); row["data_day"] == "2026-10-31" && row["status"] == "late" {
-			late = true
-		}
-	}
-	text := m["stale"].(map[string]any)["text"].(string)
-	if late && !strings.Contains(text, "is late") {
-		t.Fatalf("row is Late but banner says %q", text)
-	}
-	if late {
-		t.Fatal("grouped daily row 5 days old is Late, want On time under the 6-day limit")
-	}
-}
-
-func TestMonthlyWeeklyLimits(t *testing.T) {
-	t.Parallel()
-	// The page day is 2026-11-05.
-	cases := []struct {
-		name, id, day, label string
-		pos                  int
-	}{
-		{"monthly 60 days", "IRLTLT01JPM156N", "2026-09-06", "\u6309\u65f6 On time", 5},
-		{"monthly 110 days", "IRLTLT01JPM156N", "2026-07-18", "\u5ef6\u8fdf Late", 5},
-		{"weekly 12 days", "NFCI", "2026-10-24", "\u6309\u65f6 On time", 2},
-		{"weekly 16 days", "NFCI", "2026-10-20", "\u5ef6\u8fdf Late", 2},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			r := groupSeries(t)
-			r.points[tc.id] = monthly(t, tc.day)
-			row := indicator(buildWith(t, r, groupCfg()), tc.pos)
-			if row["label"] != tc.label {
-				t.Fatalf("label %v, want %s", row["label"], tc.label)
-			}
-		})
 	}
 }

@@ -12,12 +12,14 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/liquidityapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/gapview"
 	"github.com/andrewrong/optdesk/internal/store/macroevent"
 )
 
@@ -25,11 +27,6 @@ const (
 	dayLayout  = "2006-01-02"
 	timeLayout = "2006-01-02T15:04:05-07:00"
 
-	// freshnessLimitDays is the freshness limit of a grouped daily series and the offset of stale_after.
-	freshnessLimitDays = 4
-	// dailyFreshnessDays is the freshness limit of a daily series of the Indicators card: a weekend, one FRED
-	// publication day and one holiday (a trial value, to be tuned on observed rows).
-	dailyFreshnessDays = 6
 	// lookbackDays is how far before day each series is read: beyond the monthly freshness limit, so a monthly series inside it is read.
 	lookbackDays = 60
 	// maxIndicators is the maxItems of the indicators array in the schema.
@@ -84,6 +81,9 @@ type Config struct {
 	// for the block). With it, Build reads the fourteen series of liquidityapi.Input, calls it once and writes
 	// page.macro_page.v2 with the funding and credit block (liquidity.go). LiquidityParams and Net go into its
 	// Input. An error of a read is an error of Build, never a gap.
+	// Gaps is optional: the store's gap reader. A series is stale when the gap definition (expected observations
+	// minus valid stored values) says an observation is overdue; nil judges nothing stale.
+	Gaps            gapview.Reader
 	Liquidity       liquidityapi.Func
 	LiquidityParams liquidityapi.Params
 	Net             liquidityapi.NetFunc
@@ -243,24 +243,48 @@ func Build(ctx context.Context, r store.SeriesReader, c Config, day contracts.Da
 	if err := withLiquidity(ctx, r, c, d, &vm); err != nil {
 		return nil, err
 	}
+	late, err := lateOf(ctx, c.Gaps, d)
+	if err != nil {
+		return nil, err
+	}
+	var stale []string
+	oldest, err := withIndicators(ctx, r, c, d, from, late, &vm, &stale)
+	if err != nil {
+		return nil, err
+	}
+	oldest, err = withGroupsAndLead(ctx, r, c, d, generatedAt, &vm, oldest, late, &stale)
+	if err != nil {
+		return nil, err
+	}
+	vm.Stale = staleOf(d, oldest, stale, c.Zone)
+	return json.Marshal(vm)
+}
+
+// withIndicators appends the rows of c.Indicators with their data times and returns the oldest data day; the names of
+// the stale ones are added to stale.
+func withIndicators(ctx context.Context, r store.SeriesReader, c Config, d time.Time, from contracts.Day,
+	late lateness, vm *viewModel, stale *[]string) (*staleSrc, error) {
 	var oldest *staleSrc
 	for _, ind := range c.Indicators {
-		rows, err := r.SeriesPoints(ctx, ind.SeriesID, from, day)
+		rows, err := r.SeriesPoints(ctx, ind.SeriesID, from, contracts.Day(d.Format(dayLayout)))
 		if err != nil {
 			return nil, fmt.Errorf("macro_page: read %s: %w", ind.SeriesID, err)
 		}
 		latest := latestPoint(rows, d)
-		vm.Indicators = append(vm.Indicators, row(ind, latest, d))
+		var last time.Time
 		if latest != nil {
-			oldest = noteData(&vm, c.Zone, oldest, ind.SeriesID, ind.Name, latest.ObservationDate.Time, true)
+			last = latest.ObservationDate.Time
+		}
+		isLate := latest != nil && late.stale(ind.SeriesID, last)
+		vm.Indicators = append(vm.Indicators, row(ind, latest, isLate))
+		if isLate {
+			*stale = append(*stale, ind.Name)
+		}
+		if latest != nil {
+			oldest = noteData(vm, c.Zone, oldest, ind.SeriesID, ind.Name, last, true)
 		}
 	}
-	oldest, err = withGroupsAndLead(ctx, r, c, d, generatedAt, &vm, oldest)
-	if err != nil {
-		return nil, err
-	}
-	vm.Stale = staleOf(d, oldest, c.Zone)
-	return json.Marshal(vm)
+	return oldest, nil
 }
 
 // staleSrc is the series that holds the oldest data day.
@@ -270,61 +294,22 @@ type staleSrc struct {
 	name string
 }
 
-// staleOf is the stale label: the oldest latest observation of the indicators and the series that holds it, else the page day.
-func staleOf(d time.Time, oldest *staleSrc, zone *time.Location) staleLabel {
+// staleOf is the stale label: the oldest latest observation of the indicators, else the page day. The text says
+// "late" when and only when a series is stale by the gap definition (stale names them), the same answer as the rows.
+func staleOf(d time.Time, oldest *staleSrc, stale []string, zone *time.Location) staleLabel {
 	base, text := d, "No data day"
 	if oldest != nil {
 		base = oldest.day
-		rh := rhythmOf(oldest.id)
-		limit := rh.limitDays()
-		if d.Sub(base) > time.Duration(limit)*24*time.Hour {
-			text = fmt.Sprintf("Data day %s, %s is late (%s series, limit %d days)", base.Format("01-02"), oldest.name, rh, limit)
-		} else {
-			text = fmt.Sprintf("Data day %s, %s (%s series, FRED publishes with a lag)", base.Format("01-02"), oldest.name, rh)
-		}
+		text = fmt.Sprintf("Data day %s, %s (FRED publishes with a lag)", base.Format("01-02"), oldest.name)
+	}
+	if len(stale) > 0 {
+		text = fmt.Sprintf("Data day %s, late by the expected observations: %s", base.Format("01-02"), strings.Join(stale, ", "))
 	}
 	return staleLabel{
 		DataTime:   midnight(base, zone),
-		StaleAfter: time.Date(base.Year(), base.Month(), base.Day()+freshnessLimitDays, 9, 30, 0, 0, zone).Format(timeLayout),
+		StaleAfter: time.Date(base.Year(), base.Month(), base.Day()+staleAfterDays, 9, 30, 0, 0, zone).Format(timeLayout),
 		Text:       text,
 	}
-}
-
-// rhythm is the publication rhythm of a series.
-type rhythm string
-
-const (
-	rhythmDaily   rhythm = "daily"
-	rhythmWeekly  rhythm = "weekly"
-	rhythmMonthly rhythm = "monthly"
-)
-
-// seriesRhythm maps the series ids of the Indicators card that are not daily to their rhythm.
-var seriesRhythm = map[string]rhythm{
-	"DTWEXBGS":        rhythmWeekly,
-	"DEXJPUS":         rhythmWeekly,
-	"NFCI":            rhythmWeekly,
-	"IRLTLT01JPM156N": rhythmMonthly,
-}
-
-func rhythmOf(id string) rhythm {
-	if r, ok := seriesRhythm[id]; ok {
-		return r
-	}
-	return rhythmDaily
-}
-
-// limitDays is the freshness limit of the rhythm in calendar days.
-func (r rhythm) limitDays() int {
-	switch r {
-	case rhythmMonthly:
-		return monthlyFreshnessDays
-	case rhythmWeekly:
-		return weeklyFreshnessDays
-	case rhythmDaily:
-		return dailyFreshnessDays
-	}
-	return dailyFreshnessDays
 }
 
 func midnight(t time.Time, zone *time.Location) string {
@@ -357,7 +342,7 @@ func latestPoint(rows []contracts.SeriesPoint, d time.Time) *contracts.SeriesPoi
 	return best
 }
 
-func row(ind Indicator, latest *contracts.SeriesPoint, d time.Time) indicatorRow {
+func row(ind Indicator, latest *contracts.SeriesPoint, late bool) indicatorRow {
 	out := indicatorRow{Name: ind.Name, SourceText: ind.SourceText}
 	if ind.DetailHref != "" {
 		h := ind.DetailHref
@@ -374,7 +359,7 @@ func row(ind Indicator, latest *contracts.SeriesPoint, d time.Time) indicatorRow
 		v := *latest.Value
 		out.Latest = figure{Value: v, Text: strconv.FormatFloat(v, 'f', -1, 64) + "%", Unit: "percent"}
 	}
-	if d.Sub(latest.ObservationDate.Time) > time.Duration(rhythmOf(ind.SeriesID).limitDays())*24*time.Hour {
+	if late {
 		out.Status, out.Label = "late", labelLate
 	} else {
 		out.Status, out.Label = "good", labelOnTime
@@ -393,13 +378,17 @@ func noteData(vm *viewModel, zone *time.Location, oldest *staleSrc, id, name str
 
 // withGroupsAndLead appends the grouped rows, with their data times (a monthly or weekly series is listed but does not set the
 // stale label) and, with c.Window, writes the event flags and the lead block. It returns the oldest data day.
-func withGroupsAndLead(ctx context.Context, r store.SeriesReader, c Config, d, generatedAt time.Time, vm *viewModel, oldest *staleSrc) (*staleSrc, error) {
-	grouped, days, err := buildGroups(ctx, r, c.Groups, d)
+func withGroupsAndLead(ctx context.Context, r store.SeriesReader, c Config, d, generatedAt time.Time,
+	vm *viewModel, oldest *staleSrc, late lateness, stale *[]string) (*staleSrc, error) {
+	grouped, days, err := buildGroups(ctx, r, c.Groups, d, late)
 	if err != nil {
 		return nil, err
 	}
 	vm.Indicators = append(vm.Indicators, grouped...)
 	for _, g := range days {
+		if g.late {
+			*stale = append(*stale, g.name)
+		}
 		oldest = noteData(vm, c.Zone, oldest, g.id, g.name, g.day, !g.monthly && !g.weekly)
 	}
 	if c.Window == nil {

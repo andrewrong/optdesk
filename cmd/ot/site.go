@@ -623,7 +623,7 @@ func buildMacro(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	read := homeReadings(a, rd)
 	var p pages.Page
 	if rd.macroEvents != nil {
-		p = newMacroPageOwner(a.profile.Zone, buildIDOf(version), read, rd.macroEvents, rd.owner)
+		p = newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, rd.macroEvents, rd.owner, rd.gaps)
 	} else {
 		p = a.deps.macroPage(a.profile.Zone, buildIDOf(version), read)
 	}

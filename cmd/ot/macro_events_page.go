@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/macro_page"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/gapview"
 	"github.com/andrewrong/optdesk/internal/store/macroevent"
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
 )
@@ -29,10 +30,44 @@ func newMacroPageEvents(zone *time.Location, buildID string, read compute.Readin
 // newMacroPageOwner is newMacroPageEvents with the owner's settings reader, which gives the option window; a nil
 // owner gives the registry default.
 func newMacroPageOwner(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader, owner ownerset.Reader) pages.Page {
+	return newMacroPageGaps(zone, buildID, read, events, owner, nil)
+}
+
+// newMacroPageGaps is newMacroPageOwner with the store's gap reader, which decides what the page calls stale
+// (docs/design/macro-page-v2.md, Stale from the gap definition); a nil reader judges nothing stale.
+func newMacroPageGaps(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader,
+	owner ownerset.Reader, gaps gapview.Reader) pages.Page {
 	cfg := macroPageConfig(zone, buildID, read)
 	cfg.Events = events
 	cfg.Window = ownerWindow(owner)
+	cfg.Gaps = gaps
 	return macro_page.NewPage(cfg)
+}
+
+// openMacroGaps opens the gap reader of the macro page on store.DSNEnvPages; the reader is nil, with a no-op close,
+// when there is no line, no opener or no contract.
+func openMacroGaps(ctx context.Context, a *app) (gapview.Reader, func()) {
+	if a.profile.Name == "demo" {
+		return nil, func() {}
+	}
+	env, err := a.envFile()
+	if err != nil || env[store.DSNEnvPages] == "" {
+		return nil, func() {}
+	}
+	var closers []io.Closer
+	track := func(c io.Closer, err error) bool {
+		if err != nil {
+			return false
+		}
+		closers = append(closers, c)
+		return true
+	}
+	g := openPageGaps(ctx, a, env[store.DSNEnvPages], track)
+	return g, func() {
+		for _, c := range closers {
+			_ = c.Close()
+		}
+	}
 }
 
 // windowKey is the rule parameter that is the option window.

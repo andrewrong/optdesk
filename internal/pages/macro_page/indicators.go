@@ -14,10 +14,6 @@ import (
 // Design: docs/design/macro-page-v2.md#decisions 5, 6 and 10.
 
 const (
-	// monthlyFreshnessDays is the freshness limit of a monthly series.
-	monthlyFreshnessDays = 100
-	// weeklyFreshnessDays is the freshness limit of a weekly series: published on the Wednesday after the week's Friday.
-	weeklyFreshnessDays = 14
 	// changeBack is the number of observations a daily change looks back.
 	changeBack = 5
 	// groupLookbackDays is how far before the page day a grouped series is read: a monthly series needs two points.
@@ -151,11 +147,12 @@ type groupDay struct {
 	day     time.Time
 	monthly bool
 	weekly  bool
+	late    bool
 }
 
 // buildGroups reads the series of every group and returns their rows in order, and the day of each series that has a
 // point. An error of a read is an error.
-func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d time.Time) ([]indicatorRow, []groupDay, error) {
+func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d time.Time, late lateness) ([]indicatorRow, []groupDay, error) {
 	var rows []indicatorRow
 	var days []groupDay
 	for _, g := range groups {
@@ -164,10 +161,11 @@ func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d ti
 			if err != nil {
 				return nil, nil, err
 			}
-			rows = append(rows, groupRow(g.Key, ind, obs, d))
+			isLate := len(obs) > 0 && late.stale(ind.SeriesID, obs[len(obs)-1].day)
+			rows = append(rows, groupRow(g.Key, ind, obs, isLate))
 			if len(obs) > 0 {
 				sp := specOf(ind.SeriesID)
-				days = append(days, groupDay{ind.SeriesID, ind.Name, obs[len(obs)-1].day, sp.monthly, sp.weekly})
+				days = append(days, groupDay{ind.SeriesID, ind.Name, obs[len(obs)-1].day, sp.monthly, sp.weekly, isLate})
 			}
 		}
 	}
@@ -175,7 +173,7 @@ func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d ti
 }
 
 // groupRow is one row of a group: the old fields of row plus group, change, data day and hint.
-func groupRow(key string, ind Indicator, obs []obsPoint, d time.Time) indicatorRow {
+func groupRow(key string, ind Indicator, obs []obsPoint, late bool) indicatorRow {
 	sp := specOf(ind.SeriesID)
 	out := indicatorRow{Name: ind.Name, SourceText: ind.SourceText, Group: key, Hint: sp.hint}
 	if ind.DetailHref != "" {
@@ -194,13 +192,7 @@ func groupRow(key string, ind Indicator, obs []obsPoint, d time.Time) indicatorR
 	if c := changeOf(obs, sp); c != "" {
 		out.ChangeText = &c
 	}
-	limit := dailyFreshnessDays
-	if sp.monthly {
-		limit = monthlyFreshnessDays
-	} else if sp.weekly {
-		limit = weeklyFreshnessDays
-	}
-	if d.Sub(last.day) > time.Duration(limit)*24*time.Hour {
+	if late {
 		out.Status, out.Label = "late", labelLate
 	} else {
 		out.Status, out.Label = "good", labelOnTime
