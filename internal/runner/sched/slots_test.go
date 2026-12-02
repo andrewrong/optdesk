@@ -195,3 +195,36 @@ func assertStarts(t *testing.T, got, want []Start) {
 		}
 	}
 }
+
+func TestSlotsRepeatEveryInterval(t *testing.T) {
+	t.Parallel()
+	cal := fakeCal{rows: []contracts.SessionDay{{CalendarID: "XNYS", SessionDay: sd("2026-11-09"), IsSession: true}}}
+	tests := []struct {
+		name string
+		from time.Time
+		slot runner.Slot
+		want []Start
+	}{
+		{"every 30 minutes for 90", utc("2026-11-09T00:00:00Z"),
+			runner.Slot{JobID: "fx", CalendarID: "XNYS", Anchor: "time", Zone: "America/New_York", Offset: 9*time.Hour + 30*time.Minute,
+				Every: 30 * time.Minute, Span: 90 * time.Minute},
+			[]Start{{"fx", utc("2026-11-09T14:30:00Z")}, {"fx", utc("2026-11-09T15:00:00Z")}, {"fx", utc("2026-11-09T15:30:00Z")}, {"fx", utc("2026-11-09T16:00:00Z")}}},
+		{"starts before from dropped", utc("2026-11-09T15:10:00Z"),
+			runner.Slot{JobID: "fx", CalendarID: "XNYS", Anchor: "time", Zone: "America/New_York", Offset: 9*time.Hour + 30*time.Minute,
+				Every: 30 * time.Minute, Span: 60 * time.Minute},
+			[]Start{{"fx", utc("2026-11-09T15:30:00Z")}}},
+		{"no repeat", utc("2026-11-09T00:00:00Z"),
+			runner.Slot{JobID: "fx", CalendarID: "XNYS", Anchor: "time", Zone: "America/New_York", Offset: 9*time.Hour + 30*time.Minute, Span: time.Hour},
+			[]Start{{"fx", utc("2026-11-09T14:30:00Z")}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := NextStarts(context.Background(), cal, []runner.Slot{tc.slot}, tc.from, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertStarts(t, got, tc.want)
+		})
+	}
+}

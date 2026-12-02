@@ -165,7 +165,7 @@
     {
       "Dataset": "fx",
       "Rule": "rows",
-      "Subject": "USDJPY",
+      "Subject": "@FXPAIR",
       "N": 1000,
       "Bad": 0,
       "Day": "",
@@ -174,7 +174,7 @@
     {
       "Dataset": "fx",
       "Rule": "newest",
-      "Subject": "USDJPY",
+      "Subject": "@FXPAIR",
       "N": 0,
       "Bad": 0,
       "Day": "2026-11-17",

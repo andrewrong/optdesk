@@ -4,8 +4,11 @@
 package blockapi
 
 import (
+	"time"
+
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/fxpairs"
 )
 
 // Every figure is a compute.FigureValue (decimal text or a Gap; declared in internal/compute/api.go).
@@ -236,30 +239,34 @@ type HoldingFigures interface {
 // NewHoldingFiguresFunc constructs the implementation (internal/compute/pagefig.NewHoldings).
 type NewHoldingFiguresFunc func() HoldingFigures
 
-// OptionTilesIn is the input of the options card: the replayed positions of every stored alias and the structures
-// that Evaluate recognised among their open positions (Structures and Other of every alias). Pure.
+// OptionTilesIn is the input of the max loss tile: the structures that Evaluate recognised among the open
+// positions (Structures and Other of every alias), and Factor, the USD multiplier (decimal text) of each
+// currency as the shared option income definition (compute/optionresult) gives it; a currency absent from
+// Factor is a gap and its structures are not counted. Pure.
 type OptionTilesIn struct {
-	Day        contracts.Day
-	Positions  []compute.LedgerPosition
 	Structures []compute.Structure
+	Factor     map[string]string
+	// LoneBuys are the IDs of the structures that are a lone bought option; they are in no count and no total.
+	LoneBuys map[string]bool
 }
 
 // UsdText is one exact sum as text: Value has two decimals (half away from zero), Dollars is whole dollars
 // (half up); both come from the same exact sum. Both are never negative.
 type UsdText struct{ Value, Dollars string }
 
-// OptionTilesOut holds the three figures and the counts the captions name. SoldCount is the sold opening lots
-// of the month of Day. OpenPremiumGap and MaxLossGap are empty or "no_data" or "unsupported_currency"
-// (page-schema reasons); with an empty gap the matching UsdText is the figure. With MaxLossGap "no_data"
+// OptionTilesOut holds the max loss figure and the counts the captions name. MaxLossGap is empty or "no_data"
+// or "unsupported_currency" (page-schema reasons); with an empty gap MaxLossUsd is the figure. A lone bought
+// option (long call, long put) is in no count and no total. With MaxLossGap "no_data"
 // and Uncovered above 0, MaxLossUsd is still the sum of the other structures (empty when none) and the gap text reads "at least" that sum. Uncovered
-// counts calls recognised without assigned shares; Unnumbered the USD structures with no number that are not such calls;
-// Unreadable the USD structures with a leg whose numbers do not parse; OtherCurrency the structures not
-// in USD; OpenCount the open structures of every currency.
+// counts calls recognised without assigned shares; Unnumbered the structures with no number that are not such calls;
+// Unreadable the structures with a leg whose numbers do not parse; OtherCurrency the structures whose currency
+// has no factor; OpenCount the open structures counted (lone buys excluded).
 type OptionTilesOut struct {
-	SoldCount                                                   int
-	OpenPremium, MaxLossUsd                                     UsdText
-	OpenPremiumGap, MaxLossGap                                  string
+	MaxLossUsd                                                  UsdText
+	MaxLossGap                                                  string
 	OpenCount, Uncovered, Unnumbered, Unreadable, OtherCurrency int
+	// Covered counts covered calls: shown as covered-not-counted, in neither the max loss total nor Unnumbered.
+	Covered int
 }
 
 // OptionTiles evaluates the three figures of the home options card, no I/O, no clock.
@@ -353,7 +360,7 @@ type FamilyAccountIn struct {
 	Values, Prior, MonthStart []ValueIn
 }
 
-// FamilyIn is the input of the family figure: every account of the book and the USDJPY rate as the Fx reader gives
+// FamilyIn is the input of the family figure: every account of the book and the JPY rate as the Fx reader gives
 // it (UsdJpy, its day and its source; empty when none was read).
 type FamilyIn struct {
 	Accounts                    []FamilyAccountIn
@@ -494,7 +501,7 @@ type FamilyTrendAccountIn struct {
 	Days  []DayValue // ascending by day; Currency "USD" or "JPY"; a negative or malformed value is no point
 }
 
-// FamilyTrendIn: the counted accounts and the USDJPY rate of each day a yen account has a value (decimal text).
+// FamilyTrendIn: the counted accounts and the JPY rate of each day a yen account has a value (decimal text).
 type FamilyTrendIn struct {
 	Accounts []FamilyTrendAccountIn
 	UsdJpy   map[contracts.Day]string
@@ -549,7 +556,7 @@ type FamilyRiskAccountIn struct {
 }
 
 // FamilyRiskIn: the counted accounts, the stock lines of all of them (USD, as HeldLineIn), the family net in USD
-// and the USDJPY rate (empty without one).
+// and the JPY rate (empty without one).
 type FamilyRiskIn struct {
 	Accounts []FamilyRiskAccountIn
 	Stocks   []HeldLineIn
@@ -609,3 +616,114 @@ type FamilyRiskFigure interface {
 
 // NewFamilyRiskFigureFunc constructs the implementation (internal/compute/pagefig.NewFamilyRisk).
 type NewFamilyRiskFigureFunc func() FamilyRiskFigure
+
+// The input and result of the option income definition (the one definition is
+// optionresult.OptionIncomeDefinition in internal/compute/optionresult; this file only declares).
+
+// IncomeZone is the zone that decides which day "now" is, hence the month and the year
+// of the two windows. Trade dates are calendar dates already and are not shifted.
+const IncomeZone = "America/New_York"
+
+// Windows of the definition.
+const (
+	WindowMonth = "month"
+	WindowYTD   = "ytd"
+)
+
+// FxQuote is one stored mid rate: units of the quote currency per one USD.
+type FxQuote struct {
+	Rate     string
+	Day      contracts.Day
+	QuotedAt time.Time
+}
+
+// FxBook is the rate data the definition reads: the latest quote and the daily rows of
+// each pair (key: pair, e.g. as listed in fxpairs).
+type FxBook struct {
+	Latest map[string]FxQuote
+	Daily  map[string]map[contracts.Day]string
+}
+
+// IncomeInput is everything the definition needs. Positions must be option legs only: stock
+// legs (assignment or exercise deliveries, covered shares) are never an input.
+type IncomeInput struct {
+	Positions []compute.LedgerPosition
+	// FlexRate is the fxRateToBase of the Flex row of a position, by PositionID.
+	FlexRate map[string]string
+	// PureBuy lists positions that are a single bought leg with no counter leg; they stay
+	// out of the open premium (and the max loss).
+	PureBuy map[string]bool
+	// Structures, when set, name the lone bought structures too (their position joins PureBuy).
+	Structures []compute.Structure
+	Pairs      []fxpairs.Pair
+	FX         FxBook
+	Now        time.Time
+}
+
+// Gap is an amount left out of every figure, with the reason.
+type Gap struct {
+	PositionID, Currency, Reason string
+}
+
+// Gap reasons.
+const (
+	GapNoPair     = "no_pair"
+	GapNoRate     = "no_rate"
+	GapStaleRate  = "stale_rate"
+	GapNoFlexRate = "no_flex_rate"
+	GapBadFigure  = "bad_figure"
+)
+
+// IncomeWindow is the figures of one window. Money is USD decimal text with four places.
+type IncomeWindow struct {
+	Name, From, To string
+	// SoldBatches and BoughtBatches count opening batches opened in the window.
+	SoldBatches, BoughtBatches int
+	// SoldPremium is the opening premium of the sold batches opened in the window, net of
+	// the commissions of the pieces; BoughtPremium the same for bought ones (negative).
+	SoldPremium, BoughtPremium string
+	// ClosedPieces counts pieces closed in the window; Realized is their realized result
+	// (cash net of commissions, converted); ClosedPremium the opening premium of the sold
+	// ones; KeptShare = Realized of sold / ClosedPremium, empty without a sold close.
+	ClosedPieces                                     int
+	Realized, ClosedPremium, SoldRealized, KeptShare string
+}
+
+// IncomeMonth is the realized result of the pieces closed in a month (YYYY-MM); ClosedPremium
+// is the opening premium of the sold ones among them (the month's share of the YTD ClosedPremium).
+type IncomeMonth struct {
+	Month, Realized, ClosedPremium string
+	Pieces                         int
+}
+
+// Income is the result of the definition.
+type Income struct {
+	Note    string
+	Windows []IncomeWindow // month, then YTD
+	Months  []IncomeMonth  // closed pieces by close month of the current year, oldest first
+	// OpenPremium is the premium of the open, not pure-bought pieces net of commissions.
+	OpenPremium string
+	OpenPieces  int
+	// RatesUsed lists the latest rate of every currency that was converted at the latest rate.
+	RatesUsed map[string]FxQuote
+	// Factors is the USD multiplier (decimal text) of every currency of the open pieces that could be
+	// converted at the latest rate; USD is "1". A currency absent from it is a gap.
+	Factors map[string]string
+	Gaps    []Gap
+	// LastTradeDay is the newest day of any open, close or fill of the positions (the ledger's latest trade day,
+	// never the import day); empty without positions.
+	LastTradeDay contracts.Day
+	// LoneBuys are the IDs of the lone bought structures (long call, long put): in no open figure.
+	LoneBuys map[string]bool
+}
+
+// IncomeBasis is the sentence that states the definition for a page caption.
+const IncomeBasis = "美元；计数单位为开仓批次；金额扣手续费；范围为本月与今年累计（" + IncomeZone + " 日期）；只含期权腿；已平仓按开仓日汇率折算"
+
+// OptionIncome evaluates the option income definition, no I/O, no clock (Now is an input).
+type OptionIncome interface {
+	Income(IncomeInput) Income
+}
+
+// NewOptionIncomeFunc constructs the implementation (internal/compute/optionresult.NewIncome).
+type NewOptionIncomeFunc func() OptionIncome

@@ -345,7 +345,7 @@ func TestJpyPositionsUseRateInAccountCells(t *testing.T) {
 	}
 	m, _ = build(t, realFigures(jpyConfig(nil)), "main")
 	stock, _ = accountCells(m)
-	if g, _ := stock["gap"].(string); !strings.Contains(g, "no USDJPY rate") {
+	if g, _ := stock["gap"].(string); !strings.Contains(g, "no JPY rate") {
 		t.Fatalf("stock %v", stock)
 	}
 }

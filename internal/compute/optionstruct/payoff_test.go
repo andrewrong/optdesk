@@ -53,3 +53,20 @@ func TestPayoffCoveredCallAndLevels(t *testing.T) {
 		t.Errorf("level names = %v", names)
 	}
 }
+
+func TestCoveredCurveLabelledWithStock(t *testing.T) {
+	t.Parallel()
+	cycles := []compute.LedgerCycle{{Underlying: "AAPL", Currency: "USD", Shares: "100", CostBasisPerShare: "80"}}
+	c := single(t, pos("c1", "C", "90", "-1", "2.00"), cycles)
+	if !c.PayoffWithStock || len(c.Payoff) < 2 {
+		t.Fatalf("covered: with stock %v, points %v", c.PayoffWithStock, c.Payoff)
+	}
+	first := c.Payoff[0] // price 72: shares (72-80)*100 plus premium 200
+	if first.PnL != "-600.0000" {
+		t.Errorf("first point %v, want -600", first)
+	}
+	n := single(t, pos("c1", "C", "90", "-1", "2.00"), nil)
+	if n.PayoffWithStock {
+		t.Errorf("naked call labelled with stock")
+	}
+}

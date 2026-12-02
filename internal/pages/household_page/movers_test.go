@@ -312,7 +312,7 @@ func TestMoversJpyRate(t *testing.T) {
 		m, b := buildOn(t, c, "2026-11-10")
 		validate(t, b)
 		g := gapOf(t, m, "movers")
-		if g["reason"] != "missing_input" || !strings.Contains(g["text"].(string), "USDJPY") {
+		if g["reason"] != "missing_input" || !strings.Contains(g["text"].(string), "JPY") {
 			t.Fatalf("gap = %v", g)
 		}
 		mv := moversOf(m)

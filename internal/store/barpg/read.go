@@ -16,10 +16,10 @@ const (
 		`WHERE instrument_id = $1 AND basis = $2 AND session_day >= $3::date AND session_day <= $4::date ` +
 		`ORDER BY session_day`
 	// selectFxRatesSQL arguments: pair, first day, last day.
-	selectFxRatesSQL = `SELECT pair, rate_day::text, rate, source, received_at FROM rd.fx_rate_r1 ` +
+	selectFxRatesSQL = `SELECT pair, rate_day::text, rate, source, received_at, quoted_at FROM rd.fx_rate_r1 ` +
 		`WHERE pair = $1 AND rate_day >= $2::date AND rate_day <= $3::date ORDER BY rate_day`
 	// selectLatestFxSQL arguments: pair, as-of day.
-	selectLatestFxSQL = `SELECT pair, rate_day::text, rate, source, received_at FROM rd.fx_rate_r1 ` +
+	selectLatestFxSQL = `SELECT pair, rate_day::text, rate, source, received_at, quoted_at FROM rd.fx_rate_r1 ` +
 		`WHERE pair = $1 AND rate_day <= $2::date ORDER BY rate_day DESC LIMIT 1`
 )
 
@@ -80,14 +80,14 @@ func scanFx(sc scanner) (contracts.FxRate, error) {
 		day    string
 		source string
 	)
-	if err := sc.Scan(&r.Pair, &day, &r.Rate, &source, &r.ReceivedAt); err != nil {
+	if err := sc.Scan(&r.Pair, &day, &r.Rate, &source, &r.ReceivedAt, &r.QuotedAt); err != nil {
 		return r, err
 	}
 	d, err := parseDay(day)
 	if err != nil {
 		return r, err
 	}
-	r.RateDay.Time, r.ReceivedAt = d, r.ReceivedAt.UTC()
+	r.RateDay.Time, r.ReceivedAt, r.QuotedAt = d, r.ReceivedAt.UTC(), r.QuotedAt.UTC()
 	setText(&r.Source, source)
 	return r, nil
 }

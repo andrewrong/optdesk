@@ -1,0 +1,27 @@
+# Manifest of the fx_intraday job: the intraday mid of every pair of the list flagged for it, upserted into today's
+# row of obs.fx_rate. The end-of-day value of fx_refresh is final and is never overwritten by this job.
+version = 2
+id = "fx_intraday"
+# The refresh slots of a session day: the slot of [schedule] (09:30 in its zone), then one every interval_minutes,
+# the last not later than span_minutes after the first (15:30, inside the window of obs.fx_rate that closes at the
+# session close). The scheduler starts the job at each slot and each slot is a key of its own, so every slot
+# refreshes.
+interval_minutes = 30
+span_minutes = 360
+# Without a [[pair]] entry the list is the default of internal/fxpairs; an entry here replaces the whole list, for example
+# [[pair]]
+# pair = "USDCNH"
+# base = "USD"
+# quote = "CNH"
+# sec_type = "CASH"
+# symbol = "USD"
+# exchange = "IDEALPRO"
+# currency = "CNH"
+# intraday = true
+
+[schedule]
+calendar = "XNYS"
+anchor = "time"
+zone = "America/New_York"
+offset = "9h30m"
+run_bound = "5m"

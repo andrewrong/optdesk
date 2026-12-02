@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/atombender/go-jsonschema/pkg/types"
@@ -17,13 +18,13 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/fxpairs"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
 
 const (
 	datasetID      = "obs.fx_rate"
-	pair           = "USDJPY"
 	sourceMidpoint = "ibkr_midpoint"
 	sourceFred     = "fred_h10"
 	dayLayout      = "2006-01-02"
@@ -41,7 +42,9 @@ type manifest struct {
 	// Sources is the rank: the first is the primary, every later one a fill source.
 	Sources          []string `toml:"sources"`
 	FillLookbackDays int      `toml:"fill_lookback_days"`
-	Schedule         struct {
+	// Pairs is the pair list; without a [[pair]] entry it is fxpairs.Default.
+	Pairs    []fxpairs.Pair `toml:"pair"`
+	Schedule struct {
 		Calendar string `toml:"calendar"`
 		Anchor   string `toml:"anchor"`
 		Offset   string `toml:"offset"`
@@ -81,9 +84,10 @@ type job struct {
 	clk      clock.Clock
 	log      *slog.Logger
 	second   sources.Source // the fill source; nil means no fill
+	pairs    []fxpairs.Pair
 }
 
-// New builds the fx_refresh job from the embedded job.toml: one key, {obs.fx_rate, USDJPY}.
+// New builds the fx_refresh job from the embedded job.toml: one key per listed pair, {obs.fx_rate, pair}.
 func New(b broker.Broker, h broker.HistoryClient, w bar.FxRateWriter, r bar.FxRateReader, clk clock.Clock) (contracts.Job, error) {
 	if b == nil || h == nil || w == nil || r == nil || clk == nil {
 		return nil, errors.New("fxrefresh: broker, history client, writer, reader and clock are required")
@@ -103,7 +107,13 @@ func build(raw []byte, b broker.Broker, h broker.HistoryClient, w bar.FxRateWrit
 	if err := checkSources(m); err != nil {
 		return nil, err
 	}
-	j := &job{m: m, b: b, h: h, w: w, r: r, clk: clk, log: slog.Default()}
+	if len(m.Pairs) == 0 {
+		m.Pairs = fxpairs.Default()
+	}
+	if err := fxpairs.Validate(m.Pairs); err != nil {
+		return nil, fmt.Errorf("fxrefresh: manifest: %w", err)
+	}
+	j := &job{m: m, b: b, h: h, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs}
 	var err error
 	if j.offset, err = time.ParseDuration(m.Schedule.Offset); err != nil {
 		return nil, errors.New("fxrefresh: manifest: schedule.offset is not a duration")
@@ -144,10 +154,16 @@ func (j *job) RunBound() time.Duration { return j.runBound }
 // RestartSensitive is false: a rerun is idempotent.
 func (j *job) RestartSensitive() bool { return false }
 
-// Plan returns the one key and the hash of the plan.
+// Plan returns one key per listed pair and the hash of the plan.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%d\n%s\n%s", j.m.ID, j.m.Version, day, pair)))
-	return []contracts.ExpectedKey{{DatasetID: datasetID, SubjectKey: pair}}, hex.EncodeToString(sum[:]), nil
+	keys := make([]contracts.ExpectedKey, 0, len(j.pairs))
+	names := make([]string, 0, len(j.pairs))
+	for _, p := range j.pairs {
+		keys = append(keys, contracts.ExpectedKey{DatasetID: datasetID, SubjectKey: p.Pair})
+		names = append(names, p.Pair)
+	}
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%d\n%s\n%s", j.m.ID, j.m.Version, day, strings.Join(names, ","))))
+	return keys, hex.EncodeToString(sum[:]), nil
 }
 
 // Run upserts the days of the MIDPOINT answer that end on day, by key, with writtenBy "fx_refresh:<day>".
@@ -170,10 +186,11 @@ func (j *job) runPrimary(ctx context.Context, day contracts.Day, keys []contract
 	}
 	var res contracts.JobResult
 	for _, k := range keys {
-		if k.SubjectKey != pair {
+		p, ok := j.pairOf(k.SubjectKey)
+		if !ok {
 			return contracts.JobResult{Err: newErr(contracts.Permanent, "unknown key %q", k.SubjectKey)}
 		}
-		returned, terr := j.runPair(ctx, up, day)
+		returned, terr := j.runPair(ctx, up, p, day)
 		res.Returned += returned
 		if returned > 0 {
 			res.Usable++
@@ -185,8 +202,18 @@ func (j *job) runPrimary(ctx context.Context, day contracts.Day, keys []contract
 	return res
 }
 
-func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, day contracts.Day) (int, contracts.TypedError) {
-	got, err := j.b.ResolveContract(ctx, broker.Contract{SecType: "CASH", Symbol: "USD", Exchange: "IDEALPRO", Currency: "JPY"})
+func (j *job) pairOf(name string) (fxpairs.Pair, bool) {
+	for _, p := range j.pairs {
+		if p.Pair == name {
+			return p, true
+		}
+	}
+	return fxpairs.Pair{}, false
+}
+
+func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, p fxpairs.Pair, day contracts.Day) (int, contracts.TypedError) {
+	pair := p.Pair
+	got, err := j.b.ResolveContract(ctx, broker.Contract{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency})
 	if err != nil {
 		return 0, asTyped(err, contracts.Retryable)
 	}
@@ -194,7 +221,7 @@ func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, day contracts.
 		return 0, newErr(contracts.Permanent, "%s is not listed", pair)
 	}
 	now := j.clk.Now().UTC()
-	days, err := j.windowDays(ctx, day)
+	days, err := j.windowDays(ctx, pair, day)
 	if err != nil {
 		return 0, asTyped(err, contracts.Retryable)
 	}
@@ -220,7 +247,7 @@ func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, day contracts.
 		}
 		rows = append(rows, contracts.FxRate{
 			Pair: pair, Rate: b.Close, RateDay: types.SerializableDate{Time: d}, ReceivedAt: now,
-			Source: sourceMidpoint,
+			Source: sourceMidpoint, QuotedAt: now,
 		})
 	}
 	if len(rows) == 0 {
@@ -234,7 +261,7 @@ func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, day contracts.
 
 // windowDays is the calendar days from the day after the newest stored rate through day, at least duration_days
 // and at most fill_lookback_days; a pair with no stored rate asks duration_days.
-func (j *job) windowDays(ctx context.Context, day contracts.Day) (int, error) {
+func (j *job) windowDays(ctx context.Context, pair string, day contracts.Day) (int, error) {
 	last, found, err := j.r.LatestFxRate(ctx, pair, day)
 	if err != nil {
 		return 0, err

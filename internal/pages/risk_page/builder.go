@@ -123,15 +123,15 @@ func assemble(c Config, alias string, at time.Time, risk blockapi.RiskResult, ot
 }
 
 // riskInput is the input of Risk: the stocks of the capture and the net greeks of each recognised structure,
-// filed under its nearest expiry, each with its own currency (a JPY Vega is divided by the stored USDJPY of the
+// filed under its nearest expiry, each with its own currency (a JPY Vega is divided by the stored JPY rate of the
 // day, which is empty when none is stored). One with no leg expiry is left out and counted in skipped; one whose
 // Delta or Vega is a gap or has no value is left out and counted in noQuote.
 func riskInput(ctx context.Context, c Config, l loaded, res compute.StructureResult) (in blockapi.RiskIn, skipped, noQuote int, err error) {
 	in.Currency = currency
 	if c.Fx != nil {
-		rate, found, err := c.Fx.LatestFxRate(ctx, "USDJPY", l.in.AsOf)
+		rate, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), l.in.AsOf)
 		if err != nil {
-			return in, 0, 0, fmt.Errorf("risk_page: read USDJPY: %w", err)
+			return in, 0, 0, fmt.Errorf("risk_page: read JPY rate: %w", err)
 		}
 		if found {
 			in.UsdJpy = rate.Rate

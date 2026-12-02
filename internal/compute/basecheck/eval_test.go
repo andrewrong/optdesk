@@ -1,10 +1,13 @@
 package basecheck
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/fxpairs"
 
 	"github.com/andrewrong/optdesk/internal/compute/basecheckapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -19,6 +22,7 @@ func load(t *testing.T) basecheckapi.Input {
 		t.Fatal(err)
 	}
 	var in basecheckapi.Input
+	b = bytes.ReplaceAll(b, []byte("@FXPAIR"), []byte(fxpairs.Default()[0].Pair))
 	if err := json.Unmarshal(b, &in); err != nil {
 		t.Fatal(err)
 	}

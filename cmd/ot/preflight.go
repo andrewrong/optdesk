@@ -24,6 +24,7 @@ const (
 	jobEarningsRefresh = "earnings_refresh"
 	jobBarsRefresh     = "bars_refresh"
 	jobFxRefresh       = "fx_refresh"
+	jobFxIntraday      = "fx_intraday"
 
 	calendarXTKS = "XTKS"
 
@@ -58,9 +59,9 @@ func startDisabled(cfg runOnceConfig, brokerUp bool) map[string]string {
 	switch {
 	case !cfg.barsWired:
 	case cfg.barDSN == "":
-		out[jobBarsRefresh], out[jobFxRefresh] = reasonNoBarDSN, reasonNoBarDSN
+		out[jobBarsRefresh], out[jobFxRefresh], out[jobFxIntraday] = reasonNoBarDSN, reasonNoBarDSN, reasonNoBarDSN
 	case !brokerUp:
-		out[jobBarsRefresh], out[jobFxRefresh] = reasonBrokerDown, reasonBrokerDown
+		out[jobBarsRefresh], out[jobFxRefresh], out[jobFxIntraday] = reasonBrokerDown, reasonBrokerDown, reasonBrokerDown
 	}
 	return out
 }
@@ -92,26 +93,8 @@ func (p *prober) probe(ctx context.Context, id string) (contracts.Job, string) {
 		}
 		j, err := p.w.factory.earningsRefresh()
 		return p.built(id, j, err)
-	case jobBarsRefresh, jobFxRefresh:
-		// the line is read once at start, so a missing one keeps both jobs out until the process restarts
-		if p.w.barsDSNOff != "" {
-			return nil, p.w.barsDSNOff
-		}
-		b, err := p.broker(ctx)
-		if err != nil {
-			return nil, reasonBrokerDown
-		}
-		h, err := p.w.dialHistory(ctx)
-		if err != nil {
-			return nil, reasonBrokerDown
-		}
-		var j contracts.Job
-		if id == jobBarsRefresh {
-			j, err = p.w.factory.barsRefresh(b, h)
-		} else {
-			j, err = p.w.factory.fxRefresh(b, h)
-		}
-		return p.built(id, j, err)
+	case jobBarsRefresh, jobFxRefresh, jobFxIntraday:
+		return p.probeBarJob(ctx, id)
 	case jobOptionEod, jobQuoteSnapshot:
 		b, err := p.broker(ctx)
 		if err != nil {
@@ -292,4 +275,31 @@ func withoutJob(js []contracts.Job, id string) []contracts.Job {
 // logBuildFailed leaves the cause of a failed job build in the log; the reason handed to the scheduler holds none.
 func logBuildFailed(log *slog.Logger, id string, err error) {
 	log.Warn("job build failed", "component", "ot", "job", id, "err", err)
+}
+
+// probeBarJob is the probe of the three jobs that need the bar line and the broker; the line is read once at start, so a
+// missing one keeps them out until the process restarts. fx_intraday needs no history client.
+func (p *prober) probeBarJob(ctx context.Context, id string) (contracts.Job, string) {
+	if p.w.barsDSNOff != "" {
+		return nil, p.w.barsDSNOff
+	}
+	b, err := p.broker(ctx)
+	if err != nil {
+		return nil, reasonBrokerDown
+	}
+	if id == jobFxIntraday {
+		j, err := p.w.factory.fxIntraday(b)
+		return p.built(id, j, err)
+	}
+	h, err := p.w.dialHistory(ctx)
+	if err != nil {
+		return nil, reasonBrokerDown
+	}
+	var j contracts.Job
+	if id == jobBarsRefresh {
+		j, err = p.w.factory.barsRefresh(b, h)
+	} else {
+		j, err = p.w.factory.fxRefresh(b, h)
+	}
+	return p.built(id, j, err)
 }

@@ -78,6 +78,7 @@ func build(alias string, u unit) compute.Structure {
 		f = figures{unsupported, unsupported, unsupported}
 	} else {
 		s.Payoff = payoff(u)
+		s.PayoffWithStock = u.kind == kindCovered && s.Payoff != nil
 	}
 	s.Figures = compute.StructureFigures{
 		MaxLoss: f.maxLoss, MaxGain: f.maxGain, BreakEven: f.breakEven,

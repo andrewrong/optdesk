@@ -502,7 +502,7 @@ func TestFxRateSourceFredH10Accepted(t *testing.T) {
 	if err := s.Validate(bad); err == nil {
 		t.Fatal("stooq must be refused")
 	}
-	const fxRow = `{"pair":"USDJPY","rate_day":"2026-11-05","rate":"153.41","source":"%s","received_at":"2026-11-06T22:15:00Z"}`
+	const fxRow = `{"pair":"USDJPY","rate_day":"2026-11-05","rate":"153.41","source":"%s","received_at":"2026-11-06T22:15:00Z","quoted_at":"2026-11-06T22:15:00Z"}`
 	var g gen.FxRate
 	if err := json.Unmarshal([]byte(fmt.Sprintf(fxRow, "fred_h10")), &g); err != nil {
 		t.Fatalf("generated record must accept fred_h10: %v", err)

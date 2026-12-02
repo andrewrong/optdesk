@@ -1,11 +1,10 @@
-// Package home_options builds the options member of the home page: a page.options_summary.v4
-// document read from the replayed option ledger (store.OptionLedgerReader replayed by a
-// compute.OptionLedger, summarised by a compute.OptionResults, as option_tracking_page and
-// option_result_page do). The tiles copy fields of the ResultSection that compute returns
-// (Premium, Realized, KeptShare); the builder adds, divides, sums and rounds nothing, it only
-// places the decimal text (sign, dollar sign, thousands separators). The six month series
-// copies ResultMonth.Premium of the sold USD section by close month; a month without a figure is
-// the gap no_data, never zero and never a sample.
+// Package home_options builds the options member of the home page: a page.options_summary.v4 document read
+// from the replayed option ledger (store.OptionLedgerReader replayed by a compute.OptionLedger). Every figure
+// of the tiles and the six month series comes from the one definition optionresult.OptionIncomeDefinition (USD,
+// opening batches, net of commissions, this month and this year to date); the max loss tile comes from the
+// structures with the currency factors of that definition. This package decides no currency, no opening day
+// and no direction of its own: it reads the rate rows, calls the definition and places the decimal text (sign,
+// dollar sign, thousands separators). A month without a figure is the gap no_data, never zero and never a sample.
 // The builder reads no clock and makes no request.
 package home_options
 
@@ -16,7 +15,6 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -25,7 +23,9 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/fxpairs"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 )
 
 const (
@@ -33,14 +33,17 @@ const (
 	monthLayout = "2006-01"
 	timeLayout  = "2006-01-02T15:04:05-07:00"
 	months      = 6
-	staleDays   = 4 // the freshness rule of the home members: data day + 4 days at 09:30
+	staleDays   = 4 // the freshness rule of the home members: newest trade day + 4 days at 09:30
 	minus       = "−"
 	usd         = "USD"
-	sideSold    = "sold"
 
 	title      = "Options overview"
-	seriesText = "Settled premium"
+	seriesText = "Closed premium"
 	closedText = "Closed P/L"
+
+	flexRateKey = "fxRateToBase"
+	// fxFrom is where the daily rate rows are read from (a day before any stored rate).
+	fxFrom = "2000-01-01"
 )
 
 var monthLabels = [12]string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
@@ -50,9 +53,10 @@ var (
 	cents     = regexp.MustCompile(`^(-?)([0-9]+)\.([0-9]{2})00$`)
 )
 
-// Config carries the identity of the run, the owner's zone, the ledger reader and the two compute
-// functions. A nil Ledger gives the no_reader page: every figure is a no_data gap. A nil Replay
-// or Results with a Ledger, and a nil Zone, are errors of Build.
+// Config carries the identity of the run, the owner's zone, the ledger reader, the replay function and the
+// rate reader. A nil Ledger gives the no_reader page: every figure is a no_data gap. A nil Replay with a
+// Ledger, and a nil Zone, are errors of Build. A nil Fx leaves every non-USD amount a gap; a nil Pairs is the
+// default list of fxpairs.
 type Config struct {
 	RunID   string
 	BuildID string
@@ -60,10 +64,13 @@ type Config struct {
 	Zone    *time.Location
 	Ledger  store.OptionLedgerReader
 	Replay  compute.NewOptionLedgerFunc
-	Results compute.NewOptionResultsFunc
+	Fx      bar.FxRateReader
+	Pairs   []fxpairs.Pair
+	// Income is the one definition of the income figures (compute/optionresult.NewIncome); with a Ledger it
+	// must be set.
+	Income blockapi.NewOptionIncomeFunc
 
-	// Structures and Tiles together give the figures of the three tiles Sold this month, Open premium and
-	// Max loss; with either nil the three tiles are the gaps they were.
+	// Structures and Tiles together give the max loss tile; with either nil it is the gap it was.
 	Structures compute.NewOptionStructuresFunc
 	Tiles      blockapi.NewOptionTilesFunc
 }
@@ -141,9 +148,19 @@ type summary struct {
 	Card          card         `json:"card"`
 }
 
-// Build returns the page.options_summary.v4 JSON for day; at is generated_at, written in c.Zone.
-// The series are the six calendar months ending with the month of day. An error of c.Ledger is an
-// error of Build.
+// replayed is what the replay of every stored alias gave.
+type replayed struct {
+	positions  []compute.LedgerPosition
+	structures []compute.Structure
+	review     int
+	aliases    []string
+	// flexRate is the fxRateToBase of the Flex row of each position, by PositionID.
+	flexRate map[string]string
+}
+
+// Build returns the page.options_summary.v4 JSON for day; at is generated_at, written in c.Zone, and the
+// instant the definition reads as now. The series are the six calendar months ending with the month of day.
+// An error of c.Ledger or c.Fx is an error of Build.
 func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]byte, error) {
 	if c.Zone == nil {
 		return nil, errors.New("home_options: nil zone")
@@ -160,96 +177,146 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 	if v := reflect.ValueOf(c.Ledger); v.Kind() == reflect.Pointer && v.IsNil() {
 		c.Ledger = nil // a nil pointer in the interface is a missing reader too
 	}
-	var in compute.ResultInput
-	var sections []compute.ResultSection
-	var fs figureState
-	var recorded time.Time
-	var aliases []string
+	var rp replayed
+	var in figures
 	if c.Ledger != nil {
-		var structs []compute.Structure
-		if in, structs, recorded, aliases, err = replay(ctx, c, day); err != nil {
+		if rp, err = replay(ctx, c, day); err != nil {
 			return nil, err
 		}
-		if len(in.Positions) > 0 {
-			if c.Results == nil {
-				return nil, errors.New("home_options: nil results")
-			}
-			sections = c.Results().Summarise(in).Sections
-		}
-		fs.aliases = aliases
-		if c.Structures != nil && c.Tiles != nil {
-			fs = figureState{on: true, review: len(in.Unresolved) + len(in.Review), aliases: aliases}
-			fs.out = c.Tiles().Tiles(blockapi.OptionTilesIn{Day: day, Positions: in.Positions, Structures: structs})
+		if in, err = compute1(ctx, c, rp, at); err != nil {
+			return nil, err
 		}
 	}
-	return json.Marshal(assemble(c, at, d, recorded, in.Positions, sections, fs))
+	return json.Marshal(assemble(c, at, d, rp, in))
 }
 
-// replay replays every stored alias as of day; the positions, unresolved and review ids of all of
-// them are one ResultInput. The third result is the newest RecordedAt of the stored rows (zero when none is set).
-// With Structures and Tiles set, Evaluate runs once per alias and the structures
-// (Structures and Other) of every alias are returned.
-func replay(ctx context.Context, c Config, day contracts.Day) (compute.ResultInput, []compute.Structure, time.Time, []string, error) {
-	in := compute.ResultInput{AsOf: day}
-	var recorded time.Time
-	var structs []compute.Structure
+// figures is the income of the definition and the max loss of the structures.
+type figures struct {
+	on     bool
+	income blockapi.Income
+	loss   blockapi.OptionTilesOut
+	lossOn bool
+	pairs  []fxpairs.Pair
+}
+
+// compute1 reads the rates, runs the one definition and the max loss.
+func compute1(ctx context.Context, c Config, rp replayed, at time.Time) (figures, error) {
+	pairs := c.Pairs
+	if pairs == nil {
+		pairs = fxpairs.Default()
+	}
+	if c.Income == nil {
+		return figures{}, errors.New("home_options: nil income")
+	}
+	book, err := readFx(ctx, c.Fx, pairs, at)
+	if err != nil {
+		return figures{}, err
+	}
+	out := figures{on: true, pairs: pairs}
+	out.income = c.Income().Income(blockapi.IncomeInput{
+		Positions: rp.positions, FlexRate: rp.flexRate, Structures: rp.structures,
+		Pairs: pairs, FX: book, Now: at,
+	})
+	if c.Structures != nil && c.Tiles != nil {
+		out.lossOn = true
+		out.loss = c.Tiles().Tiles(blockapi.OptionTilesIn{Structures: rp.structures, Factor: out.income.Factors, LoneBuys: out.income.LoneBuys})
+	}
+	return out, nil
+}
+
+// readFx reads, of every pair of the list, the newest rate row and every daily row from fxFrom on; it decides nothing about them.
+func readFx(ctx context.Context, fx bar.FxRateReader, pairs []fxpairs.Pair, at time.Time) (blockapi.FxBook, error) {
+	book := blockapi.FxBook{Latest: map[string]blockapi.FxQuote{}, Daily: map[string]map[contracts.Day]string{}}
+	if v := reflect.ValueOf(fx); fx == nil || (v.Kind() == reflect.Pointer && v.IsNil()) {
+		return book, nil
+	}
+	from := contracts.Day(fxFrom)
+	upTo := contracts.Day(at.UTC().AddDate(0, 0, 1).Format(dayLayout))
+	for _, pr := range pairs {
+		r, found, err := fx.LatestFxRate(ctx, pr.Pair, upTo)
+		if err != nil {
+			return book, fmt.Errorf("home_options: read fx rate %s: %w", pr.Pair, err)
+		}
+		if found {
+			book.Latest[pr.Pair] = blockapi.FxQuote{Rate: r.Rate, Day: contracts.Day(r.RateDay.Format(dayLayout)), QuotedAt: r.QuotedAt}
+		}
+		rows, err := fx.FxRates(ctx, pr.Pair, from, upTo)
+		if err != nil {
+			return book, fmt.Errorf("home_options: read fx rows %s: %w", pr.Pair, err)
+		}
+		daily := map[contracts.Day]string{}
+		for _, row := range rows {
+			daily[contracts.Day(row.RateDay.Format(dayLayout))] = row.Rate
+		}
+		book.Daily[pr.Pair] = daily
+	}
+	return book, nil
+}
+
+// replay replays every stored alias as of day; the positions of all of them are one input of the definition.
+// With Structures and Tiles set, Evaluate runs once per alias and the structures (Structures and Other of every
+// alias) are returned. The Flex fxRateToBase of each trade row is kept by the position it opened.
+func replay(ctx context.Context, c Config, day contracts.Day) (replayed, error) {
+	rp := replayed{flexRate: map[string]string{}}
 	aliases, err := c.Ledger.StoredAliases(ctx)
 	if err != nil {
-		return in, nil, recorded, nil, fmt.Errorf("home_options: read aliases: %w", err)
+		return rp, fmt.Errorf("home_options: read aliases: %w", err)
 	}
-	in.Alias = strings.Join(aliases, ",")
+	rp.aliases = aliases
 	for _, alias := range aliases {
 		rows, err := c.Ledger.FlexTradeRows(ctx, alias)
 		if err != nil {
-			return in, nil, recorded, nil, fmt.Errorf("home_options: read trades of %s: %w", alias, err)
+			return rp, fmt.Errorf("home_options: read trades of %s: %w", alias, err)
 		}
 		if len(rows) == 0 {
 			continue
 		}
 		if c.Replay == nil {
-			return in, nil, recorded, nil, errors.New("home_options: nil replay")
+			return rp, errors.New("home_options: nil replay")
 		}
 		trades := make([]compute.LedgerTrade, 0, len(rows))
+		flex := map[string]string{}
 		for _, r := range rows {
 			var m map[string]string
 			if err := json.Unmarshal([]byte(r.Attributes), &m); err != nil {
-				return in, nil, recorded, nil, fmt.Errorf("home_options: attributes of %s: %w", r.TransactionID, err)
+				return rp, fmt.Errorf("home_options: attributes of %s: %w", r.TransactionID, err)
 			}
-			if r.RecordedAt.After(recorded) {
-				recorded = r.RecordedAt
+			if v := m[flexRateKey]; v != "" {
+				flex[alias+":"+r.TransactionID] = v
 			}
 			trades = append(trades, compute.LedgerTrade{TransactionID: r.TransactionID, Revision: r.Revision, Attributes: m})
 		}
 		res := c.Replay().Replay(compute.LedgerInput{Alias: alias, Trades: trades, AsOf: day}, compute.LedgerParams{})
-		in.Positions = append(in.Positions, res.Positions...)
-		in.Unresolved = append(in.Unresolved, res.Unresolved...)
-		in.Review = append(in.Review, res.Review...)
+		for _, p := range res.Positions {
+			if v, ok := flex[batchID(p.PositionID)]; ok {
+				rp.flexRate[p.PositionID] = v
+			}
+		}
+		rp.positions = append(rp.positions, res.Positions...)
+		rp.review += len(res.Unresolved) + len(res.Review)
 		if c.Structures != nil && c.Tiles != nil {
 			sr := c.Structures().Evaluate(compute.StructureInput{
 				Alias: alias, Positions: res.Positions, Cycles: res.Cycles, AsOf: day,
 			}, compute.StructureParams{})
-			structs = append(structs, sr.Structures...)
-			structs = append(structs, sr.Other...)
+			rp.structures = append(rp.structures, sr.Structures...)
+			rp.structures = append(rp.structures, sr.Other...)
 		}
 	}
-	return in, structs, recorded, aliases, nil
+	return rp, nil
 }
 
-// assemble builds the document from the sections of the summary. The freshness base is the day of the
-// newest stored record (recorded, in c.Zone) when there is one, else the newest trade day.
-func assemble(c Config, at, d, recorded time.Time, positions []compute.LedgerPosition, sections []compute.ResultSection, fs figureState) summary {
-	noRows := len(positions) == 0
+// assemble builds the document. The freshness base is the newest trade day of the ledger (the latest fill,
+// open or close day of the positions), never the import day.
+func assemble(c Config, at, d time.Time, rp replayed, f figures) summary {
+	noRows := len(rp.positions) == 0
 	noText := textNoRows
 	if c.Ledger == nil {
 		noText = textNoReader
 	}
 	base, baseText := at, textNoDay
-	if !recorded.IsZero() {
-		t := recorded.In(c.Zone)
-		base, baseText = t, "Ledger as of "+t.Format("01-02")
-	} else if newest := newestDay(positions, d); newest != "" {
-		if t, err := time.Parse(dayLayout, newest); err == nil {
-			base, baseText = t, "Ledger as of "+t.Format("01-02")
+	if newest := f.income.LastTradeDay; newest != "" {
+		if t, err := time.ParseInLocation(dayLayout, string(newest), c.Zone); err == nil {
+			base, baseText = t, asOfText+t.Format("01-02")
 		}
 	}
 	staleAfter := time.Date(base.Year(), base.Month(), base.Day()+staleDays, 9, 30, 0, 0, c.Zone)
@@ -265,130 +332,30 @@ func assemble(c Config, at, d, recorded time.Time, positions []compute.LedgerPos
 		s.DataTimes = append(s.DataTimes, sourceTime{Source: "option_ledger", DataTime: midnight(base, c.Zone)})
 	}
 	k := &s.Card
-	k.Title, k.Subtitle, k.SeriesCaption = title, subtitle, seriesCaption
+	k.Title, k.Subtitle = title, subtitle
 	k.SeriesText, k.ClosedText = seriesText, closedText
 	k.Stale = stale{DataTime: midnight(base, c.Zone), Text: baseText, IsStale: at.After(staleAfter)}
-	k.Notes = []string{noteCash, noteClosed, noteClosedEmpty}
-	k.Gaps = []gap{noData(textMonthly), noData(textMaxLoss)}
-	k.Series = series(d, nil)
+	k.Notes = []string{}
+	k.Gaps = []gap{}
+	k.Series = series(d, blockapi.Income{})
+	k.SeriesCaption = seriesCaption(f.income, rp.aliases)
 	k.Tiles = tiles{
-		Sold:        tile{Label: "Sold this month", Figure: noData(textSoldCount)},
-		PremiumMon:  tile{Label: "Closed premium", Figure: noData(noText)},
-		OpenPremium: tile{Label: "Open premium", Figure: noData(textOpen)},
-		MaxLoss:     tile{Label: "Max loss", Figure: noData(textMaxLoss)},
+		Sold:        tile{Label: labelSold, Figure: noData(noText)},
+		PremiumMon:  tile{Label: labelClosed, Figure: noData(noText)},
+		OpenPremium: tile{Label: labelOpen, Figure: noData(noText)},
+		MaxLoss:     tile{Label: labelMaxLoss, Figure: noData(textMaxLoss)},
 	}
 	k.Say = sayNone
-	placeFigureState(k, fs, baseText, d, noRows)
 	if noRows {
-		k.Gaps = append([]gap{noData(noText)}, k.Gaps...)
+		k.Gaps = append(k.Gaps, noData(noText))
 		return s
 	}
-	var sold *compute.ResultSection
-	for i, sec := range sections {
-		switch {
-		case sec.Currency != usd:
-			k.Gaps = append(k.Gaps, gap{Kind: "gap", Reason: "unsupported_currency", Text: textOtherCcy})
-		case sec.Side == sideSold && sold == nil:
-			sold = &sections[i]
-		}
+	asOf := baseText
+	if baseText == textNoDay {
+		asOf = asOfText + d.Format("01-02")
 	}
-	k.Tiles.PremiumMon.Figure = noData(textNoSold)
-	k.Say = sayNoSold
-	if sold == nil {
-		return s
-	}
-	k.Series = series(d, sold)
-	if hasFigure(k.Series) {
-		k.Gaps = slices.DeleteFunc(k.Gaps, func(g gap) bool { return g.Text == textMonthly })
-	}
-	asOf := "Ledger as of " + d.Format("01-02")
-	if baseText != textNoDay {
-		asOf = baseText
-	}
-	k.Tiles.PremiumMon.Caption = caption(*sold, asOf, fs.aliases)
-	f := money(sold.Premium)
-	k.Tiles.PremiumMon.Figure = f
-	if fig, ok := f.(figure); ok {
-		k.Say = sayPremium + fig.Text + sayPremiumEnd
-	}
+	place(k, c, f, asOf, rp, d)
 	return s
-}
-
-// series is the six calendar months ending with the month of d, oldest first. The premium of a
-// month is the Premium text of the month of the sold USD section with that Month, placed by money;
-// a month the section does not list, or no section, is a gap. The closed figure is always a gap.
-func series(d time.Time, sold *compute.ResultSection) []point {
-	first := time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.UTC)
-	out := make([]point, 0, months)
-	for i := months - 1; i >= 0; i-- {
-		m := first.AddDate(0, -i, 0)
-		key := m.Format(monthLayout)
-		var prem any = noData(textNoClosed)
-		if sold != nil {
-			for _, rm := range sold.Months {
-				if rm.Month == key {
-					prem = money(rm.Premium)
-					break
-				}
-			}
-		}
-		out = append(out, point{
-			Month: key, Label: monthLabels[m.Month()-1],
-			Premium: prem, Closed: noData(textClosedMon),
-		})
-	}
-	return out
-}
-
-// hasFigure reports whether any point of the series carries a premium figure.
-func hasFigure(pts []point) bool {
-	for _, p := range pts {
-		if _, ok := p.Premium.(figure); ok {
-			return true
-		}
-	}
-	return false
-}
-
-// newestDay is the newest ledger day of the positions that is not after d; text order is day order.
-func newestDay(positions []compute.LedgerPosition, d time.Time) string {
-	limit := d.Format(dayLayout)
-	newest := ""
-	see := func(day contracts.Day) {
-		if v := string(day); v != "" && v <= limit && v > newest {
-			newest = v
-		}
-	}
-	for _, p := range positions {
-		see(p.OpenedOn)
-		see(p.ClosedOn)
-		for _, f := range p.Fills {
-			see(f.Day)
-		}
-	}
-	return newest
-}
-
-// caption places the Realized and KeptShare of the section as text; a field the section leaves
-// empty is left out. It opens with the day and the accounts replayed; with several accounts it ends
-// by saying that the Result page shows one.
-func caption(sec compute.ResultSection, asOf string, aliases []string) string {
-	parts := []string{asOf + ", " + scopeWords(aliases) + "; " + captionAll}
-	if r, ok := money(roundCents(sec.Realized)).(figure); ok {
-		parts = append(parts, captionReal+r.Text)
-	}
-	if k, err := decimal.NewFromString(sec.KeptShare); err == nil {
-		pct := k.Mul(decimal.NewFromInt(100)).Round(1) // half away from zero
-		text := pct.Abs().StringFixed(1) + "%"
-		if pct.IsNegative() {
-			text = minus + text
-		}
-		parts = append(parts, captionKept+text)
-	}
-	if len(aliases) > 1 {
-		parts = append(parts, captionOneAc)
-	}
-	return strings.Join(parts, "; ")
 }
 
 func noData(text string) gap { return gap{Kind: "gap", Reason: "no_data", Text: text} }
@@ -410,10 +377,10 @@ func roundCents(v string) string {
 	return d.Round(2).StringFixed(4)
 }
 
-// money places the decimal text v of a ResultSection (four places, as compute rounds it) as a
-// usd_signed figure. Only text is rearranged (the last two places are dropped when they are
-// zero, then sign, dollar sign and thousands separators); an empty text, or one with a third or
-// fourth place, is a no_data gap and is never rounded here.
+// money places the decimal text v (four places, as the definition rounds it) as a usd_signed figure. Only
+// text is rearranged (the last two places are dropped when they are zero, then sign, dollar sign and
+// thousands separators); an empty text, or one with a third or fourth place, is a no_data gap and is never
+// rounded here.
 func money(v string) any {
 	if v == "" {
 		return noData(textNoSold)
@@ -445,4 +412,12 @@ func money(v string) any {
 		tone = "up"
 	}
 	return figure{Kind: "value", Value: json.Number(num), Text: sign + amount, Unit: "usd_signed", Tone: tone}
+}
+
+// batchID is the position id without its piece suffix, the key of the Flex row that opened it.
+func batchID(positionID string) string {
+	if i := strings.LastIndex(positionID, ":"); i > 0 {
+		return positionID[:i]
+	}
+	return positionID
 }

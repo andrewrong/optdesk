@@ -33,7 +33,7 @@ func (f *fakeSource) Fetch(_ context.Context, p sources.FetchPlan) ([]contracts.
 
 func fpt(day string, v *float64) contracts.SeriesPoint {
 	d, _ := time.Parse(dayLayout, day)
-	return contracts.SeriesPoint{SeriesID: fredSeries, ObservationDate: types.SerializableDate{Time: d}, Value: v}
+	return contracts.SeriesPoint{SeriesID: fredSeriesByQuote["JPY"], ObservationDate: types.SerializableDate{Time: d}, Value: v}
 }
 
 func withSource(t *testing.T, h *fakeHistory, st *memFx, src *fakeSource) contracts.Job {

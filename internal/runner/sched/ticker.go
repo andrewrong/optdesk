@@ -486,7 +486,11 @@ func (t *ticker) slots() []runner.Slot {
 			continue
 		}
 		cal, anchor, zone, offset := s.Schedule()
-		out = append(out, runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: offset})
+		sl := runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: offset}
+		if r, ok := j.(runner.Repeated); ok {
+			sl.Every, sl.Span = r.Repeat()
+		}
+		out = append(out, sl)
 	}
 	return out
 }

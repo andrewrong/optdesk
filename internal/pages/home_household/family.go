@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	pairUsdJpy     = "USDJPY"
 	currencyJPY    = "JPY"
 	familyAliasKey = "household" // the key of the family view; never an account
 )
@@ -191,7 +190,7 @@ func familyNotes(res blockapi.FamilyResult, newest string) []string {
 	return append(notes, familyCashLine)
 }
 
-// readRate sets the USDJPY rate of the newest data day among days, with its day and its source; no rate
+// readRate sets the JPY rate of the newest data day among days, with its day and its source; no rate
 // stored leaves the input without one.
 func (c Config) readRate(ctx context.Context, in *blockapi.FamilyIn, days []string) error {
 	last := days[0]
@@ -200,7 +199,7 @@ func (c Config) readRate(ctx context.Context, in *blockapi.FamilyIn, days []stri
 			last = day
 		}
 	}
-	r, found, err := c.Fx.LatestFxRate(ctx, pairUsdJpy, contracts.Day(last))
+	r, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), contracts.Day(last))
 	if err != nil {
 		return fmt.Errorf("home_household: read fx rate: %w", err)
 	}

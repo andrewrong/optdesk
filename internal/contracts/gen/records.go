@@ -1696,8 +1696,12 @@ func (j *FundamentalFact) UnmarshalJSON(b []byte) error {
 
 // obs.fx_rate r1: the midpoint rate of one currency pair on one day.
 type FxRate struct {
-	// Currency pair as six capitals, base then quote, for example USDJPY.
+	// Currency pair as six capitals, base then quote.
 	Pair string `json:"pair" yaml:"pair" mapstructure:"pair"`
+
+	// Instant the rate was quoted, UTC; the end-of-day value carries its receipt
+	// instant, an intraday value the moment of the quote.
+	QuotedAt time.Time `json:"quoted_at" yaml:"quoted_at" mapstructure:"quoted_at"`
 
 	// Positive rate as decimal text: units of the quote currency for one unit of the
 	// base.
@@ -1751,6 +1755,9 @@ func (j *FxRate) UnmarshalJSON(b []byte) error {
 	}
 	if _, ok := raw["pair"]; raw != nil && !ok {
 		return fmt.Errorf("field pair in FxRate: required")
+	}
+	if _, ok := raw["quoted_at"]; raw != nil && !ok {
+		return fmt.Errorf("field quoted_at in FxRate: required")
 	}
 	if _, ok := raw["rate"]; raw != nil && !ok {
 		return fmt.Errorf("field rate in FxRate: required")

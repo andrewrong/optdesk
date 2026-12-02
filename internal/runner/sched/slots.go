@@ -82,10 +82,12 @@ func nextStarts(
 			if err != nil {
 				return nil, err
 			}
-			if at.Before(from) {
-				continue
+			for _, a := range repeats(j, at) {
+				if a.Before(from) {
+					continue
+				}
+				out = append(out, Start{JobID: j.JobID, At: a.UTC()})
 			}
-			out = append(out, Start{JobID: j.JobID, At: at.UTC()})
 		}
 	}
 	sort.SliceStable(out, func(a, b int) bool { return out[a].At.Before(out[b].At) })
@@ -96,4 +98,17 @@ func nextStarts(
 func runsOut(err error) bool {
 	var te contracts.TypedError
 	return errors.As(err, &te) && (te.Kind() == contracts.UnknownCalendar || te.Kind() == contracts.NoValue)
+}
+
+// repeats are the start instants of one slot on one day: at, and for a slot with a positive Every, every
+// Every after it up to Span after at.
+func repeats(j runner.Slot, at time.Time) []time.Time {
+	out := []time.Time{at}
+	if j.Every <= 0 {
+		return out
+	}
+	for d := j.Every; d <= j.Span; d += j.Every {
+		out = append(out, at.Add(d))
+	}
+	return out
 }

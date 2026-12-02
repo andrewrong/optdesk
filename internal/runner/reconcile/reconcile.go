@@ -188,7 +188,7 @@ func (r *reconciler) planLogged(ctx context.Context, day contracts.Day, sess day
 			if _, dup := p.job[k]; !dup {
 				p.job[k] = j
 				p.keys = append(p.keys, k)
-				if notYet {
+				if notYet || r.keyNotDue(j, day, k, sess) {
 					p.held[k] = true
 				}
 			}
@@ -212,6 +212,17 @@ func (r *reconciler) notDue(job contracts.Job, sess daySessions) (bool, error) {
 		return false, err
 	}
 	return r.clk.Now().Before(at), nil
+}
+
+// keyNotDue reports whether job is a KeyDue job and the clock is before the instant of key on day. A nil
+// sess, as for notDue, holds nothing.
+func (r *reconciler) keyNotDue(job contracts.Job, day contracts.Day, key contracts.ExpectedKey, sess daySessions) bool {
+	kd, ok := job.(runner.KeyDue)
+	if !ok || sess == nil {
+		return false
+	}
+	at, ok := kd.KeyDueAt(string(day), key.SubjectKey)
+	return ok && r.clk.Now().Before(at)
 }
 
 // slotAt is the slot instant of a Scheduled job on the day of sess, taken from its declared schedule

@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/liquidity"
+	"github.com/andrewrong/optdesk/internal/compute/optionresult"
 	"github.com/andrewrong/optdesk/internal/compute/pagefig"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
@@ -188,7 +189,7 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 	}
 	op, err := home_options.Build(ctx, home_options.Config{
 		RunID: runID, BuildID: build, Scope: scope, Zone: zone,
-		Ledger: rd.optionLedger, Replay: rd.ledgers, Results: rd.results,
+		Ledger: rd.optionLedger, Replay: rd.ledgers, Fx: rd.fx, Income: optionresult.NewIncome,
 		Structures: rd.structures, Tiles: pagefig.NewOptionTiles,
 	}, day, now)
 	if err != nil {

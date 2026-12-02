@@ -149,9 +149,11 @@ func TestLatestFxRateNotFound(t *testing.T) {
 	if err != nil || found || r != (contracts.FxRate{}) {
 		t.Errorf("got %+v %v %v", r, found, err)
 	}
-	f := &fakeDB{rows: [][]any{{"USDJPY", "2026-11-06", "151.2", "ibkr_midpoint", time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)}}}
+	rec, quoted := time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC), time.Date(2026, 11, 6, 21, 30, 0, 0, time.UTC)
+	f := &fakeDB{rows: [][]any{{"USDJPY", "2026-11-06", "151.2", "ibkr_midpoint", rec, quoted}}}
 	r, found, err = (&Store{db: f}).LatestFxRate(context.Background(), "USDJPY", day("2026-11-09"))
-	if err != nil || !found || r.Rate != "151.2" || r.RateDay.Format("2006-01-02") != "2026-11-06" {
+	if err != nil || !found || r.Rate != "151.2" || r.RateDay.Format("2006-01-02") != "2026-11-06" ||
+		r.QuotedAt.Format(time.RFC3339) != "2026-11-06T21:30:00Z" {
 		t.Errorf("got %+v %v %v", r, found, err)
 	}
 }
@@ -413,5 +415,41 @@ func TestReplaceYfinanceOverIbkr(t *testing.T) {
 	}
 	if len(f.calls) != 2 || f.calls[0].sql != replacePriceBarSQL {
 		t.Errorf("calls = %+v", f.calls)
+	}
+}
+
+func TestFxQuotedAtRecorded(t *testing.T) {
+	t.Parallel()
+	quoted := time.Date(2026, 11, 4, 15, 5, 0, 0, time.UTC)
+	rows := fxRows(2)
+	rows[0].ReceivedAt = quoted.Add(-time.Hour)
+	rows[0].QuotedAt = quoted
+	rows[1].ReceivedAt = quoted.Add(-2 * time.Hour) // no quote instant: it was quoted when received
+	for _, tc := range []struct {
+		name string
+		call func(*Store) error
+	}{
+		{"upsert", func(s *Store) error {
+			_, err := s.UpsertFxRates(context.Background(), rows, "fx_refresh:d")
+			return err
+		}},
+		{"intraday", func(s *Store) error {
+			_, err := s.UpsertFxRatesIntraday(context.Background(), rows, "fx_intraday:d:1030")
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeDB{}
+			if err := tc.call(&Store{db: f}); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.calls[0].args[5]; got != quoted {
+				t.Errorf("quoted_at arg 0 = %v", got)
+			}
+			if got := f.calls[1].args[5]; got != rows[1].ReceivedAt {
+				t.Errorf("quoted_at arg 1 = %v, want received_at", got)
+			}
+		})
 	}
 }

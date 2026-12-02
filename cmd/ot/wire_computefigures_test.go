@@ -205,7 +205,7 @@ func TestMissingBarDSNDisablesOnlyBars(t *testing.T) {
 	withBarFakes(&s.a.deps)
 	done := s.start()
 	s.waitStarted(t, done)
-	if len(s.sched.disabled) != 2 || s.sched.disabled[jobBarsRefresh] != reasonNoBarDSN || s.sched.disabled[jobFxRefresh] != reasonNoBarDSN {
+	if len(s.sched.disabled) != 3 || s.sched.disabled[jobBarsRefresh] != reasonNoBarDSN || s.sched.disabled[jobFxRefresh] != reasonNoBarDSN {
 		t.Fatalf("disabled %v", s.sched.disabled)
 	}
 	if got := s.lastBuild(); slices.Contains(got, jobBarsRefresh) || !slices.Contains(got, jobOptionEod) {

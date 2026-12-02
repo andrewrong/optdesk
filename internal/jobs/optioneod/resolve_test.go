@@ -141,7 +141,7 @@ func TestResolvePairsFirstErrorInOrder(t *testing.T) {
 	for range resolveInFlight { // pairs 0..4 are the five in flight
 		<-started
 	}
-	for range 1000 { // let the failure of pair 3 be recorded before the others end
+	for range 200000 { // let the failure of pair 3 be recorded before the others end
 		runtime.Gosched()
 	}
 	close(release)
