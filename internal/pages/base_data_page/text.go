@@ -38,7 +38,7 @@ var viewWords = map[string]string{
 var rowLabels = map[string]string{
 	"bars": "Stock bars, US and JP", "quotes": "Quotes", "chains": "Option chains end of day",
 	"open": "Option quotes at the open", "contracts": "Option contracts", "rates": "Rates (FRED)",
-	"fx": "FX USDJPY", "events": "Earnings, dividends and macro events", "calendar": "Session calendar",
+	"fx": "FX rates", "events": "Earnings, dividends and macro events", "calendar": "Session calendar",
 	"facts": "Company fundamentals", "account": "Account capture", "flex": "Flex statement",
 }
 

@@ -316,7 +316,7 @@ func TestIntradayKeyOutsideItsDay(t *testing.T) {
 	}
 }
 
-func TestIntradayNewPairFromListNeedsNoCodeChange(t *testing.T) {
+func TestIntradayNewPairByConfigOnly(t *testing.T) {
 	t.Parallel()
 	raw := string(intradayBytes) + `
 [[pair]]

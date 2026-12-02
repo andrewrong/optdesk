@@ -49,7 +49,7 @@ func TestJpyPositionNeedsRate(t *testing.T) {
 	t.Parallel()
 	in := posIn("USD", stkPos("T", "JPY", "100", "3000"))
 	s, _ := accountCells(in)
-	if s.Amount != gap("unsupported_currency") || s.Note != "no USDJPY rate" {
+	if s.Amount != gap("unsupported_currency") || s.Note != "no JPY rate" {
 		t.Fatalf("no rate: %+v", s)
 	}
 	in.UsdJpy = "150"

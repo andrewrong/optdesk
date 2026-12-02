@@ -330,7 +330,7 @@ func TestFamilyPageStatesCountAndRate(t *testing.T) {
 	if len(fx.calls) != 0 {
 		t.Fatalf("a book of USD captures read the rate: %v", fx.calls)
 	}
-	if !has(strs(m["lead_notes"]), "USDJPY 汇率 150（日期 2026-11-09，来源 boj）") {
+	if !has(strs(m["lead_notes"]), "JPY 汇率 150（日期 2026-11-09，来源 boj）") {
 		t.Fatalf("lead_notes = %v", m["lead_notes"])
 	}
 	if rows := m["overview"].(map[string]any)["rows"].([]any); rows[0].(map[string]any)["name"] != "全家净值（计入 1 / 3 个账户）" {

@@ -1696,7 +1696,7 @@ func (j *FundamentalFact) UnmarshalJSON(b []byte) error {
 
 // obs.fx_rate r1: the midpoint rate of one currency pair on one day.
 type FxRate struct {
-	// Currency pair as six capitals, base then quote, for example USDJPY.
+	// Currency pair as six capitals, base then quote.
 	Pair string `json:"pair" yaml:"pair" mapstructure:"pair"`
 
 	// Instant the rate was quoted, UTC; the end-of-day value carries its receipt

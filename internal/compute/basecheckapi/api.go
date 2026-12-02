@@ -4,7 +4,10 @@
 // Design: docs/design/base-data-page.md#Interface (entry 2).
 package basecheckapi
 
-import "github.com/andrewrong/optdesk/internal/contracts"
+import (
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/fxpairs"
+)
 
 // Level is the verdict of a check, a row or the page.
 type Level string
@@ -213,10 +216,19 @@ var Rows = []RowInfo{
 		"master.option_contract.jp", "master.option_contract.gap",
 	}, nil},
 	{"rates", "Rates and events", "other", []string{"obs.series_point"}, nil},
-	{"fx", "Rates and events", "other", []string{"obs.fx_rate"}, map[string]string{"USDJPY": "XNYS"}},
+	{"fx", "Rates and events", "other", []string{"obs.fx_rate"}, fxSubjects()},
 	{"events", "Rates and events", "other", []string{"obs.earnings_date", "obs.dividend_expectation", "obs.macro_event"}, nil},
 	{"calendar", "Rates and events", "other", []string{"master.session_day", "master.session_hours_notice"}, nil},
 	{"facts", "Company facts", "other", []string{"obs.fundamental_fact"}, nil},
 	{"account", "Account facts", "account", []string{"account.capture", "account.position_mark"}, map[string]string{"USD": "XNYS"}},
 	{"flex", "Account facts", "account", []string{"optionledger.flex_trade_row"}, nil},
+}
+
+// fxSubjects names the calendar of each configured pair, so the fx row follows the pair list.
+func fxSubjects() map[string]string {
+	m := map[string]string{}
+	for _, p := range fxpairs.Default() {
+		m[p.Pair] = "XNYS"
+	}
+	return m
 }

@@ -223,7 +223,7 @@ func (c Config) lazyYenRate(ctx context.Context, res blockapi.FamilyResult, caps
 		if c.Fx == nil || latest == "" {
 			return ""
 		}
-		if r, found, err := c.Fx.LatestFxRate(ctx, pairUsdJpy, contracts.Day(latest)); err == nil && found {
+		if r, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), contracts.Day(latest)); err == nil && found {
 			rate = r.Rate
 		}
 		return rate

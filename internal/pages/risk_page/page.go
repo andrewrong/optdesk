@@ -41,7 +41,7 @@ type Config struct {
 	Bars           bar.PriceBarReader // nil gives no bars: the close then comes from the option_eod prints
 	Structures     compute.NewOptionStructuresFunc
 	StockIDs       StockIDReader    // nil gives no quotes, as a nil Eod
-	Fx             bar.FxRateReader // nil gives no USDJPY: the Vega of a JPY structure is then a gap
+	Fx             bar.FxRateReader // nil gives no JPY rate: the Vega of a JPY structure is then a gap
 }
 
 // NewPage is the household_risk page of one account; alias "" means the main account.

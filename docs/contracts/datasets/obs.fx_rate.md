@@ -6,7 +6,7 @@ obs.fx_rate r1: the midpoint rate of one currency pair on one day.
 
 | column | type | nullable | meaning |
 |---|---|---|---|
-| pair | string | no | Currency pair as six capitals, base then quote, for example USDJPY. |
+| pair | string | no | Currency pair as six capitals, base then quote. |
 | rate_day | string (date) | no | Day the rate is for. |
 | rate | string | no | Positive rate as decimal text: units of the quote currency for one unit of the base. |
 | source | enum(ibkr_midpoint, fred_h10) | no | Where the rate came from. |

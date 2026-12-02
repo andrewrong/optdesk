@@ -211,7 +211,7 @@
         },
         {
           "dataset": "fx",
-          "label": "FX USDJPY",
+          "label": "FX rates",
           "label_zh": "汇率：美元兑日元的每日汇率。",
           "level": "pass",
           "newest_value": "value of fx",

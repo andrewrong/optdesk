@@ -37,7 +37,7 @@ type Config struct {
 	// positions of the capture day; either nil leaves them the gap missing_quote.
 	Marks    mark.Reader
 	Holdings blockapi.NewHoldingFiguresFunc
-	// Fx reads the stored USDJPY rate of the capture day, only when the capture holds JPY; nil, not
+	// Fx reads the stored JPY rate of the capture day, only when the capture holds JPY; nil, not
 	// found and an error all leave the JPY rows in yen with a gap.
 	Fx bar.FxRateReader
 	// Statement lists the aliases whose capture comes from the broker statement; Build adds the note

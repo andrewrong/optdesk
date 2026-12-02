@@ -353,7 +353,7 @@ type FamilyAccountIn struct {
 	Values, Prior, MonthStart []ValueIn
 }
 
-// FamilyIn is the input of the family figure: every account of the book and the USDJPY rate as the Fx reader gives
+// FamilyIn is the input of the family figure: every account of the book and the JPY rate as the Fx reader gives
 // it (UsdJpy, its day and its source; empty when none was read).
 type FamilyIn struct {
 	Accounts                    []FamilyAccountIn
@@ -494,7 +494,7 @@ type FamilyTrendAccountIn struct {
 	Days  []DayValue // ascending by day; Currency "USD" or "JPY"; a negative or malformed value is no point
 }
 
-// FamilyTrendIn: the counted accounts and the USDJPY rate of each day a yen account has a value (decimal text).
+// FamilyTrendIn: the counted accounts and the JPY rate of each day a yen account has a value (decimal text).
 type FamilyTrendIn struct {
 	Accounts []FamilyTrendAccountIn
 	UsdJpy   map[contracts.Day]string
@@ -549,7 +549,7 @@ type FamilyRiskAccountIn struct {
 }
 
 // FamilyRiskIn: the counted accounts, the stock lines of all of them (USD, as HeldLineIn), the family net in USD
-// and the USDJPY rate (empty without one).
+// and the JPY rate (empty without one).
 type FamilyRiskIn struct {
 	Accounts []FamilyRiskAccountIn
 	Stocks   []HeldLineIn

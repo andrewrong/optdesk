@@ -20,7 +20,6 @@ import (
 const (
 	secTypeStock = "stock"
 	currencyJPY  = "JPY"
-	pairUsdJpy   = "USDJPY"
 	maxNamed     = 5 // symbols a gap text names before it ends "and <M> more"
 )
 
@@ -35,7 +34,7 @@ type holdingBlocks struct {
 var shareText = regexp.MustCompile(`^(100(\.0+)?|[0-9]{1,2}(\.[0-9]+)?)$`)
 
 // held is what the capture day holds, read once: the stored positions, the price of each marked
-// position by conid, and the stored USDJPY rate (empty without one) with its day.
+// position by conid, and the stored JPY rate (empty without one) with its day.
 type held struct {
 	positions     []store.Position
 	price         map[int64]string
@@ -54,7 +53,7 @@ type earlierDay struct {
 // markFallbackDays is how many calendar days before the capture day a position is looked up.
 const markFallbackDays = 5
 
-// readHeld reads the positions once, the marks when Marks is set, and the USDJPY rate when a value,
+// readHeld reads the positions once, the marks when Marks is set, and the JPY rate when a value,
 // mark or position of the capture is JPY. A rate that is not found, a nil Fx and a rate read error
 // leave the rate empty: the JPY rows then show the gap, never an error of Build.
 func (c Config) readHeld(ctx context.Context, alias string, cp capture) (held, error) {
@@ -83,7 +82,7 @@ func (c Config) readHeld(ctx context.Context, alias string, cp capture) (held, e
 		jpy = jpy || earlierJPY
 	}
 	if jpy && c.Fx != nil {
-		if r, found, err := c.Fx.LatestFxRate(ctx, pairUsdJpy, contracts.Day(cp.day)); err == nil && found {
+		if r, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), contracts.Day(cp.day)); err == nil && found {
 			h.usdJpy, h.rateD = r.Rate, r.RateDay.Format(dayLayout)
 		}
 	}
@@ -221,7 +220,7 @@ func named(names []string) string {
 }
 
 // rateGap is the text of the gap unsupported_currency of a holdings block: the symbols whose currency
-// is not the net currency and the pair of the first (USDJPY for a JPY row).
+// is not the net currency and the pair of the first (JPY rate for a JPY row).
 func (x rowsCtx) rateGap(res blockapi.HoldingsResult) string {
 	var names []string
 	pair := ""
@@ -232,7 +231,7 @@ func (x rowsCtx) rateGap(res blockapi.HoldingsResult) string {
 		if pair == "" {
 			pair = x.net + l.Currency
 			if l.Currency == currencyJPY {
-				pair = pairUsdJpy
+				pair = jpyPair()
 			}
 		}
 		names = append(names, l.Underlying)

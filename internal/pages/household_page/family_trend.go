@@ -43,7 +43,7 @@ func (c Config) familyTrend(ctx context.Context, res blockapi.FamilyResult, caps
 			if _, done := in.UsdJpy[d.Day]; done {
 				continue
 			}
-			if r, found, err := c.Fx.LatestFxRate(ctx, pairUsdJpy, d.Day); err == nil && found {
+			if r, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), d.Day); err == nil && found {
 				in.UsdJpy[d.Day] = r.Rate
 			}
 		}

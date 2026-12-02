@@ -100,7 +100,7 @@ func (c Config) readBook(ctx context.Context, distinct []string, sessions []cont
 	}
 	if jpy && c.Fx != nil {
 		latest := slices.Max(counted)
-		if r, found, err := c.Fx.LatestFxRate(ctx, pairUsdJpy, contracts.Day(latest)); err == nil && found {
+		if r, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), contracts.Day(latest)); err == nil && found {
 			in.UsdJpy, in.RateDay, in.RateSource = r.Rate, r.RateDay.Format(dayLayout), string(r.Source)
 		}
 	}

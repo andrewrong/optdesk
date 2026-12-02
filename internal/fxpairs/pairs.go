@@ -114,3 +114,10 @@ func FxStaleDay(rateDay, now time.Time) bool {
 	d := time.Date(rateDay.Year(), rateDay.Month(), rateDay.Day(), 0, 0, 0, 0, time.UTC)
 	return d.Before(latest)
 }
+
+// PairFor returns the pair name that converts currency to USD in the default
+// list; ok is false when the list has none (callers show a gap).
+func PairFor(currency string) (string, bool) {
+	p, ok := ForCurrency(Default(), currency)
+	return p.Pair, ok
+}

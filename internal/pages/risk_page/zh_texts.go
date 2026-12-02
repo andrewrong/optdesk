@@ -39,7 +39,7 @@ const (
 	textUnknown    = "未知账户"
 	textDeltaGap   = "部分 Delta 无法计算"
 	textVegaGap    = "部分 Vega 无法计算"
-	textNoRate     = "没有存储 USDJPY 汇率：日元期权组合的 Vega 无法折算为美元"
+	textNoRate     = "没有存储 JPY 汇率：日元期权组合的 Vega 无法折算为美元"
 	textOtherKinds = "无法识别的期权组合未计入风险"
 	textStale      = "最新采集太旧：暂无数据"
 	textNoExpiry   = "没有到期日的期权组合未计入风险"

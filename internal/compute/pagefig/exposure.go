@@ -74,7 +74,7 @@ func (k *kindSum) result(name, currency, usdJpy string) blockapi.MoneyLine {
 		return gapLine(name, currency, "unsupported_currency")
 	case k.noRate:
 		l := gapLine(name, currency, "unsupported_currency")
-		l.Note = "no USDJPY rate"
+		l.Note = "no JPY rate"
 		return l
 	case len(k.unmarked) > 0:
 		l := gapLine(name, currency, "missing_quote")

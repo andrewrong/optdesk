@@ -10,7 +10,7 @@ const (
 	familyLineCurrency    = "%s的币种缺少美元汇率或暂不支持，合计不含"
 	familyLineEarlierDay  = "%s用的是 %s 的采集，早于最新交易日，已计入合计"
 	familyLineReadError   = "%s读取失败，合计不含"
-	familyRateLine        = "日元账户按 USDJPY 汇率 %s（日期 %s，来源 %s）折成美元"
+	familyRateLine        = "日元账户按 JPY 汇率 %s（日期 %s，来源 %s）折成美元"
 	familyCashLine        = "现金分放在各账户，只担保本账户的卖出看跌；合计现金不是可共用的保证金"
 	familyAccountLabel    = "账户（%s）"
 	familyNeedsPrior      = "没有更早的采集：%s"

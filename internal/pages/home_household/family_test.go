@@ -330,7 +330,7 @@ func TestFamilyCardNotesHaveCashLine(t *testing.T) {
 	c.Fx = fakeFx{}
 	m, _ = build(t, c)
 	n = notesOf(m)
-	if len(n) < 2 || n[len(n)-2] != "日元账户按 USDJPY 汇率 150.5（日期 2026-11-10，来源 fred_h10）折成美元" || n[len(n)-1] != cashLine {
+	if len(n) < 2 || n[len(n)-2] != "日元账户按 JPY 汇率 150.5（日期 2026-11-10，来源 fred_h10）折成美元" || n[len(n)-1] != cashLine {
 		t.Errorf("notes = %q", n)
 	}
 	if got.UsdJpy != "150.5" || got.RateDay != "2026-11-10" || got.RateSource != "fred_h10" {

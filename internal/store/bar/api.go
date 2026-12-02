@@ -88,7 +88,7 @@ type FxRateIntradayUpserter interface {
 
 // FxRateReader reads daily FX rates.
 type FxRateReader interface {
-	// FxRates returns the rates of pair (six capitals, for example USDJPY) with
+	// FxRates returns the rates of pair (six capitals, for example JPY rate) with
 	// rate day between from and to, both ends inclusive, ascending by day.
 	FxRates(ctx context.Context, pair string, from, to contracts.Day) ([]contracts.FxRate, error)
 	// LatestFxRate returns the rate of the newest rate day on or before asOf.

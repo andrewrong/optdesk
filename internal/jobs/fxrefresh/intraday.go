@@ -135,7 +135,7 @@ func (j *intradayJob) slots(day string) []time.Time {
 // slotLabel is the wall clock of a slot in the zone, as "HHMM".
 func (j *intradayJob) slotLabel(at time.Time) string { return at.In(j.loc).Format("1504") }
 
-// subject is the key of one pair at one slot: "USDJPY@1000".
+// subject is the key of one pair at one slot: "JPY rate@1000".
 func subject(pair, slot string) string { return pair + "@" + slot }
 
 // splitSubject is the pair and the slot label of a key.

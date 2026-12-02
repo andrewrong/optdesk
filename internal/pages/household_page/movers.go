@@ -212,7 +212,7 @@ func holdsJPY(in blockapi.MoversIn) bool {
 	return jpy
 }
 
-// moversRate is the USDJPY rate of D1 when a row or a NetLiquidation of either day is in yen. The rate
+// moversRate is the JPY rate of D1 when a row or a NetLiquidation of either day is in yen. The rate
 // the holdings block already read is reused when D1 is the capture day; otherwise (or when that read
 // found none) Fx is read here. Empty without a rate; every Fx read error is an error of Build.
 func (c Config) moversRate(ctx context.Context, in blockapi.MoversIn, cp capture, h held) (string, error) {
@@ -225,7 +225,7 @@ func (c Config) moversRate(ctx context.Context, in blockapi.MoversIn, cp capture
 	if c.Fx == nil {
 		return "", nil
 	}
-	r, found, err := c.Fx.LatestFxRate(ctx, pairUsdJpy, in.Last)
+	r, found, err := c.Fx.LatestFxRate(ctx, jpyPair(), in.Last)
 	if err != nil {
 		return "", fmt.Errorf("household_page: read fx rate: %w", err)
 	}
