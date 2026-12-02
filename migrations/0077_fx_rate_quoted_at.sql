@@ -14,10 +14,10 @@ FROM obs.fx_rate
 WHERE status = 'ok';
 
 GRANT SELECT (written_by) ON obs.fx_rate TO ot_w_bar;
-GRANT UPDATE (quoted_at) ON obs.fx_rate TO ot_w_bar;
+GRANT SELECT (quoted_at), UPDATE (quoted_at) ON obs.fx_rate TO ot_w_bar;
 
 -- +goose Down
-REVOKE UPDATE (quoted_at) ON obs.fx_rate FROM ot_w_bar;
+REVOKE SELECT (quoted_at), UPDATE (quoted_at) ON obs.fx_rate FROM ot_w_bar;
 REVOKE SELECT (written_by) ON obs.fx_rate FROM ot_w_bar;
 DROP VIEW rd.fx_rate_r1;
 ALTER TABLE obs.fx_rate DROP COLUMN quoted_at;

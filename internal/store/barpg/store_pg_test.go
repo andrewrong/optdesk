@@ -373,7 +373,8 @@ func TestFxOldInsertSQLWorksOnMigratedTable(t *testing.T) {
 	ctx := context.Background()
 	name := newDatabase(t)
 	w := pgxAsUser(t, name, "ot_w_bar")
-	args := []any{"USDJPY", "2026-11-05", "151.25", "ibkr_midpoint", time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)}
+	at := time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)
+	args := []any{"USDJPY", "2026-11-05", "151.25", "ibkr_midpoint", at, at}
 	for i, want := range []int64{1, 0} {
 		tag, err := w.Exec(ctx, insertFxRateSQL, args...)
 		if err != nil || tag.RowsAffected() != want {
