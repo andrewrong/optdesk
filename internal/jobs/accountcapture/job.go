@@ -115,8 +115,8 @@ func (j *job) Run(ctx context.Context, _ contracts.Day, keys []contracts.Expecte
 				res.Usable++
 				continue
 			}
-			// A failed alias of any kind, or a main alias that is not ok, leaves the day open for a later run.
-			if (alias == j.main || status == statusFailed) && res.Err == nil {
+			// Any alias that is not ok (failed or pending) leaves the day open for a later run.
+			if res.Err == nil {
 				res.Err = &typedError{kind: contracts.Retryable, text: "account_capture: alias " + alias + " status " + status}
 			}
 			if alias != j.main {

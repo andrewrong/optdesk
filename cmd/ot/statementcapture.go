@@ -26,13 +26,12 @@ const (
 	jobStatementCapture = "statement_capture"
 
 	// The lines logged when statement_capture is left out; they name a key or a file, never a value.
-	reasonNoStatementAlias = "the book has no statement alias"
-	reasonNoBook           = accountsFileName + " is not usable"
+	reasonNoBook = accountsFileName + " is not usable"
 )
 
-// statementCaptureJob builds statement_capture over the statement aliases of the book, the section store of
+// statementCaptureJob builds statement_capture over every alias of the book (a gateway alias is filled only on a day without capture), the section store of
 // OT_PG_DSN_OPTION_LEDGER (through openFlexSections), the account store of OT_PG_DSN_ACCOUNT and the mark store of
-// OT_PG_DSN_POSMARK. A book without statement alias, a book that cannot be loaded or a missing line leaves the
+// OT_PG_DSN_POSMARK. A book that cannot be loaded or a missing line leaves the
 // job out (nil, one "job left out" line naming the line or file, no value); that is not an error. Every check
 // comes before a store is opened; what it opens goes to jc.extra.
 func (a *app) statementCaptureJob(ctx context.Context, jc *jobCtx) (contracts.Job, error) {
@@ -49,10 +48,8 @@ func (a *app) statementCaptureJob(ctx context.Context, jc *jobCtx) (contracts.Jo
 	if err != nil {
 		return out(reasonNoBook)
 	}
-	aliases := statementAliases(book)
-	if len(aliases) == 0 {
-		return out(reasonNoStatementAlias)
-	}
+	aliases := bookAliasList(book)
+	gateway := withoutStatement(book, aliases)
 	env, err := a.envFile()
 	if err != nil {
 		return nil, err
@@ -82,7 +79,7 @@ func (a *app) statementCaptureJob(ctx context.Context, jc *jobCtx) (contracts.Jo
 	}
 	jc.extra.addCloser(marks)
 	return statementcapture.New(statementcapture.Config{
-		Aliases: aliases, Sections: reader, Account: acct, Marks: marks, Calendar: jc.cal, Clock: f.clk,
+		Aliases: aliases, Gateway: gateway, Existing: acct, Sections: reader, Account: acct, Marks: marks, Calendar: jc.cal, Clock: f.clk,
 	})
 }
 

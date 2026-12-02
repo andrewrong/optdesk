@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -269,5 +270,35 @@ func TestYfinanceAdjustedRowScalesOpenHighLow(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "left as a gap") {
 		t.Fatalf("log %s", buf.String())
+	}
+}
+
+func TestYfinanceAnswerWithoutRunDayRetriesAfterClose(t *testing.T) {
+	t.Parallel()
+	jp := jobs.WatchEntry{Issuer: "cik:2", Market: "JP", Contract: broker.Contract{SecType: "STK", Symbol: "4063", Exchange: "TSEJ", Currency: "JPY", ConID: 102}}
+	tests := []struct {
+		name      string
+		now       time.Time
+		bars      []sources.RefBar
+		retryable bool
+	}{
+		{"closed and the day is missing", closed, []sources.RefBar{ybAdj("2026-11-06", "10.0000", "9.0000")}, true},
+		{"closed and the day is there", closed, []sources.RefBar{ybAdj("2026-11-06", "10.0000", "9.0000"), ybAdj("2026-11-09", "11.0000", "10.0000")}, false},
+		{"session still open", time.Date(2026, 11, 9, 5, 0, 0, 0, time.UTC), []sources.RefBar{ybAdj("2026-11-06", "10.0000", "9.0000")}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			st := &memBars{}
+			src := &fakeBarSource{fn: answerFrom(tc.bars)}
+			j, _ := buildFB(t, tc.now, fakeCal{}, historyThatFails(t), st, src, jp)
+			res := j.Run(context.Background(), runDay, keysOf("cik:2"))
+			if got := res.Err != nil && res.Err.Kind() == contracts.Retryable; got != tc.retryable {
+				t.Fatalf("retryable = %v, err %v", got, res.Err)
+			}
+			if len(rowsOf(st, 102, basisTrades)) == 0 {
+				t.Fatalf("the bars that came back are kept: %+v", st.rows)
+			}
+		})
 	}
 }

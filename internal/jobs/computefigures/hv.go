@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
 const (
@@ -39,6 +40,10 @@ func (r *runState) runHv30(ts []target) {
 			d := dayOf(row.SessionDay)
 			closes = append(closes, compute.Point{Day: d, Value: v})
 			lines = append(lines, string(d)+"|"+row.Close)
+		}
+		if t.awaitBar && len(closes) > 0 && closes[len(closes)-1].Day < r.day {
+			r.fail(contracts.Retryable, fmt.Errorf("computefigures: %s of %s: the close of %s has not arrived", t.rule.ID, t.subj.name, r.day))
+			continue
 		}
 		f := r.j.figs.HistoricalVol(t.rule.ID, closes, r.day)
 		if n := len(closes); n > 0 && closes[n-1].Day < r.day {

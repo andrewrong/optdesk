@@ -308,17 +308,17 @@ func TestMainPendingFailsAfterRowsWritten(t *testing.T) {
 	}
 }
 
-func TestNonMainPendingDegraded(t *testing.T) {
+func TestNonMainPendingRetryable(t *testing.T) {
 	t.Parallel()
 	r := goodReader("b")
 	r.ex.Pending = 1
 	e := setup(t, "a", map[string]*fakeReader{"a": goodReader("a"), "b": r})
 	res := run(e)
-	if res.Err != nil {
-		t.Fatalf("run failed: %v", res.Err)
+	if res.Err == nil || !strings.Contains(res.Err.Error(), "alias b status pending") {
+		t.Fatalf("err = %v", res.Err)
 	}
-	if len(e.w.execs["b"]) != 1 || !strings.Contains(e.log.String(), "status=pending") || strings.Count(e.log.String(), "degraded") != 1 {
-		t.Fatalf("execs %v log %q", e.w.execs, e.log.String())
+	if res.Usable != 1 || len(e.w.execs["b"]) != 1 {
+		t.Fatalf("usable %d execs %v", res.Usable, e.w.execs)
 	}
 }
 

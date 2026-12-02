@@ -33,6 +33,8 @@ type manifest struct {
 	ID       string   `toml:"id"`
 	Series   []string `toml:"series"`
 	Windowed []string `toml:"windowed"`
+	// Daily lists the series with one observation per business day; see usableOn.
+	Daily []string `toml:"daily"`
 	// LookbackDays is how many days back the windowed series are fetched.
 	LookbackDays int `toml:"lookback_days"`
 	// Long lists the series fetched from the day minus LongLookbackDays on every run.
@@ -55,6 +57,11 @@ func parseManifest(data []byte) (manifest, error) {
 	for _, id := range m.Windowed {
 		if !slices.Contains(m.Series, id) {
 			return manifest{}, fmt.Errorf("fredseries: windowed id %q is not in series", id)
+		}
+	}
+	for _, id := range m.Daily {
+		if !slices.Contains(m.Series, id) {
+			return manifest{}, fmt.Errorf("fredseries: daily id %q is not in series", id)
 		}
 	}
 	if (len(m.Windowed) > 0 || m.LookbackDays != 0) && (m.LookbackDays < 1 || m.LookbackDays > 31) {

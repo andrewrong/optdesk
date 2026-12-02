@@ -236,7 +236,7 @@ func TestSeriesCardTextStatesRule(t *testing.T) {
 	s := c["premium_series_caption"].(string)
 	for _, w := range []string{
 		"按平仓月份", "到期、行权、被指派和买回平仓", "不扣手续费",
-		"取平仓日的年月", "不做时区换算", "按账户别名分列，不合并",
+		"取平仓日的年月", "不做时区换算", "所有账户合并单列",
 	} {
 		if !strings.Contains(s, w) {
 			t.Fatalf("caption lacks %q: %s", w, s)
@@ -374,7 +374,7 @@ func TestSeriesNamesAreShortAndCaptionHoldsExplanation(t *testing.T) {
 		caption := c["premium_series_caption"].(string)
 		for _, w := range []string{
 			"按平仓月份", "到期、行权、被指派和买回平仓", "不扣手续费",
-			"取平仓日的年月", "不做时区换算", "按账户别名分列，不合并",
+			"取平仓日的年月", "不做时区换算", "所有账户合并单列",
 		} {
 			if !strings.Contains(caption, w) {
 				t.Errorf("%s: caption lacks %q: %s", name, w, caption)
@@ -566,4 +566,17 @@ func TestReplayNilLedger(t *testing.T) {
 	t.Parallel()
 	var l *ptrLedger
 	allGaps(t, card(t, cfg(l, results{})), "期权账本：尚未接入")
+}
+
+// A realized figure with more than two places is shown rounded to cents, not left out.
+func TestRealizedWithSubCentPlacesIsRoundedInCaption(t *testing.T) {
+	t.Parallel()
+	c := card(t, okCfg(sold("1234.5000", "-15.2550", "0.324170")))
+	got := c["tiles"].(map[string]any)["premium_month_usd"].(map[string]any)["caption"].(string)
+	if !strings.Contains(got, "已实现 −$15.26;") {
+		t.Fatalf("caption = %q", got)
+	}
+	if s := c["premium_series_caption"].(string); strings.Contains(s, "分列") {
+		t.Fatalf("series caption = %q", s)
+	}
 }

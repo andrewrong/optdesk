@@ -139,8 +139,8 @@ func TestCatchUpPassStopsAtCap(t *testing.T) {
 		t.Fatalf("first pass enqueued %d, want %d", first, catchUpCap)
 	}
 	r.host.catchUpPass(t.Context())
-	if rest := len(r.post.enqueued) - first; rest != 5 { // gap days outside the window rule and the newest day of the window jobs; no today of a close-slot job
-		t.Fatalf("second pass enqueued %d, want the other 5", rest)
+	if rest := len(r.post.enqueued) - first; rest != 4 { // gap days outside the window rule and the newest day of the window jobs; no today of a close-slot job
+		t.Fatalf("second pass enqueued %d, want the other 4", rest)
 	}
 	second := len(r.post.enqueued)
 	r.host.catchUpPass(t.Context())

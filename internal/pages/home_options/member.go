@@ -374,7 +374,7 @@ func newestDay(positions []compute.LedgerPosition, d time.Time) string {
 // by saying that the Result page shows one.
 func caption(sec compute.ResultSection, asOf string, aliases []string) string {
 	parts := []string{asOf + ", " + scopeWords(aliases) + "; " + captionAll}
-	if r, ok := money(sec.Realized).(figure); ok {
+	if r, ok := money(roundCents(sec.Realized)).(figure); ok {
 		parts = append(parts, captionReal+r.Text)
 	}
 	if k, err := decimal.NewFromString(sec.KeptShare); err == nil {
@@ -395,6 +395,19 @@ func noData(text string) gap { return gap{Kind: "gap", Reason: "no_data", Text: 
 
 func midnight(t time.Time, zone *time.Location) string {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, zone).Format(timeLayout)
+}
+
+// roundCents rounds a decimal text with more than two places to cents (half away from zero) and
+// writes it with four places, as money reads it; any other text is returned as it is.
+func roundCents(v string) string {
+	if cents.MatchString(v) {
+		return v
+	}
+	d, err := decimal.NewFromString(v)
+	if err != nil {
+		return v
+	}
+	return d.Round(2).StringFixed(4)
 }
 
 // money places the decimal text v of a ResultSection (four places, as compute rounds it) as a

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -34,9 +35,19 @@ const (
 	statePresent    = "present"
 )
 
-// Config is what the job needs. Aliases are the statement-sourced aliases (none is the main alias).
+// DayReader reads what the account store already holds of an alias on a session day.
+type DayReader interface {
+	Positions(ctx context.Context, alias, day string) ([]store.Position, error)
+	Values(ctx context.Context, alias, day string) ([]store.AccountValue, error)
+}
+
+// Config is what the job needs. Aliases are every alias the statement may fill. The aliases named in Gateway
+// have a gateway: a day is written for them only when Existing holds no position and no value of that alias
+// on that day, so the statement fills a gap and never doubles a gateway capture (one capture per account and day).
 type Config struct {
 	Aliases  []string
+	Gateway  []string
+	Existing DayReader
 	Sections flexsection.Reader
 	Account  store.AccountWriter
 	Marks    mark.Writer
@@ -59,6 +70,9 @@ func New(cfg Config) (contracts.Job, error) {
 }
 
 func newJob(cfg Config, log *slog.Logger) (*job, error) {
+	if len(cfg.Gateway) > 0 && cfg.Existing == nil {
+		return nil, errors.New("statementcapture: existing is required with gateway aliases")
+	}
 	if len(cfg.Aliases) == 0 || cfg.Sections == nil || cfg.Account == nil || cfg.Marks == nil || cfg.Calendar == nil || cfg.Clock == nil {
 		return nil, errors.New("statementcapture: aliases, sections, account, marks, calendar and clock are required")
 	}
@@ -238,8 +252,8 @@ func (j *job) absentReason(ctx context.Context, alias string) (string, error) {
 
 // tally is what one alias run counted.
 type tally struct {
-	written, notSession, noEquity, noPositions, refused int
-	skipped                                             skipped
+	written, notSession, noEquity, noPositions, refused, captured int
+	skipped                                                       skipped
 }
 
 // days lists the report days up to runDay, newest first.
@@ -289,7 +303,7 @@ func (j *job) runAlias(ctx context.Context, alias, runDay string) contracts.JobR
 		}
 	}
 	j.log.Info("statement capture", "alias", alias, "written", t.written, "not_session_day", t.notSession,
-		"no_equity_row", t.noEquity, "no_position_row", t.noPositions, "refused", t.refused,
+		"no_equity_row", t.noEquity, "no_position_row", t.noPositions, "refused", t.refused, "already_captured", t.captured,
 		"skipped_category", t.skipped.category, "skipped_level", t.skipped.level, "skipped_zero_position", t.skipped.zero)
 	return res
 }
@@ -317,6 +331,16 @@ func (j *job) runDay(ctx context.Context, alias, d string, src source, t *tally,
 		t.noPositions++
 		return false, nil
 	}
+	if j.hasGateway(alias) {
+		held, herr := j.held(ctx, alias, d)
+		if herr != nil {
+			return false, herr
+		}
+		if held {
+			t.captured++
+			return false, nil
+		}
+	}
 	res.Returned++
 	base, err := baseCurrency(d, src.nav)
 	var md mappedDay
@@ -335,6 +359,26 @@ func (j *job) runDay(ctx context.Context, alias, d string, src source, t *tally,
 	}
 	t.written++
 	return true, nil
+}
+
+func (j *job) hasGateway(alias string) bool {
+	return slices.Contains(j.cfg.Gateway, alias)
+}
+
+// held is true when the store has a position or a value of alias on day d.
+func (j *job) held(ctx context.Context, alias, d string) (bool, error) {
+	pos, err := j.cfg.Existing.Positions(ctx, alias, d)
+	if err != nil {
+		return false, retryable("read positions")
+	}
+	if len(pos) > 0 {
+		return true, nil
+	}
+	vals, err := j.cfg.Existing.Values(ctx, alias, d)
+	if err != nil {
+		return false, retryable("read values")
+	}
+	return len(vals) > 0, nil
 }
 
 // newest is the newest RecordedAt of the source rows of a day.

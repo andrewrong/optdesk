@@ -39,3 +39,20 @@ func TestBadScheduleTable(t *testing.T) {
 		})
 	}
 }
+
+func TestWindowContainsFirstRun(t *testing.T) {
+	t.Parallel()
+	m, err := parseManifest(manifestBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := &job{m: m}
+	cal, open, closeOff := j.Window()
+	_, _, _, offset := j.Schedule()
+	if cal != "XNYS" || open != 0 {
+		t.Fatalf("Window() = (%q, %v, %v)", cal, open, closeOff)
+	}
+	if closeOff <= offset {
+		t.Fatalf("close offset %v does not contain the slot at close+%v", closeOff, offset)
+	}
+}

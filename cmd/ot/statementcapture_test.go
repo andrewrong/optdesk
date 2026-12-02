@@ -97,14 +97,11 @@ func TestJobBuiltForStatementAlias(t *testing.T) {
 	}
 }
 
-func TestNoStatementAliasLeavesJobOut(t *testing.T) {
+func TestBookWithoutStatementAliasStillBuildsJob(t *testing.T) {
 	t.Parallel()
 	r := newStatementRig(t, statementEnv, bookText("a", "a", "b"))
-	if _, built := r.build(t); built {
-		t.Fatal("job built for a book without statement alias")
-	}
-	if r.opened.Load() != 0 || !bytes.Contains(r.log.Bytes(), []byte("job left out")) {
-		t.Fatalf("opened %d; log %s", r.opened.Load(), r.log)
+	if _, built := r.build(t); !built {
+		t.Fatalf("job left out for a book of gateway aliases; log %s", r.log)
 	}
 }
 
