@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 const (
@@ -110,12 +111,7 @@ func moneyText(text, currency string) (string, bool) {
 	}
 	whole, frac, _ := strings.Cut(f, ".")
 	var b strings.Builder
-	for i, c := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(c)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	out := sign + symbol + b.String()
 	if places > 0 {
 		out += "." + frac

@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -469,12 +470,7 @@ func grouped(v string) string {
 	v = strings.TrimPrefix(v, "-")
 	whole, frac, hasFrac := strings.Cut(v, ".")
 	var b strings.Builder
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	if hasFrac {
 		b.WriteString("." + frac)
 	}

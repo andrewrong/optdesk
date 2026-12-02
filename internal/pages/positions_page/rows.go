@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/shopspring/decimal"
 )
@@ -139,17 +140,6 @@ func perShareCost(p store.Position) string {
 	return c.DivRound(m, 6).String()
 }
 
-func groupThousands(whole string) string {
-	var b strings.Builder
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
 func symbolOf(currency string) (string, bool) {
 	switch currency {
 	case "USD":
@@ -173,7 +163,7 @@ func money(s, currency, unit string) any {
 	v, _ := money2(s)
 	neg := strings.HasPrefix(v, "-")
 	whole, frac, _ := strings.Cut(strings.TrimPrefix(v, "-"), ".")
-	body := sym + groupThousands(whole) + "." + frac
+	body := sym + shared.GroupDigits(whole) + "." + frac
 	c := moneyCell{Value: json.Number(v), Unit: unit, Currency: currency, Tone: "none"}
 	zero := v == "0.00"
 	switch {

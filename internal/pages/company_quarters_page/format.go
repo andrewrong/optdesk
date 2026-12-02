@@ -2,7 +2,11 @@
 // as text and never parses a number, so no digit is rounded or lost.
 package company_quarters_page
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+)
 
 const minusSign = "−"
 
@@ -18,16 +22,7 @@ func group(s string) string {
 	if neg {
 		b.WriteString(minusSign)
 	}
-	lead := len(whole) % 3
-	if lead == 0 {
-		lead = 3
-	}
-	for i := 0; i < len(whole); i++ {
-		if i > 0 && (i-lead)%3 == 0 && i >= lead {
-			b.WriteByte(',')
-		}
-		b.WriteByte(whole[i])
-	}
+	b.WriteString(shared.GroupDigits(whole))
 	if hasFrac {
 		b.WriteByte('.')
 		b.WriteString(frac)

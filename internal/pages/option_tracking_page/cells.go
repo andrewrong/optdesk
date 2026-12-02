@@ -117,18 +117,6 @@ func decimalCell(text, code string, places int32) any {
 // currencySymbols are the symbols of the currencies a leg can hold.
 var currencySymbols = map[string]string{"USD": "$", "JPY": "¥"}
 
-// groupThousands puts a comma between groups of three digits of a whole-number text.
-func groupThousands(whole string) string {
-	var b strings.Builder
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
 // moneyCell is the premium text with the currency symbol, grouped thousands and two decimals, rounded
 // half away from zero, with the typographic minus (none on a value that rounds to zero); the
 // value stays the stored number. An empty text is the gap no_value, a currency with no symbol or a
@@ -167,7 +155,7 @@ func moneyHalfUp(text, currency, code string) any {
 func signedText(d decimal.Decimal, places int32, prefix string) string {
 	r := d.Round(places)
 	whole, frac, _ := strings.Cut(r.Abs().StringFixed(places), ".")
-	s := prefix + groupThousands(whole)
+	s := prefix + shared.GroupDigits(whole)
 	if frac != "" {
 		s += "." + frac
 	}

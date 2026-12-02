@@ -10,6 +10,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 // The texts of the three figure tiles. The figures come from blockapi.OptionTiles; this file only places
@@ -133,21 +134,11 @@ func usdText(v string) string {
 	}
 	r := d.Round(2)
 	whole, frac, _ := strings.Cut(r.Abs().StringFixed(2), ".")
-	out := "$" + group(whole) + "." + frac
+	out := "$" + shared.GroupDigits(whole) + "." + frac
 	if r.IsNegative() {
 		out = "−" + out
 	}
 	return out
-}
-
-// group puts a comma between the thousands of a digit text.
-func group(digits string) string {
-	var parts []string
-	for len(digits) > 3 {
-		parts = append([]string{digits[len(digits)-3:]}, parts...)
-		digits = digits[:len(digits)-3]
-	}
-	return strings.Join(append([]string{digits}, parts...), ",")
 }
 
 // placeFigureState applies the figures to the card: the tiles, the card gap that leaves and the review line.

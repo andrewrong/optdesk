@@ -8,6 +8,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/andrewrong/optdesk/internal/compute/optionattrapi"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 // gap is a common.v2 Gap: a figure that cannot be shown. Never a zero.
@@ -52,24 +53,12 @@ func toneOf(text string) string {
 	return "bad"
 }
 
-// groupThousands puts a comma between groups of three digits of a whole-number text.
-func groupThousands(whole string) string {
-	var b strings.Builder
-	for i, r := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			b.WriteByte(',')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
 // signedText is d rounded half away from zero to places, grouped, with prefix after the sign; a
 // negative gets the typographic minus unless it rounds to zero.
 func signedText(d decimal.Decimal, places int32, prefix, suffix string) string {
 	r := d.Round(places)
 	whole, frac, _ := strings.Cut(r.Abs().StringFixed(places), ".")
-	s := prefix + groupThousands(whole)
+	s := prefix + shared.GroupDigits(whole)
 	if frac != "" {
 		s += "." + frac
 	}
