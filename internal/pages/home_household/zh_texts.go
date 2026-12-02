@@ -39,3 +39,9 @@ const (
 	textNeedsPrior      = "需要第二个有采集的交易日；首次采集 "
 	textNeedsMonthStart = "需要上月最后一个交易日的采集；首次采集 "
 )
+
+// The Chinese words of the gaps of the card.
+const (
+	textGapMissing = "账户（%s）缺 %s 的数据，仍在补"
+	textGapOverdue = "账户（%s）缺 %s 的数据，已超过最大发布滞后，仍在退避重试"
+)

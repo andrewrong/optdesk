@@ -250,8 +250,9 @@ func TestYfinanceAdjustedRowScalesOpenHighLow(t *testing.T) {
 	st := &memBars{rows: yfStored()}
 	src := &fakeBarSource{fn: answerFrom([]sources.RefBar{noAdj, full, noOpen})}
 	j, buf := buildFB(t, closed, fakeCal{}, historyThatFails(t), st, src, entry("cik:1", "AAA", 101))
-	if res := j.Run(context.Background(), runDay, keysOf("cik:1")); res.Err != nil {
-		t.Fatal(res.Err)
+	// the run day bar has no open (NaN row dropped): a USD stock is retried, not counted as done
+	if res := j.Run(context.Background(), runDay, keysOf("cik:1")); res.Err == nil || res.Err.Kind() != contracts.Retryable {
+		t.Fatalf("err %v", res.Err)
 	}
 	adj := rowsOf(st, 101, basisAdjusted)
 	if len(adj) != 1 {
@@ -291,7 +292,7 @@ func TestYfinanceAnswerWithoutRunDayRetriesAfterClose(t *testing.T) {
 			t.Parallel()
 			st := &memBars{}
 			src := &fakeBarSource{fn: answerFrom(tc.bars)}
-			j, _ := buildFB(t, tc.now, fakeCal{}, historyThatFails(t), st, src, jp)
+			j, _ := buildFB(t, tc.now, fakeCal{}, &fakeHistory{answer: fixed()}, st, src, jp) // a JPY day is asked of IB, which has none here
 			res := j.Run(context.Background(), runDay, keysOf("cik:2"))
 			if got := res.Err != nil && res.Err.Kind() == contracts.Retryable; got != tc.retryable {
 				t.Fatalf("retryable = %v, err %v", got, res.Err)

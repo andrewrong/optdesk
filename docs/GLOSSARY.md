@@ -479,6 +479,21 @@ One entry per underlying, maintained by the owner:
   - bid/ask sizes;
   - the contract multiplier.
 
+## Data completeness (docs/design/data-completeness.md)
+
+The one definition of these terms is the Go package `internal/store/completeness` and this section; no other layer defines them, and `TestSingleDefinition` fails when a type of the same name appears elsewhere.
+
+| Term | Definition |
+|---|---|
+| Observation day (`ObservationDay`) | The day a value is about (bar day, series observation date, first day of an observation month), `YYYY-MM-DD`, no zone. Not the fetch or publish day. |
+| Data date | The newest observation day that has a valid value (`DataDate`). Pages show it, not the ledger's run day. |
+| Valid value (`ValidValue`) | A stored row with status `ok` and a non-empty value (`DefaultValid`); a contract may be stricter, never looser. `missing` and `source_absent` rows are never values. |
+| Currency | `USD` or `JPY`; the amount of a row is in the currency its contract declares. |
+| Account scope (`AccountScope`) | `market` (no account), `account` or `household`. |
+| Time zone (`ZoneName`) | Stored in `UTC`; shown and counted in `America/New_York`. |
+| Gap | Expected observation minus valid values, `Gaps(contract, asOf, stored)`: a pure function that reads no ledger. |
+| Maximum publish lag | Contract field `MaxPublishLag`; default table `DefaultMaxPublishLag`. Inside it a gap is only retried; past it, it is shown as overdue; it is given up only with `source_absent` evidence (the source answered a range that covers the day and has no point). |
+
 ## Owner plan files (ADR 0032)
 
 - **Target allocation (owner file)**: `target_allocation.toml`, the owner's intended split of the household net value: `us_stocks`, `jp_stocks` and `cash`, each a decimal fraction from 0 to 1, sum at most 1. Display only.

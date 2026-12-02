@@ -273,7 +273,7 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 		return false, err
 	}
 
-	present, err := r.ledger.Present(ctx, day)
+	present, err := r.presentOn(ctx, day)
 	if err != nil {
 		return false, err
 	}
@@ -345,7 +345,7 @@ func (r *reconciler) runJobs(
 		return complete, nil
 	}
 	// A job left to the end of its upstream or found locked may have been run by that trigger.
-	now, err := r.ledger.Present(ctx, dc.day)
+	now, err := r.presentOn(ctx, dc.day)
 	if err != nil {
 		return false, err
 	}
@@ -560,7 +560,7 @@ func (r *reconciler) run(
 	if err != nil {
 		return rec, false, err
 	}
-	present, err := r.ledger.Present(ctx, day)
+	present, err := r.presentOn(ctx, day)
 	if err != nil {
 		return rec, false, err
 	}

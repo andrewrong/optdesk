@@ -52,6 +52,9 @@ type Config struct {
 	Aliases []string
 	Fx      bar.FxRateReader
 	Family  blockapi.NewFamilyFigureFunc
+	// Gaps and GapDataset give the gaps of the accounts from the store; without them the card lists none.
+	Gaps       GapView
+	GapDataset string
 }
 
 // capture is the account on the newest day with values, the day before it with values, and the last
@@ -82,6 +85,9 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 		if err != nil {
 			return nil, err
 		}
+		if err := c.addGaps(ctx, &fd, d); err != nil {
+			return nil, err
+		}
 		return marshal(fd)
 	}
 	switch {
@@ -110,7 +116,11 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 	})
 	day1 := f.AccountMove(blockapi.AccountMoveIn{Alias: c.Alias, Values: valuesIn(snap.values), Prior: valuesIn(snap.prior)})
 	mtd := f.AccountMove(blockapi.AccountMoveIn{Alias: c.Alias, Values: valuesIn(snap.values), Prior: valuesIn(snap.monthStart)})
-	return marshal(c.assemble(snap, res, day1, mtd, at))
+	out := c.assemble(snap, res, day1, mtd, at)
+	if err := c.addGaps(ctx, &out, d); err != nil {
+		return nil, err
+	}
+	return marshal(out)
 }
 
 func marshal(d doc) ([]byte, error) { return json.Marshal(d) }

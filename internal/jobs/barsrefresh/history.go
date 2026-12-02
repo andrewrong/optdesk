@@ -93,21 +93,24 @@ func (r *runState) yfinanceKey(
 	} else if terr := r.upsert(ctx, rows); terr != nil {
 		return 0, 0, terr
 	}
-	if terr := r.requireRunDay(ctx, key, c, pair, res); terr != nil {
+	if terr := r.requireRunDay(ctx, key, id, c, pair, res, rows, trades); terr != nil {
 		return len(rows), len(rows), terr
 	}
 	return len(rows), len(rows), nil
 }
 
 // requireRunDay is a Retryable failure when the session of the run day is over in the calendar of the key
-// (XTKS closes at 15:30 JST, from the session_day close_at of the calendar) and the answer holds no bar of
-// that day: the source is late, so the key must not count as present. The rows of the other days are
-// already written. A day that is no session, or whose close is ahead of the clock, needs no bar.
-func (r *runState) requireRunDay(ctx context.Context, key string, c broker.Contract, pair sources.BarPair, res sources.BarResult) contracts.TypedError {
-	for _, b := range res.Bars {
-		if b.Pair == pair && b.Day == r.day {
-			return nil
-		}
+// (XTKS closes at 15:30 JST, from the session_day close_at of the calendar) and the yfinance answer
+// holds no bar of that day (a bar held without a full price is only logged: the price is left as a gap): the source is
+// late, so the key must not count as present. The rows of the other days are already written. A day that
+// is no session, or whose close is ahead of the clock, needs no bar. The miss is logged as a WARN with
+// the symbol, the day and the reason. A JPY stock is then filled from IB (jpfill.go); no other key is.
+func (r *runState) requireRunDay(
+	ctx context.Context, key string, id int64, c broker.Contract, pair sources.BarPair, res sources.BarResult,
+	rows, stored []contracts.PriceBar,
+) contracts.TypedError {
+	if hasTradesDay(rows, r.day) {
+		return nil
 	}
 	closed, err := r.sessionClosed(ctx, c.Currency, r.day)
 	if err != nil {
@@ -116,8 +119,31 @@ func (r *runState) requireRunDay(ctx context.Context, key string, c broker.Contr
 	if !closed {
 		return nil
 	}
-	r.j.log.Warn("bars_refresh yfinance answer has no bar of the run day after the close", "key", key, "day", string(r.day))
-	return newErr(contracts.Retryable, "%s: yfinance has no bar of %s after the session close; retry later", key, string(r.day))
+	reason := "yfinance answer has no bar of the day"
+	for _, b := range res.Bars {
+		if b.Pair == pair && b.Day == r.day {
+			reason = "yfinance bar of the day has no full price (NaN row dropped)"
+		}
+	}
+	r.j.log.Warn("bars_refresh yfinance target day missing after the close",
+		"key", key, "symbol", pair.Symbol, "day", string(r.day), "reason", reason)
+	if c.Currency == "JPY" {
+		if terr := r.fillFromIbkr(ctx, key, id, c, append(append([]contracts.PriceBar(nil), stored...), rows...)); terr == nil {
+			return nil
+		} else {
+			return newErr(contracts.Retryable, "%s: %s on %s (%s); %s", key, pair.Symbol, string(r.day), reason, terr.Error())
+		}
+	}
+	return newErr(contracts.Retryable, "%s: %s has no bar of %s after the session close (%s); retry later", key, pair.Symbol, string(r.day), reason)
+}
+
+func hasTradesDay(rows []contracts.PriceBar, day contracts.Day) bool {
+	for _, r := range rows {
+		if r.Basis == basisTrades && r.SessionDay.Format(dayLayout) == string(day) {
+			return true
+		}
+	}
+	return false
 }
 
 // askYfinance makes one DailyBars call for the pair from the day from to the run day, with actions and the

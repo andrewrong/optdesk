@@ -7,6 +7,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
 	"github.com/andrewrong/optdesk/internal/sources/nyfed"
+	"github.com/andrewrong/optdesk/internal/store/observation"
+	"github.com/andrewrong/optdesk/internal/store/observationpg"
 )
 
 // Design: docs/design/ot-wire-split.md#Decisions 2 and 7.
@@ -20,7 +22,8 @@ func init() {
 			}
 			return ""
 		},
-		build: func(_ context.Context, _ *app, jc *jobCtx) (contracts.Job, string, error) {
+		build: func(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, string, error) {
+			jc.f.obs = openFredObservations(ctx, a, jc)
 			j, err := jc.f.fred()
 			return j, "", err
 		},
@@ -39,9 +42,24 @@ func (f jobFactory) fredWithSecond(cfg nyfed.Config) (contracts.Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build fred_series second source failed: %w", err)
 	}
-	j, err := fredseries.NewWithSecondary(f.src, second, f.ser, f.clk)
+	j, err := fredseries.NewWithObservations(f.src, second, f.obs, f.ser, f.clk)
 	if err != nil {
 		return nil, fmt.Errorf("build fred_series job failed: %w", err)
 	}
 	return j, nil
+}
+
+// openFredObservations opens the observation store with the runner line for fred_series; a build without the real
+// stores, or a store that does not open, leaves the job on the series store alone (logged, never fatal).
+func openFredObservations(ctx context.Context, a *app, jc *jobCtx) observation.Store {
+	if a.deps.openJobRun == nil || jc.cfg.runnerDSN == "" {
+		return nil
+	}
+	st, err := observationpg.Open(ctx, jc.cfg.runnerDSN)
+	if err != nil {
+		a.log.Warn("observation store not opened for fred_series", "component", "ot", "status", "failed")
+		return nil
+	}
+	jc.extra.addCloser(st)
+	return st
 }
