@@ -15,7 +15,6 @@ const otherRoute = "served by its own handler of siteHandler, outside the check 
 
 // serveRouteAllow holds the pages a web view registers that serveRoutes does not list, each with its reason.
 var serveRouteAllow = map[string]string{
-	"advice_page":           otherRoute,
 	"base_data_page":        otherRoute,
 	"companies_page":        otherRoute,
 	"company_data_page":     otherRoute,
@@ -32,7 +31,6 @@ var serveRouteAllow = map[string]string{
 	"valuation_import_page": otherRoute,
 	"valuation_page":        otherRoute,
 	"valuation_params_page": otherRoute,
-	"macro_rates":           "kept as a package, not routed: nothing links to it, /macro serves macro_page",
 }
 
 var webSchemaName = regexp.MustCompile(`schema:\s*'([a-z0-9_]+)'`)

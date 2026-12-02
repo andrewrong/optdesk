@@ -28,7 +28,7 @@ type pageCall struct {
 
 func pageApp(a *app, call *pageCall) {
 	a.deps.pageList = []pages.Page{{
-		Meta: pages.Meta{Name: "macro_rates"},
+		Meta: pages.Meta{Name: "market_state_page"},
 		Build: func(_ context.Context, r store.SeriesReader, d contracts.Day, at time.Time) ([]byte, error) {
 			*call = pageCall{r, d, at}
 			return []byte(`{"page":"x"}`), nil
@@ -156,7 +156,7 @@ func TestPageMacroPage(t *testing.T) {
 	a.stdout = &out
 	var gotZone *time.Location
 	var gotBuild string
-	a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
+	a.deps.pageList = []pages.Page{fakePage("market_state_page", "RATES")}
 	a.deps.macroPage = func(z *time.Location, b string, _ compute.ReadingFunc) pages.Page {
 		gotZone, gotBuild = z, b
 		return fakePage("macro_page", "MACRO")
@@ -176,12 +176,12 @@ func TestPageMacroRatesIgnoresZone(t *testing.T) {
 	a.profile.Zone = nil
 	var out bytes.Buffer
 	a.stdout = &out
-	a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
+	a.deps.pageList = []pages.Page{fakePage("market_state_page", "RATES")}
 	a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page {
 		t.Error("macroPage was called")
 		return pages.Page{}
 	}
-	if err := runPage(a, []string{"--name", "macro_rates"}); err != nil || out.String() != "RATES" {
+	if err := runPage(a, []string{"--name", "market_state_page"}); err != nil || out.String() != "RATES" {
 		t.Fatalf("out %q err %v", out.String(), err)
 	}
 }
@@ -397,7 +397,7 @@ func TestPageMarketFlags(t *testing.T) {
 		a.profile.Name = "demo"
 		var out bytes.Buffer
 		a.stdout = &out
-		a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
+		a.deps.pageList = []pages.Page{fakePage("market_state_page", "RATES")}
 		a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page { return fakePage("macro_page", "MACRO") }
 		a.deps.marketPage = func(*time.Location, string, string, string, compute.ReadingFunc) pages.Page {
 			return fakePage("market_page", "MARKET")
@@ -412,7 +412,7 @@ func TestPageMarketFlags(t *testing.T) {
 	if err := runPage(a, []string{"--name", "market_page", "--day", "x"}); err == nil || out.Len() != 0 {
 		t.Fatalf("bad day: err %v out %q", err, out)
 	}
-	for name, want := range map[string]string{"macro_rates": "RATES", "macro_page": "MACRO"} {
+	for name, want := range map[string]string{"market_state_page": "RATES", "macro_page": "MACRO"} {
 		a, out := newApp(t)
 		if err := runPage(a, []string{"--name", name}); err != nil || out.String() != want {
 			t.Errorf("%s: %q %v", name, out, err)

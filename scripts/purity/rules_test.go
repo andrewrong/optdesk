@@ -61,7 +61,6 @@ var table = []row{
 			"OptionLedger", "NoticeResult", "CashByDate"}}},
 
 	// pages
-	{"internal/pages/advice_page", pageDefault},
 	{"internal/pages/household_page", pageDefault},
 	{"internal/pages/positions_page", pageDefault},
 	{"internal/pages/risk_page", pageDefault},

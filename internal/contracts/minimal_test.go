@@ -27,7 +27,7 @@ import (
 )
 
 // selfCheckFiles holds the 5 live carried schemas that have no fixtures.
-// macro_rates has golden files; positions_page is a dead version.
+// positions_page is a dead version.
 var selfCheckFiles = []string{
 	"page.household_risk.v1.json",
 	"page.option_result_page.v1.json",

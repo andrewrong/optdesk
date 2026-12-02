@@ -25,8 +25,6 @@ var retiringPages = map[string][]string{
 	"market_page":    {"market", "wire"},
 	"companies_page": {"companies_", "wire"},
 	"ops_today_page": {"ops_today_", "wire"},
-	"advice_page":    {"advice_", "wire"},
-	"macro_rates":    {"macro", "wire", "site_macro"},
 }
 
 type listedPackage struct {

@@ -7,5 +7,5 @@
 export interface SamplePage {
   schema: "sample_page";
   schema_version: 1;
-  page: "home_page" | "household_page" | "positions_page" | "household_risk" | "option_page" | "advice_page";
+  page: "home_page" | "household_page" | "positions_page" | "household_risk";
 }

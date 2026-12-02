@@ -45,15 +45,6 @@ func runStatus(gaps []gap) string {
 // zoneTime writes an instant in the owner zone in the form YYYY-MM-DDTHH:MM:SS+08:00.
 func zoneTime(t time.Time, zone *time.Location) string { return t.In(zone).Format(timeLayout) }
 
-// dayStart is 00:00:00 of the day in the zone.
-func dayStart(day contracts.Day, zone *time.Location) (string, error) {
-	t, err := time.ParseInLocation(dayLayout, string(day), zone)
-	if err != nil {
-		return "", err
-	}
-	return t.Format(timeLayout), nil
-}
-
 // dayEnd is 23:59:59 of the day in the zone.
 func dayEnd(day contracts.Day, zone *time.Location) (string, error) {
 	t, err := time.ParseInLocation(dayLayout, string(day), zone)
