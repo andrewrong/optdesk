@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -14,14 +13,10 @@ type fbCalendar struct{ clock.Calendar }
 
 type fbJob struct{ contracts.Job }
 
-// fbFactory is a factory with a pyside project directory and a session-day store, the two things the fallback needs.
+// fbFactory is a factory with a session calendar, the one thing the fallback needs besides the source.
 func fbFactory(t *testing.T) jobFactory {
 	t.Helper()
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "pyproject.toml"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return jobFactory{project: dir, cal: fbCalendar{}}
+	return jobFactory{calendarSocket: filepath.Join(t.TempDir(), "pyside.sock"), cal: fbCalendar{}}
 }
 
 type attachRec struct {
@@ -50,17 +45,12 @@ func TestBarsRefreshHasFallback(t *testing.T) {
 	}
 }
 
-func TestBarsRefreshWithoutCommand(t *testing.T) {
+func TestBarsRefreshWithoutSource(t *testing.T) {
 	t.Parallel()
 	f := fbFactory(t)
 	rec := &attachRec{}
 	in := namedJob{id: jobBarsRefresh}
-	if got := f.withBarsFallbackIn(in, map[string]sources.NewBarSourceFunc{}, rec.attach); got != contracts.Job(in) || rec.n != 0 {
-		t.Fatalf("job %v attach calls %d, want the job unchanged and no attach", got, rec.n)
-	}
-	// no pyside project: the command is missing
-	f.project = t.TempDir()
-	if got := f.withBarsFallbackIn(in, barSources, rec.attach); got != contracts.Job(in) || rec.n != 0 {
+	if got := f.withBarsFallbackIn(in, map[string]barSourceFunc{}, rec.attach); got != contracts.Job(in) || rec.n != 0 {
 		t.Fatalf("job %v attach calls %d, want the job unchanged and no attach", got, rec.n)
 	}
 }

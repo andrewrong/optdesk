@@ -2,7 +2,7 @@
 
 The process serves SessionService, ContractsService, MarketDataService and
 AccountService (each by the collect words of its gateway) and
-CalendarService (every socket, no gateway needed) over
+CalendarService, RefBarsService and RefEarningsService (every socket, no gateway needed) over
 a Unix socket per gateway under $OT_HOME (and ibkr.sock for the default one),
 each gateway an IbGateway with the send guard installed, and answers GET /health
 when OT_IBKR_HEALTH_PORT is set. This file holds the one asyncio.run of the package.
@@ -43,6 +43,8 @@ from optdesk.ibkr.transport import (
     install_guard,
     log_event,
 )
+from optdesk.refbars.rpc import add_refbars_service
+from optdesk.refearn.rpc import add_refearn_service
 
 _LOG = logging.getLogger("optdesk.ibkr.server")
 
@@ -254,6 +256,8 @@ async def serve(
                 continue
             server = build_server(gateways[spec.name], clock, spec=spec)
             add_calendar_service(server)
+            add_refbars_service(server)
+            add_refearn_service(server)
             servers.append(server)
             previous = os.umask(0o177)
             try:

@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package ibkr.v1;
+
+option go_package = "github.com/andrewrong/optdesk/internal/contracts/genpb";
+
+// RefBarsService exposes what `python -m optdesk.refbars` answers: daily reference
+// bars from yfinance, produced by the same code (optdesk.refbars.cli and fetch).
+// It needs no gateway.
+service RefBarsService {
+  // RefBars asks one batch of at most 10 pairs; a pair that fails carries its error_code.
+  rpc RefBars(RefBarsRequest) returns (RefBarsResponse);
+}
+
+// RefEarningsService exposes what `python -m optdesk.refearn` answers: the next
+// earnings dates from yfinance, produced by the same code (optdesk.refearn).
+service RefEarningsService {
+  // RefEarnings asks one batch of at most 10 symbols.
+  rpc RefEarnings(RefEarningsRequest) returns (RefEarningsResponse);
+}
+
+// RefPair is one instrument asked for.
+message RefPair {
+  string symbol = 1;
+  string currency = 2;
+}
+
+// RefBarsRequest is the JSON request of the refbars command.
+message RefBarsRequest {
+  // pairs are the instruments, at most 10.
+  repeated RefPair pairs = 1;
+  // from_day and to_day are YYYY-MM-DD, inclusive.
+  string from_day = 2;
+  string to_day = 3;
+  // with_actions asks for dividends and splits too.
+  bool with_actions = 4;
+  // adjusted asks for adj_close too.
+  bool adjusted = 5;
+  // deadline_seconds is the --deadline of the command: no new pair is started after it.
+  double deadline_seconds = 6;
+}
+
+// RefBar is one daily bar; the prices and volume are decimal text, empty when the source gave none.
+message RefBar {
+  string session_day = 1;
+  string open = 2;
+  string high = 3;
+  string low = 4;
+  string close = 5;
+  string volume = 6;
+  // adj_close is set only when the request set adjusted.
+  string adj_close = 7;
+}
+
+// RefAction is one dividend or split.
+message RefAction {
+  string day = 1;
+  string value = 2;
+}
+
+// RefBarsResult is the answer for one pair; error_code is empty when ok.
+message RefBarsResult {
+  string symbol = 1;
+  string currency = 2;
+  string error_code = 3;
+  repeated RefBar bars = 4;
+  repeated RefAction dividends = 5;
+  repeated RefAction splits = 6;
+}
+
+// RefBarsResponse has one result per requested pair, in the order of the request.
+message RefBarsResponse {
+  repeated RefBarsResult results = 1;
+}
+
+// RefEarningsRequest is the JSON request of the refearn command.
+message RefEarningsRequest {
+  // symbols are the instruments, at most 10.
+  repeated RefPair symbols = 1;
+  // from_day is YYYY-MM-DD; no date before it is returned.
+  string from_day = 2;
+  // deadline_seconds is the --deadline of the command.
+  double deadline_seconds = 3;
+}
+
+// RefEarningsResult is the answer for one symbol; error_code is empty when ok.
+message RefEarningsResult {
+  string symbol = 1;
+  string currency = 2;
+  string error_code = 3;
+  // dates are YYYY-MM-DD, ascending.
+  repeated string dates = 4;
+}
+
+// RefEarningsResponse has one result per requested symbol, in the order of the request.
+message RefEarningsResponse {
+  repeated RefEarningsResult results = 1;
+}

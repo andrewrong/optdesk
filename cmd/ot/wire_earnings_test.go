@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -228,7 +229,7 @@ func earnFBFactory(mem *memEvents) jobFactory {
 	return f.withList(oneUSRow())
 }
 
-func runFallbackJob(t *testing.T, run yfinance.CommandFunc) []contracts.EarningsDate {
+func runFallbackJob(t *testing.T, run yfinance.EarningsCallFunc) []contracts.EarningsDate {
 	t.Helper()
 	mem := &memEvents{}
 	j, err := earnFBFactory(mem).earningsRefreshVia(run)
@@ -243,12 +244,13 @@ func runFallbackJob(t *testing.T, run yfinance.CommandFunc) []contracts.Earnings
 func TestEarningsFallbackFillsFromYFinance(t *testing.T) {
 	t.Parallel()
 	var asked atomic.Int32
-	run := func(_ context.Context, _ []string, stdin []byte) ([]byte, int, error) {
+	run := func(_ context.Context, req yfinance.EarningsRequest) (yfinance.EarningsAnswer, error) {
 		asked.Add(1)
-		if !strings.Contains(string(stdin), `"AAPL"`) {
-			t.Errorf("stdin %s", stdin)
+		if len(req.Symbols) != 1 || req.Symbols[0].Symbol != "AAPL" {
+			t.Errorf("request %+v", req)
 		}
-		return []byte(`{"results":[{"symbol":"AAPL","currency":"USD","error_code":"","dates":["2099-01-15"]}]}`), 0, nil
+		return yfinance.EarningsAnswer{Results: []yfinance.EarningsResult{
+			{Symbol: "AAPL", Currency: "USD", Dates: []string{"2099-01-15"}}}}, nil
 	}
 	rows := runFallbackJob(t, run)
 	if len(rows) != 1 || rows[0].Source != "yfinance" || rows[0].Status != "listed" || asked.Load() != 1 {
@@ -258,7 +260,9 @@ func TestEarningsFallbackFillsFromYFinance(t *testing.T) {
 
 func TestEarningsFallbackFailureKeepsPrimaryRow(t *testing.T) {
 	t.Parallel()
-	run := func(context.Context, []string, []byte) ([]byte, int, error) { return nil, 1, nil }
+	run := func(context.Context, yfinance.EarningsRequest) (yfinance.EarningsAnswer, error) {
+		return yfinance.EarningsAnswer{}, errors.New("pyside is down")
+	}
 	rows := runFallbackJob(t, run)
 	if len(rows) != 1 || rows[0].Source == "yfinance" || rows[0].Status == "listed" {
 		t.Fatalf("rows %+v", rows)

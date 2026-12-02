@@ -12,7 +12,7 @@ The job states its own schedule in `internal/jobs/reconbars/job.toml` (once per 
 
 - `OT_PG_DSN_RECON`: the recon writer (`reconpg.OpenWriter`, role `ot_w_recon`); read only through `loadConfig`.
 - The bar store of `bars_refresh` (`OT_PG_DSN_BAR`) and the instrument store, as `bars_refresh` gets them; the bars names of the stored list.
-- The command `<uv> run --locked --project <dir> python -m optdesk.refbars`, with the uv program and the project directory of its own lines `OT_REFBARS_UV` and `OT_REFBARS_PROJECT` (defaults `uv` and `pyside` made absolute). A project directory without `pyproject.toml` holds only this job: it is left out with a `job left out` warning and the scheduler starts.
+- The reference bars come from the pyside gRPC method `ibkr.v1.RefBarsService/RefBars` (batches of 10 pairs, `contracts/proto/ibkr/v1/refdata.proto`) over the Unix socket of the line `OT_CALENDAR_SOCKET` (default the broker socket `$OT_HOME/run/ibkr.sock`). The client is lazy: building the job dials nothing, so a pyside that is down never stops the scheduler. When no batch is answered (dial or call error, deadline) the run is a retryable failure: a `failed` run is stored and the job retry applies.
 
 ## Left out
 
@@ -25,3 +25,5 @@ The job states its own schedule in `internal/jobs/reconbars/job.toml` (once per 
 v1: introduced with issue 3101 (docs/design/base-data-page.md#23); the family is registered at order 230.
 
 v2: the uv and project lines are its own (`OT_REFBARS_UV`, `OT_REFBARS_PROJECT`); an absent pyside project leaves only this job out.
+
+v3: the bars come from `RefBarsService/RefBars` instead of a `uv run ... optdesk.refbars` child process; the lines `OT_REFBARS_UV` and `OT_REFBARS_PROJECT` are gone and a missing pyside project no longer leaves the job out.

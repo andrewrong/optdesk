@@ -60,8 +60,12 @@ allow_indirect_imports = true
 name = "calendar and ibkr do not import each other"
 type = "independence"
 modules = ["optdesk.calendar", "optdesk.ibkr", "optdesk.refbars"]
-# The one edge: the ibkr server registers CalendarService (calendar/rpc.py) on its sockets.
-ignore_imports = ["optdesk.ibkr.server -> optdesk.calendar.rpc"]
+# The one edge: the ibkr server registers CalendarService, RefBarsService and RefEarningsService (calendar/rpc.py, refbars/rpc.py, refearn/rpc.py) on its sockets.
+ignore_imports = [
+  "optdesk.ibkr.server -> optdesk.calendar.rpc",
+  "optdesk.ibkr.server -> optdesk.refbars.rpc",
+  "optdesk.ibkr.server -> optdesk.refearn.rpc",
+]
 
 [[tool.importlinter.contracts]]
 name = "contracts imports neither calendar nor ibkr"

@@ -40,16 +40,16 @@ func (c runOnceConfig) earningsOff() string {
 
 // earningsRefresh builds earnings_refresh over the events store, the Alpha Vantage source and the fundamentals names
 // of the stored list at each Plan; the J-Quants source is built anew over the JP symbols of those names, so a paused
-// JP name is not asked and a new one is. A name the primary source gives no date is asked of yfinance, which runs the
-// refearn command through yfinance.Exec, as the bars source does (earnings-fallback.md Decision 8).
+// JP name is not asked and a new one is. A name the primary source gives no date is asked of yfinance, which asks the
+// RefEarningsService of pyside over the socket, lazily (earnings-fallback.md Decision 8).
 func (f jobFactory) earningsRefresh() (contracts.Job, error) {
-	return f.earningsRefreshVia(yfinance.Exec)
+	return f.earningsRefreshVia(newEarningsCall(f.calendarSocket))
 }
 
-// earningsRefreshVia is earningsRefresh with run as the command runner of the yfinance fallback.
-func (f jobFactory) earningsRefreshVia(run yfinance.CommandFunc) (contracts.Job, error) {
+// earningsRefreshVia is earningsRefresh with call as the call of the yfinance fallback.
+func (f jobFactory) earningsRefreshVia(call yfinance.EarningsCallFunc) (contracts.Job, error) {
 	mk := func(market string, symbols []string) (sources.EarningsSource, error) {
-		return yfinance.NewEarnings(market, run, sources.EarningsConfig{Symbols: symbols})
+		return yfinance.NewEarnings(market, call, sources.EarningsConfig{Symbols: symbols})
 	}
 	return f.listed(groupFundamentals, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		earn := maps.Clone(f.earn)
