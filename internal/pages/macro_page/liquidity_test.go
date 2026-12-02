@@ -498,3 +498,14 @@ func mustDay(t *testing.T, s string) time.Time {
 	}
 	return d
 }
+
+func TestSofrIorbSameDayText(t *testing.T) {
+	t.Parallel()
+	r := fullResult()
+	r.IORB = num("3.9", "2026-11-10")
+	m := liqBuild(t, liqConfig(r))
+	want := "SOFR was 3.92% on Nov 12 and IORB 3.90% on Nov 10; SOFR was 2.0 bp above IORB on Nov 12; its 99th percentile was 3.98% on Nov 12."
+	if got := liqLine(m, 1)["sentence"]; got != want {
+		t.Errorf("got %v", got)
+	}
+}

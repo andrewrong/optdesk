@@ -35,7 +35,9 @@ type seriesSpec struct {
 	unit    string
 	monthly bool
 	weekly  bool
-	hint    string
+	// weeklyData marks a series observed once a week: its change looks back weeks, not trading days.
+	weeklyData bool
+	hint       string
 }
 
 // seriesSpecs is the one table of the grouped series. A series not in it is a daily percent series without a hint.
@@ -48,7 +50,7 @@ var seriesSpecs = map[string]seriesSpec{
 	"T10Y3M":          {unit: unitPercent, hint: hintT10Y3M},
 	"T10YIE":          {unit: unitPercent, hint: hintT10YIE},
 	"BAMLH0A0HYM2":    {unit: unitPercent, hint: hintHySpread},
-	"NFCI":            {unit: unitIndex, weekly: true, hint: hintNFCI},
+	"NFCI":            {unit: unitIndex, weekly: true, weeklyData: true, hint: hintNFCI},
 	"DTWEXBGS":        {unit: unitIndex, weekly: true, hint: hintDTWEXBGS},
 	"DEXJPUS":         {unit: unitJPY, weekly: true, hint: hintDEXJPUS},
 	"IRLTLT01JPM156N": {unit: unitPercent, monthly: true, hint: hintIRLTJP},
@@ -120,7 +122,15 @@ func changeOf(obs []obsPoint, sp seriesSpec) string {
 	if sp.monthly {
 		return changeText(obs, 1, sp.unit, "previous month")
 	}
-	return changeText(obs, changeBack, sp.unit, "five sessions")
+	return changeText(obs, changeBack, sp.unit, backWords(sp.weeklyData))
+}
+
+// backWords names the lookback of a change of changeBack observations in the unit of the series.
+func backWords(weekly bool) string {
+	if weekly {
+		return "5 weeks"
+	}
+	return "5 trading days"
 }
 
 func specOf(id string) seriesSpec {

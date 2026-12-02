@@ -281,9 +281,14 @@ func moneyLine(r liquidityapi.Result) any {
 	}
 	vals := []string{r.SOFR.Value, r.SofrIorbBP.Value, r.IORB.Value, r.SOFR99.Value}
 	return lineOf("Money market", ns, vals, func(v []float64) string {
+		tail := "; its 99th percentile was " + fixed(v[3], 2) + "% on " + dayText(r.SOFR99.Day) + "."
+		if r.SofrIorbBP.Day != r.SOFR.Day || r.SofrIorbBP.Day != r.IORB.Day {
+			// The spread is taken on one day on which both have a point; say so rather than pairing it with other days.
+			return "SOFR was " + fixed(v[0], 2) + "% on " + dayText(r.SOFR.Day) + " and IORB " + fixed(v[2], 2) +
+				"% on " + dayText(r.IORB.Day) + "; SOFR was " + basis(v[1]) + " IORB on " + dayText(r.SofrIorbBP.Day) + tail
+		}
 		return "SOFR was " + fixed(v[0], 2) + "% on " + dayText(r.SOFR.Day) + ", " + basis(v[1]) +
-			" IORB " + fixed(v[2], 2) + "% on " + dayText(r.IORB.Day) +
-			"; its 99th percentile was " + fixed(v[3], 2) + "% on " + dayText(r.SOFR99.Day) + "."
+			" IORB " + fixed(v[2], 2) + "% on " + dayText(r.IORB.Day) + tail
 	})
 }
 
