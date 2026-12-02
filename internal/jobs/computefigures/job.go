@@ -271,6 +271,8 @@ type target struct {
 	rule compute.Rule
 	subj subject
 	spec marketSpec
+	// awaitBar: a missing or older-than-the-day newest close means the bar has not arrived, so nothing is stored.
+	awaitBar bool
 }
 
 // Run runs the steps in order: IV30, the HV30 and the vol step (only with PriceBars), the RV20 of the indices, the market

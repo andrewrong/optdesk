@@ -48,7 +48,7 @@ func (r *runState) runRv20(names []string) {
 		case 0:
 			r.fail(contracts.Retryable, fmt.Errorf("computefigures: no index instrument named %s", n))
 		case 1:
-			ts = append(ts, target{rule: rule, subj: subject{kind: kindUnderlying, name: n, id: ids[0]}})
+			ts = append(ts, target{rule: rule, subj: subject{kind: kindUnderlying, name: n, id: ids[0]}, awaitBar: true})
 		default:
 			r.fail(contracts.Permanent, fmt.Errorf("computefigures: index instrument %s is ambiguous: %d rows", n, len(ids)))
 		}

@@ -57,7 +57,8 @@ func (j *job) RunBound() time.Duration { return j.sched.runBound }
 // RestartSensitive is true when a restart between the slot start and the window close must be avoided.
 func (j *job) RestartSensitive() bool { return j.sched.restartSensitive }
 
-// Postcondition is true when the key has a reading row for the as-of day, ok or missing.
+// Postcondition is true when the key has an ok reading for the as-of day. A missing reading row is not done:
+// its input may arrive later, and the next run then stores the recomputed figure as a new rev.
 func (j *job) Postcondition(ctx context.Context, day, datasetID, subjectKey string) (bool, error) {
 	if datasetID != datasetReadings {
 		return false, fmt.Errorf("computefigures: unknown dataset %q", datasetID)
@@ -71,5 +72,10 @@ func (j *job) Postcondition(ctx context.Context, day, datasetID, subjectKey stri
 	if err != nil {
 		return false, fmt.Errorf("computefigures: readings: %w", err)
 	}
-	return len(rows) > 0, nil
+	for _, rec := range rows {
+		if rec.State == "ok" {
+			return true, nil
+		}
+	}
+	return false, nil
 }

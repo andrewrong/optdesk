@@ -145,11 +145,48 @@ func TestRv20NoBarsIsNoInput(t *testing.T) {
 	rvMissing(t, &fakeBars{}, 1, "no_input")
 }
 
-func TestRv20StaleIsMissing(t *testing.T) {
+func TestRv20StaleStoresNothingAndRetries(t *testing.T) {
 	t.Parallel()
 	b := &fakeBars{}
 	b.addFor(11, "trades", shiftDay(dayD, -5), alternating(21))
-	rvMissing(t, b, 3, "stale_input")
+	f, res := runRv(t, b)
+	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
+		t.Fatalf("result %+v, want a retryable error while the bar has not arrived", res)
+	}
+	if rows, _ := f.LatestReadings(context.Background(), rvName, "underlying", "SPX", dayD, dayD); len(rows) != 0 {
+		t.Fatalf("stored %+v, want no missing row for an input that has not arrived", rows)
+	}
+}
+
+// A missing reading is not done; once the bar of the day is in, the next run stores the ok figure as rev 2.
+func TestRv20MissingThenBarArrivesRecomputes(t *testing.T) {
+	t.Parallel()
+	f := world()
+	b := &fakeBars{}
+	st := f.rvStores()
+	st.PriceBars = b
+	j := rvJobOn(t, st, realFigs())
+	runAll(t, j)
+	first := rvReading(t, f)
+	if first.State != "missing_input" {
+		t.Fatalf("first reading %+v, want missing", first)
+	}
+	post := j.(interface {
+		Postcondition(ctx context.Context, day, datasetID, subjectKey string) (bool, error)
+	})
+	key := rvName + "|underlying|SPX"
+	if ok, err := post.Postcondition(context.Background(), string(dayD), "readings.reading", key); ok || err != nil {
+		t.Fatalf("postcondition %v %v, want false for a missing row", ok, err)
+	}
+	b.addFor(11, "trades", dayD, alternating(21))
+	runAll(t, j)
+	got := rvReading(t, f)
+	if got.State != "ok" || got.Rev != first.Rev+1 {
+		t.Fatalf("reading %+v, want ok at rev %d", got, first.Rev+1)
+	}
+	if ok, _ := post.Postcondition(context.Background(), string(dayD), "readings.reading", key); !ok {
+		t.Fatal("postcondition false after the ok row")
+	}
 }
 
 func TestRv20CloseNotAboveZeroIsBadInput(t *testing.T) {
@@ -251,18 +288,13 @@ func wantRvFailure(t *testing.T, f *fx, res contracts.JobResult, kind contracts.
 	}
 }
 
-func TestRv20OldCloseMissing(t *testing.T) {
+func TestRv20OldCloseStoresNothing(t *testing.T) {
 	t.Parallel()
-	old := shiftDay(dayD, -2)
 	b := &fakeBars{}
-	b.addFor(11, "trades", old, alternating(30))
+	b.addFor(11, "trades", shiftDay(dayD, -2), alternating(30))
 	f, _ := runRv(t, b)
-	rec := rvReading(t, f)
-	if rec.State != "missing_input" || rec.Value != nil || rec.ReasonCode == nil || *rec.ReasonCode != 3 {
-		t.Fatalf("reading %+v, want missing stale_input (3) without a value", rec)
-	}
-	if got := dataDayTag(rec); got != string(old) {
-		t.Fatalf("data day %q, want %s", got, old)
+	if rows, _ := f.LatestReadings(context.Background(), rvName, "underlying", "SPX", dayD, dayD); len(rows) != 0 {
+		t.Fatalf("stored %+v, want nothing", rows)
 	}
 
 	b2 := &fakeBars{}

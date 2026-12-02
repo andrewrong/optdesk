@@ -258,6 +258,8 @@ var dataHealthTimeSlots = map[string]dataHealthTimeSlot{
 	"fundamentals": {"0800", "America/New_York"},
 	"macro_events": {"0600", "America/New_York"},
 	"bars_refresh": {"1610", "America/New_York"},
+	// compute_figures: session_close + 20m of XNYS, the latest of its inputs (bars_refresh 16:10, option_eod 14:00)
+	"compute_figures": {"1620", "America/New_York"},
 
 	"option_open_resolve":     {"1700", "America/New_York"}, // session_close + 60m of XNYS
 	"option_open_resolve_jp":  {"1630", "Asia/Tokyo"},       // session_close + 60m of XTKS (close 15:30)
