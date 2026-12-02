@@ -1,7 +1,7 @@
 // The refresh button of the option pages (docs/design/option-open-pull.md Decision 20): a shadcn Button with the
 // RefreshCw icon in the page header, disabled while a call runs and when `refresh.enabled` is false. The notice of
 // the payload sits under it. The web computes nothing and keeps no timer, and the browser makes no network request
-// by script (eslint `[network]`): the button is a plain HTML form that posts the symbols of the payload to
+// by script (eslint `[network]`): the button is a plain HTML form that posts the symbols of the payload and the path of the page (`return`) to
 // `/options/refresh`, and the page that comes back carries the new JSON with its new notice.
 import { Info, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
@@ -18,6 +18,7 @@ export function OptionRefresh({ refresh }: { refresh: Refresh | undefined }) {
         {refresh.symbols.map((symbol) => (
           <input key={symbol} type="hidden" name="symbols" value={symbol} />
         ))}
+        <input type="hidden" name="return" value={window.location.pathname} />
         <Button
           type="submit"
           variant="outline"
