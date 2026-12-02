@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,12 +69,15 @@ func TestReleaseErrorKinds(t *testing.T) {
 	t.Parallel()
 	for code, want := range map[int]contracts.ErrorKind{429: contracts.Retryable, 500: contracts.Retryable,
 		503: contracts.Retryable, 400: contracts.Permanent, 404: contracts.Permanent} {
-		s := newRelease(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) })
-		_, err := s.Dates(context.Background(), "10", "2026-11-14")
-		var te contracts.TypedError
-		if !errors.As(err, &te) || te.Kind() != want {
-			t.Errorf("status %d: %v", code, err)
-		}
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			t.Parallel()
+			s := newRelease(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) })
+			_, err := s.Dates(context.Background(), "10", "2026-11-14")
+			var te contracts.TypedError
+			if !errors.As(err, &te) || te.Kind() != want {
+				t.Errorf("status %d: %v", code, err)
+			}
+		})
 	}
 }
 
