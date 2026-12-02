@@ -38,7 +38,13 @@ type manifest struct {
 	// LookbackDays is how many days back the windowed series are fetched.
 	LookbackDays int `toml:"lookback_days"`
 	// Long lists the series fetched from the day minus LongLookbackDays on every run.
-	Long             []string             `toml:"long"`
+	Long []string `toml:"long"`
+	// Monthly and Weekly list the series the contract expects once a month (dated the first) or once a week;
+	// ContractStart is the first observation day of every contract.
+	Monthly       []string `toml:"monthly"`
+	Weekly        []string `toml:"weekly"`
+	ContractStart string   `toml:"contract_start"`
+
 	LongLookbackDays int                  `toml:"long_lookback_days"`
 	Window           window               `toml:"window"`
 	Schedule         shared.ScheduleTable `toml:"schedule"`
@@ -75,6 +81,9 @@ func parseManifest(data []byte) (manifest, error) {
 	if (len(m.Long) > 0 || m.LongLookbackDays != 0) && (m.LongLookbackDays < 400 || m.LongLookbackDays > 800) {
 		return manifest{}, fmt.Errorf("fredseries: long_lookback_days %d is outside 400..800", m.LongLookbackDays)
 	}
+	if err := m.checkContract(); err != nil {
+		return manifest{}, err
+	}
 	sched, err := shared.ParseSchedule("fredseries", m.Schedule)
 	if err != nil {
 		return manifest{}, err
@@ -106,6 +115,7 @@ func (m manifest) plan(day contracts.Day) ([]contracts.ExpectedKey, string, erro
 	parts := append([]string{m.ID, fmt.Sprint(m.Version), string(day)}, ids...)
 	parts = append(parts, "windowed", strings.Join(windowed, ","), fmt.Sprint(m.LookbackDays))
 	parts = append(parts, "long", strings.Join(long, ","), "long_lookback_days", fmt.Sprint(m.LongLookbackDays))
+	parts = append(parts, "monthly", strings.Join(m.Monthly, ","), "weekly", strings.Join(m.Weekly, ","))
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
 	return keys, hex.EncodeToString(sum[:]), nil
 }

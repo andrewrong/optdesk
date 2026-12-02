@@ -25,10 +25,18 @@ func (r Reader) Dataset(ctx context.Context, dataset string, from, to completene
 		if c.Dataset != dataset {
 			continue
 		}
-		res, err = r.read(ctx, c, from, to)
-		return res, true, err
+		part, err := r.read(ctx, c, from, to)
+		if err != nil {
+			return gapview.Result{}, true, err
+		}
+		// Several contracts may share a dataset (a daily, a weekly and a monthly set of series): the answer is the union.
+		res.From, res.To = part.From, part.To
+		res.Expected = append(res.Expected, part.Expected...)
+		res.Gaps = append(res.Gaps, part.Gaps...)
+		res.DataDate = max(res.DataDate, part.DataDate)
+		ok = true
 	}
-	return gapview.Result{}, false, nil
+	return res, ok, nil
 }
 
 func (r Reader) read(ctx context.Context, c completeness.Contract, from, to completeness.ObservationDay) (gapview.Result, error) {

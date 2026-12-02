@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 
+	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
@@ -14,8 +16,23 @@ import (
 )
 
 // datasetContracts are the dataset contracts the runner reads gaps for. A key of a dataset with no contract keeps the
-// ledger's answer; the FRED contracts are declared by the migration that follows (docs/design/data-completeness.md).
-func datasetContracts() []completeness.Contract { return nil }
+// ledger's answer; the FRED daily, weekly and monthly series are declared first (docs/design/data-completeness.md).
+func datasetContracts() []completeness.Contract {
+	cs, err := fredContracts()
+	if err != nil {
+		return nil
+	}
+	return cs
+}
+
+// fredContracts are the contracts of the fred_series job.
+func fredContracts() ([]completeness.Contract, error) {
+	cs, err := fredseries.Contracts()
+	if err != nil {
+		return nil, fmt.Errorf("fred contracts: %w", err)
+	}
+	return cs, nil
+}
 
 // observationSource is the store of raw observations and the attempt ledger behind the gap reader.
 type observationSource interface {

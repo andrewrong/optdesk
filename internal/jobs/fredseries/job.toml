@@ -7,7 +7,13 @@ windowed = ["WALCL", "WDTGAL", "RRPONTSYD", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM",
 # day itself has a valued point; a window fetch also writes other days, which do not complete the run day.
 daily = ["DGS10", "DGS3MO", "SP500", "VIXCLS", "VXNCLS", "RVXCLS", "VXVCLS", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "SOFR99", "IORB", "DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS", "RRPONTSYD"]
 lookback_days = 14
-long = ["CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL"]
+# Contract (docs/design/data-completeness.md): the observations each series is expected to have, from contract_start.
+# monthly series are fetched by observation period (from their oldest gap) so history can be backfilled; weekly lists the
+# series observed on the last business day of the week (the others are observed on a Wednesday and keep the ledger).
+monthly = ["IRLTLT01JPM156N", "CPIAUCNS", "PAYEMS", "PCEPI", "PPIFID", "RSAFS", "JTSJOL"]
+weekly = ["NFCI", "STLFSI4"]
+contract_start = "2026-01-01"
+long = ["CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N"]
 long_lookback_days = 460
 
 [window]

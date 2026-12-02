@@ -21,6 +21,12 @@ A dataset is complete when its store has every expected observation, whatever th
 8. **Layers.** Collection writes raw observations and does not judge completeness; the store is the single fact; compute marks outputs dirty by input fingerprint (S6); pages read the store and `Gaps` and show the data date (S4).
 9. **Order.** FRED daily and monthly series first (S5), then bars, compute, accounts (the gateway and Flex), the rest. Monthly series are fetched by observation period so history can be backfilled.
 
+## FRED migration (S5)
+
+- `fredseries.Contracts()` declares the daily, weekly (NFCI, STLFSI4: observed on Friday) and monthly series of `job.toml` as contracts of dataset `obs.series_point`, from `contract_start`, default lags of their class. The Wednesday weekly series keep the ledger until a contract can name the weekday.
+- The job writes each fetched point as a raw observation of source `fred`, and a `source_absent` row (evidence: the fetched range) for each expected day of the range that has no valued point; an empty answer writes none. A series is fetched from its oldest gap, so monthly series (plain before: run day only) are fetched by observation period and history is backfilled.
+- `ot reopen-gaps [--dry-run]` copies the valued points of the series store into the observation store, computes the gaps and posts one forced `fred_series` request per newest gap day of a series. A key the old ledger closed as expired or no_value has no value in the store, so it is a gap again. It is idempotent: raw rows upsert by key and source, and a queued request is answered `existing`.
+
 ## Not done in S1
 
 The package has no store, ledger or page code. The existing `present` paths (`runkey.go`, `backfill_force.go`) are unchanged until S3.
