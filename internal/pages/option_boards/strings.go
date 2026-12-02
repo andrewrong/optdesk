@@ -14,17 +14,6 @@ const (
 	staleDaySuffix = ", before today"
 	gapStale       = "Candidate rows are not from today"
 
-	verdictWorth    = "Worth a look"
-	verdictItmNoBuy = "In the money, no buy price"
-	verdictPending  = "Incomplete data"
-	verdictSkip     = "Not eligible"
-	gatesPassed     = "All gates passed"
-	passedWithMarks = "Passed, with marks: "
-
-	ivUnknown   = "n/a"
-	earnAbsent  = "E none"
-	earnMissing = "E n/a"
-
 	noCardText = "No candidate rows for this underlying"
 	footerText = "Built from archived close quotes and the candidate table"
 	policyText = "Policy: sell put, only inside the bid line"

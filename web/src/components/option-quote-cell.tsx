@@ -1,7 +1,7 @@
 // The quote cell of a contract's prices (docs/design/option-open-pull.md Decision 18): the time, the data type as a
 // word and the source, copied from the row's `quote`. Nothing is computed here; the two words below only name the
 // payload's codes, and a data type other than live is shown in red words.
-import type { Quote } from '@/generated/option_page.v2'
+import type { Quote } from '@/generated/stock_option_page.v3'
 import { cn } from '@/lib/utils'
 
 const SOURCE_WORD = {

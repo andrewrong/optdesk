@@ -61,7 +61,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/companies_page"
 	"github.com/andrewrong/optdesk/internal/pages/embed"
-	"github.com/andrewrong/optdesk/internal/pages/macro_rates"
 	"github.com/andrewrong/optdesk/internal/pages/market_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_data_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
@@ -316,7 +315,6 @@ func newBaseDeps() deps {
 		computeUnits:            own.NewUnits(),
 		computeSeriesOps:        sops,
 		computeEase:             ease.New(rl),
-		pageList:                []pages.Page{macro_rates.Page()},
 		newHandler:              embed.Handler,
 		migrateUp:               setup.MigrateUp,
 		migrateMissing:          setup.MigrateMissing,

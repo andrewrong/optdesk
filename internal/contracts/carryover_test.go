@@ -88,12 +88,12 @@ func pageFileNames(t *testing.T, dir string) []string {
 }
 
 // classifyPages sorts the page files of dir: carried (a manifest line, outside the v2 and v3 lines), new (no
-// manifest line, not of the v2 or v3 line, not page.macro_rates.v1.json, and an $id of this repository) and
+// manifest line, not of the v2 or v3 line, and an $id of this repository) and
 // errs (a file that is neither: no manifest line and the wrong $id). Nothing is listed by hand.
 func classifyPages(t *testing.T, dir string, manifest map[string]string) (carried, fresh, errs []string) {
 	t.Helper()
 	for _, n := range pageFileNames(t, dir) {
-		if n == "page.macro_rates.v1.json" || slices.Contains(pageV2Files, n) || slices.Contains(pageV3Files, n) {
+		if slices.Contains(pageV2Files, n) || slices.Contains(pageV3Files, n) {
 			continue
 		}
 		if _, ok := manifest[n]; ok {
@@ -158,9 +158,6 @@ func TestCarryoverManifest(t *testing.T) {
 	for _, n := range files {
 		onDisk[n] = true
 	}
-	if _, ok := manifest["page.macro_rates.v1.json"]; ok {
-		t.Error("page.macro_rates.v1.json must not be in the manifest")
-	}
 	for name := range manifest {
 		if !onDisk[name] {
 			t.Errorf("manifest line without a file: %s", name)
@@ -181,8 +178,8 @@ func TestCarryoverManifest(t *testing.T) {
 			compileCarried(t, name)
 		})
 	}
-	if len(files) != 14 {
-		t.Errorf("carried schemas = %d, want 14", len(files))
+	if len(files) != 12 {
+		t.Errorf("carried schemas = %d, want 12", len(files))
 	}
 }
 
