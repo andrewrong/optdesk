@@ -12,7 +12,7 @@ The job states its own schedule in `internal/jobs/reconbars/job.toml` (once per 
 
 - `OT_PG_DSN_RECON`: the recon writer (`reconpg.OpenWriter`, role `ot_w_recon`); read only through `loadConfig`.
 - The bar store of `bars_refresh` (`OT_PG_DSN_BAR`) and the instrument store, as `bars_refresh` gets them; the bars names of the stored list.
-- The command `<uv> run --locked --project <dir> python -m optdesk.refbars`, with the uv program and the project directory of `calendar_refresh` (`OT_CALENDAR_UV`, `OT_CALENDAR_PROJECT`).
+- The command `<uv> run --locked --project <dir> python -m optdesk.refbars`, with the uv program and the project directory of its own lines `OT_REFBARS_UV` and `OT_REFBARS_PROJECT` (defaults `uv` and `pyside` made absolute). A project directory without `pyproject.toml` holds only this job: it is left out with a `job left out` warning and the scheduler starts.
 
 ## Left out
 
@@ -23,3 +23,5 @@ The job states its own schedule in `internal/jobs/reconbars/job.toml` (once per 
 ## Version
 
 v1: introduced with issue 3101 (docs/design/base-data-page.md#23); the family is registered at order 230.
+
+v2: the uv and project lines are its own (`OT_REFBARS_UV`, `OT_REFBARS_PROJECT`); an absent pyside project leaves only this job out.

@@ -148,27 +148,25 @@ connection ends.
 
 ## What calendar_refresh needs
 
-The job `calendar_refresh` asks pyside's own generator for the trading calendar by running
-`uv run --no-sync --project pyside python -m optdesk.calendar ...` as a child process of the
-scheduler (design `compute-calendar.md`, deleted; see git history before de8d07f8). The child starts in the working directory
-of the scheduler, so the host needs:
+The job `calendar_refresh` asks the pyside service for the trading calendar over gRPC
+(`ibkr.v1.CalendarService/SessionDays`, the same `exchange_calendars` code as `python -m optdesk.calendar`).
+The scheduler runs no child process for it and needs no `pyside/` directory, no `uv` and no checkout: a release
+directory with only `bin/ot` starts. The host needs:
 
-- `uv` on `PATH` of the scheduler, or the path of `uv` in the `.env` line `OT_CALENDAR_UV` (the
-  default is `uv` found on `PATH`);
-- the working directory of the scheduler is the checkout root, the directory that holds `pyside/`.
-  This is the same need as the pyside unit, which starts with
-  `uv run --no-sync --project pyside python -m optdesk.ibkr` (`docs/deploy/pyside.md` line 23-24);
-- two lines in `$OT_HOME/.env`: `OT_PG_DSN_LOADER` (the DSN of the role `ot_loader`, the only role
-  that may write `master.session_day`) and `OT_CALENDAR_UV` (the `uv` path above).
+- the pyside service running (`docs/deploy/pyside.md`) with its socket at `$OT_HOME/run/ibkr.sock`, or the path of
+  another pyside socket in the `.env` line `OT_CALENDAR_SOCKET` (every pyside socket serves the calendar);
+- two lines in `$OT_HOME/.env` at most: `OT_PG_DSN_LOADER` (the DSN of the role `ot_loader`, the only role
+  that may write `master.session_day`) and, optionally, `OT_CALENDAR_SOCKET`.
 
-A failed command ends the run in one of two ways:
+The client is lazy: the scheduler starts whether pyside is up or not. When pyside cannot be reached (dial or call
+error, deadline of one minute), the run is a retryable failure that goes through the retry and backoff of the job,
+nothing is written, one `run failed` line is logged and the scheduler keeps the last stored calendar. A refusal of
+the request or an answer that does not cover the days is permanent. The next refresh covers the span again
+(today minus 7 to today plus 400 days).
 
-- a failure to start or wait for the process, or a timeout at `run_bound` (5 minutes), is a
-  retryable run;
-- exit code 1, exit code 2 and any other nonzero exit are permanent.
-
-Either way nothing is written for that run, and the next session day's refresh covers the span
-again (today minus 7 to today plus 400 days).
+`recon_bars` still runs `uv run --locked --project <dir> python -m optdesk.refbars`; it needs `uv` (`.env` line
+`OT_REFBARS_UV`) and the pyside project (`OT_REFBARS_PROJECT`, default `pyside` under the working directory). Without
+the project only `recon_bars` is left out, with a logged reason.
 
 ## Left out
 

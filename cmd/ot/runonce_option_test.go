@@ -167,7 +167,7 @@ type rig struct {
 	compute    computefigures.ComputeStores
 	loader     store.SessionDayStore // the store opened with the loader line
 	calStore   store.SessionDayStore // the store handed to calendar_refresh
-	argv       []string
+	calSocket  string
 	observer   calendarrefresh.CalendarObserver
 	// what earnings_refresh was built with
 	earnSrcs  map[string]sources.EarningsSource
@@ -227,8 +227,8 @@ func newRig(t *testing.T, env string) *rig {
 		}
 		return e, nil
 	}
-	d.newCommandSessionSource = func(argv []string, _ string, _ clock.CommandFunc) clock.SessionSource {
-		r.argv = argv
+	d.newCalendarSource = func(socket string) clock.SessionSource {
+		r.calSocket = socket
 		return nil
 	}
 	d.newDiffer = func() clock.SessionDayDiffer { return nil }

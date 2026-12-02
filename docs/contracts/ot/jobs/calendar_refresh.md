@@ -11,8 +11,7 @@ The job states its own window through `runner.Windowed`; `ot` passes the zero `r
 ## Lines it reads
 
 - `OT_PG_DSN_LOADER`: the only line of the store it opens (role `ot_loader`).
-- `OT_CALENDAR_UV` (optional, default `uv`): it runs `uv run --locked --project <dir> python -m optdesk.calendar` through `calendarcli.Exec`.
-- `OT_CALENDAR_PROJECT` (optional): `<dir>`, the pyside project; empty means `pyside` made absolute against the working directory of `ot`. A directory without `pyproject.toml` fails the build of the job with a text that names this line.
+- `OT_CALENDAR_SOCKET` (optional): the Unix socket of the pyside `CalendarService`; empty means the broker socket `$OT_HOME/run/ibkr.sock`. The session source is `grpcbroker.NewCalendarSource`: lazy, one dial, one `SessionDays` call and a close per run. Building the job reads no file of pyside and dials nothing, so the scheduler starts from a release with only `bin/ot`.
 
 ## Left out
 
@@ -20,8 +19,10 @@ The job states its own window through `runner.Windowed`; `ot` passes the zero `r
 
 ## Notes
 
-Each changed day is logged as `calendar change` (`status` carries day, before and after).
+When pyside cannot be reached (dial, call or deadline) the run fails with a Retryable error, goes through the retry and backoff of the job, logs one `run failed` line (step `read_source`), and the scheduler keeps running with the rows already stored. Each changed day is logged as `calendar change` (`status` carries day, before and after).
 
 ## Version
 
 v6: introduced as the fifth job; moved to its own document with the job registry (no behaviour change).
+
+v7: the session days come from the pyside gRPC method `ibkr.v1.CalendarService/SessionDays` instead of a `uv run` child process; the lines `OT_CALENDAR_UV` and `OT_CALENDAR_PROJECT` are gone.

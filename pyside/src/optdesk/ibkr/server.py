@@ -1,7 +1,8 @@
 """Server of the ibkr module: configuration, the sockets, the supervisors and the one loop.
 
 The process serves SessionService, ContractsService, MarketDataService and
-AccountService (each by the collect words of its gateway) over
+AccountService (each by the collect words of its gateway) and
+CalendarService (every socket, no gateway needed) over
 a Unix socket per gateway under $OT_HOME (and ibkr.sock for the default one),
 each gateway an IbGateway with the send guard installed, and answers GET /health
 when OT_IBKR_HEALTH_PORT is set. This file holds the one asyncio.run of the package.
@@ -22,6 +23,7 @@ from typing import Protocol
 
 import grpc.aio
 
+from optdesk.calendar.rpc import add_calendar_service
 from optdesk.ibkr.gateways import (
     COLLECT_WORDS,
     FALLBACK_NAME,
@@ -251,6 +253,7 @@ async def serve(
             if not paths:
                 continue
             server = build_server(gateways[spec.name], clock, spec=spec)
+            add_calendar_service(server)
             servers.append(server)
             previous = os.umask(0o177)
             try:

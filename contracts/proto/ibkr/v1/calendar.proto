@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package ibkr.v1;
+
+option go_package = "github.com/andrewrong/optdesk/internal/contracts/genpb";
+
+// CalendarService exposes the exchange session calendar that pyside builds with
+// exchange_calendars (the calendar generate module). It needs no gateway.
+service CalendarService {
+  // SessionDays returns one row for every calendar day from from_day to to_day
+  // inclusive of one calendar, ordered by day ascending: the rows that
+  // the Python calendar CLI writes to its file.
+  rpc SessionDays(SessionDaysRequest) returns (SessionDaysResponse);
+}
+
+// SessionDaysRequest names the calendar and the day range.
+message SessionDaysRequest {
+  // calendar_id is a supported calendar id, for example XNYS.
+  string calendar_id = 1;
+  // from_day is the first day, YYYY-MM-DD.
+  string from_day = 2;
+  // to_day is the last day, YYYY-MM-DD, not before from_day.
+  string to_day = 3;
+}
+
+// SessionDaysResponse holds the rows and where they came from.
+message SessionDaysResponse {
+  // days are the rows, one per calendar day, ascending.
+  repeated SessionDay days = 1;
+  // generator_version is the version of the generator rules.
+  string generator_version = 2;
+  // source_library_version is the version of exchange_calendars.
+  string source_library_version = 3;
+  // generated_at is the instant the rows were built, RFC 3339 UTC.
+  string generated_at = 4;
+}
+
+// SessionDay is one calendar day of the calendar.
+message SessionDay {
+  // calendar_id is the calendar the row belongs to.
+  string calendar_id = 1;
+  // day is the session day, YYYY-MM-DD.
+  string day = 2;
+  // is_session is true when the market trades on the day.
+  bool is_session = 3;
+  // early_close is true when the session closes early; false on a non-session day.
+  bool early_close = 4;
+  // open_at is the opening instant, RFC 3339 UTC; 00:00:00Z of the day when it is no session.
+  string open_at = 5;
+  // close_at is the closing instant, RFC 3339 UTC; 00:00:00Z of the day when it is no session.
+  string close_at = 6;
+}

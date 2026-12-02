@@ -16,7 +16,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker/grpcbroker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/clock/calendar"
-	"github.com/andrewrong/optdesk/internal/clock/calendarcli"
 	"github.com/andrewrong/optdesk/internal/clock/realclock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/alertrules"
@@ -108,117 +107,118 @@ import (
 
 // deps holds the constructors the subcommands call; a test fills it with fakes.
 type deps struct {
-	newClock                clock.NewClockFunc
-	newCalendar             clock.NewCalendarFunc
-	newCommandSessionSource clock.NewCommandSessionSourceFunc
-	newDiffer               clock.NewSessionDayDifferFunc
-	newCalendarRefresh      calendarrefresh.NewCalendarRefreshFunc
-	openSessionDay          store.OpenSessionDayFunc
-	openOptionDay           optionday.OpenDayReaderFunc
-	openSeries              store.OpenSeriesFunc
-	openLedger              store.OpenLedgerFunc
-	setup                   store.SetupFunc
-	newFRED                 sources.NewFREDFunc
-	newFredSeries           fredseries.NewFredSeriesFunc
-	newSeriesHistory        serieshistory.NewSeriesHistoryFunc
-	newBackfiller           runner.NewBackfillerWithRuleFunc
-	dialBroker              broker.DialFunc
-	newReference            broker.NewReferenceFunc
-	openInstrument          store.OpenInstrumentFunc
-	openOptionEod           store.OpenOptionEodFunc
-	openQuoteSnapshot       store.OpenQuoteSnapshotFunc
-	openOptionCatalog       store.OpenOptionEodCatalogFunc
-	openOptionTerms         store.OpenOptionTermsFunc
-	openInstrumentName      store.OpenInstrumentNameFunc
-	openIndexIDs            computefigures.OpenIndexIDsFunc
-	newOptionEod            optioneod.NewOptionEodSymbolsFunc
-	newOptionEodJP          optioneod.NewOptionEodFunc
-	newOptionEodJPWatch     optioneod.NewOptionEodWatchFunc
-	newOptionEodWatch       optioneod.NewOptionEodWatchSymbolsFunc
-	openCandidateRW         openCandidateRWFunc
-	newOptionCandidates     optioncandidates.NewOptionCandidatesJobFunc
-	newCandidateRule        compute.NewOptionCandidatesFunc
-	newCurrencyRule         optioncandapi.NewCurrencyRuleFunc
-	newQuoteSnapshot        quotesnapshot.NewQuoteSnapshotFunc
-	dialAccount             dialAccountFunc
-	openAccount             store.OpenAccountFunc
-	openOptionOpen          func(ctx context.Context, dsn string) (openquote.Stores, error) // nil: option_candidates reads option_eod only
-	newAccountCapture       newAccountCaptureFunc
-	openMark                mark.OpenFunc
-	openRuns                openRunsFunc // the option_open block of data_health_page and the reason writer of the ledger
-	newPositionMarks        newPositionMarksFunc
-	openReading             store.OpenReadingFunc
-	openReadingView         store.OpenReadingViewFunc
-	alertRules              compute.DefaultAlertRulesFunc
-	evaluateAlerts          compute.EvaluateAlertsFunc
-	newComputeFigures       computefigures.NewComputeFiguresEaseFunc
-	computeFigures          compute.Figures
-	computeRules            compute.Rules
-	computeUnits            compute.Units
-	computeSeriesOps        compute.SeriesOps
-	computeEase             compute.Ease
-	pageList                []pages.Page
-	newHandler              pages.NewHandlerFunc
-	migrateUp               func(ctx context.Context, adminDSN string, fsys fs.FS) error
-	migrateMissing          func(ctx context.Context, dsn string, want []int64) (missing, extra []int64, err error) // read-only: ot migrate check
-	ownerDSN                func(adminDSN string) (string, error)
-	readEnv                 store.ReadEnvFunc
-	macroPage               func(zone *time.Location, buildID string, read compute.ReadingFunc) pages.Page
-	optionDataPage          func(zone *time.Location, buildID string, in sitePageInput) pages.Page
-	openCandidate           openCandidateFunc
-	openOldCandidate        openCandidateFunc
-	openStrategyResults     openStrategyResultsFunc
-	structuresListPage      func(c structures_page.Config, alias string) pages.Page
-	structureDetailPage     func(c structures_page.Config, alias, structureID string) pages.Page
-	optionResultPage        func(c option_result_page.Config, alias string) pages.Page
-	newOptionLedger         compute.NewOptionLedgerFunc
-	newOptionStructures     compute.NewOptionStructuresFunc
-	newOptionResults        compute.NewOptionResultsFunc
-	newRuleParams           settingsapi.NewRuleParamsFunc
-	newSettingsForm         settingsapi.NewSettingsFormFunc
-	openOwnerSet            ownerset.OpenFunc
-	openUnderlying          underlying.OpenFunc
-	openValuation           valuation.OpenFunc
-	planValueImport         valueimportapi.PlanFunc
-	settingsPage            func(c settings_page.Config) pages.Page
-	optionCandidatesPage    func(zone *time.Location, runID, buildID, scope string, r candidateReaders) pages.Page
-	optionNoticesPage       optionNoticesPageFunc
-	optionTrackingPage      func(zone *time.Location, runID, buildID, scope string, r trackingReaders) pages.Page
-	optionPnlPage           pnlPageFunc
-	openOptionLedgerRO      store.OpenOptionLedgerFunc
-	newOptionNotices        compute.NewOptionNoticesFunc
-	noticeParams            compute.DefaultNoticeParamsFunc
-	openFence               store.OpenFenceFunc
-	openSchedulerLedger     store.OpenSchedulerLedgerFunc
-	newScheduler            runner.NewSchedulerFunc
-	newKeyRunner            runner.NewKeyRunnerFunc
-	newReconciler           runner.NewReconcilerFunc
-	newGapSyncer            func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.GapSyncer
-	newKeyGapSyncer         runner.NewKeyGapSyncerFunc
-	newFwClock              func() clockwork.Clock
-	notifyContext           func(context.Context) (context.Context, context.CancelFunc)
-	newNotifier             notify.NewNotifierFunc
-	newTelegramSender       notify.NewTelegramSenderFunc
-	newDryRunSender         notify.NewDryRunSenderFunc
-	openSent                store.OpenSentFunc
-	newAlertNotifier        notify.NewAlertNotifierFunc
-	newMorningNotifier      notify.NewMorningNotifierFunc
-	newSlowNotifier         notify.NewSlowNotifierFunc // nil: no slow-run pass
-	openJobRun              openJobRunFunc             // nil: no job-run ledger, no running lines
-	openGapHistory          gaphistory.OpenFunc
-	openGapReader           store.OpenGapReaderFunc
-	loadAlertRules          compute.LoadAlertRulesFunc
-	newEarningsRefresh      earningsrefresh.NewEarningsRefreshSymbolsFunc
-	symbols                 symbol.Translator
-	newAlphaVantage         sources.NewEarningsFunc
-	newJQuants              sources.NewJQuantsFunc
-	openEarningsDates       store.OpenEarningsDateStoreFunc
-	openDividend            dividend.OpenFunc
-	newDividendCapture      dividendcapture.NewDividendCaptureFunc
-	openOptionLedgerStore   store.OpenOptionLedgerFunc
-	newOptionLedgerJob      optionledgerjob.NewOptionLedgerJobFunc
-	loadFlexFile            sources.LoadFlexFileFunc
-	newFlexSource           sources.NewFlexFunc
+	newClock    clock.NewClockFunc
+	newCalendar clock.NewCalendarFunc
+	// newCalendarSource builds the lazy session source over the pyside socket (grpcbroker.NewCalendarSource).
+	newCalendarSource     newCalendarSourceFunc
+	newDiffer             clock.NewSessionDayDifferFunc
+	newCalendarRefresh    calendarrefresh.NewCalendarRefreshFunc
+	openSessionDay        store.OpenSessionDayFunc
+	openOptionDay         optionday.OpenDayReaderFunc
+	openSeries            store.OpenSeriesFunc
+	openLedger            store.OpenLedgerFunc
+	setup                 store.SetupFunc
+	newFRED               sources.NewFREDFunc
+	newFredSeries         fredseries.NewFredSeriesFunc
+	newSeriesHistory      serieshistory.NewSeriesHistoryFunc
+	newBackfiller         runner.NewBackfillerWithRuleFunc
+	dialBroker            broker.DialFunc
+	newReference          broker.NewReferenceFunc
+	openInstrument        store.OpenInstrumentFunc
+	openOptionEod         store.OpenOptionEodFunc
+	openQuoteSnapshot     store.OpenQuoteSnapshotFunc
+	openOptionCatalog     store.OpenOptionEodCatalogFunc
+	openOptionTerms       store.OpenOptionTermsFunc
+	openInstrumentName    store.OpenInstrumentNameFunc
+	openIndexIDs          computefigures.OpenIndexIDsFunc
+	newOptionEod          optioneod.NewOptionEodSymbolsFunc
+	newOptionEodJP        optioneod.NewOptionEodFunc
+	newOptionEodJPWatch   optioneod.NewOptionEodWatchFunc
+	newOptionEodWatch     optioneod.NewOptionEodWatchSymbolsFunc
+	openCandidateRW       openCandidateRWFunc
+	newOptionCandidates   optioncandidates.NewOptionCandidatesJobFunc
+	newCandidateRule      compute.NewOptionCandidatesFunc
+	newCurrencyRule       optioncandapi.NewCurrencyRuleFunc
+	newQuoteSnapshot      quotesnapshot.NewQuoteSnapshotFunc
+	dialAccount           dialAccountFunc
+	openAccount           store.OpenAccountFunc
+	openOptionOpen        func(ctx context.Context, dsn string) (openquote.Stores, error) // nil: option_candidates reads option_eod only
+	newAccountCapture     newAccountCaptureFunc
+	openMark              mark.OpenFunc
+	openRuns              openRunsFunc // the option_open block of data_health_page and the reason writer of the ledger
+	newPositionMarks      newPositionMarksFunc
+	openReading           store.OpenReadingFunc
+	openReadingView       store.OpenReadingViewFunc
+	alertRules            compute.DefaultAlertRulesFunc
+	evaluateAlerts        compute.EvaluateAlertsFunc
+	newComputeFigures     computefigures.NewComputeFiguresEaseFunc
+	computeFigures        compute.Figures
+	computeRules          compute.Rules
+	computeUnits          compute.Units
+	computeSeriesOps      compute.SeriesOps
+	computeEase           compute.Ease
+	pageList              []pages.Page
+	newHandler            pages.NewHandlerFunc
+	migrateUp             func(ctx context.Context, adminDSN string, fsys fs.FS) error
+	migrateMissing        func(ctx context.Context, dsn string, want []int64) (missing, extra []int64, err error) // read-only: ot migrate check
+	ownerDSN              func(adminDSN string) (string, error)
+	readEnv               store.ReadEnvFunc
+	macroPage             func(zone *time.Location, buildID string, read compute.ReadingFunc) pages.Page
+	optionDataPage        func(zone *time.Location, buildID string, in sitePageInput) pages.Page
+	openCandidate         openCandidateFunc
+	openOldCandidate      openCandidateFunc
+	openStrategyResults   openStrategyResultsFunc
+	structuresListPage    func(c structures_page.Config, alias string) pages.Page
+	structureDetailPage   func(c structures_page.Config, alias, structureID string) pages.Page
+	optionResultPage      func(c option_result_page.Config, alias string) pages.Page
+	newOptionLedger       compute.NewOptionLedgerFunc
+	newOptionStructures   compute.NewOptionStructuresFunc
+	newOptionResults      compute.NewOptionResultsFunc
+	newRuleParams         settingsapi.NewRuleParamsFunc
+	newSettingsForm       settingsapi.NewSettingsFormFunc
+	openOwnerSet          ownerset.OpenFunc
+	openUnderlying        underlying.OpenFunc
+	openValuation         valuation.OpenFunc
+	planValueImport       valueimportapi.PlanFunc
+	settingsPage          func(c settings_page.Config) pages.Page
+	optionCandidatesPage  func(zone *time.Location, runID, buildID, scope string, r candidateReaders) pages.Page
+	optionNoticesPage     optionNoticesPageFunc
+	optionTrackingPage    func(zone *time.Location, runID, buildID, scope string, r trackingReaders) pages.Page
+	optionPnlPage         pnlPageFunc
+	openOptionLedgerRO    store.OpenOptionLedgerFunc
+	newOptionNotices      compute.NewOptionNoticesFunc
+	noticeParams          compute.DefaultNoticeParamsFunc
+	openFence             store.OpenFenceFunc
+	openSchedulerLedger   store.OpenSchedulerLedgerFunc
+	newScheduler          runner.NewSchedulerFunc
+	newKeyRunner          runner.NewKeyRunnerFunc
+	newReconciler         runner.NewReconcilerFunc
+	newGapSyncer          func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.GapSyncer
+	newKeyGapSyncer       runner.NewKeyGapSyncerFunc
+	newFwClock            func() clockwork.Clock
+	notifyContext         func(context.Context) (context.Context, context.CancelFunc)
+	newNotifier           notify.NewNotifierFunc
+	newTelegramSender     notify.NewTelegramSenderFunc
+	newDryRunSender       notify.NewDryRunSenderFunc
+	openSent              store.OpenSentFunc
+	newAlertNotifier      notify.NewAlertNotifierFunc
+	newMorningNotifier    notify.NewMorningNotifierFunc
+	newSlowNotifier       notify.NewSlowNotifierFunc // nil: no slow-run pass
+	openJobRun            openJobRunFunc             // nil: no job-run ledger, no running lines
+	openGapHistory        gaphistory.OpenFunc
+	openGapReader         store.OpenGapReaderFunc
+	loadAlertRules        compute.LoadAlertRulesFunc
+	newEarningsRefresh    earningsrefresh.NewEarningsRefreshSymbolsFunc
+	symbols               symbol.Translator
+	newAlphaVantage       sources.NewEarningsFunc
+	newJQuants            sources.NewJQuantsFunc
+	openEarningsDates     store.OpenEarningsDateStoreFunc
+	openDividend          dividend.OpenFunc
+	newDividendCapture    dividendcapture.NewDividendCaptureFunc
+	openOptionLedgerStore store.OpenOptionLedgerFunc
+	newOptionLedgerJob    optionledgerjob.NewOptionLedgerJobFunc
+	loadFlexFile          sources.LoadFlexFileFunc
+	newFlexSource         sources.NewFlexFunc
 	// option_eod with the held short calls and option_candidates with the dividend reader (Decisions 11 and 12).
 	newOptionEodHeld         optioneod.NewOptionEodHeldSymbolsFunc
 	newOptionCandidatesCalls optioncandidates.NewOptionCandidatesCallsFunc
@@ -232,9 +232,6 @@ type deps struct {
 	// ext holds the deps of each command by name, filled from extDeps; read it with depsOf.
 	ext map[string]any
 }
-
-// envCalendarUV names the line of .env that sets the path of uv.
-const envCalendarUV = "OT_CALENDAR_UV"
 
 // defaultReadEnv is the reader used when deps.readEnv is nil (a test deps literal without newDeps).
 var defaultReadEnv store.ReadEnvFunc = setup.ReadEnv
@@ -277,83 +274,83 @@ func newBaseDeps() deps {
 	stats, sops := gonumstats.New(), own.NewSeriesOps()
 	rl := rules.New()
 	return deps{
-		newClock:                realclock.NewReal,
-		newCalendar:             calendar.NewCalendar,
-		newCommandSessionSource: calendarcli.New,
-		newDiffer:               calendar.NewDiffer,
-		newCalendarRefresh:      calendarrefresh.New,
-		openSessionDay:          sessionday.Open,
-		openSeries:              series.Open,
-		openLedger:              ops.Open,
-		setup:                   setup.Setup,
-		newFRED:                 fred.New,
-		newFredSeries:           fredseries.New,
-		newSeriesHistory:        serieshistory.New,
-		newBackfiller:           reconcile.NewBackfillerWithRule,
-		dialBroker:              grpcbroker.Dial,
-		newReference:            grpcbroker.DialReference,
-		openInstrument:          instrument.Open,
-		openOptionEod:           snapshot.OpenOptionEod,
-		openQuoteSnapshot:       snapshot.OpenQuoteSnapshot,
-		openOptionCatalog:       snapshot.OpenOptionEodCatalog,
-		openOptionTerms:         instrument.OpenOptionTerms,
-		openInstrumentName:      instrument.OpenInstrumentNames,
-		newOptionEodJP:          optioneod.NewJP,
-		newQuoteSnapshot:        quotesnapshot.New,
-		openReading:             reading.Open,
-		openReadingView:         reading.OpenView,
-		openOptionDay:           snapshot.OpenConidDayReader, // takes conids: the pages key lots by conid
-		alertRules:              alertrules.DefaultRules,
-		evaluateAlerts:          alertrules.Evaluate,
-		newComputeFigures:       computefigures.NewWithEase,
-		computeFigures:          figures.New(stats, own.NewRolling(stats), sops, rl),
-		computeRules:            rl,
-		computeUnits:            own.NewUnits(),
-		computeSeriesOps:        sops,
-		computeEase:             ease.New(rl),
-		newHandler:              embed.Handler,
-		migrateUp:               setup.MigrateUp,
-		migrateMissing:          setup.MigrateMissing,
-		ownerDSN:                setup.OwnerDSN,
-		readEnv:                 setup.ReadEnv,
-		macroPage:               newMacroPage,
-		optionDataPage:          newOptionDataPage,
-		openCandidate:           openResultCandidateStore,
-		openOldCandidate:        openOldCandidateStore,
-		structuresListPage:      structures_page.NewListPage,
-		structureDetailPage:     structures_page.NewDetailPage,
-		optionResultPage:        option_result_page.NewPage,
-		newOptionLedger:         optionledger.New,
-		newOptionStructures:     optionstruct.New,
-		newOptionResults:        optionresult.New,
-		optionCandidatesPage:    newOptionCandidatesPage,
-		optionTrackingPage:      newOptionTrackingPage,
-		optionPnlPage:           newOptionPnlPage,
-		openFence:               ops.OpenFence,
-		openSchedulerLedger:     ops.OpenSchedulerLedger,
-		newScheduler:            sched.New,
-		newKeyRunner:            reconcile.NewKeyRunner,
-		newReconciler:           reconcile.NewReconciler,
-		newGapSyncer:            sched.NewGapSyncer,
-		newKeyGapSyncer:         sched.NewKeyGapSyncer,
-		newFwClock:              clockwork.NewRealClock,
-		notifyContext:           stopOnSignal,
-		newNotifier:             core.New,
-		newTelegramSender:       telegram.New,
-		newDryRunSender:         dryrun.New,
-		openSent:                alert.Open,
-		newAlertNotifier:        core.NewAlerts,
-		newMorningNotifier:      core.NewMorningNotifier,
-		newSlowNotifier:         core.NewSlow,
-		openJobRun:              openJobRunStore,
-		openGapHistory:          ops.OpenGapHistory,
-		openGapReader:           ops.OpenGapReader,
-		loadAlertRules:          alertrules.Load,
-		newEarningsRefresh:      earningsrefresh.NewWithSymbols,
-		newAlphaVantage:         alphavantage.New,
-		newJQuants:              jquants.New,
-		openEarningsDates:       eventstore.OpenEarningsDate,
-		readFile:                os.ReadFile, openIndexIDs: openIndexIDsDefault,
+		newClock:             realclock.NewReal,
+		newCalendar:          calendar.NewCalendar,
+		newCalendarSource:    newCalendarSource,
+		newDiffer:            calendar.NewDiffer,
+		newCalendarRefresh:   calendarrefresh.New,
+		openSessionDay:       sessionday.Open,
+		openSeries:           series.Open,
+		openLedger:           ops.Open,
+		setup:                setup.Setup,
+		newFRED:              fred.New,
+		newFredSeries:        fredseries.New,
+		newSeriesHistory:     serieshistory.New,
+		newBackfiller:        reconcile.NewBackfillerWithRule,
+		dialBroker:           grpcbroker.Dial,
+		newReference:         grpcbroker.DialReference,
+		openInstrument:       instrument.Open,
+		openOptionEod:        snapshot.OpenOptionEod,
+		openQuoteSnapshot:    snapshot.OpenQuoteSnapshot,
+		openOptionCatalog:    snapshot.OpenOptionEodCatalog,
+		openOptionTerms:      instrument.OpenOptionTerms,
+		openInstrumentName:   instrument.OpenInstrumentNames,
+		newOptionEodJP:       optioneod.NewJP,
+		newQuoteSnapshot:     quotesnapshot.New,
+		openReading:          reading.Open,
+		openReadingView:      reading.OpenView,
+		openOptionDay:        snapshot.OpenConidDayReader, // takes conids: the pages key lots by conid
+		alertRules:           alertrules.DefaultRules,
+		evaluateAlerts:       alertrules.Evaluate,
+		newComputeFigures:    computefigures.NewWithEase,
+		computeFigures:       figures.New(stats, own.NewRolling(stats), sops, rl),
+		computeRules:         rl,
+		computeUnits:         own.NewUnits(),
+		computeSeriesOps:     sops,
+		computeEase:          ease.New(rl),
+		newHandler:           embed.Handler,
+		migrateUp:            setup.MigrateUp,
+		migrateMissing:       setup.MigrateMissing,
+		ownerDSN:             setup.OwnerDSN,
+		readEnv:              setup.ReadEnv,
+		macroPage:            newMacroPage,
+		optionDataPage:       newOptionDataPage,
+		openCandidate:        openResultCandidateStore,
+		openOldCandidate:     openOldCandidateStore,
+		structuresListPage:   structures_page.NewListPage,
+		structureDetailPage:  structures_page.NewDetailPage,
+		optionResultPage:     option_result_page.NewPage,
+		newOptionLedger:      optionledger.New,
+		newOptionStructures:  optionstruct.New,
+		newOptionResults:     optionresult.New,
+		optionCandidatesPage: newOptionCandidatesPage,
+		optionTrackingPage:   newOptionTrackingPage,
+		optionPnlPage:        newOptionPnlPage,
+		openFence:            ops.OpenFence,
+		openSchedulerLedger:  ops.OpenSchedulerLedger,
+		newScheduler:         sched.New,
+		newKeyRunner:         reconcile.NewKeyRunner,
+		newReconciler:        reconcile.NewReconciler,
+		newGapSyncer:         sched.NewGapSyncer,
+		newKeyGapSyncer:      sched.NewKeyGapSyncer,
+		newFwClock:           clockwork.NewRealClock,
+		notifyContext:        stopOnSignal,
+		newNotifier:          core.New,
+		newTelegramSender:    telegram.New,
+		newDryRunSender:      dryrun.New,
+		openSent:             alert.Open,
+		newAlertNotifier:     core.NewAlerts,
+		newMorningNotifier:   core.NewMorningNotifier,
+		newSlowNotifier:      core.NewSlow,
+		openJobRun:           openJobRunStore,
+		openGapHistory:       ops.OpenGapHistory,
+		openGapReader:        ops.OpenGapReader,
+		loadAlertRules:       alertrules.Load,
+		newEarningsRefresh:   earningsrefresh.NewWithSymbols,
+		newAlphaVantage:      alphavantage.New,
+		newJQuants:           jquants.New,
+		openEarningsDates:    eventstore.OpenEarningsDate,
+		readFile:             os.ReadFile, openIndexIDs: openIndexIDsDefault,
 	}
 }
 

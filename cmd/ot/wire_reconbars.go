@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/andrewrong/optdesk/internal/compute/recon"
@@ -29,12 +30,17 @@ func init() {
 			}
 			return ""
 		},
-		build: func(ctx context.Context, _ *app, jc *jobCtx) (contracts.Job, string, error) {
+		build: func(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, string, error) {
 			if jc.cfg.reconDSN == "" {
 				// The reason is the startOff of the family; the scheduler reports the job as disabled with it.
 				return nil, "", nil
 			}
 			j, err := jc.f.reconBars(ctx, jc, reconpg.OpenWriter, reconbars.New)
+			if errors.Is(err, errNoRefbarsProject) {
+				// Only recon_bars is held: the scheduler starts without it.
+				a.log.Warn("job left out", "component", "ot", "job", jobReconBars, "status", errNoRefbarsProject.Error())
+				return nil, "", nil
+			}
 			if err != nil {
 				return nil, "", err
 			}

@@ -59,15 +59,6 @@ type SessionDayDiffer interface {
 // NewSessionDayDifferFunc is the constructor of the differ (internal/clock/calendar.NewDiffer).
 type NewSessionDayDifferFunc func() SessionDayDiffer
 
-// CommandFunc runs argv to its end and returns its exit code. err is non-nil only when the command
-// could not start or be waited for.
-type CommandFunc func(ctx context.Context, argv []string) (exitCode int, err error)
-
-// NewCommandSessionSourceFunc is the constructor of the session source that runs the pyside
-// generator as a command (internal/clock/calendarcli.New). argv is the command prefix and workDir
-// the directory for its temporary file.
-type NewCommandSessionSourceFunc func(argv []string, workDir string, run CommandFunc) SessionSource
-
 // HoursDay is one day of IBKR's own hours of a contract: Day is the start date of the day's
 // segments, OpenAt the first segment's start and CloseAt the last segment's end (UTC instants);
 // IsSession is false for a CLOSED day, and OpenAt and CloseAt are then zero.
