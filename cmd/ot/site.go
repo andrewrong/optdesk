@@ -488,8 +488,6 @@ func sitePages(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHandl
 			return
 		case path == "macro":
 			build = func(ctx context.Context) ([]byte, error) { return buildMacro(ctx, a, clk, dayFlag, rd) }
-		case path == siteMarketRoute:
-			build = func(ctx context.Context) ([]byte, error) { return buildMarket(ctx, a, clk, dayFlag, rd) }
 		case isPositionsPath(path):
 			kind, sid := positionsRoute(path)
 			q := r.URL.Query()

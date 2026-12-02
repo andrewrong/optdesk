@@ -399,18 +399,11 @@ func TestPageMarketFlags(t *testing.T) {
 		a.stdout = &out
 		a.deps.pageList = []pages.Page{fakePage("market_state_page", "RATES")}
 		a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page { return fakePage("macro_page", "MACRO") }
-		a.deps.marketPage = func(*time.Location, string, string, string, compute.ReadingFunc) pages.Page {
-			return fakePage("market_page", "MARKET")
-		}
 		return a, &out
 	}
 	a, out := newApp(t)
-	if err := runPage(a, []string{"--name", "market_page"}); err != nil || out.String() != "MARKET" {
-		t.Fatalf("out %q err %v", out, err)
-	}
-	a, out = newApp(t)
-	if err := runPage(a, []string{"--name", "market_page", "--day", "x"}); err == nil || out.Len() != 0 {
-		t.Fatalf("bad day: err %v out %q", err, out)
+	if err := runPage(a, []string{"--name", "market_page"}); err == nil || out.Len() != 0 {
+		t.Fatalf("retired page: err %v out %q", err, out)
 	}
 	for name, want := range map[string]string{"market_state_page": "RATES", "macro_page": "MACRO"} {
 		a, out := newApp(t)

@@ -1,6 +1,5 @@
 {
   "pages": {
-    "market_page": ["weather", "indices", "breadth", "term"],
     "macro_page": ["indicators"],
     "option_candidates_page": ["groups"],
     "option_notices_page": ["accounts"],

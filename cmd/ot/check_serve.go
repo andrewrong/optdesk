@@ -32,7 +32,6 @@ type serveRoute struct {
 
 // serveRoutes are the routes of siteHandler that serve a page of the table in check_blocks.json.
 var serveRoutes = []serveRoute{
-	{"market_page", "/market", "market_page"},
 	{"macro_page", "/macro", "macro_page"},
 	{"option_candidates_page", "/" + siteCandidatesRoute, "option_candidates_page"},
 	{"option_notices_page", "/" + siteNoticesRoute, "option_notices_page"},
@@ -96,8 +95,6 @@ func checkServe(ctx context.Context, e *checkEnv) {
 // buildRoute runs the builder the route of siteHandler runs, with the arguments siteHandler gives it.
 func buildRoute(ctx context.Context, a *app, clk clock.Clock, rd siteReaders, rt serveRoute) ([]byte, error) {
 	switch rt.page {
-	case "market_page":
-		return buildMarket(ctx, a, clk, "", rd)
 	case "macro_page":
 		return buildMacro(ctx, a, clk, "", rd)
 	case "option_candidates_page":

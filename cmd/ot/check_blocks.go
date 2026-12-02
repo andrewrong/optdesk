@@ -27,8 +27,7 @@ func mustBlockTable(b []byte) map[string][]string {
 	return t.Pages
 }
 
-// pageDayKeys names the field of each page that holds its data day. A page not listed (market_page,
-// option_data_page) declares its day only in data_times.
+// pageDayKeys names the field of each page that holds its data day. A page not listed (option_data_page) declares its day only in data_times.
 var pageDayKeys = map[string]string{
 	"option_candidates_page": "chain_day",
 	"option_notices_page":    "day",
@@ -42,8 +41,6 @@ var pageDayKeys = map[string]string{
 // pageMetaKeys are the top-level keys of a flat page that are not blocks: the fields of its schema besides the
 // blocks of the table. Any other top-level key of such a page is an unknown block.
 var pageMetaKeys = map[string][]string{
-	"market_page": {"build_id", "data_times", "gaps", "generated_at", "notes", "run_id", "run_status", "schema", "schema_version",
-		"scope", "sentence", "stale", "stale_after", "title"},
 	"macro_page": {"build_id", "data_times", "ease", "ease_title", "events", "events_title", "gaps", "generated_at", "indicators_title",
 		"lead", "liquidity", "liquidity_title", "notes", "notes_title", "run_id", "run_status", "schema", "schema_version", "scope",
 		"sentence", "stale", "title"},

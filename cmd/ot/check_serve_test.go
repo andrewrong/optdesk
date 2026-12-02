@@ -99,7 +99,7 @@ func TestCheckServeRoutes(t *testing.T) {
 	if e.c.failed {
 		t.Fatalf("a good site failed:\n%s", out)
 	}
-	if len(calls) != len(serveRoutes) || len(serveRoutes) != 13 {
+	if len(calls) != len(serveRoutes) || len(serveRoutes) != 12 {
 		t.Fatalf("calls %v", calls)
 	}
 	fresh := 0
@@ -124,14 +124,14 @@ func TestCheckServeRoutes(t *testing.T) {
 	// a status that is not 200 names the page; the other routes are still called.
 	e2, out2 := serveEnv(t)
 	var calls2 []string
-	checkServeRoutes(context.Background(), e2, serveRepo(t), freshness{latest: "2026-11-06"}, fakeSite(bodies, map[string]int{"/market": 500}, &calls2),
+	checkServeRoutes(context.Background(), e2, serveRepo(t), freshness{latest: "2026-11-06"}, fakeSite(bodies, map[string]int{"/macro": 500}, &calls2),
 		func(_ context.Context, rt serveRoute) error {
-			if rt.page != "market_page" {
+			if rt.page != "macro_page" {
 				t.Errorf("diagnosed %s", rt.page)
 			}
 			return errors.New("relation rd.x does not exist")
 		})
-	want500 := "FAIL serve.market_page.status - market_page answered 500: internal error: build error: relation rd.x does not exist"
+	want500 := "FAIL serve.macro_page.status - macro_page answered 500: internal error: build error: relation rd.x does not exist"
 	if !e2.c.failed || !strings.Contains(out2.String(), want500) {
 		t.Fatalf("500 not reported:\n%s", out2)
 	}
@@ -147,23 +147,6 @@ func TestCheckServeRoutes(t *testing.T) {
 	checkServeRoutes(context.Background(), e3, serveRepo(t), freshness{latest: "2026-11-06"}, fakeSite(bad, nil, &calls3), nil)
 	if !e3.c.failed || !strings.Contains(out3.String(), "FAIL serve.macro_page.schema - ") {
 		t.Fatalf("schema failure not reported:\n%s", out3)
-	}
-}
-
-func TestCheckBlockMissing(t *testing.T) {
-	t.Parallel()
-	e, out := serveEnv(t)
-	var calls []string
-	bodies := goodBodies(t, "2026-11-06")
-	bodies["/market"] = serveBody(t, "market_page", "2026-11-06", "weather", "indices", "breadth")
-	checkServeRoutes(context.Background(), e, serveRepo(t), freshness{latest: "2026-11-06"}, fakeSite(bodies, nil, &calls), nil)
-	if !e.c.failed || !strings.Contains(out.String(), "FAIL serve.market_page.blocks 2026-11-06 missing block term\n") {
-		t.Fatalf("missing block not reported:\n%s", out)
-	}
-	for _, l := range lines(out) {
-		if strings.HasPrefix(l, "FAIL") && !strings.Contains(l, "market_page") {
-			t.Errorf("other page failed: %s", l)
-		}
 	}
 }
 
@@ -207,20 +190,6 @@ func TestCheckServeStaleDay(t *testing.T) {
 	e.a.deps.openGapReader = func(context.Context, string) (store.GapReader, error) { return serveGaps{}, nil }
 	if _, err := latestClosedExpected(context.Background(), e, now); err == nil {
 		t.Fatal("no window: want an error")
-	}
-}
-
-func TestCheckBlockUnknownFlatPage(t *testing.T) {
-	t.Parallel()
-	body := map[string]json.RawMessage{
-		"schema": json.RawMessage(`"market_page"`), "schema_version": json.RawMessage(`2`),
-		"weather": json.RawMessage(`{}`), "indices": json.RawMessage(`{}`),
-		"breadth": json.RawMessage(`{}`), "term": json.RawMessage(`{}`),
-		"rogue_block": json.RawMessage(`{}`),
-	}
-	got := compareBlocks("market_page", body)
-	if len(got) != 1 || got[0] != "unknown block rogue_block" {
-		t.Fatalf("want [unknown block rogue_block], got %v", got)
 	}
 }
 

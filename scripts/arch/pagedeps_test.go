@@ -22,7 +22,6 @@ const (
 // retiringPages are the page packages that are being removed; only the page itself and its routing
 // files in cmd/ot (site/wire) may import them.
 var retiringPages = map[string][]string{
-	"market_page":    {"market", "wire"},
 	"companies_page": {"companies_", "wire"},
 }
 

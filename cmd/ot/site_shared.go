@@ -25,19 +25,7 @@ import (
 	"github.com/atombender/go-jsonschema/pkg/types"
 )
 
-// noSiteReadings is the ReadingFunc of a site with no reading reader: no row for any figure.
-func noSiteReadings(context.Context, string, string, string, contracts.Day, contracts.Day) ([]contracts.ReadingRecord, error) {
-	return nil, nil
-}
-
-// noSiteSeries is the series reader of a site with none: no point of any series.
-type noSiteSeries struct{}
-
-func (noSiteSeries) SeriesPoints(context.Context, string, contracts.Day, contracts.Day) ([]contracts.SeriesPoint, error) {
-	return nil, nil
-}
-
-// demoSiteFigures are the five figures of market_page with the value of their one demo reading.
+// demoSiteFigures are the five market figures with the value of their one demo reading.
 var demoSiteFigures = map[string]string{
 	"market.vix_pctile_3y": "0.5", "market.vxn_pctile_3y": "0.5", "market.rvx_pctile_3y": "0.5",
 	"market.sp500_vs_200d": "0.031200", "market.vix_term_ratio": "0.950000",
