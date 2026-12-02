@@ -146,7 +146,7 @@ type deps struct {
 	openOptionOpen          func(ctx context.Context, dsn string) (openquote.Stores, error) // nil: option_candidates reads option_eod only
 	newAccountCapture       newAccountCaptureFunc
 	openMark                mark.OpenFunc
-	openRuns                openRunsFunc // ops_today_page and the reason writer of the ledger
+	openRuns                openRunsFunc // the option_open block of data_health_page and the reason writer of the ledger
 	newPositionMarks        newPositionMarksFunc
 	openReading             store.OpenReadingFunc
 	openReadingView         store.OpenReadingViewFunc

@@ -1,28 +1,63 @@
-package ops_today_page
+package data_health_page
 
 import (
-	"bytes"
+	"context"
 	"encoding/json"
-	"fmt"
-	"os"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/santhosh-tekuri/jsonschema/v6"
-
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/runview"
-)
-
-const (
-	schemaDir  = "../../../contracts/schemas/"
-	schemaHost = "https://optdesk.invalid/schemas/"
 )
 
 var (
 	t0  = time.Date(2026, 11, 12, 14, 0, 0, 0, time.UTC)
 	now = t0.Add(time.Hour)
 )
+
+// fakeRuns is the run reader of a test: the runs and the reasons of a day, never a write.
+type fakeRuns struct {
+	runs    []runview.Row
+	reasons []runview.Reason
+	err     error
+}
+
+func (f fakeRuns) RunsOn(context.Context, contracts.Day) ([]runview.Row, error) { return f.runs, f.err }
+func (f fakeRuns) ReasonsOn(context.Context, contracts.Day) ([]runview.Reason, error) {
+	return f.reasons, f.err
+}
+func (f fakeRuns) NotWired(context.Context) ([]runview.Reason, error) { return nil, f.err }
+
+// buildOpen builds the whole page with the run reader and returns the JSON.
+func buildOpen(t *testing.T, runs []runview.Row, reasons []runview.Reason) []byte {
+	t.Helper()
+	b, err := Build(context.Background(), Input{Now: now, Today: "2026-11-12", OptionOpen: fakeRuns{runs: runs, reasons: reasons}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+type openPayload struct {
+	OptionOpen *struct {
+		Title string   `json:"title"`
+		Day   string   `json:"day"`
+		Notes []string `json:"notes"`
+		Rows  []outRow `json:"rows"`
+	} `json:"option_open"`
+	Gaps []Gap `json:"gaps"`
+}
+
+func openOf(t *testing.T, b []byte) openPayload {
+	t.Helper()
+	var p openPayload
+	if err := json.Unmarshal(b, &p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
 
 type outRow struct {
 	Dataset    string  `json:"dataset"`
@@ -38,19 +73,11 @@ type outRow struct {
 
 func rowsOf(t *testing.T, runs []runview.Row, reasons []runview.Reason) []outRow {
 	t.Helper()
-	b, err := Build(runs, reasons, now)
-	if err != nil {
-		t.Fatal(err)
+	p := openOf(t, buildOpen(t, runs, reasons))
+	if p.OptionOpen == nil {
+		t.Fatal("no option_open block")
 	}
-	var p struct {
-		Today struct {
-			Rows []outRow `json:"rows"`
-		} `json:"today"`
-	}
-	if err := json.Unmarshal(b, &p); err != nil {
-		t.Fatal(err)
-	}
-	return p.Today.Rows
+	return p.OptionOpen.Rows
 }
 
 func run(dataset, key, status string, at time.Time) runview.Row {
@@ -172,16 +199,47 @@ func TestOtherDatasetsNotListed(t *testing.T) {
 	}
 }
 
-func TestNoRowsGivesEmptyPayload(t *testing.T) {
+func TestNoRowsGivesEmptyBlock(t *testing.T) {
 	t.Parallel()
-	b, err := Build(nil, nil, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(b), `"today":{"rows":[]}`) || !strings.Contains(string(b), `"day":"2026-11-12"`) {
+	b := buildOpen(t, nil, nil)
+	if !strings.Contains(string(b), `"rows":[]`) || !strings.Contains(string(b), `"day":"2026-11-12"`) {
 		t.Fatalf("payload = %s", b)
 	}
 	validate(t, b)
+}
+
+func TestNoRunReaderLeavesTheBlockAbsentWithoutGap(t *testing.T) {
+	t.Parallel()
+	in := Input{Now: now, Today: "2026-11-12"}
+	b, err := Build(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "option_open") {
+		t.Fatalf("block present: %s", b)
+	}
+	in.OptionOpen = fakeRuns{}
+	with := openOf(t, mustBuild(t, in))
+	if without := openOf(t, b); len(with.Gaps) != len(without.Gaps) {
+		t.Fatalf("gaps %v, without reader %v", with.Gaps, without.Gaps)
+	}
+}
+
+func TestRunReaderErrorGivesGapAndNoBlock(t *testing.T) {
+	t.Parallel()
+	p := openOf(t, mustBuild(t, Input{Now: now, Today: "2026-11-12", OptionOpen: fakeRuns{err: errors.New("down")}}))
+	if p.OptionOpen != nil || len(p.Gaps) != 2 || p.Gaps[1].Reason != "option_open_unavailable" {
+		t.Fatalf("payload %+v", p)
+	}
+}
+
+func mustBuild(t *testing.T, in Input) []byte {
+	t.Helper()
+	b, err := Build(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func TestPayloadValidatesAgainstSchema(t *testing.T) {
@@ -193,11 +251,7 @@ func TestPayloadValidatesAgainstSchema(t *testing.T) {
 		{Dataset: "obs.option_open", Subject: "k", Scope: "A", Code: "no_chain", Detail: long},
 		{Dataset: runview.NotWiredDataset, Subject: "scheduler", Scope: "list", Code: "not_wired", Detail: "OT_X"},
 	}
-	b, err := Build(runs, reasons, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	validate(t, b)
+	validate(t, buildOpen(t, runs, reasons))
 }
 
 func TestListJobReasonsShownOnItsRow(t *testing.T) {
@@ -211,38 +265,6 @@ func TestListJobReasonsShownOnItsRow(t *testing.T) {
 				t.Errorf("%s %s: rows = %+v", ds, code, rows)
 			}
 		}
-	}
-}
-
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(schemaDir + file)
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
-func validate(t *testing.T, b []byte) {
-	t.Helper()
-	c := jsonschema.NewCompiler()
-	c.AssertFormat()
-	c.UseLoader(fileLoader{})
-	schema, err := c.Compile(schemaHost + "page.ops_today_page.v1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	v, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := schema.Validate(v); err != nil {
-		t.Errorf("%v\n%s", err, b)
 	}
 }
 
@@ -269,19 +291,10 @@ func TestRunRowSkipsFieldReasonsAsCode(t *testing.T) {
 	}
 }
 
-func TestOpsTodayPageTitle(t *testing.T) {
+func TestOptionOpenTitle(t *testing.T) {
 	t.Parallel()
-	b, err := Build(nil, nil, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var p struct {
-		Title string `json:"title"`
-	}
-	if err := json.Unmarshal(b, &p); err != nil {
-		t.Fatal(err)
-	}
-	if want := "\u4eca\u65e5\u671f\u6743\u5f00\u76d8\u8fd0\u884c Today's option-open runs"; p.Title != want {
-		t.Fatalf("title = %q, want %q", p.Title, want)
+	p := openOf(t, buildOpen(t, nil, nil))
+	if want := "\u4eca\u65e5\u671f\u6743\u5f00\u76d8\u8fd0\u884c Today's option-open runs"; p.OptionOpen.Title != want {
+		t.Fatalf("title = %q, want %q", p.OptionOpen.Title, want)
 	}
 }

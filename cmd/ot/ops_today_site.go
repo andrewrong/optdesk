@@ -3,25 +3,19 @@ package main
 import (
 	"context"
 	"io"
-	"time"
+	"net/http"
+	"strings"
 
-	"github.com/andrewrong/optdesk/internal/clock"
-	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/pages"
-	"github.com/andrewrong/optdesk/internal/pages/ops_today_page"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/ops"
 	"github.com/andrewrong/optdesk/internal/store/runview"
 )
 
 // Design: docs/design/option-open-gap-jp.md#Same-morning visibility (Decision 11, entry 8).
 
-// siteOpsTodayRoute is the address of the page ops_today_page under the site root; opsTodayName is its name for
-// ot page.
+// siteOpsTodayRoute is the retired address of the page ops_today_page: a GET answers 302 to data-health, whose
+// option_open block now holds its rows.
 const (
 	siteOpsTodayRoute = "options/today"
-	opsTodayName      = "ops_today_page"
-	opsTodaySchema    = "page.ops_today_page.v1"
 	// siteOpsTodayKey is the key of the run reader that the site opener puts in siteReaders.ext.
 	siteOpsTodayKey = "ops_today_runs"
 )
@@ -33,7 +27,6 @@ type openRunsFunc func(ctx context.Context, dsn string) (ops.RunStore, error)
 func realOpsTodayDeps(d *deps) { d.openRuns = ops.OpenRuns }
 
 func init() {
-	registerPage(pageFamily{name: opsTodayName, route: siteOpsTodayRoute, order: 110, build: buildOpsToday, named: opsTodayPageNamed})
 	siteOpeners[siteOpsTodayKey] = openOpsTodayRuns
 }
 
@@ -41,7 +34,7 @@ func init() {
 type readOnlyRuns struct{ runview.Reader }
 
 // openOpsTodayRuns opens the run store with the pages line (the role reads the two rd views only) and gives it
-// as a reader. Without an opener or the line it gives no reader and goes on: the page then shows no row.
+// as a reader. Without an opener or the line it gives no reader and goes on: the option_open block of data-health is then absent.
 func openOpsTodayRuns(ctx context.Context, a *app, track func(io.Closer, error) bool) (any, bool) {
 	if a.deps.openRuns == nil {
 		return nil, true
@@ -60,60 +53,11 @@ func openOpsTodayRuns(ctx context.Context, a *app, track func(io.Closer, error) 
 	return runview.Reader(readOnlyRuns{s}), true
 }
 
-// buildOpsToday builds ops_today_page per request for the day of dayFlag or today from the reader of the site (nil:
-// no row).
-func buildOpsToday(ctx context.Context, _ *app, clk clock.Clock, dayFlag string, rd siteReaders) ([]byte, error) {
-	day, err := dayOrDefault(clk, dayFlag)
-	if err != nil {
-		return nil, err
+// redirectOpsToday answers a GET or HEAD of options/today with a 302 to data-health and reports whether it did.
+func redirectOpsToday(w http.ResponseWriter, r *http.Request) bool {
+	if strings.TrimPrefix(r.URL.Path, "/") != siteOpsTodayRoute || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		return false
 	}
-	r, _ := siteReaderOf[runview.Reader](rd, siteOpsTodayKey)
-	return newOpsTodayPage(r).Build(ctx, nil, day, clk.Now().UTC())
-}
-
-// newOpsTodayPage is the page ops_today_page over r (nil: an empty page). It reads the runs and the reasons of
-// the day and the not_wired set, and writes nothing.
-func newOpsTodayPage(r runview.Reader) pages.Page {
-	return pages.Page{
-		Meta: pages.Meta{Name: opsTodayName, Schema: opsTodaySchema},
-		Build: func(ctx context.Context, _ store.SeriesReader, day contracts.Day, at time.Time) ([]byte, error) {
-			var runs []runview.Row
-			var reasons []runview.Reason
-			if r != nil {
-				var err error
-				if runs, err = r.RunsOn(ctx, day); err != nil {
-					return nil, err
-				}
-				if reasons, err = r.ReasonsOn(ctx, day); err != nil {
-					return nil, err
-				}
-				nw, err := r.NotWired(ctx)
-				if err != nil {
-					return nil, err
-				}
-				reasons = append(reasons, nw...)
-			}
-			return ops_today_page.Build(runs, reasons, at)
-		},
-	}
-}
-
-// opsTodayPageNamed returns ops_today_page for ot page and a close function: the run store opened with the pages
-// line, none with a missing line or the demo profile.
-func opsTodayPageNamed(ctx context.Context, a *app) (pages.Page, func(), error) {
-	if a.profile.Name == "demo" || a.deps.openRuns == nil {
-		return newOpsTodayPage(nil), func() {}, nil
-	}
-	env, err := a.envFile()
-	if err != nil {
-		return pages.Page{}, nil, err
-	}
-	if env[pagesDSNName] == "" {
-		return newOpsTodayPage(nil), func() {}, nil
-	}
-	s, err := a.deps.openRuns(ctx, env[pagesDSNName])
-	if err != nil {
-		return pages.Page{}, nil, openRunsFailed(pagesDSNName)
-	}
-	return newOpsTodayPage(readOnlyRuns{s}), func() { _ = s.Close() }, nil
+	http.Redirect(w, r, "/"+siteDataHealthRoute, http.StatusFound)
+	return true
 }

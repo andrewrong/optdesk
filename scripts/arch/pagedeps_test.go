@@ -24,7 +24,6 @@ const (
 var retiringPages = map[string][]string{
 	"market_page":    {"market", "wire"},
 	"companies_page": {"companies_", "wire"},
-	"ops_today_page": {"ops_today_", "wire"},
 }
 
 type listedPackage struct {

@@ -414,6 +414,11 @@ func redirectOptions(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// redirectRoutes answers the retired routes (options, options/today) with their 302 and reports whether it did.
+func redirectRoutes(w http.ResponseWriter, r *http.Request) bool {
+	return redirectOptions(w, r) || redirectOpsToday(w, r)
+}
+
 // siteHandler serves the routes of the site: health (before any page route), "" (302 to home), options (GET, HEAD: 302 to
 // options/candidates), the live routes macro, options/data and
 // options/data/<id>, the routes report, market and options/candidates and options/notices, the registered page routes and
@@ -461,7 +466,7 @@ func siteHandler(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHan
 			postOwnerFlexImport(a, clk, rd, newHandler, w, r)
 			return
 		}
-		if redirectOptions(w, r) {
+		if redirectRoutes(w, r) {
 			return
 		}
 		pagesH.ServeHTTP(w, r)

@@ -1,4 +1,4 @@
-package ops_today_page
+package data_health_page
 
 import (
 	"fmt"
@@ -15,10 +15,10 @@ const (
 	statusDone   = "done"
 )
 
-// coverage is the one line of what the option capture stored today, from the newest finished run of each key of
+// captureLine is the one line of what the option capture stored today, from the newest finished run of each key of
 // obs.option_eod and obs.option_eod_index (docs/design/option-capture-need.md, Decision 12). It is empty when
 // there is no run of either dataset. The line is cut to the schema's 200 runes.
-func coverage(runs []runview.Row) string {
+func captureLine(runs []runview.Row) string {
 	us, idx := newestOf(runs, datasetUS), newestOf(runs, datasetIndex)
 	if len(us) == 0 && len(idx) == 0 {
 		return ""

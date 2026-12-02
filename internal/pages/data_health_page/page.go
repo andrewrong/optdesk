@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 	"github.com/andrewrong/optdesk/internal/store/jobrun"
+	"github.com/andrewrong/optdesk/internal/store/runview"
 )
 
 // Input is what Build reads: the clock as a value (Now), the day, the coverage reader, the jobs and the owner's form.
@@ -24,6 +25,8 @@ type Input struct {
 	Figures jobrunapi.FiguresFunc // the figures of the open runs at Now; nil: no running lines
 
 	Checks finding.Reader // the newest data check run; nil: data_check is null and there is no gap
+
+	OptionOpen runview.Reader // the run records of the option-open datasets; nil: no option_open block and no gap
 }
 
 // Newest is the newest observation of one FRED series and its age in days at Today.
@@ -84,4 +87,5 @@ type viewModel struct {
 	FailuresNote  string        `json:"failures_note"`
 	FailuresNone  string        `json:"failures_none_text"`
 	DataCheck     *DataCheckVM  `json:"data_check"`
+	OptionOpen    *OptionOpenVM `json:"option_open,omitempty"`
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -64,14 +65,24 @@ func opsTodayFixture() *fakeRunStore {
 	}
 }
 
-func TestOpsTodaySiteServesPayload(t *testing.T) {
+func TestOpsTodayRouteRedirectsToDataHealth(t *testing.T) {
+	t.Parallel()
+	h := newSiteFixture(t).h
+	for _, m := range []string{http.MethodGet, http.MethodHead} {
+		rec := candidatesGet(t, h, m, "/"+siteOpsTodayRoute)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/data-health" {
+			t.Errorf("%s: %d %q", m, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	if rec := candidatesGet(t, h, http.MethodPost, "/"+siteOpsTodayRoute); rec.Code == http.StatusFound {
+		t.Errorf("POST redirected")
+	}
+}
+
+func TestDataHealthCarriesOptionOpenBlock(t *testing.T) {
 	t.Parallel()
 	st := opsTodayFixture()
 	a := opsTodayApp(t, st)
-	f, ok := pageFamilyOfRoute(siteOpsTodayRoute)
-	if !ok || f.name != opsTodayName || f.build == nil {
-		t.Fatalf("route %q: %+v", siteOpsTodayRoute, f)
-	}
 	var closers []io.Closer
 	track := func(c io.Closer, err error) bool {
 		if err != nil {
@@ -84,26 +95,40 @@ func TestOpsTodaySiteServesPayload(t *testing.T) {
 	if !ok || v == nil || st.openedDSN != "postgres://pages" || len(closers) != 1 {
 		t.Fatalf("opener: %v %v dsn %q closers %d", v, ok, st.openedDSN, len(closers))
 	}
-	b, err := f.build(t.Context(), a, fakeClock{time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)}, "2026-11-13",
-		siteReaders{ext: map[string]any{siteOpsTodayKey: v}})
-	if err != nil {
-		t.Fatal(err)
+	clk := fakeClock{time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)}
+	build := func(rd siteReaders) (struct {
+		OptionOpen *struct{ Rows []map[string]any } `json:"option_open"`
+		Gaps       []map[string]any
+	}, string) {
+		b, err := buildDataHealth(t.Context(), a, clk, "2026-11-13", rd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m struct {
+			OptionOpen *struct{ Rows []map[string]any } `json:"option_open"`
+			Gaps       []map[string]any
+		}
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		return m, string(b)
 	}
-	var m struct {
-		Schema string
-		Today  struct{ Rows []map[string]any }
+	m, raw := build(siteReaders{ext: map[string]any{siteOpsTodayKey: v}})
+	if m.OptionOpen == nil || len(m.OptionOpen.Rows) != 2 {
+		t.Fatalf("payload %s", raw)
 	}
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatal(err)
-	}
-	if m.Schema != opsTodayName || len(m.Today.Rows) != 2 {
-		t.Fatalf("payload %s", b)
-	}
-	if r := m.Today.Rows[0]; r["dataset"] != "master.option_list" || r["key"] != "preopen" || r["usable_n"] != float64(3) {
+	if r := m.OptionOpen.Rows[0]; r["dataset"] != "master.option_list" || r["key"] != "preopen" || r["usable_n"] != float64(3) {
 		t.Errorf("run row %v", r)
 	}
-	if r := m.Today.Rows[1]; r["status"] != "not_wired" || r["key"] != "option_open_plan" || r["detail"] != "OT_PG_DSN_OPTION_OPEN" {
+	if r := m.OptionOpen.Rows[1]; r["status"] != "not_wired" || r["key"] != "option_open_plan" || r["detail"] != "OT_PG_DSN_OPTION_OPEN" {
 		t.Errorf("not_wired row %v", r)
+	}
+	bare, rawBare := build(siteReaders{})
+	if bare.OptionOpen != nil || strings.Contains(rawBare, "option_open") || len(bare.Gaps) != len(m.Gaps) {
+		t.Errorf("without a reader: %s (gaps %d, with reader %d)", rawBare, len(bare.Gaps), len(m.Gaps))
+	}
+	if st.writes.Load() != 0 {
+		t.Fatalf("writes %d", st.writes.Load())
 	}
 }
 
@@ -117,25 +142,6 @@ func TestOpsTodaySiteIsReadOnly(t *testing.T) {
 	}
 	if _, writes := v.(runview.ReasonWriter); writes {
 		t.Fatalf("the page reader %T can write reasons", v)
-	}
-	if _, err := buildOpsToday(t.Context(), a, fakeClock{time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)}, "",
-		siteReaders{ext: map[string]any{siteOpsTodayKey: v}}); err != nil {
-		t.Fatal(err)
-	}
-	// ot page gets the same reader and closes the store it opened.
-	p, closeFn, err := opsTodayPageNamed(t.Context(), a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Build(t.Context(), nil, "2026-11-13", time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)); err != nil {
-		t.Fatal(err)
-	}
-	closeFn()
-	if st.writes.Load() != 0 || st.closed.Load() != 1 {
-		t.Fatalf("writes %d closes %d", st.writes.Load(), st.closed.Load())
-	}
-	if !strings.Contains(p.Meta.Schema, "ops_today_page") {
-		t.Fatalf("schema %q", p.Meta.Schema)
 	}
 }
 

@@ -9,6 +9,7 @@ import { DataCheckBlock } from './DataCheckBlock'
 import { CoverageGrid } from './CoverageGrid'
 import { FailuresTable } from './FailuresTable'
 import { GatewayBlock } from './GatewayBlock'
+import { OptionOpenBlock } from './OptionOpenBlock'
 
 export function DataHealthView({ payload }: { payload: Payload }) {
   return (
@@ -36,6 +37,7 @@ export function DataHealthView({ payload }: { payload: Payload }) {
         </CardContent>
       </Card>
       {payload.data_check ? <DataCheckBlock check={payload.data_check} /> : null}
+      {payload.option_open ? <OptionOpenBlock block={payload.option_open} /> : null}
       {payload.datasets.some((d) => d.repeated_failures !== undefined) ? (
         <Card>
           <CardHeader>

@@ -23,7 +23,6 @@ var serveRouteAllow = map[string]string{
 	"home_page":             otherRoute,
 	"household_page":        otherRoute,
 	"market_state_page":     otherRoute,
-	"ops_today_page":        otherRoute,
 	"option_result_page":    otherRoute,
 	"positions_page":        otherRoute,
 	"price_lines_page":      otherRoute,

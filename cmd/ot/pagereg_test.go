@@ -24,7 +24,6 @@ func TestPageRegistryRoutes(t *testing.T) {
 		{"held-family", "held_family_page", 65},
 		{"positions", "positions_page", 90},
 		{"options/spread-legs", "spread_legs_page", 95},
-		{"options/today", "ops_today_page", 110},
 		{"market-state", "market_state_page", 120},
 		{"data-health", "data_health_page", 130},
 		{"base-data", "base_data_page", 135},
@@ -55,7 +54,7 @@ func TestPageRegistryRoutes(t *testing.T) {
 	}
 	got := registeredPageNames()
 	wantNames := "option_candidates_page,option_notices_page,option_tracking_page,option_pnl_page,companies_page,household_page,held_family_page," +
-		"household_risk,positions_page,spread_legs_page,home_page,ops_today_page,market_state_page,data_health_page,base_data_page," +
+		"household_risk,positions_page,spread_legs_page,home_page,market_state_page,data_health_page,base_data_page," +
 		"strategy_replay_page,valuation_params,valuation_table,valuation_company,valuation_form,valuation_import_page,company_quarters_page,company_data_page"
 	if strings.Join(got, ",") != wantNames {
 		t.Errorf("registered names %v", got)
@@ -101,7 +100,6 @@ func TestUnknownPageText(t *testing.T) {
 		`home_page, household_page, ` +
 		`household_risk, macro_page, market_page, ` +
 		`market_state_page, ` +
-		`ops_today_page, ` +
 		`option_candidates_page, option_notices_page, option_pnl_page, option_tracking_page, positions_page, ` +
 		`spread_legs_page, strategy_replay_page, ` +
 		`valuation_company, valuation_form, valuation_import_page, valuation_params, valuation_table`

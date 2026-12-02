@@ -40,8 +40,13 @@ func Build(ctx context.Context, in Input) ([]byte, error) {
 			vm.Gaps = append(vm.Gaps, Gap{Kind: "gap", Reason: gapFailures, Text: gapFailuresText})
 		}
 	}
-	block, gap := dataCheckBlock(ctx, in)
-	vm.DataCheck = block
+	dcBlock, dcGap := dataCheckBlock(ctx, in)
+	vm.DataCheck = dcBlock
+	if dcGap != nil {
+		vm.Gaps = append(vm.Gaps, *dcGap)
+	}
+	block, gap := optionOpenBlock(ctx, in.OptionOpen, in.Today, in.Now)
+	vm.OptionOpen = block
 	if gap != nil {
 		vm.Gaps = append(vm.Gaps, *gap)
 	}
