@@ -58,6 +58,16 @@ pnpm --dir web build && go build -o bin/ot ./cmd/ot"`:
 The relative `run[0]`, `bin/ot`, resolves against `current`, the symlink to the release directory
 the build ran in, so `run` needs no absolute path.
 
+## Live quotes (the refresh button)
+
+The Refresh button of the one-stock page `/options/stock/<key>` posts to `POST /options/refresh`, which
+exists only under `--live-quotes`. Without the flag the route is 404 and the button is disabled with the
+reason `live quotes are off`. To enable it in production, add `"--live-quotes"` to the `run` line of the
+`ot serve` entry and keep `--addr` a loopback address (`127.0.0.1:<port>`, `[::1]:<port>`); `ot serve`
+refuses the flag with any other address. Example:
+`run = ["bin/ot", "serve", "--addr", "127.0.0.1:<port>", "--live-quotes"]`. The service also needs the
+pyside socket at `$OT_HOME/run/ibkr.sock`. The flag changes the owner's service entry, not this repository.
+
 ## Health
 
 `ot serve` has no `/health` route yet: `GET /health` gets 404 from the site handler. `/health` is

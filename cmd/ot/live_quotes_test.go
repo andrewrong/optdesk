@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -443,5 +444,47 @@ func TestServeLiveQuotesRefusesNonLoopbackListen(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "--live-quotes") {
 			t.Fatalf("%s: err %v", addr, err)
 		}
+	}
+}
+
+func postForm(t *testing.T, h http.Handler, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/options/refresh", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestLiveRefreshFormRedirectsToTheStockPage(t *testing.T) {
+	t.Parallel()
+	r := newLiveRig(t, true, liveItems(1, 3), liveNoon)
+	h := siteHandler(nil, r.clk, liveDay, siteReaders{live: r.l}, echoHandler, http.NotFoundHandler())
+	rec := postForm(t, h, "symbols=AAPL&return=%2Foptions%2Fstock%2FAAPL")
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/options/stock/AAPL" {
+		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	s := r.l.state(t.Context(), []string{"AAPL"})
+	if s.Notice != "3 of 3 quotes fresh" || s.Fresh != 3 || s.Total != 3 {
+		t.Errorf("state after the form call: %+v", s)
+	}
+}
+
+func TestLiveRefreshFormRejectsOtherReturns(t *testing.T) {
+	t.Parallel()
+	rets := []string{
+		"//evil.example/options/stock/x", "/options/other", "", "/options/stock",
+		"https://evil.example/options/stock/x", "/options/stock/../x",
+	}
+	for _, ret := range rets {
+		t.Run(ret, func(t *testing.T) {
+			t.Parallel()
+			r := newLiveRig(t, true, liveItems(1, 3), liveNoon)
+			h := siteHandler(nil, r.clk, liveDay, siteReaders{live: r.l}, echoHandler, http.NotFoundHandler())
+			rec := postForm(t, h, "symbols=AAPL&return="+url.QueryEscape(ret))
+			if rec.Code != http.StatusBadRequest || r.brk.calls.Load() != 0 {
+				t.Errorf("%d calls %d", rec.Code, r.brk.calls.Load())
+			}
+		})
 	}
 }

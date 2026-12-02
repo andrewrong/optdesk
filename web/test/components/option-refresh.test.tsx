@@ -7,6 +7,7 @@ import { OptionRefresh } from '@/components/option-refresh'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+window.history.replaceState(null, '', '/options/stock/AAPL')
 let root: Root | undefined
 let host: HTMLElement
 async function show(node: React.ReactNode) {
@@ -40,6 +41,7 @@ it('posts the symbols of the payload to the refresh route and disables itself wh
   await show(<OptionRefresh refresh={refresh(true)} />)
   const form = host.querySelector<HTMLFormElement>('form')!
   expect(form.method).toBe('post')
+  expect(form.querySelector<HTMLInputElement>('input[name=return]')?.value).toBe('/options/stock/AAPL')
   expect(form.getAttribute('action')).toBe('/options/refresh')
   expect([...form.querySelectorAll<HTMLInputElement>('input[name=symbols]')].map((i) => i.value)).toEqual(['AAPL'])
   const button = host.querySelector<HTMLButtonElement>('[data-refresh-button]')!

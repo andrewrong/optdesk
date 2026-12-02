@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -549,12 +551,35 @@ func (l *liveQuotes) targets(ctx context.Context, open []liveMarket, now time.Ti
 	return out, nil
 }
 
-// ServeHTTP is the POST of options/refresh: a JSON body {"symbols": [...]} and the answer {"notice", "fresh_count",
-// "total_count"} with status 200 whatever the gateway did.
+// liveReturnPrefix is the only place a form refresh may return to: the one-stock option page.
+const liveReturnPrefix = "/options/stock/"
+
+// liveReturnOK reports whether ret is a site path of the one-stock page: no host, no backslash, no control byte and
+// no dot segment.
+func liveReturnOK(ret string) bool {
+	if !strings.HasPrefix(ret, liveReturnPrefix) || strings.Contains(ret, "\\") || strings.Contains(ret, "..") {
+		return false
+	}
+	for _, c := range ret {
+		if c < 0x20 || c == 0x7f {
+			return false
+		}
+	}
+	u, err := url.Parse(ret)
+	return err == nil && u.Scheme == "" && u.Host == ""
+}
+
+// ServeHTTP is the POST of options/refresh. A JSON body {"symbols": [...]} gets the answer {"notice", "fresh_count",
+// "total_count"} with status 200 whatever the gateway did. A urlencoded form (repeated symbols, return) gets 303 to
+// the one-stock page named by return; a return outside /options/stock/ is 400 and asks nothing.
 func (l *liveQuotes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt == "application/x-www-form-urlencoded" {
+		l.serveForm(w, r)
 		return
 	}
 	var req struct {
@@ -571,4 +596,19 @@ func (l *liveQuotes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(b)
+}
+
+func (l *liveQuotes) serveForm(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, liveBodyLimit)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	ret := r.PostForm.Get("return")
+	if !liveReturnOK(ret) {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	l.refresh(r.Context(), r.PostForm["symbols"])
+	http.Redirect(w, r, ret, http.StatusSeeOther)
 }
