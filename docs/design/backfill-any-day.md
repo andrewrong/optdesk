@@ -1,5 +1,7 @@
 # Backfill any past day: `ot backfill --day D` repairs the keys of D whose own window has closed, whatever the cursor says, while the scheduler runs
 
+> Superseded in part by `docs/design/data-completeness.md` (R-optdesk-72): what is a gap is `completeness.Gaps(contract, asOf, stored)` computed from the store, and a ledger `present` mark no longer decides whether a key is repaired. The text below describes the behaviour until steps S3 to S5 land; where it says "present", read "has a valid value in the store". Definitions of observation day, data date and valid value are in `docs/GLOSSARY.md`, "Data completeness".
+
 Author: the optdesk designer (draft)
 Owner approved: (pending)
 Date: 2026-11-10
