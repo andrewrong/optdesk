@@ -200,7 +200,7 @@ gateways are connected. Besides it, check:
 
 pyside runs with `--no-sync`, so a change of `pyside/uv.lock` installs nothing by itself. After
 such a change run the build step `uv sync --locked --no-dev --project pyside` on every host that
-runs `python -m optdesk.refbars` (the ot host), not only on the host of the service.
+runs pyside (the scheduler reaches `refbars` and `refearn` through its socket now).
 
 The command reaches Yahoo (yfinance). Egress was checked from the service host on 2026-11-18, not
 from inside the deployed pyside process: `GET

@@ -164,9 +164,11 @@ nothing is written, one `run failed` line is logged and the scheduler keeps the 
 the request or an answer that does not cover the days is permanent. The next refresh covers the span again
 (today minus 7 to today plus 400 days).
 
-`recon_bars` still runs `uv run --locked --project <dir> python -m optdesk.refbars`; it needs `uv` (`.env` line
-`OT_REFBARS_UV`) and the pyside project (`OT_REFBARS_PROJECT`, default `pyside` under the working directory). Without
-the project only `recon_bars` is left out, with a logged reason.
+`recon_bars`, the yfinance fallback of `bars_refresh` and the yfinance fallback of `earnings_refresh` ask the same pyside
+over the same socket (`RefBarsService/RefBars`, `RefEarningsService/RefEarnings`); no `uv`, no pyside project directory and no
+`.env` line besides `OT_CALENDAR_SOCKET` is needed, so a release with only `bin/ot` starts. When pyside cannot be reached the
+run of `recon_bars` fails retryable (a `failed` run is stored and the job retry applies); the yfinance fallbacks are left out of
+that run and logged, as before.
 
 ## Left out
 

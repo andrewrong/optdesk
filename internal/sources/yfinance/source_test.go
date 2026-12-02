@@ -18,33 +18,42 @@ import (
 
 type call struct {
 	argv []string
-	req  wireRequest
+	req  BarsRequest
 }
 
 // fakeRun answers each call by reply(callIndex, request); it records the calls.
 type fakeRun struct {
 	mu    sync.Mutex
 	calls []call
-	reply func(i int, r wireRequest) ([]byte, int, error)
+	reply func(i int, r BarsRequest) ([]byte, int, error)
 }
 
-func (f *fakeRun) run(_ context.Context, argv []string, stdin []byte) ([]byte, int, error) {
-	var r wireRequest
-	if err := json.Unmarshal(stdin, &r); err != nil {
-		return nil, -1, err
-	}
+// ask is the BarsCallFunc over reply: the request is recorded with the argv the old command got, and the reply
+// bytes (or exit code) are read back as the answer.
+func (f *fakeRun) ask(_ context.Context, r BarsRequest) (BarsAnswer, error) {
 	f.mu.Lock()
 	i := len(f.calls)
-	f.calls = append(f.calls, call{argv, r})
+	f.calls = append(f.calls, call{[]string{"cmd", "run", "--deadline", strconv.Itoa(r.DeadlineSeconds)}, r})
 	f.mu.Unlock()
-	return f.reply(i, r)
+	out, code, err := f.reply(i, r)
+	if err != nil {
+		return BarsAnswer{}, err
+	}
+	if code != 0 {
+		return BarsAnswer{}, errors.New("exit code")
+	}
+	var a BarsAnswer
+	if err := json.Unmarshal(out, &a); err != nil {
+		return BarsAnswer{}, err
+	}
+	return a, nil
 }
 
-func okReply(r wireRequest) []byte {
-	var a wireAnswer
+func okReply(r BarsRequest) []byte {
+	var a BarsAnswer
 	for _, p := range r.Pairs {
-		a.Results = append(a.Results, wireResult{Symbol: p.Symbol, Currency: p.Currency,
-			Bars: []wireBar{{SessionDay: "2026-11-17", Close: "1.2300"}}})
+		a.Results = append(a.Results, BarsResult{Symbol: p.Symbol, Currency: p.Currency,
+			Bars: []BarsBar{{SessionDay: "2026-11-17", Close: "1.2300"}}})
 	}
 	b, _ := json.Marshal(a)
 	return b
@@ -63,7 +72,7 @@ func request(n int) sources.BarRequest {
 }
 
 func newTest(f *fakeRun, clk *clockwork.FakeClock) *source {
-	return newSource(sources.BarConfig{Command: []string{"cmd", "run"}}, f.run, func(d time.Time) time.Duration { return d.Sub(clk.Now()) })
+	return newSource(sources.BarConfig{}, f.ask, func(d time.Time) time.Duration { return d.Sub(clk.Now()) })
 }
 
 func codes(r sources.BarResult) map[string]string {
@@ -76,7 +85,7 @@ func codes(r sources.BarResult) map[string]string {
 
 func TestBatchesOfTen(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, r wireRequest) ([]byte, int, error) { return okReply(r), 0, nil }}
+	f := &fakeRun{reply: func(_ int, r BarsRequest) ([]byte, int, error) { return okReply(r), 0, nil }}
 	res, err := newTest(f, clockwork.NewFakeClock()).DailyBars(context.Background(), request(23))
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +110,7 @@ func TestBatchesOfTen(t *testing.T) {
 
 func TestEarlierBatchesKept(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(i int, r wireRequest) ([]byte, int, error) {
+	f := &fakeRun{reply: func(i int, r BarsRequest) ([]byte, int, error) {
 		if i == 1 {
 			return nil, 1, nil
 		}
@@ -123,12 +132,12 @@ func TestEarlierBatchesKept(t *testing.T) {
 
 func TestAllBatchesFailingIsAnError(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(int, wireRequest) ([]byte, int, error) { return []byte("not json"), 0, nil }}
+	f := &fakeRun{reply: func(int, BarsRequest) ([]byte, int, error) { return []byte("not json"), 0, nil }}
 	_, err := newTest(f, clockwork.NewFakeClock()).DailyBars(context.Background(), request(3))
 	if _, ok := errors.AsType[contracts.TypedError](err); !ok {
 		t.Fatalf("err = %v", err)
 	}
-	f = &fakeRun{reply: func(int, wireRequest) ([]byte, int, error) { return nil, -1, context.DeadlineExceeded }}
+	f = &fakeRun{reply: func(int, BarsRequest) ([]byte, int, error) { return nil, -1, context.DeadlineExceeded }}
 	if _, err := newTest(f, clockwork.NewFakeClock()).DailyBars(context.Background(), request(3)); err == nil {
 		t.Fatal("no error")
 	}
@@ -136,7 +145,7 @@ func TestAllBatchesFailingIsAnError(t *testing.T) {
 
 func TestKilledBatchIsTimeout(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(i int, r wireRequest) ([]byte, int, error) {
+	f := &fakeRun{reply: func(i int, r BarsRequest) ([]byte, int, error) {
 		if i == 1 {
 			return nil, -1, context.DeadlineExceeded
 		}
@@ -150,10 +159,10 @@ func TestKilledBatchIsTimeout(t *testing.T) {
 
 func TestRateLimitStopsBatches(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, r wireRequest) ([]byte, int, error) {
-		var a wireAnswer
+	f := &fakeRun{reply: func(_ int, r BarsRequest) ([]byte, int, error) {
+		var a BarsAnswer
 		for i, p := range r.Pairs {
-			w := wireResult{Symbol: p.Symbol, Currency: p.Currency}
+			w := BarsResult{Symbol: p.Symbol, Currency: p.Currency}
 			if i >= 4 {
 				w.ErrorCode = "rate_limited"
 			}
@@ -177,11 +186,11 @@ func TestRateLimitStopsBatches(t *testing.T) {
 
 func TestErrorCodeBecomesUnanswered(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, r wireRequest) ([]byte, int, error) {
-		a := wireAnswer{Results: []wireResult{
+	f := &fakeRun{reply: func(_ int, r BarsRequest) ([]byte, int, error) {
+		a := BarsAnswer{Results: []BarsResult{
 			{Symbol: "S0", Currency: "USD", ErrorCode: "no_data"},
 			{Symbol: "S1", Currency: "USD", ErrorCode: "network"},
-			{Symbol: "S2", Currency: "USD", Bars: []wireBar{{SessionDay: "2026-11-16", Close: "187.2000"}}},
+			{Symbol: "S2", Currency: "USD", Bars: []BarsBar{{SessionDay: "2026-11-16", Close: "187.2000"}}},
 		}}
 		b, _ := json.Marshal(a)
 		return b, 0, nil
@@ -205,7 +214,7 @@ func TestStopsAtContextDeadline(t *testing.T) {
 	ctx, cancel := context.WithDeadline(context.Background(), clk.Now().Add(200*time.Second))
 	defer cancel()
 	f := &fakeRun{}
-	f.reply = func(_ int, r wireRequest) ([]byte, int, error) {
+	f.reply = func(_ int, r BarsRequest) ([]byte, int, error) {
 		clk.Advance(100 * time.Second) // each batch takes 100 s of the fake time
 		return okReply(r), 0, nil
 	}
@@ -228,7 +237,7 @@ func TestStopsWhenTenSecondsLeft(t *testing.T) {
 	clk := clockwork.NewFakeClock()
 	ctx, cancel := context.WithDeadline(context.Background(), clk.Now().Add(10*time.Second))
 	defer cancel()
-	f := &fakeRun{reply: func(_ int, r wireRequest) ([]byte, int, error) { return okReply(r), 0, nil }}
+	f := &fakeRun{reply: func(_ int, r BarsRequest) ([]byte, int, error) { return okReply(r), 0, nil }}
 	if _, err := newTest(f, clk).DailyBars(ctx, request(3)); err == nil || len(f.calls) != 0 {
 		t.Fatalf("calls %d err %v", len(f.calls), err)
 	}
@@ -240,7 +249,7 @@ func TestAnswerMatchesGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeRun{reply: func(int, wireRequest) ([]byte, int, error) { return raw, 0, nil }}
+	f := &fakeRun{reply: func(int, BarsRequest) ([]byte, int, error) { return raw, 0, nil }}
 	req := sources.BarRequest{From: "2026-11-16", To: "2026-11-17", Pairs: []sources.BarPair{
 		{Symbol: "AAPL", Currency: "USD"}, {Symbol: "7203", Currency: "JPY"}, {Symbol: "ZZZZ", Currency: "USD"}}}
 	res, err := newTest(f, clockwork.NewFakeClock()).DailyBars(context.Background(), req)
@@ -268,20 +277,19 @@ func TestAnswerMatchesGolden(t *testing.T) {
 
 func TestConformsToBarSource(t *testing.T) {
 	t.Parallel()
-	var _ sources.NewBarSourceFunc = New
 	var _ sources.BarSource = (*source)(nil)
-	src, err := New(sources.BarConfig{Command: []string{"x"}})
+	src, err := New(func(context.Context, BarsRequest) (BarsAnswer, error) { return BarsAnswer{}, nil }, sources.BarConfig{})
 	if err != nil || src == nil {
 		t.Fatalf("New = %v, %v", src, err)
 	}
-	if _, err := New(sources.BarConfig{}); err == nil {
-		t.Fatal("an empty command was accepted")
+	if _, err := New(nil, sources.BarConfig{}); err == nil {
+		t.Fatal("a nil call was accepted")
 	}
 }
 
 func TestDailyBarsOhlcv(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, _ wireRequest) ([]byte, int, error) {
+	f := &fakeRun{reply: func(_ int, _ BarsRequest) ([]byte, int, error) {
 		return []byte(`{"results":[{"symbol":"S0","currency":"USD","bars":[` +
 			`{"session_day":"2026-11-17","close":"10.5000","open":"10.0000","high":"11.0000","low":"9.5000","volume":"1200"},` +
 			`{"session_day":"2026-11-18","close":"10.7000","open":"10.5000","high":"10.9000","low":"10.4000","volume":""}]}]}`), 0, nil
@@ -302,7 +310,7 @@ func TestDailyBarsOhlcv(t *testing.T) {
 
 func TestOldCommandAnswerHasEmptyOhlc(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, _ wireRequest) ([]byte, int, error) {
+	f := &fakeRun{reply: func(_ int, _ BarsRequest) ([]byte, int, error) {
 		return []byte(`{"results":[{"symbol":"S0","currency":"USD","bars":[{"session_day":"2026-11-17","close":"1.2300"}]}]}`), 0, nil
 	}}
 	res, err := newTest(f, clockwork.NewFakeClock()).DailyBars(context.Background(), request(1))
@@ -317,7 +325,7 @@ func TestOldCommandAnswerHasEmptyOhlc(t *testing.T) {
 
 func TestDailyBarsActions(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, _ wireRequest) ([]byte, int, error) {
+	f := &fakeRun{reply: func(_ int, _ BarsRequest) ([]byte, int, error) {
 		return []byte(`{"results":[{"symbol":"S0","currency":"USD","bars":[],` +
 			`"dividends":[{"day":"2026-11-12","value":"0.2500"}],` +
 			`"splits":[{"day":"2026-11-13","value":"4.0000"}]}]}`), 0, nil
@@ -343,7 +351,7 @@ func TestDailyBarsActions(t *testing.T) {
 
 func TestDailyBarsAdjClose(t *testing.T) {
 	t.Parallel()
-	f := &fakeRun{reply: func(_ int, _ wireRequest) ([]byte, int, error) {
+	f := &fakeRun{reply: func(_ int, _ BarsRequest) ([]byte, int, error) {
 		return []byte(`{"results":[{"symbol":"S0","currency":"USD","bars":[` +
 			`{"session_day":"2026-11-17","close":"10.5000","adj_close":"10.2000"}]}]}`), 0, nil
 	}}
@@ -365,11 +373,11 @@ func TestDailyBarsAdjClose(t *testing.T) {
 func TestPlainRequestSendsNoNewFields(t *testing.T) {
 	t.Parallel()
 	var sent []byte
-	run := func(_ context.Context, _ []string, stdin []byte) ([]byte, int, error) {
-		sent = stdin
-		return []byte(`{"results":[]}`), 0, nil
+	call := func(_ context.Context, r BarsRequest) (BarsAnswer, error) {
+		sent, _ = json.Marshal(r)
+		return BarsAnswer{}, nil
 	}
-	src := newSource(sources.BarConfig{Command: []string{"cmd"}}, run, time.Until)
+	src := newSource(sources.BarConfig{}, call, time.Until)
 	_, _ = src.DailyBars(context.Background(), request(1))
 	if string(sent) != `{"pairs":[{"symbol":"S0","currency":"USD"}],"from_day":"2026-11-11","to_day":"2026-11-17"}` {
 		t.Fatalf("wire request = %s", sent)

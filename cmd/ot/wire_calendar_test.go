@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,7 +14,6 @@ import (
 	"github.com/atombender/go-jsonschema/pkg/types"
 	"google.golang.org/grpc"
 
-	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/clock/calendar"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	pb "github.com/andrewrong/optdesk/internal/contracts/genpb"
@@ -103,13 +101,13 @@ func mustDay(s string) time.Time {
 }
 
 // calendarFactory is the factory of the real wiring of calendar_refresh (real source and job, in-memory store)
-// over the socket; the working directory of the test holds no pyside directory.
+// over the socket.
 func calendarFactory(t *testing.T, socket string, st *memSessionDays) jobFactory {
 	t.Helper()
 	d := deps{newCalendarSource: newCalendarSource, newCalendarRefresh: calendarrefresh.New, newDiffer: calendar.NewDiffer}
 	return jobFactory{d: d, clk: fakeClock{time.Date(2026, 11, 6, 2, 0, 0, 0, time.UTC)}, loader: st,
-		project: t.TempDir(), calendarSocket: socket,
-		log: slog.New(slog.DiscardHandler)}
+		calendarSocket: socket,
+		log:            slog.New(slog.DiscardHandler)}
 }
 
 func newMemSessionDays() *memSessionDays {
@@ -169,11 +167,12 @@ func TestCalendarRefreshPysideUnreachable(t *testing.T) {
 	}
 }
 
-// TestSchedulerStartsWithoutPyside: a release with only bin/ot has no pyside directory; the scheduler wiring still
-// builds calendar_refresh (which then writes the calendar through the socket) and only recon_bars is left out.
+// TestSchedulerStartsWithoutPyside: a release with only bin/ot has no pyside directory and pyside may be down; the
+// scheduler wiring builds calendar_refresh (which then writes the calendar through the socket) and every job that
+// asks pyside, and starts.
 func TestSchedulerStartsWithoutPyside(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, fullEnv+"OT_CALENDAR_SOCKET=/run/pyside.sock\nOT_PG_DSN_RECON=recon-dsn\nOT_REFBARS_PROJECT="+t.TempDir()+"\n")
+	r := newRig(t, fullEnv+"OT_CALENDAR_SOCKET=/run/pyside.sock\n")
 	if err := runWired(r.a, nil); err != nil {
 		t.Fatalf("wiring without a pyside directory failed: %v", err)
 	}
@@ -182,9 +181,6 @@ func TestSchedulerStartsWithoutPyside(t *testing.T) {
 	}
 	if r.calStore == nil {
 		t.Fatal("calendar_refresh was not built")
-	}
-	if log := r.log.String(); !strings.Contains(log, "job left out") || !strings.Contains(log, "recon_bars") {
-		t.Fatalf("recon_bars is not reported as left out: %q", log)
 	}
 	sock, _ := serveCalendar(t)
 	st := newMemSessionDays()
@@ -210,26 +206,4 @@ func TestCalendarSocketDefaultsToBrokerSocket(t *testing.T) {
 			t.Fatalf("%s: %q", name, got)
 		}
 	}
-}
-
-func TestReconBarsHeldWithoutPysideProject(t *testing.T) {
-	t.Parallel()
-	f := calendarFactory(t, "", newMemSessionDays())
-	if _, err := f.barSource("yfinance"); !errors.Is(err, errNoRefbarsProject) {
-		t.Fatalf("err %v", err)
-	}
-	func(clock.SessionSource) {}(newCalendarSource(""))
-}
-
-// init is the one write of hasRefbarsProject, before any test runs.
-func init() { hasRefbarsProject = testHasProject }
-
-// testHasProject stands for the pyside directory of the checkout, which the working directory of a test
-// (cmd/ot) does not hold; any other directory is looked at for real.
-func testHasProject(dir string) bool {
-	if filepath.Base(dir) == "pyside" {
-		return true
-	}
-	_, err := os.Stat(filepath.Join(dir, "pyproject.toml"))
-	return err == nil
 }

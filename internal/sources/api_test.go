@@ -138,7 +138,7 @@ func (fakeBars) DailyBars(ctx context.Context, req sources.BarRequest) (sources.
 func TestFakeBarSourceServesCaller(t *testing.T) {
 	t.Parallel()
 	newSource := sources.NewBarSourceFunc(func(sources.BarConfig) (sources.BarSource, error) { return fakeBars{}, nil })
-	src, err := newSource(sources.BarConfig{Command: []string{"unused"}, Key: "k", PerPair: 15 * time.Second})
+	src, err := newSource(sources.BarConfig{Key: "k", PerPair: 15 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

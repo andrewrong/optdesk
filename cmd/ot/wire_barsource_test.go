@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -37,27 +35,22 @@ func TestUnknownSourceIdIsError(t *testing.T) {
 
 func TestSwitchIsRegistryEntry(t *testing.T) {
 	t.Parallel()
-	var got sources.BarConfig
-	reg := map[string]sources.NewBarSourceFunc{
+	var got string
+	reg := map[string]barSourceFunc{
 		"yfinance": barSources["yfinance"],
-		"tiingo": func(c sources.BarConfig) (sources.BarSource, error) {
-			got = c
+		"tiingo": func(socket string) (sources.BarSource, error) {
+			got = socket
 			return fakeBarSource{}, nil
 		},
 	}
-	src, err := jobFactory{uv: "/opt/tools/uv"}.barSourceIn(reg, "tiingo")
+	src, err := jobFactory{calendarSocket: "/run/pyside.sock"}.barSourceIn(reg, "tiingo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := src.(fakeBarSource); !ok {
 		t.Fatalf("source %T", src)
 	}
-	abs, err := filepath.Abs("pyside")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"/opt/tools/uv", "run", "--locked", "--project", abs, "python", "-m", "optdesk.refbars"}
-	if !slices.Equal(got.Command, want) {
-		t.Fatalf("command %v, want %v", got.Command, want)
+	if got != "/run/pyside.sock" {
+		t.Fatalf("socket %q", got)
 	}
 }

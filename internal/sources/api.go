@@ -276,10 +276,9 @@ type BarSource interface {
 }
 
 // BarConfig holds the arguments of NewBarSourceFunc; a source reads the fields it needs (yfinance the
-// command and the timing, Tiingo the key). Command is the argv of an outside command, Key is passed in by
-// the caller (this package reads no environment) and PerPair is the time allowed for one pair.
+// timing, Tiingo the key). Key is passed in by the caller (this package reads no environment) and PerPair is
+// the time allowed for one pair.
 type BarConfig struct {
-	Command []string
 	Key     string
 	PerPair time.Duration
 }

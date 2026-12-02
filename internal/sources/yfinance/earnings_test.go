@@ -17,26 +17,31 @@ import (
 
 type fakeRefearn struct {
 	mu       sync.Mutex
-	requests []earningsRequest
-	answer   func(call int, req earningsRequest) ([]byte, int, error)
+	requests []EarningsRequest
+	answer   func(call int, req EarningsRequest) ([]byte, int, error)
 }
 
-func (f *fakeRefearn) run(_ context.Context, argv []string, stdin []byte) ([]byte, int, error) {
-	var req earningsRequest
-	if err := json.Unmarshal(stdin, &req); err != nil {
-		return nil, -1, err
-	}
+// ask is the EarningsCallFunc over answer: the reply bytes (or exit code) are read back as the answer.
+func (f *fakeRefearn) ask(_ context.Context, req EarningsRequest) (EarningsAnswer, error) {
 	f.mu.Lock()
 	f.requests = append(f.requests, req)
 	call := len(f.requests)
 	f.mu.Unlock()
-	if !slices.Contains(argv, "optdesk.refearn") || !slices.Contains(argv, "--deadline") {
-		return nil, -1, fmt.Errorf("unexpected argv %v", argv)
+	out, code, err := f.answer(call, req)
+	if err != nil {
+		return EarningsAnswer{}, err
 	}
-	return f.answer(call, req)
+	if code != 0 {
+		return EarningsAnswer{}, errors.New("exit code")
+	}
+	var a EarningsAnswer
+	if err := json.Unmarshal(out, &a); err != nil {
+		return EarningsAnswer{}, err
+	}
+	return a, nil
 }
 
-func okAnswer(req earningsRequest, errorCode string) []byte {
+func okAnswer(req EarningsRequest, errorCode string) []byte {
 	var rs []map[string]any
 	for _, s := range req.Symbols {
 		dates := []string{"2026-12-03"}
@@ -59,7 +64,7 @@ func symbols(n int) []string {
 
 func newTestEarnings(t *testing.T, market string, f *fakeRefearn, syms []string) sources.EarningsSource {
 	t.Helper()
-	src, err := NewEarnings(market, f.run, sources.EarningsConfig{Symbols: syms})
+	src, err := NewEarnings(market, f.ask, sources.EarningsConfig{Symbols: syms})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +86,7 @@ func TestEarningsOneBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeRefearn{answer: func(int, earningsRequest) ([]byte, int, error) { return body, 0, nil }}
+	f := &fakeRefearn{answer: func(int, EarningsRequest) ([]byte, int, error) { return body, 0, nil }}
 	src := newTestEarnings(t, "US", f, []string{"AAPL", "MSFT", "NVDA"})
 	got, err := src.Fetch(context.Background())
 	if err != nil {
@@ -98,26 +103,26 @@ func TestEarningsOneBatch(t *testing.T) {
 
 func TestEarningsJapanAsksYen(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(_ int, r earningsRequest) ([]byte, int, error) { return okAnswer(r, ""), 0, nil }}
+	f := &fakeRefearn{answer: func(_ int, r EarningsRequest) ([]byte, int, error) { return okAnswer(r, ""), 0, nil }}
 	src := newTestEarnings(t, "JP", f, []string{"7203"})
 	if _, err := src.Fetch(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if f.requests[0].Symbols[0] != (earningsSymbol{Symbol: "7203", Currency: "JPY"}) {
+	if f.requests[0].Symbols[0] != (Pair{Symbol: "7203", Currency: "JPY"}) {
 		t.Fatalf("%+v", f.requests[0])
 	}
 }
 
 func TestEarningsUnknownMarket(t *testing.T) {
 	t.Parallel()
-	if _, err := NewEarnings("XX", (&fakeRefearn{}).run, sources.EarningsConfig{}); err == nil {
+	if _, err := NewEarnings("XX", (&fakeRefearn{}).ask, sources.EarningsConfig{}); err == nil {
 		t.Fatal("want an error")
 	}
 }
 
 func TestEarningsSplitsBatchesOfTen(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(_ int, r earningsRequest) ([]byte, int, error) { return okAnswer(r, ""), 0, nil }}
+	f := &fakeRefearn{answer: func(_ int, r EarningsRequest) ([]byte, int, error) { return okAnswer(r, ""), 0, nil }}
 	src := newTestEarnings(t, "US", f, symbols(25))
 	got, err := src.Fetch(context.Background())
 	if err != nil {
@@ -134,7 +139,7 @@ func TestEarningsSplitsBatchesOfTen(t *testing.T) {
 
 func TestEarningsRateLimitStopsLaterBatches(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(call int, r earningsRequest) ([]byte, int, error) {
+	f := &fakeRefearn{answer: func(call int, r EarningsRequest) ([]byte, int, error) {
 		if call == 2 {
 			return okAnswer(r, "rate_limited"), 0, nil
 		}
@@ -152,7 +157,7 @@ func TestEarningsRateLimitStopsLaterBatches(t *testing.T) {
 
 func TestEarningsRateLimitFirstBatchIsAnError(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(_ int, r earningsRequest) ([]byte, int, error) { return okAnswer(r, "rate_limited"), 0, nil }}
+	f := &fakeRefearn{answer: func(_ int, r EarningsRequest) ([]byte, int, error) { return okAnswer(r, "rate_limited"), 0, nil }}
 	_, err := newTestEarnings(t, "US", f, symbols(25)).Fetch(context.Background())
 	if err == nil || codeOf(t, err) != "rate_limited" || len(f.requests) != 1 {
 		t.Fatalf("err %v requests %d", err, len(f.requests))
@@ -161,7 +166,7 @@ func TestEarningsRateLimitFirstBatchIsAnError(t *testing.T) {
 
 func TestEarningsAllNoData(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(_ int, r earningsRequest) ([]byte, int, error) { return okAnswer(r, "no_data"), 0, nil }}
+	f := &fakeRefearn{answer: func(_ int, r EarningsRequest) ([]byte, int, error) { return okAnswer(r, "no_data"), 0, nil }}
 	_, err := newTestEarnings(t, "US", f, symbols(12)).Fetch(context.Background())
 	if err == nil || codeOf(t, err) != "no_data" {
 		t.Fatalf("err %v", err)
@@ -170,7 +175,7 @@ func TestEarningsAllNoData(t *testing.T) {
 
 func TestEarningsNonZeroExit(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(int, earningsRequest) ([]byte, int, error) { return []byte("x"), 2, nil }}
+	f := &fakeRefearn{answer: func(int, EarningsRequest) ([]byte, int, error) { return []byte("x"), 2, nil }}
 	_, err := newTestEarnings(t, "US", f, symbols(12)).Fetch(context.Background())
 	if err == nil || codeOf(t, err) != "source_changed" {
 		t.Fatalf("err %v", err)
@@ -179,7 +184,7 @@ func TestEarningsNonZeroExit(t *testing.T) {
 
 func TestEarningsBadJSON(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(int, earningsRequest) ([]byte, int, error) { return []byte("{not json"), 0, nil }}
+	f := &fakeRefearn{answer: func(int, EarningsRequest) ([]byte, int, error) { return []byte("{not json"), 0, nil }}
 	_, err := newTestEarnings(t, "US", f, symbols(3)).Fetch(context.Background())
 	if err == nil || codeOf(t, err) != "source_changed" {
 		t.Fatalf("err %v", err)
@@ -192,7 +197,7 @@ func TestEarningsRunFailureIsTimeoutOrSourceChanged(t *testing.T) {
 		err  error
 		code string
 	}{{context.DeadlineExceeded, "timeout"}, {errors.New("exec /secret/path/uv: not found"), "source_changed"}} {
-		f := &fakeRefearn{answer: func(int, earningsRequest) ([]byte, int, error) { return nil, -1, c.err }}
+		f := &fakeRefearn{answer: func(int, EarningsRequest) ([]byte, int, error) { return nil, -1, c.err }}
 		_, err := newTestEarnings(t, "US", f, symbols(1)).Fetch(context.Background())
 		if err == nil || codeOf(t, err) != c.code {
 			t.Fatalf("err %v want %s", err, c.code)
@@ -205,7 +210,7 @@ func TestEarningsRunFailureIsTimeoutOrSourceChanged(t *testing.T) {
 
 func TestEarningsLaterBatchFailureKeepsEarlierListings(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(call int, r earningsRequest) ([]byte, int, error) {
+	f := &fakeRefearn{answer: func(call int, r EarningsRequest) ([]byte, int, error) {
 		if call == 2 {
 			return nil, 1, nil
 		}
@@ -219,7 +224,7 @@ func TestEarningsLaterBatchFailureKeepsEarlierListings(t *testing.T) {
 
 func TestEarningsFromDayIsTodayOfTheClock(t *testing.T) {
 	t.Parallel()
-	f := &fakeRefearn{answer: func(_ int, r earningsRequest) ([]byte, int, error) { return okAnswer(r, ""), 0, nil }}
+	f := &fakeRefearn{answer: func(_ int, r EarningsRequest) ([]byte, int, error) { return okAnswer(r, ""), 0, nil }}
 	src := newTestEarnings(t, "US", f, symbols(1)).(*earningsSource)
 	src.now = func() time.Time { return time.Date(2026, 11, 27, 23, 0, 0, 0, time.UTC) }
 	if _, err := src.Fetch(context.Background()); err != nil {

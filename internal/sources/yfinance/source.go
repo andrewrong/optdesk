@@ -2,9 +2,7 @@ package yfinance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -13,36 +11,36 @@ import (
 
 const (
 	batchSize  = 10
-	slack      = 10 * time.Second // the command stops this long before its bound
+	slack      = 10 * time.Second // pyside stops this long before the bound of the call
 	fixedPart  = 15 * time.Second // added to the per-pair time of a batch
 	defaultPer = 15 * time.Second
 )
 
-var _ sources.NewBarSourceFunc = New
+// BarsCallFunc asks pyside for one batch of bars (the RefBars call). err is non-nil only when the call
+// could not be made or failed as a whole; a pair that fails carries its error_code in the answer.
+type BarsCallFunc func(ctx context.Context, req BarsRequest) (BarsAnswer, error)
 
-// New is sources.NewBarSourceFunc: cfg.Command is the argv prefix of the refbars command and
-// cfg.PerPair the time allowed for one pair (zero means 15 seconds). It runs the real command and
-// measures the time left of the context against the system time.
-func New(cfg sources.BarConfig) (sources.BarSource, error) {
-	if len(cfg.Command) == 0 {
-		return nil, &typedError{contracts.Permanent, "no command is configured"}
+// New builds the bar source over call; cfg.PerPair is the time allowed for one pair (zero means 15
+// seconds). It measures the time left of the context against the system time.
+func New(call BarsCallFunc, cfg sources.BarConfig) (sources.BarSource, error) {
+	if call == nil {
+		return nil, &typedError{contracts.Permanent, "no call is configured"}
 	}
-	return newSource(cfg, Exec, time.Until), nil
+	return newSource(cfg, call, time.Until), nil
 }
 
 type source struct {
-	argv    []string
 	perPair time.Duration
-	run     CommandFunc
+	call    BarsCallFunc
 	until   func(time.Time) time.Duration // time left until a deadline; a test passes a fake clock
 }
 
-func newSource(cfg sources.BarConfig, run CommandFunc, until func(time.Time) time.Duration) *source {
+func newSource(cfg sources.BarConfig, call BarsCallFunc, until func(time.Time) time.Duration) *source {
 	per := cfg.PerPair
 	if per <= 0 {
 		per = defaultPer
 	}
-	return &source{argv: append([]string(nil), cfg.Command...), perPair: per, run: run, until: until}
+	return &source{perPair: per, call: call, until: until}
 }
 
 type typedError struct {
@@ -53,21 +51,26 @@ type typedError struct {
 func (e *typedError) Error() string             { return "yfinance: " + e.msg }
 func (e *typedError) Kind() contracts.ErrorKind { return e.kind }
 
-type wirePair struct {
+// Pair is one instrument of a batch.
+type Pair struct {
 	Symbol   string `json:"symbol"`
 	Currency string `json:"currency"`
 }
 
-type wireRequest struct {
-	Pairs   []wirePair    `json:"pairs"`
+// BarsRequest is one batch of the RefBars call. DeadlineSeconds is the time after which pyside starts no
+// new pair.
+type BarsRequest struct {
+	Pairs   []Pair        `json:"pairs"`
 	FromDay contracts.Day `json:"from_day"`
 	ToDay   contracts.Day `json:"to_day"`
 	// WithActions and Adjusted are left out of the JSON when false, so a plain request is the one sent before.
-	WithActions bool `json:"with_actions,omitempty"`
-	Adjusted    bool `json:"adjusted,omitempty"`
+	WithActions     bool `json:"with_actions,omitempty"`
+	Adjusted        bool `json:"adjusted,omitempty"`
+	DeadlineSeconds int  `json:"-"`
 }
 
-type wireBar struct {
+// BarsBar is one daily bar of an answer.
+type BarsBar struct {
 	SessionDay contracts.Day `json:"session_day"`
 	Close      string        `json:"close"`
 	Open       string        `json:"open"`
@@ -77,25 +80,28 @@ type wireBar struct {
 	AdjClose   string        `json:"adj_close,omitempty"`
 }
 
-type wireAction struct {
+// BarsAction is one dividend or split of an answer.
+type BarsAction struct {
 	Day   contracts.Day `json:"day"`
 	Value string        `json:"value"`
 }
 
-type wireResult struct {
+// BarsResult is the answer for one pair.
+type BarsResult struct {
 	Symbol    string       `json:"symbol"`
 	Currency  string       `json:"currency"`
 	ErrorCode string       `json:"error_code"`
-	Bars      []wireBar    `json:"bars"`
-	Dividends []wireAction `json:"dividends,omitempty"`
-	Splits    []wireAction `json:"splits,omitempty"`
+	Bars      []BarsBar    `json:"bars"`
+	Dividends []BarsAction `json:"dividends,omitempty"`
+	Splits    []BarsAction `json:"splits,omitempty"`
 }
 
-type wireAnswer struct {
-	Results []wireResult `json:"results"`
+// BarsAnswer is the answer of one RefBars call.
+type BarsAnswer struct {
+	Results []BarsResult `json:"results"`
 }
 
-// DailyBars asks the pairs in batches of 10, one command run per batch. It keeps the answers of earlier
+// DailyBars asks the pairs in batches of 10, one call per batch. It keeps the answers of earlier
 // batches when a later one fails, stops after a batch with a rate_limited pair, and stops when 10 seconds
 // or less of the context are left; the pairs not asked get the code of the reason. It returns an error only
 // when no batch gave an answer.
@@ -149,7 +155,7 @@ func (s *source) timeLeft(ctx context.Context) (time.Duration, bool) {
 	return s.until(d), true
 }
 
-// askBatch runs the command once; ok is true when it gave a readable answer.
+// askBatch makes the call once; ok is true when it gave a readable answer.
 func (s *source) askBatch(ctx context.Context, req sources.BarRequest, batch []sources.BarPair,
 	bound time.Duration) (bars []sources.RefBar, actions []sources.RefAction, unanswered []sources.BarUnanswered, ok bool) {
 	failAll := func(code string) ([]sources.RefBar, []sources.RefAction, []sources.BarUnanswered, bool) {
@@ -159,32 +165,21 @@ func (s *source) askBatch(ctx context.Context, req sources.BarRequest, batch []s
 		}
 		return nil, nil, out, false
 	}
-	wr := wireRequest{FromDay: req.From, ToDay: req.To, WithActions: req.Actions, Adjusted: req.Adjusted, Pairs: make([]wirePair, 0, len(batch))}
+	wr := BarsRequest{FromDay: req.From, ToDay: req.To, WithActions: req.Actions, Adjusted: req.Adjusted,
+		Pairs: make([]Pair, 0, len(batch)), DeadlineSeconds: int((bound - slack) / time.Second)}
 	for _, p := range batch {
-		wr.Pairs = append(wr.Pairs, wirePair{Symbol: p.Symbol, Currency: p.Currency})
+		wr.Pairs = append(wr.Pairs, Pair{Symbol: p.Symbol, Currency: p.Currency})
 	}
-	in, err := json.Marshal(wr)
-	if err != nil {
-		return failAll(sources.BarCodeSourceChanged)
-	}
-	argv := append(append([]string(nil), s.argv...), "--deadline", strconv.Itoa(int((bound-slack)/time.Second)))
 	bctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	stdout, code, err := s.run(bctx, argv, in)
+	ans, err := s.call(bctx, wr)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 			return failAll(sources.BarCodeTimeout)
 		}
 		return failAll(sources.BarCodeSourceChanged)
 	}
-	if code != 0 {
-		return failAll(sources.BarCodeSourceChanged)
-	}
-	var ans wireAnswer
-	if err := json.Unmarshal(stdout, &ans); err != nil {
-		return failAll(sources.BarCodeSourceChanged)
-	}
-	byPair := make(map[sources.BarPair]wireResult, len(ans.Results))
+	byPair := make(map[sources.BarPair]BarsResult, len(ans.Results))
 	for _, r := range ans.Results {
 		byPair[sources.BarPair{Symbol: r.Symbol, Currency: r.Currency}] = r
 	}

@@ -28,7 +28,7 @@ func (f jobFactory) withBarsFallback(j contracts.Job) contracts.Job {
 type attachFallbackFunc func(contracts.Job, sources.BarSource, clock.Calendar) (contracts.Job, error)
 
 // withBarsFallbackIn is withBarsFallback over the registry reg and the attach func.
-func (f jobFactory) withBarsFallbackIn(j contracts.Job, reg map[string]sources.NewBarSourceFunc, attach attachFallbackFunc) contracts.Job {
+func (f jobFactory) withBarsFallbackIn(j contracts.Job, reg map[string]barSourceFunc, attach attachFallbackFunc) contracts.Job {
 	left := func(err error) contracts.Job {
 		log := f.log
 		if log == nil {

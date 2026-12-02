@@ -2,9 +2,7 @@ package yfinance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -16,32 +14,31 @@ const (
 	earningsFixedPart = 15 * time.Second // added to the per-symbol time of a batch
 )
 
-// earningsArgv is the command the earnings source runs. It is the one-shot refearn command of pyside, started
-// from the repository root like the refbars command.
-var earningsArgv = []string{"uv", "run", "--locked", "--project", "pyside", "python", "-m", "optdesk.refearn"}
-
 var currencyOfMarket = map[string]string{"US": "USD", "JP": "JPY"}
 
-type earningsSymbol struct {
-	Symbol   string `json:"symbol"`
-	Currency string `json:"currency"`
+// EarningsRequest is one batch of the RefEarnings call. DeadlineSeconds is the time after which pyside starts
+// no new symbol.
+type EarningsRequest struct {
+	Symbols         []Pair `json:"symbols"`
+	FromDay         string `json:"from_day"`
+	DeadlineSeconds int    `json:"-"`
 }
 
-type earningsRequest struct {
-	Symbols []earningsSymbol `json:"symbols"`
-	FromDay string           `json:"from_day"`
-}
-
-type earningsResult struct {
+// EarningsResult is the answer for one symbol.
+type EarningsResult struct {
 	Symbol    string   `json:"symbol"`
 	Currency  string   `json:"currency"`
 	ErrorCode string   `json:"error_code"`
 	Dates     []string `json:"dates"`
 }
 
-type earningsAnswer struct {
-	Results []earningsResult `json:"results"`
+// EarningsAnswer is the answer of one RefEarnings call.
+type EarningsAnswer struct {
+	Results []EarningsResult `json:"results"`
 }
+
+// EarningsCallFunc asks pyside for one batch of earnings dates (the RefEarnings call).
+type EarningsCallFunc func(ctx context.Context, req EarningsRequest) (EarningsAnswer, error)
 
 // systemNow is the system time. time.Now is forbidden outside internal/clock and the arch rules keep this
 // package from importing the real clock, so, as New does with time.Until, the time is read through it.
@@ -53,7 +50,7 @@ func systemNow() time.Time {
 type earningsSource struct {
 	currency string
 	symbols  []string
-	run      CommandFunc
+	call     EarningsCallFunc
 	now      func() time.Time
 }
 
@@ -71,20 +68,20 @@ func (e *codedError) Kind() contracts.ErrorKind {
 }
 func (e *codedError) ErrorCode() string { return e.code }
 
-// NewEarnings builds the earnings source of market ("US" or "JP") that asks cfg.Symbols of the refearn command
-// through run. The command is fixed; cfg.BaseURL, APIKey, Doer and Sleep are not used.
-func NewEarnings(market string, run CommandFunc, cfg sources.EarningsConfig) (sources.EarningsSource, error) {
+// NewEarnings builds the earnings source of market ("US" or "JP") that asks cfg.Symbols of pyside through call.
+// cfg.BaseURL, APIKey, Doer and Sleep are not used.
+func NewEarnings(market string, call EarningsCallFunc, cfg sources.EarningsConfig) (sources.EarningsSource, error) {
 	cur, ok := currencyOfMarket[market]
 	if !ok {
 		return nil, &typedError{contracts.Permanent, "no earnings for the market"}
 	}
-	if run == nil {
-		return nil, &typedError{contracts.Permanent, "no command runner"}
+	if call == nil {
+		return nil, &typedError{contracts.Permanent, "no call is configured"}
 	}
-	return &earningsSource{currency: cur, symbols: append([]string(nil), cfg.Symbols...), run: run, now: systemNow}, nil
+	return &earningsSource{currency: cur, symbols: append([]string(nil), cfg.Symbols...), call: call, now: systemNow}, nil
 }
 
-// Fetch asks the symbols in batches of 10, one command run per batch, and stops after a batch with a
+// Fetch asks the symbols in batches of 10, one call per batch, and stops after a batch with a
 // rate_limited result. It returns one listing per date of a result without an error code. It returns an error
 // only when no batch gave a result without an error code; then the code is the first one that is not no_data,
 // or no_data when all are.
@@ -134,44 +131,33 @@ func (s *earningsSource) Fetch(ctx context.Context) ([]sources.EarningsListing, 
 	return out, nil
 }
 
-// askBatch runs the command once. It returns one result per symbol of the batch in order, or the code of the
+// askBatch makes the call once. It returns one result per symbol of the batch in order, or the code of the
 // failure of the whole batch.
-func (s *earningsSource) askBatch(ctx context.Context, batch []string, fromDay string) ([]earningsResult, string) {
-	req := earningsRequest{FromDay: fromDay, Symbols: make([]earningsSymbol, 0, len(batch))}
-	for _, sym := range batch {
-		req.Symbols = append(req.Symbols, earningsSymbol{Symbol: sym, Currency: s.currency})
-	}
-	in, err := json.Marshal(req)
-	if err != nil {
-		return nil, sources.BarCodeSourceChanged
-	}
+func (s *earningsSource) askBatch(ctx context.Context, batch []string, fromDay string) ([]EarningsResult, string) {
 	bound := earningsPerSymbol*time.Duration(len(batch)) + earningsFixedPart
-	argv := append(append([]string(nil), earningsArgv...), "--deadline", strconv.Itoa(int((bound-slack)/time.Second)))
+	req := EarningsRequest{FromDay: fromDay, Symbols: make([]Pair, 0, len(batch)),
+		DeadlineSeconds: int((bound - slack) / time.Second)}
+	for _, sym := range batch {
+		req.Symbols = append(req.Symbols, Pair{Symbol: sym, Currency: s.currency})
+	}
 	bctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	stdout, exit, err := s.run(bctx, argv, in)
+	ans, err := s.call(bctx, req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 			return nil, sources.BarCodeTimeout
 		}
 		return nil, sources.BarCodeSourceChanged
 	}
-	if exit != 0 {
-		return nil, sources.BarCodeSourceChanged
-	}
-	var ans earningsAnswer
-	if err := json.Unmarshal(stdout, &ans); err != nil {
-		return nil, sources.BarCodeSourceChanged
-	}
-	by := make(map[string]earningsResult, len(ans.Results))
+	by := make(map[string]EarningsResult, len(ans.Results))
 	for _, r := range ans.Results {
 		by[r.Symbol] = r
 	}
-	results := make([]earningsResult, 0, len(batch))
+	results := make([]EarningsResult, 0, len(batch))
 	for _, sym := range batch {
 		r, ok := by[sym]
 		if !ok {
-			r = earningsResult{Symbol: sym, ErrorCode: sources.BarCodeSourceChanged}
+			r = EarningsResult{Symbol: sym, ErrorCode: sources.BarCodeSourceChanged}
 		}
 		results = append(results, r)
 	}
