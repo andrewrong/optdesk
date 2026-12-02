@@ -75,7 +75,7 @@ func (r *reconciler) launchDay(ctx context.Context, day contracts.Day, sess dayS
 	if err != nil {
 		return false, err
 	}
-	present, err := r.ledger.Present(ctx, day)
+	present, err := r.presentOn(ctx, day)
 	if err != nil {
 		return false, err
 	}

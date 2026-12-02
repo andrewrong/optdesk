@@ -1,5 +1,7 @@
 # auto catch-up: the scheduler finds the repairable gaps of every dataset by itself and queues them
 
+> Superseded in part by `docs/design/data-completeness.md` (R-optdesk-72): what is a gap is `completeness.Gaps(contract, asOf, stored)` computed from the store, and a ledger `present` mark no longer decides whether a key is repaired. The text below describes the behaviour until steps S3 to S5 land; where it says "present", read "has a valid value in the store". Definitions of observation day, data date and valid value are in `docs/GLOSSARY.md`, "Data completeness".
+
 Author: the optdesk designer
 Owner approved: (pending)
 Date: 2026-11-17 (revision 3, after the advisor's two blocking points on revision 2)

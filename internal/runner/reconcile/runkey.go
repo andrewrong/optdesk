@@ -151,6 +151,7 @@ func (k *keyRunner) RunKey(
 		return rec, err
 	}
 	k.logFinished(wctx, job, key, attempt, now, rec, res.Err)
+	k.recordAttempt(wctx, day, key, rec)
 	if status == "" {
 		return rec, nil
 	}

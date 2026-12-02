@@ -211,7 +211,13 @@ func runScheduler(
 	giveHostLocks(host, locks)
 	runs, closeRuns := startJobRuns(ctx, a, cfg.runnerDSN, fw) // the ledger of job runs, built once beside the lock set
 	defer closeRuns()
-	build := newBuild(d.newReconciler, withJobLocksAndRuns(runs), locks, w.ledger, sl, w.cal, fw, kr, func(jobs []contracts.Job, bf runner.Backfiller) {
+	obs, closeObs := startGapSource(ctx, a, cfg.runnerDSN) // the store the gaps are read from, beside the ledger of runs
+	defer closeObs()
+	withRuns, giveGaps := withJobLocksAndRuns(runs), withGaps(obs, datasetContracts(), kr)
+	build := newBuild(d.newReconciler, func(r runner.Reconciler, bf runner.Backfiller, l runner.JobLocks) {
+		withRuns(r, bf, l)
+		giveGaps(r, bf)
+	}, locks, w.ledger, sl, w.cal, fw, kr, func(jobs []contracts.Job, bf runner.Backfiller) {
 		if host == nil {
 			return
 		}

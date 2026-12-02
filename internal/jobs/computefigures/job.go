@@ -80,6 +80,7 @@ type job struct {
 	tech   *techStep    // nil: the job has no tech step (WithTech sets it)
 	clk    clock.Clock
 	rule   map[string]compute.Rule
+	rv     *rvDirty
 }
 
 type typedError struct {
@@ -138,7 +139,7 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 		return nil, err
 	}
 	j := &job{m: m, sched: sched, stores: stores, figs: figs, rules: rules, units: units, ops: ops, ease: ease, clk: clk,
-		rule: map[string]compute.Rule{}}
+		rule: map[string]compute.Rule{}, rv: &rvDirty{}}
 	if err := j.findRules(); err != nil {
 		return nil, err
 	}

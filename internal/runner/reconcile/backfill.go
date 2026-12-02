@@ -106,7 +106,7 @@ func backfillOwner() string {
 func (r *reconciler) dayState(
 	ctx context.Context, day contracts.Day,
 ) (map[contracts.ExpectedKey]store.PresentStatus, map[contracts.ExpectedKey][]store.Run, error) {
-	present, err := r.ledger.Present(ctx, day)
+	present, err := r.presentOn(ctx, day)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -313,7 +313,7 @@ func (r *reconciler) backfillKey(
 	if err != nil {
 		return rec, "", err
 	}
-	present, err := r.ledger.Present(ctx, day)
+	present, err := r.presentOn(ctx, day)
 	if err != nil {
 		return rec, "", err
 	}

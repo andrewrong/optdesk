@@ -21,6 +21,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/dividend"
+	"github.com/andrewrong/optdesk/internal/store/gapview"
 	"github.com/andrewrong/optdesk/internal/store/hoursnotice"
 	"github.com/andrewrong/optdesk/internal/store/hoursnoticepg"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
@@ -116,6 +117,10 @@ func (rd siteReaders) openQuotes() openquote.OptionOpenReader {
 
 // siteReaders are the readers the site builds its live pages from (the eight stores first, then the optional ones).
 type siteReaders struct {
+	// gaps is the store's gap reader of data_health_page and home_household (nil: no contract or no store; the pages keep
+	// the ledger cells).
+	gaps gapview.Reader
+
 	series  store.SeriesReader
 	eod     store.OptionEodReader
 	quotes  store.QuoteSnapshotReader
@@ -331,6 +336,7 @@ func openSiteReaders(ctx context.Context, a *app) (siteReaders, func(), error) {
 	if rd.ext, extOK = openFamilyReaders(ctx, a, track); !extOK {
 		return fail()
 	}
+	rd.gaps = openPageGaps(ctx, a, dsn, track)
 	return withPositionsRules(a, rd), closeAll, nil
 }
 

@@ -148,6 +148,7 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 		RunID: runID, BuildID: build, Scope: scope, Zone: zone, Alias: rd.aliasList()[0],
 		Aliases: rd.aliasList(), Fx: rd.fx, Family: pagefig.NewFamily,
 		Account: rd.noticeAccount, Sessions: rd.sessions, Figures: pagefig.New,
+		Gaps: rd.gaps, GapDataset: householdGapDataset,
 	}, day, now)
 	if err != nil {
 		return nil, err

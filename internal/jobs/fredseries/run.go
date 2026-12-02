@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/observation"
 	"github.com/andrewrong/optdesk/internal/store/seriesdef"
 )
 
@@ -23,6 +24,7 @@ type job struct {
 	w      store.SeriesWriter
 	clk    clock.Clock
 	log    *slog.Logger
+	obs    observation.Store // nil: no raw observations, windows are not sized by gaps
 
 	cal         string
 	open, close time.Duration
@@ -70,7 +72,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 	var plain, windowed, long []string
 	for _, k := range keys {
 		switch {
-		case slices.Contains(j.m.Long, k.SubjectKey):
+		case slices.Contains(j.m.Long, k.SubjectKey), slices.Contains(j.m.Monthly, k.SubjectKey):
 			long = append(long, k.SubjectKey)
 		case slices.Contains(j.m.Windowed, k.SubjectKey):
 			windowed = append(windowed, k.SubjectKey)
@@ -81,7 +83,8 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 	var points []contracts.SeriesPoint
 	windowedFrom := j.sizedFrom(ctx, windowed, daysBefore(day, j.m.LookbackDays), day)
 	longFrom := j.sizedFrom(ctx, long, daysBefore(day, j.m.LongLookbackDays), day)
-	groups := []fetchGroup{{plain, day}, {windowed, windowedFrom}, {long, longFrom}}
+	gaps := j.oldestGaps(ctx, day)
+	groups := []fetchGroup{{plain, widen(day, plain, gaps)}, {windowed, widen(windowedFrom, windowed, gaps)}, {long, widen(longFrom, long, gaps)}}
 	for _, g := range groups {
 		if len(g.ids) == 0 {
 			continue
@@ -90,6 +93,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 		if err != nil {
 			return contracts.JobResult{Err: asTyped(err, contracts.Permanent)}
 		}
+		j.record(ctx, g, day, got)
 		points = append(points, got...)
 	}
 	res := contracts.JobResult{Returned: len(points)}

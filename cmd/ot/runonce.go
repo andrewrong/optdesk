@@ -24,6 +24,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/dividend"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 	"github.com/andrewrong/optdesk/internal/store/hoursnotice"
+	"github.com/andrewrong/optdesk/internal/store/observation"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	reconstore "github.com/andrewrong/optdesk/internal/store/recon"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -274,6 +275,8 @@ type jobFactory struct {
 	// facts is the fact store opened with the fundamental line (nil when the family left it out): the fundamentals
 	// job writes it and the valuation step of compute_figures reads it.
 	facts store.FactStore
+	// obs is the raw observation store fred_series writes and sizes its windows by (wire_fred.go); nil without it.
+	obs observation.Store
 	// fd holds the constructors of the valuation step (zero when deps hold none).
 	fd fundamentalsDeps
 }

@@ -45,6 +45,9 @@ func (r *runState) runHv30(ts []target) {
 			r.fail(contracts.Retryable, fmt.Errorf("computefigures: %s of %s: the close of %s has not arrived", t.rule.ID, t.subj.name, r.day))
 			continue
 		}
+		if t.awaitBar {
+			r.recomputeAffected(t, rows, closes)
+		}
 		f := r.j.figs.HistoricalVol(t.rule.ID, closes, r.day)
 		if n := len(closes); n > 0 && closes[n-1].Day < r.day {
 			// the reading day is a session day of the market: a newest close before it means a session is missing.

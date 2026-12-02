@@ -17,7 +17,8 @@ type Input struct {
 	Today contracts.Day
 	Cov   coverage.Reader
 	Jobs  []Job
-	Form  *Form // nil without owner edit
+	Gaps  GapView // the store's gaps for datasets with a contract; nil: the ledger cells
+	Form  *Form   // nil without owner edit
 
 	Gateways []GatewayInput // one per gateway; empty: no gateways block
 
