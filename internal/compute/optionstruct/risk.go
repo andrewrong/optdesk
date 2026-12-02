@@ -48,16 +48,9 @@ func risk(u unit) figures {
 	return figures{noRule, noRule, noRule}
 }
 
-// coveredRisk, figure: structure.max_gain of a covered call: no max loss number; max gain is the strike minus the basis of the cycle, times
-// shares, plus the premium, which is never deducted from the basis; no break-even rule.
-func coveredRisk(u unit) figures {
-	l := u.legs[0]
-	f := figures{maxLoss: noRule, maxGain: missing, breakEven: noRule}
-	if u.basis != nil {
-		f.maxGain = val(add(mul(sub(l.strike, u.basis), scale(l)), premium(l)))
-	}
-	return f
-}
+// coveredRisk: a covered call gives no max loss and no max gain number (the page shows it as not counted and
+// stays out of every total); its payoff curve keeps the shares and is labelled so.
+func coveredRisk(unit) figures { return figures{noRule, noRule, noRule} }
 
 // payoffFigures, figure: structure.max_loss of a unit of two or more legs of one expiry, by data and not by kind
 // (Decision 9). The payoff at expiry is piecewise linear, so max loss and max gain are the lowest and

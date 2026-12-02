@@ -260,6 +260,8 @@ type OptionTilesOut struct {
 	OpenPremium, MaxLossUsd                                     UsdText
 	OpenPremiumGap, MaxLossGap                                  string
 	OpenCount, Uncovered, Unnumbered, Unreadable, OtherCurrency int
+	// Covered counts covered calls: shown as covered-not-counted, in neither the max loss total nor Unnumbered.
+	Covered int
 }
 
 // OptionTiles evaluates the three figures of the home options card, no I/O, no clock.

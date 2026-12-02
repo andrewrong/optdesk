@@ -41,15 +41,21 @@ func TestMaxLossSpread(t *testing.T) {
 	wantFigure(t, "call max loss", call.Structures[0].Figures.MaxLoss, compute.FigureValue{Value: "-380.0000"})
 }
 
-func TestMaxGainCoveredCall(t *testing.T) {
+func TestCoveredCallNotCountedFigures(t *testing.T) {
 	t.Parallel()
 	cycles := []compute.LedgerCycle{{Underlying: "AAPL", Currency: "USD", Shares: "100", CostBasisPerShare: "80"}}
 	s := single(t, pos("c1", "C", "90", "-1", "2.00"), cycles)
-	wantFigure(t, "max gain", s.Figures.MaxGain, compute.FigureValue{Value: "1200.0000"}) // (90-80)*100 + 200
+	wantFigure(t, "max gain", s.Figures.MaxGain, compute.FigureValue{Gap: "no_rule"})
 	wantFigure(t, "max loss", s.Figures.MaxLoss, compute.FigureValue{Gap: "no_rule"})
-	cycles[0].CostBasisPerShare = ""
-	s = single(t, pos("c1", "C", "90", "-1", "2.00"), cycles)
-	wantFigure(t, "no basis", s.Figures.MaxGain, compute.FigureValue{Gap: "missing_input"})
+}
+
+func TestDebitSpreadCountedMaxLoss(t *testing.T) {
+	t.Parallel()
+	s := evaluate([]compute.LedgerPosition{pos("l", "C", "50", "1", "3.00"), pos("s", "C", "55", "-1", "1.00")}, nil)
+	if len(s.Structures) != 1 {
+		t.Fatalf("structures = %d", len(s.Structures))
+	}
+	wantFigure(t, "max loss", s.Structures[0].Figures.MaxLoss, compute.FigureValue{Value: "-200.0000"})
 }
 
 func TestNakedCallUnbounded(t *testing.T) {

@@ -368,3 +368,17 @@ func TestCaptionNamesOneAlias(t *testing.T) {
 		t.Fatalf("loss caption = %v", got)
 	}
 }
+
+func TestCoveredCallNotCountedCaption(t *testing.T) {
+	t.Parallel()
+	var p probe
+	out := blockapi.OptionTilesOut{OpenPremium: usd("10.00", "10"), MaxLossUsd: usd("50.00", "50"), Covered: 2, OpenCount: 3}
+	c := card(t, figCfg(&p, compute.StructureResult{}, out))
+	ml := tileOf(c, "max_loss_usd")
+	if !strings.Contains(ml["caption"].(string), "备兑，不计") {
+		t.Fatalf("caption = %v", ml["caption"])
+	}
+	if g := tileFigure(c, "max_loss_usd"); g["kind"] != "value" || g["text"] != "$50.00" {
+		t.Fatalf("figure = %v", g)
+	}
+}

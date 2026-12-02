@@ -34,10 +34,12 @@ func (optionTiles) Tiles(in blockapi.OptionTilesIn) blockapi.OptionTilesOut {
 			out.Unreadable++
 			continue
 		}
-		if short && s.Kind != "long_put" && s.Kind != "long_call" && p.Sign() > 0 {
-			premium.Add(premium, p)
+		if short && !singleBuy(s) {
+			premium.Add(premium, p) // a debit spread counts, as its negative net premium
 		}
-		if s.Kind == "naked_call" {
+		if s.Kind == "covered_call" {
+			out.Covered++ // shown as "covered, not counted", in no total
+		} else if s.Kind == "naked_call" {
 			out.Uncovered++
 			out.MaxLossGap = "no_data"
 		} else if v, ok := parse(s.Figures.MaxLoss.Value); ok && s.Figures.MaxLoss.Gap == "" {
@@ -51,11 +53,20 @@ func (optionTiles) Tiles(in blockapi.OptionTilesIn) blockapi.OptionTilesOut {
 		out.OpenPremiumGap, out.MaxLossGap = "unsupported_currency", "unsupported_currency"
 		return out
 	}
-	out.OpenPremium = usdText(premium)
+	if premium.Sign() < 0 { // net paid: the tile shows no figure
+		out.OpenPremiumGap = "no_data"
+	} else {
+		out.OpenPremium = usdText(premium)
+	}
 	if out.Uncovered == 0 || numbered > 0 {
 		out.MaxLossUsd = usdText(new(big.Rat).Abs(loss))
 	}
 	return out
+}
+
+// singleBuy is a lone bought option (long call or long put): the only structure kept out of the open premium.
+func singleBuy(s compute.Structure) bool {
+	return len(s.Legs) == 1 && (s.Kind == "long_put" || s.Kind == "long_call")
 }
 
 // soldCount counts the distinct lots (PositionID before its last colon) sold in the month of the day.

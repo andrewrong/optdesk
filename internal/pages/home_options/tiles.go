@@ -80,6 +80,9 @@ func placeFigures(t *tiles, asOf string, aliases []string, o blockapi.OptionTile
 	if o.MaxLossGap == "" && o.Unnumbered > 0 {
 		loss += captionSep + fmt.Sprintf(textAtLeast, o.Unnumbered)
 	}
+	if o.Covered > 0 {
+		loss += captionSep + fmt.Sprintf(textCoveredNotCounted, o.Covered)
+	}
 	t.MaxLoss = tile{Label: t.MaxLoss.Label, Figure: lossFigure(o), Caption: loss + extra}
 }
 

@@ -42,10 +42,11 @@ const (
 // The Chinese sentences of the gap reasons of the figure tiles, the scope of the aliases and the caption of the closed series.
 // Each format keeps its count first; textUncovered ends with the dollar figure.
 const (
-	textOtherCurrency = "%d 个非美元结构未计入"
-	textUnreadable    = "%d 个结构因账本行无法读取未计入"
-	textUncovered     = "%d 张卖出看涨期权在账本里没有对应的股数；其余结构至少 %s"
-	textReview        = "%d 条账本记录需要复核，数字可能不完整"
+	textOtherCurrency     = "%d 个非美元结构未计入"
+	textUnreadable        = "%d 个结构因账本行无法读取未计入"
+	textUncovered         = "%d 张卖出看涨期权在账本里没有对应的股数；其余结构至少 %s"
+	textCoveredNotCounted = "备兑，不计（%d 张备兑看涨）"
+	textReview            = "%d 条账本记录需要复核，数字可能不完整"
 
 	scopeNone    = "无账户"
 	scopeOne     = "账户 %s"

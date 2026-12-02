@@ -179,3 +179,9 @@ const (
 	zhGreeksTitle = "希腊值"
 	zhLevelsTitle = "关键价位"
 )
+
+// labelWithStock marks the payoff curve of a covered call, which includes its shares; labelSep follows it.
+const (
+	labelWithStock = "含正股"
+	labelSep       = "；"
+)

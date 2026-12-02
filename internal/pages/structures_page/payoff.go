@@ -3,6 +3,8 @@ package structures_page
 import (
 	"encoding/json"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/andrewrong/optdesk/internal/compute"
 )
 
@@ -89,6 +91,9 @@ func (b *builder) payoff() any {
 		return mkGap(reasonNoData)
 	}
 	be, gain, loss := b.money(s.Figures.BreakEven), b.money(s.Figures.MaxGain), b.money(s.Figures.MaxLoss)
+	if s.PayoffWithStock {
+		be, gain, loss = coveredExtents(s.Payoff)
+	}
 	for _, v := range []any{be, gain, loss} {
 		if g, ok := v.(gap); ok {
 			return g
@@ -108,13 +113,17 @@ func (b *builder) payoff() any {
 		pts = append(pts, payoffPoint{Price: price, PnL: pnl})
 	}
 	first, last := s.Payoff[0].Price, s.Payoff[len(s.Payoff)-1].Price
+	note := ""
+	if s.PayoffWithStock {
+		note = labelWithStock + labelSep
+	}
 	return payoffBlock{
 		Points: pts, PriceUnit: "usd", PnLUnit: "usd", Spot: spot, BreakEven: be, MaxGain: gain, MaxLoss: loss,
 		// compute gives no one-standard-deviation band and optdesk solves no volatility: the band is the
 		// range of the chart, and its text says so.
 		Band: band{Low: pts[0].Price, High: pts[len(pts)-1].Price,
-			Text: "Chart price range " + first + " to " + last + ", no volatility input, not a one standard deviation band"},
-		AriaText: clip("Payoff at expiry chart, price " + first + " to " + last + ", breakeven " + s.Figures.BreakEven.Value + ", last price " + spot.Text),
+			Text: note + "Chart price range " + first + " to " + last + ", no volatility input, not a one standard deviation band"},
+		AriaText: clip(note + "Payoff at expiry chart, price " + first + " to " + last + ", breakeven " + s.Figures.BreakEven.Value + ", last price " + spot.Text),
 	}
 }
 
@@ -179,4 +188,41 @@ func (b *builder) greeks() any {
 		return mkGap(reasonNoData)
 	}
 	return greeksBlock{ModelText: model, Rows: rows}
+}
+
+// coveredExtents gives the break-even, the highest and the lowest point of a curve that includes the
+// shares: the chart extents, not a max gain or max loss of the structure (which a covered call has none).
+// A curve with no zero crossing or an unreadable point gives gaps.
+func coveredExtents(pts []compute.PayoffPoint) (be, gain, loss any) {
+	var hi, lo, cross, prevP, prevV *decimal.Decimal
+	for _, p := range pts {
+		px, err1 := decimal.NewFromString(p.Price)
+		v, err2 := decimal.NewFromString(p.PnL)
+		if err1 != nil || err2 != nil {
+			g := mkGap(reasonMissing)
+			return g, g, g
+		}
+		if hi == nil || v.GreaterThan(*hi) {
+			hi = &v
+		}
+		if lo == nil || v.LessThan(*lo) {
+			lo = &v
+		}
+		if cross == nil && prevV != nil && !prevV.IsZero() && prevV.Sign() != v.Sign() {
+			t := prevV.Div(prevV.Sub(v))
+			c := prevP.Add(t.Mul(px.Sub(*prevP)))
+			cross = &c
+		}
+		prevP, prevV = &px, &v
+	}
+	if cross == nil || hi == nil {
+		g := mkGap(reasonNoRule)
+		return g, g, g
+	}
+	return decUsd(*cross), decUsd(*hi), decUsd(*lo)
+}
+
+func decUsd(d decimal.Decimal) usd {
+	t := d.StringFixed(4)
+	return usd{Value: json.Number(t), Text: t, Unit: "usd"}
 }

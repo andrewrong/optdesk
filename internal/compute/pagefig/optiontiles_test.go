@@ -75,28 +75,32 @@ func TestOpenPremiumNetPaid(t *testing.T) {
 	o := tiles(blockapi.OptionTilesIn{Structures: []compute.Structure{
 		st("other", "USD", "", leg("-1", "1.00"), leg("2", "2.00")),
 	}})
-	if o.OpenPremiumGap != "" || o.OpenPremium != (blockapi.UsdText{Value: "0.00", Dollars: "0"}) {
+	if o.OpenPremiumGap != "no_data" { // net paid: no figure
 		t.Fatalf("%+v", o)
 	}
 }
 
-func TestTilesDebitVerticalSkipped(t *testing.T) {
+// A debit spread is an option position: it counts in the open premium (as a negative) and the max loss.
+func TestTilesDebitSpreadCountedWithCredit(t *testing.T) {
 	t.Parallel()
 	o := tiles(blockapi.OptionTilesIn{Structures: []compute.Structure{
-		st("put_spread", "USD", "-300", leg("-1", "2.50"), leg("1", "1.00")),
+		st("put_spread", "USD", "-300", leg("-1", "5.50"), leg("1", "1.00")),
 		st("call_debit_spread", "USD", "-200", leg("-1", "1.00"), leg("1", "3.00")),
 	}})
-	if o.OpenPremium != (blockapi.UsdText{Value: "150.00", Dollars: "150"}) || o.OpenPremiumGap != "" {
+	if o.OpenPremium != (blockapi.UsdText{Value: "250.00", Dollars: "250"}) || o.OpenPremiumGap != "" { // 450 - 200
+		t.Fatalf("%+v", o)
+	}
+	if o.MaxLossUsd.Value != "500.00" {
 		t.Fatalf("%+v", o)
 	}
 }
 
-func TestTilesDebitOnly(t *testing.T) {
+func TestTilesDebitSpreadCountedOnly(t *testing.T) {
 	t.Parallel()
 	o := tiles(blockapi.OptionTilesIn{Structures: []compute.Structure{
 		st("call_debit_spread", "USD", "-200", leg("-1", "1.00"), leg("1", "3.00")),
 	}})
-	if o.OpenPremium != (blockapi.UsdText{Value: "0.00", Dollars: "0"}) || o.OpenPremiumGap != "" {
+	if o.OpenPremiumGap != "no_data" {
 		t.Fatalf("%+v", o)
 	}
 	if o.MaxLossUsd != (blockapi.UsdText{Value: "200.00", Dollars: "200"}) || o.MaxLossGap != "" {
@@ -135,6 +139,17 @@ func TestMaxLossUncoveredCallGap(t *testing.T) {
 	}
 }
 
+func TestCoveredCallNotCountedInMaxLoss(t *testing.T) {
+	t.Parallel()
+	o := tiles(blockapi.OptionTilesIn{Structures: []compute.Structure{
+		st("covered_call", "USD", "", leg("-1", "1")),
+		st("short_put", "USD", "-50", leg("-1", "1")),
+	}})
+	if o.Covered != 1 || o.Uncovered != 0 || o.Unnumbered != 0 || o.MaxLossGap != "" || o.MaxLossUsd.Value != "50.00" {
+		t.Fatalf("%+v", o)
+	}
+}
+
 func TestMaxLossUnnumbered(t *testing.T) {
 	t.Parallel()
 	o := tiles(blockapi.OptionTilesIn{Structures: []compute.Structure{
@@ -142,7 +157,7 @@ func TestMaxLossUnnumbered(t *testing.T) {
 		st("other", "USD", "", leg("1", "2"), leg("-1", "1")),
 		st("short_put", "USD", "-50", leg("-1", "1")),
 	}})
-	if o.Unnumbered != 2 || o.MaxLossGap != "" || o.MaxLossUsd.Value != "50.00" {
+	if o.Unnumbered != 1 || o.Covered != 1 || o.MaxLossGap != "" || o.MaxLossUsd.Value != "50.00" {
 		t.Fatalf("%+v", o)
 	}
 }

@@ -657,7 +657,7 @@ type Structure struct {
 	Payoff                                []PayoffPoint
 	Greeks                                GreekSet
 	Levels                                []StructureLevel
-	Decide                                bool
+	Decide, PayoffWithStock               bool // PayoffWithStock: curve includes covered-call shares
 	CaptureParam, ExitDTEParam            string
 }
 
