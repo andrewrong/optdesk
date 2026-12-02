@@ -6,50 +6,19 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
-
-const rolePassword = "pg-test-only"
-
-// connURL builds the URL of database dbname on the server the libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD,
-// PGSSLMODE) name; pgx reads them itself, so no variable is read here. user "" is the administrator.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 // adminDatabase is the database the administrator connects to (PGDATABASE).
 func adminDatabase(t *testing.T) string {
@@ -82,7 +51,7 @@ func applyUp(t *testing.T, name, file string) {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	if _, err := pgxAs(t, name).Exec(context.Background(), strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
+	if _, err := pgtest.ConnAs(t, name).Exec(context.Background(), strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
 		t.Fatalf("apply %s: %v", file, err)
 	}
 }
@@ -91,7 +60,7 @@ func applyUp(t *testing.T, name, file string) {
 func newBaseDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, adminDatabase(t), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, adminDatabase(t), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -104,7 +73,7 @@ func newBaseDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -134,7 +103,7 @@ func newBaseDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
-	c := pgxAs(t, name)
+	c := pgtest.ConnAs(t, name)
 	if _, err := c.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS rd`); err != nil {
 		t.Fatal(err)
 	}
@@ -145,16 +114,6 @@ func newBaseDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return name
-}
-
-func pgxAs(t *testing.T, name string) *pgx.Conn {
-	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(func() { _ = c.Close(context.Background()) })
-	return c
 }
 
 func count(t *testing.T, c *pgx.Conn, table string) int {
@@ -181,12 +140,12 @@ func TestBarRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, err := Open(ctx, connURL(t, name, "ot_w_bar"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_bar"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = st.Close() }()
-	admin := pgxAs(t, name)
+	admin := pgtest.ConnAs(t, name)
 
 	vol := "1200"
 	rows := []contracts.PriceBar{pbar(7, "trades", 1, "2026-11-02", "10.50"), pbar(7, "trades", 1, "2026-11-03", "11")}
@@ -293,7 +252,7 @@ func TestBarRoleGrants(t *testing.T) {
 
 func pgxAsUser(t *testing.T, name, user string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, user))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatalf("connect %s: %v", user, err)
 	}
@@ -310,7 +269,7 @@ func fxRow(d, rate string) contracts.FxRate {
 
 func openWriter(ctx context.Context, t *testing.T, name string) *Store {
 	t.Helper()
-	st, err := Open(ctx, connURL(t, name, "ot_w_bar"))
+	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_bar"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +281,7 @@ func TestFxRateUpsertAsWriterRole(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+	st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 	up := func(rate, by string) bar.FxWriteCount {
 		t.Helper()
 		c, err := st.UpsertFxRates(ctx, []contracts.FxRate{fxRow("2026-11-05", rate)}, by)
@@ -374,7 +333,7 @@ func TestFxRateViewHidesVoid(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+	st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 	if _, err := st.UpsertFxRates(ctx, []contracts.FxRate{fxRow("2026-11-04", "150.5")}, "r"); err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +353,7 @@ func TestFxRateMigrationKeepsOldRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newBaseDatabase(t)
-	admin := pgxAs(t, name)
+	admin := pgtest.ConnAs(t, name)
 	if _, err := admin.Exec(ctx, `INSERT INTO obs.fx_rate VALUES ('USDJPY', '2026-11-05', '153.4250', 'ibkr_midpoint', '2026-11-06T21:00:00Z')`); err != nil {
 		t.Fatal(err)
 	}

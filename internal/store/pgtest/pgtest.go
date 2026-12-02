@@ -1,0 +1,60 @@
+// Package pgtest is the test kit the store packages' pg-tagged tests share: the connection URL of the TimescaleDB
+// server the libpq environment names, and an administrator connection to one database on it.
+package pgtest
+
+import (
+	"context"
+	"net"
+	"net/url"
+	"os"
+	"strconv"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// RolePassword is the password the tests give every role they create; it is only ever used on throwaway databases.
+const RolePassword = "pg-test-only"
+
+// ConnURL builds the URL of database dbname on the server the libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD,
+// PGSSLMODE, ...) name; pgx reads them itself. user "" is the administrator, any other user logs in with RolePassword.
+// PGSSLMODE is passed on as it is; without it the mode is prefer when pgx found TLS settings and disable otherwise.
+func ConnURL(t testing.TB, dbname, user string) string {
+	t.Helper()
+	cfg, err := pgx.ParseConfig("")
+	if err != nil {
+		t.Fatalf("read libpq environment: %v", err)
+	}
+	if cfg.Host == "" || cfg.User == "" {
+		t.Fatal("PGHOST and PGUSER name no server")
+	}
+	u := url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(cfg.User, cfg.Password),
+		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
+		Path:   "/" + dbname,
+	}
+	if user != "" {
+		u.User = url.UserPassword(user, RolePassword)
+	}
+	mode := "disable"
+	if cfg.TLSConfig != nil {
+		mode = "prefer"
+	}
+	if m := os.Getenv("PGSSLMODE"); m != "" {
+		mode = m
+	}
+	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
+	return u.String()
+}
+
+// ConnAs connects as the administrator to database dbname and closes the connection in t.Cleanup.
+func ConnAs(t testing.TB, dbname string) *pgx.Conn {
+	t.Helper()
+	c, err := pgx.Connect(context.Background(), ConnURL(t, dbname, ""))
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
+	return c
+}

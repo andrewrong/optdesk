@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/store"
@@ -19,7 +21,7 @@ import (
 
 // testPassword is the password the other pg tests of the repository use for the week-1 roles. The .env the test
 // starts from carries it, so Setup keeps it and does not change the roles under tests that run in parallel.
-const testPassword = "pg-test-only"
+const testPassword = pgtest.RolePassword
 
 func adminDSN(t *testing.T, dbname string) string {
 	t.Helper()

@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"reflect"
 	"regexp"
@@ -17,47 +16,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// libpqVars are the connection variables the pg tests read; none has a default.
-var libpqVars = []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"}
-
-// rolePassword is the password of the roles in the throwaway database of the tests.
-const rolePassword = "pg-test-only"
-
-// connURL builds the connection URL of database dbname for user from the libpq environment; user "" is the admin.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	var missing []string
-	for _, v := range libpqVars {
-		if pgEnv(v) == "" {
-			missing = append(missing, v)
-		}
-	}
-	if len(missing) > 0 {
-		t.Fatalf("missing environment variables: %s", strings.Join(missing, ", "))
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(pgEnv("PGUSER"), pgEnv("PGPASSWORD")),
-		Host:   pgEnv("PGHOST") + ":" + pgEnv("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := pgEnv("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
-
+// pgtest.RolePassword is the password of the roles in the throwaway database of the tests.
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
-// ensureRoles creates the roles of 0002, 0003 and 0006 when missing and puts rolePassword on them. It takes advisory
+// ensureRoles creates the roles of 0002, 0003 and 0006 when missing and puts pgtest.RolePassword on them. It takes advisory
 // lock 54 and keeps it until the admin connection closes (t.Cleanup of newDatabase): the roles are shared by every
 // database of the server, and TestSetupPG changes their passwords under the same lock, so a test that connects as a
 // role must hold the lock for its whole run.
@@ -75,7 +44,7 @@ func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 		if !have {
 			verb = "CREATE"
 		}
-		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 			t.Fatalf("%s role %s: %v", strings.ToLower(verb), r, err)
 		}
 	}
@@ -93,7 +62,7 @@ func newDatabase(t *testing.T) string {
 func newDatabaseAt(t *testing.T, captures bool) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, pgEnv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -117,7 +86,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	ext, err := pgx.Connect(ctx, connURL(t, name, ""))
+	ext, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatalf("connect new database: %v", err)
 	}
@@ -127,7 +96,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 		t.Fatalf("create extension: %v", err)
 	}
 	for _, f := range []string{"0002_series.sql", "0003_ops_ledger.sql", "0006_option_eod.sql"} {
-		applyMigration(t, connURL(t, name, ""), f)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
 	prep := connectAs(t, name, "")
 	if _, err := prep.Exec(ctx, `CREATE SCHEMA master; CREATE TABLE master.instrument (instrument_id bigint PRIMARY KEY); `+
@@ -137,7 +106,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 	}
 	if captures {
 		for _, f := range []string{"0029_option_open.sql", "0047_option_captures.sql", "0049_option_day_select.sql"} {
-			applyMigration(t, connURL(t, name, ""), f)
+			applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 		}
 	}
 	for _, r := range []string{"ot_runner", "ot_ro_pages", "ot_w_option_eod"} {
@@ -170,7 +139,7 @@ func applyMigration(t *testing.T, dsn, file string) {
 
 func connectAs(t *testing.T, name, user string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, user))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatalf("connect as %s: %v", user, err)
 	}
@@ -190,7 +159,7 @@ func openAs(t *testing.T, name, user string) interface {
 	OptionEod(context.Context, int64, contracts.Day, contracts.Day) ([]contracts.OptionEod, error)
 } {
 	t.Helper()
-	s, err := OpenOptionEod(context.Background(), connURL(t, name, user))
+	s, err := OpenOptionEod(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,12 +398,6 @@ func TestOptionEodChecksPG(t *testing.T) {
 	if _, err := admin.Exec(context.Background(), ins("delta", "-1")); err != nil {
 		t.Fatalf("-1 in delta must meet the CHECK: %v", err)
 	}
-}
-
-// pgEnv reads one libpq variable; only this test file reads the environment.
-func pgEnv(key string) string {
-	v, _ := os.LookupEnv(key)
-	return v
 }
 
 const (

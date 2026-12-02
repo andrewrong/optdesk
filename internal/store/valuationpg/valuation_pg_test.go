@@ -7,50 +7,20 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-const rolePassword = "pg-test-only"
-
 // roleLockKey is the advisory lock, on the admin database, that every pg test holds while it creates the roles all
 // databases of the server share (the same key as the other store packages).
 const roleLockKey = 962
-
-// connURL builds the URL of database dbname on the server the libpq variables name; user "" is the administrator.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -77,7 +47,7 @@ func newDatabase(t *testing.T) (string, *pgx.Conn) {
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
 	}
-	admin, err := pgx.Connect(ctx, connURL(t, cfg.Database, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -90,7 +60,7 @@ func newDatabase(t *testing.T) (string, *pgx.Conn) {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -125,7 +95,7 @@ func newDatabase(t *testing.T) (string, *pgx.Conn) {
 
 func connectAs(t *testing.T, name, user string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, user))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatalf("connect as %q: %v", user, err)
 	}

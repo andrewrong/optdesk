@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -14,7 +16,7 @@ var importAt = time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 
 func openImportStore(t *testing.T) *Store {
 	t.Helper()
-	st, err := Open(context.Background(), connURL(t, newDatabase(t), "ot_w_optionledger"))
+	st, err := Open(context.Background(), pgtest.ConnURL(t, newDatabase(t), "ot_w_optionledger"))
 	if err != nil {
 		t.Fatal(err)
 	}

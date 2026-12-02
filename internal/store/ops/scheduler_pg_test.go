@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -15,7 +17,7 @@ import (
 func newSchedulerDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
-	applyMigration(t, connURL(t, name, ""), "0012_scheduler.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0012_scheduler.sql")
 	return name
 }
 
@@ -23,7 +25,7 @@ func TestFenceSecondLockRefusedThenFreedOnClose(t *testing.T) {
 	t.Parallel()
 	name := newSchedulerDatabase(t)
 	ctx := context.Background()
-	fence, err := OpenFence(ctx, connURL(t, name, "ot_runner"))
+	fence, err := OpenFence(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,12 +72,12 @@ func TestOtRoPagesReadsViews(t *testing.T) {
 	t.Parallel()
 	name := newSchedulerDatabase(t)
 	ctx := context.Background()
-	runner, err := OpenSchedulerLedger(ctx, connURL(t, name, "ot_runner"))
+	runner, err := OpenSchedulerLedger(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runner.Close() })
-	ops, err := Open(ctx, connURL(t, name, "ot_runner"))
+	ops, err := Open(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +97,7 @@ func TestOtRoPagesReadsViews(t *testing.T) {
 	must(runner.PutGap(ctx, gap))
 	must(runner.MarkGapReported(ctx, gap))
 
-	reader, err := OpenGapReader(ctx, connURL(t, name, "ot_ro_pages"))
+	reader, err := OpenGapReader(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +144,7 @@ func TestExpectationPresentDayNotAfterExpected(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r, err := OpenGapReader(ctx, connURL(t, name, "ot_ro_pages"))
+	r, err := OpenGapReader(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +172,7 @@ func TestExpectationPresentDayNeedsCompleteDay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r, err := OpenGapReader(ctx, connURL(t, name, "ot_ro_pages"))
+	r, err := OpenGapReader(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

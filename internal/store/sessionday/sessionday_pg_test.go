@@ -6,50 +6,19 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// libpqVars are the connection variables the pg tests read; none has a default.
-var libpqVars = []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"}
-
-// rolePassword is the password of the roles in the throwaway database of the tests.
-const rolePassword = "pg-test-only"
-
-// connURL builds the connection URL of database dbname for user from the libpq environment; user "" is the admin.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	var missing []string
-	for _, v := range libpqVars {
-		if os.Getenv(v) == "" {
-			missing = append(missing, v)
-		}
-	}
-	if len(missing) > 0 {
-		t.Fatalf("missing environment variables: %s", strings.Join(missing, ", "))
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(os.Getenv("PGUSER"), os.Getenv("PGPASSWORD")),
-		Host:   os.Getenv("PGHOST") + ":" + os.Getenv("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := os.Getenv("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
-
+// pgtest.RolePassword is the password of the roles in the throwaway database of the tests.
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
 // ensureRoles creates the four roles of week 1 when missing, under an advisory lock because roles are shared
@@ -66,7 +35,7 @@ func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -78,7 +47,7 @@ func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, os.Getenv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -103,11 +72,11 @@ func newDatabase(t *testing.T) string {
 		}
 	})
 	for _, f := range []string{"0001_master_session_day.sql", "0002_series.sql", "0003_ops_ledger.sql", "0004_session_day_grant.sql"} {
-		applyMigration(t, connURL(t, name, ""), f)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
 	// The view runs with the rights of its owner ot_owner, so ot_owner owns the table before 0028 (as setup.MigrateUp
 	// makes it in production) and may enter schema master.
-	inDB, err := pgx.Connect(ctx, connURL(t, name, ""))
+	inDB, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatalf("connect new database: %v", err)
 	}
@@ -117,7 +86,7 @@ func newDatabase(t *testing.T) string {
 		}
 	}
 	_ = inDB.Close(ctx)
-	applyMigration(t, connURL(t, name, ""), "0028_session_day_view.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0028_session_day_view.sql")
 	for _, r := range []string{"ot_runner", "ot_w_series_fred", "ot_ro_pages"} {
 		if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO `+r); err != nil {
 			t.Fatal(err)
@@ -152,7 +121,7 @@ func TestRunnerReadsOnlyPG(t *testing.T) {
 	ctx := context.Background()
 	name := newDatabase(t)
 
-	owner, err := Open(ctx, connURL(t, name, ""))
+	owner, err := Open(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatalf("Open admin: %v", err)
 	}
@@ -163,7 +132,7 @@ func TestRunnerReadsOnlyPG(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	runner, err := Open(ctx, connURL(t, name, "ot_runner"))
+	runner, err := Open(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatalf("Open runner: %v", err)
 	}
@@ -182,7 +151,7 @@ func TestRunnerReadsOnlyPG(t *testing.T) {
 func TestRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s, err := Open(ctx, connURL(t, newDatabase(t), ""))
+	s, err := Open(ctx, pgtest.ConnURL(t, newDatabase(t), ""))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -217,7 +186,7 @@ func TestRoundTrip(t *testing.T) {
 func TestUpsertReplacesRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s, err := Open(ctx, connURL(t, newDatabase(t), ""))
+	s, err := Open(ctx, pgtest.ConnURL(t, newDatabase(t), ""))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
