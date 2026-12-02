@@ -22,7 +22,10 @@ func (c *Core) flush(ctx context.Context, st *runState, final bool) {
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), flushLimit)
 		defer cancel()
 	}
-	if err := c.Flush(ctx, st.rows[st.flushed:]); err != nil {
+	t0 := c.Clk.Now()
+	err := c.Flush(ctx, st.rows[st.flushed:])
+	st.write += c.Clk.Now().Sub(t0)
+	if err != nil {
 		st.err = err
 		return
 	}

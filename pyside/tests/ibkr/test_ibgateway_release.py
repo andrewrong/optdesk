@@ -15,6 +15,7 @@ from ib_async import Contract
 from kit.fakeclock import FakeClock
 from test_ibgateway import FakeIb, collect, opened, spin
 
+from optdesk.ibkr import spec
 from optdesk.ibkr.mktlines import ReqBook
 
 
@@ -60,11 +61,14 @@ def test_timeout_leaves_no_reqid() -> None:
 
 def test_disconnect_leaves_no_reqid() -> None:
     async def run() -> FakeIb:
-        gateway, fake = await opened(FakeClock(), lines=2)
+        clock = FakeClock()
+        gateway, fake = await opened(clock, lines=2)
         _, task = await collect(gateway, "snapshot", [71])
         await spin(50)
         assert fake.live_req_ids() != []
         fake.client.apiEnd.emit()
+        await spin(50)
+        await clock.advance(spec.RECOVERY_DEADLINE_S)  # never restored
         await task
         await spin(50)
         return fake

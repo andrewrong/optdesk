@@ -12,8 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/andrewrong/optdesk/internal/pages/shared"
-
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/broker/grpcbroker"
 	"github.com/andrewrong/optdesk/internal/clock"
@@ -68,8 +66,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_result_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_tracking_page"
-	"github.com/andrewrong/optdesk/internal/pages/report_page"
-	"github.com/andrewrong/optdesk/internal/pages/risks_block"
 	"github.com/andrewrong/optdesk/internal/pages/settings_page"
 	"github.com/andrewrong/optdesk/internal/pages/structures_page"
 	"github.com/andrewrong/optdesk/internal/runner"
@@ -154,11 +150,8 @@ type deps struct {
 	newPositionMarks        newPositionMarksFunc
 	openReading             store.OpenReadingFunc
 	openReadingView         store.OpenReadingViewFunc
-	reportPage              func(market, slot string, zone *time.Location, risks shared.RiskBlockFunc) pages.Page
-	reportPageBlocks        func(cfg report_page.Config) pages.Page // the report with its three block sources; nil falls back to reportPage (risks only)
 	alertRules              compute.DefaultAlertRulesFunc
 	evaluateAlerts          compute.EvaluateAlertsFunc
-	riskBlock               riskBlockFunc
 	newComputeFigures       computefigures.NewComputeFiguresEaseFunc
 	computeFigures          compute.Figures
 	computeRules            compute.Rules
@@ -277,7 +270,7 @@ func newDeps() deps {
 	d.planValueImport = valueimport.New().Plan
 	d.openBar, d.newBarsRefresh, d.newFxRefresh, d.newHistory = openBarStore, barsrefresh.New, fxrefresh.New, grpcbroker.DialHistory
 	d.openOptionLedgerRO = openOptionLedgerStore
-	d.settingsPage, d.reportPageBlocks = settings_page.NewPage, report_page.NewPage
+	d.settingsPage = settings_page.NewPage
 	return d
 }
 
@@ -314,10 +307,8 @@ func newBaseDeps() deps {
 		openReading:             reading.Open,
 		openReadingView:         reading.OpenView,
 		openOptionDay:           snapshot.OpenConidDayReader, // takes conids: the pages key lots by conid
-		reportPage:              newReportPage,
 		alertRules:              alertrules.DefaultRules,
 		evaluateAlerts:          alertrules.Evaluate,
-		riskBlock:               newRiskBlock,
 		newComputeFigures:       computefigures.NewWithEase,
 		computeFigures:          figures.New(stats, own.NewRolling(stats), sops, rl),
 		computeRules:            rl,
@@ -458,17 +449,6 @@ func newOptionDataPage(zone *time.Location, buildID string, in sitePageInput) pa
 
 // newAssets returns the handler of /assets/* of the web bundle; the one place wire.go calls embed.Assets.
 func newAssets() http.Handler { return embed.Assets() }
-
-// newReportPage builds the page report_page of one market and slot in zone; risks gives its risks block.
-func newReportPage(market, slot string, zone *time.Location, risks shared.RiskBlockFunc) pages.Page {
-	return report_page.NewPage(report_page.Config{Market: market, Slot: slot, Zone: zone, Risks: risks})
-}
-
-// newRiskBlock is risks_block.Build over the rules, the evaluation and the winner reader.
-func newRiskBlock(ctx context.Context, rules compute.AlertRules, eval compute.EvaluateAlertsFunc, read compute.ReadingFunc,
-	today reportDay, at time.Time) ([]byte, error) {
-	return risks_block.Build(ctx, risks_block.Input{Rules: rules, Evaluate: eval, Read: read, Today: today, GeneratedAt: at})
-}
 
 // barsOff is the reason bars_refresh, fx_refresh and the HV step are left out for want of their line, or "" when set.
 // It names the line, never a value.

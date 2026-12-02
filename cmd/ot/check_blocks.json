@@ -1,6 +1,5 @@
 {
   "pages": {
-    "report_page": ["actions", "account_moves", "risks", "market_watch", "global_assets"],
     "market_page": ["weather", "indices", "breadth", "term"],
     "macro_page": ["indicators"],
     "option_candidates_page": ["groups"],

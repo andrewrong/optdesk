@@ -1,15 +1,12 @@
 package market_state_page
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute/pagefig"
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/pages/report_blocks"
 )
 
 var globalSymbols = []Symbol{
@@ -78,52 +75,6 @@ func mustAny(t *testing.T, m map[string]any) any {
 		t.Fatal(err)
 	}
 	return v
-}
-
-func TestGlobalAssetsSameFiguresAsReport(t *testing.T) {
-	t.Parallel()
-	c := globalConfig(t, "USO")
-	m := build(t, c)
-	assets := make([]report_blocks.Asset, 0, len(c.Symbols))
-	for _, s := range c.Symbols {
-		assets = append(assets, report_blocks.Asset{Symbol: s.Symbol, Label: s.Label, Group: s.Group})
-	}
-	rc := report_blocks.Config{Zone: testZone, Assets: assets, Bars: c.Bars, StockIDs: c.StockIDs, Global: pagefig.NewGlobal}
-	at := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
-	b, err := report_blocks.GlobalAssets(rc)(context.Background(), testDay, at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rep := list(obj(decode(t, b))["proxies"])
-	rows := globalRows(m)
-	if len(rep) != len(rows) {
-		t.Fatalf("report has %d proxies, market state %d rows", len(rep), len(rows))
-	}
-	cmp := func(i int, key, repKey string) {
-		t.Helper()
-		got, want := obj(rows[i])[key], obj(rep[i])[repKey]
-		_, repGap := obj(want)["reason"] // a gap of the report block has no kind
-		if isGap(got) != repGap {
-			t.Errorf("row %d %s: %v against %v", i, key, got, want)
-			return
-		}
-		if repGap {
-			if obj(got)["reason"] != obj(want)["reason"] {
-				t.Errorf("row %d %s reason: %v against %v", i, key, got, want)
-			}
-			return
-		}
-		if fmt.Sprint(obj(got)["value"]) != fmt.Sprint(obj(want)["value"]) {
-			t.Errorf("row %d %s: value %v against %v", i, key, obj(got)["value"], obj(want)["value"])
-		}
-	}
-	for i := range rows {
-		if obj(rows[i])["symbol"] != obj(rep[i])["symbol"] {
-			t.Fatalf("row %d: %v against %v", i, rows[i], rep[i])
-		}
-		cmp(i, "day", "day")
-		cmp(i, "five_day", "five_day")
-	}
 }
 
 func TestGlobalAssetWithoutBarsHasGapReason(t *testing.T) {

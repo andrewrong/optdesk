@@ -492,9 +492,6 @@ func sitePages(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHandl
 				return buildPositions(ctx, a, clk, dayFlag, rd, kind, sid, q)
 			}
 		case build != nil:
-		case path == "report":
-			q := r.URL.Query()
-			build = func(ctx context.Context) ([]byte, error) { return buildReport(ctx, a, clk, dayFlag, rd.view, q) }
 		case path == siteRoot:
 			build = func(ctx context.Context) ([]byte, error) { return buildSite(ctx, a, clk, dayFlag, rd, 0, false) }
 		case strings.HasPrefix(path, siteRoot+"/"):
@@ -548,12 +545,10 @@ func extraPageBuilder(path string, q url.Values, a *app, clk clock.Clock, dayFla
 	return func(ctx context.Context) ([]byte, error) { return f.build(withQuery(ctx, q), a, clk, dayFlag, rd) }
 }
 
-// writeBuildError answers the failed build of a page: 400 for a bad report query, 503 for a reader the site has
+// writeBuildError answers the failed build of a page: 503 for a reader the site has
 // not opened, else 500 with the fixed text (the error is never printed).
 func writeBuildError(a *app, w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, errReportQuery):
-		http.Error(w, "bad request", http.StatusBadRequest)
 	case errors.Is(err, errSiteNoReader):
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	default:
