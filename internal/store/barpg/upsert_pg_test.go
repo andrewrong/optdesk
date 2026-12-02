@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -17,7 +19,7 @@ func TestPriceBarUpsertAsWriterRole(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+	st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 	up := func(basis, closeText, by string) bar.BarWriteCount {
 		t.Helper()
 		c, err := st.UpsertPriceBars(ctx, []contracts.PriceBar{pbar(7, basis, 1, "2026-11-05", closeText)}, by)
@@ -84,7 +86,7 @@ func TestPriceBarViewHasOneRowPerKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+	st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 	rows := []contracts.PriceBar{pbar(7, "trades", 1, "2026-11-04", "10"), pbar(7, "trades", 1, "2026-11-05", "11")}
 	if _, err := st.UpsertPriceBars(ctx, rows, "r"); err != nil {
 		t.Fatal(err)
@@ -106,7 +108,7 @@ func TestPriceBarMigrationKeepsWinners(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newBaseDatabase(t)
-	admin := pgxAs(t, name)
+	admin := pgtest.ConnAs(t, name)
 	if _, err := admin.Exec(ctx, `INSERT INTO obs.price_bar VALUES
 		(7, '2026-11-02', 'trades', 1, '10.50', '10.50', '10.50', '10.50', '1200', 'USD', 'ibkr', '2026-11-06T21:00:00Z'),
 		(7, '2026-11-03', 'trades', 1, '11', '11', '11', '11', NULL, 'USD', 'ibkr', '2026-11-06T21:00:00Z'),
@@ -197,7 +199,7 @@ func TestUpsertSourcePrecedence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			name := newDatabase(t)
-			st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+			st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 			base := pbar(7, "trades", 1, "2026-11-05", "10")
 			if c, err := st.UpsertPriceBars(ctx, []contracts.PriceBar{sourced(base, tc.first, "10")}, "r1"); err != nil || c != (bar.BarWriteCount{Written: 1}) {
 				t.Fatalf("first = %+v, %v", c, err)
@@ -221,7 +223,7 @@ func TestUpsertIbkrReplacesYfinanceEqualPrices(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+	st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 	base := pbar(7, "trades", 1, "2026-11-05", "10")
 	if _, err := st.UpsertPriceBars(ctx, []contracts.PriceBar{sourced(base, "yfinance", "10")}, "r1"); err != nil {
 		t.Fatal(err)
@@ -240,7 +242,7 @@ func TestReplaceKeepsOtherDays(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	st, admin := openWriter(ctx, t, name), pgxAs(t, name)
+	st, admin := openWriter(ctx, t, name), pgtest.ConnAs(t, name)
 	d1, d2 := pbar(7, "trades", 1, "2026-11-05", "10"), pbar(7, "trades", 1, "2026-11-06", "10")
 	if _, err := st.UpsertPriceBars(ctx, []contracts.PriceBar{sourced(d1, "ibkr", "10"), sourced(d2, "ibkr", "10")}, "r1"); err != nil {
 		t.Fatal(err)

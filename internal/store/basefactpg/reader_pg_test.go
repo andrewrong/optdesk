@@ -6,14 +6,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -22,35 +21,6 @@ import (
 // of the observation tables and the three tables outside rd) are stand-ins with the columns and the types the views
 // use, as the other pg tests of the store do for tables they do not own; the four view migrations 0056 to 0059 are
 // the real files. A fixture reads as the page role, through the view and nothing else.
-
-const rolePassword = "pg-test-only"
-
-// connURL builds the URL of database dbname on the server the libpq variables name; user "" is the administrator.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -108,7 +78,7 @@ func newViewsDatabase(t *testing.T) string {
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
 	}
-	admin, err := pgx.Connect(ctx, connURL(t, cfg.Database, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -121,7 +91,7 @@ func newViewsDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -165,7 +135,7 @@ func newViewsDatabase(t *testing.T) string {
 // adminConn opens the administrator's connection to database name, closed in t.Cleanup.
 func adminConn(t *testing.T, name string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
@@ -203,7 +173,7 @@ type factRow struct {
 func viewFacts(t *testing.T, name, view string) map[string]factRow {
 	t.Helper()
 	ctx := context.Background()
-	c, err := pgx.Connect(ctx, connURL(t, name, "ot_ro_pages"))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatalf("connect as ot_ro_pages: %v", err)
 	}
@@ -262,7 +232,7 @@ func TestReaderReadsTheFourRealViews(t *testing.T) {
 	pgExec(t, c, `INSERT INTO rd.price_bar_r1 VALUES (1, (now() AT TIME ZONE 'America/New_York')::date - 2, 'trades',
 		'10', '12', '9', '11')`)
 
-	r, err := Open(ctx, connURL(t, name, "ot_ro_pages"))
+	r, err := Open(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

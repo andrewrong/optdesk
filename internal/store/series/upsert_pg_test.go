@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -22,7 +24,7 @@ func upserterAs(t *testing.T) (string, store.SeriesStore) {
 	if _, err := connectAs(t, name, "ot_w_series_fred").Exec(ctx, `INSERT INTO obs.series_definition (series_id, unit) VALUES ('DGS10', 'percent')`); err != nil {
 		t.Fatal(err)
 	}
-	w, err := Open(ctx, connURL(t, name, "ot_w_series_fred"))
+	w, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_series_fred"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +129,7 @@ func TestMigrationKeepsNewestVintagePG(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	applyMigration(t, connURL(t, name, ""), "0043_series_registry.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0043_series_registry.sql")
 	var n int
 	var v float64
 	if err := admin.QueryRow(ctx, `SELECT count(*) FROM obs.series_point`).Scan(&n); err != nil || n != 2 {

@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -37,7 +39,7 @@ func TestCatalogPG(t *testing.T) {
 	t.Parallel()
 	name := newDatabase(t)
 	seedCatalog(t, name)
-	c, err := OpenOptionEodCatalog(context.Background(), connURL(t, name, "ot_ro_pages"))
+	c, err := OpenOptionEodCatalog(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatalf("open as ot_ro_pages: %v", err)
 	}

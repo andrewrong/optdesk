@@ -10,8 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
 func contractsDay(s string) contracts.Day { return contracts.Day(s) }
@@ -22,8 +25,8 @@ const covDayPG = "2026-11-12"
 func newCoverageDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
-	applyMigration(t, connURL(t, name, ""), "0051_coverage_view.sql")
-	applyMigration(t, connURL(t, name, ""), "0076_coverage_before_enable.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0051_coverage_view.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0076_coverage_before_enable.sql")
 	return name
 }
 
@@ -62,7 +65,7 @@ type covRow struct {
 
 func covRead(t *testing.T, name, ds string) covRow {
 	t.Helper()
-	r, err := OpenCoverage(context.Background(), connURL(t, name, "ot_ro_pages"))
+	r, err := OpenCoverage(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +170,7 @@ func covExpectDay(t *testing.T, c *pgx.Conn, day, ds, key string) {
 
 func covReadDay(t *testing.T, name, day, ds string) covRow {
 	t.Helper()
-	r, err := OpenCoverage(context.Background(), connURL(t, name, "ot_ro_pages"))
+	r, err := OpenCoverage(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,45 +7,20 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
-const rolePassword = "pg-test-only"
-
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
-
-func pgEnv(key string) string { v, _ := os.LookupEnv(key); return v }
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	for _, v := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
-		if pgEnv(v) == "" {
-			t.Fatalf("missing environment variable %s", v)
-		}
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(pgEnv("PGUSER"), pgEnv("PGPASSWORD")),
-		Host:   pgEnv("PGHOST") + ":" + pgEnv("PGPORT"),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	if m := pgEnv("PGSSLMODE"); m != "" {
-		u.RawQuery = url.Values{"sslmode": {m}}.Encode()
-	}
-	return u.String()
-}
 
 // migrationLockKey is the advisory lock, on the admin database, that every test-side application of a migration
 // file holds while it runs: the migrations write the roles, which every database of the server shares.
@@ -67,7 +42,7 @@ func applyMigration(t *testing.T, dsn, file string) {
 		t.Fatalf("connect: %v", err)
 	}
 	defer func() { _ = c.Close(ctx) }()
-	lock, err := pgx.Connect(ctx, connURL(t, pgEnv("PGDATABASE"), ""))
+	lock, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -85,7 +60,7 @@ func applyMigration(t *testing.T, dsn, file string) {
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabaseBefore0044(t)
-	applyMigration(t, connURL(t, name, ""), "0044_instrument_company.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0044_instrument_company.sql")
 	return name
 }
 
@@ -96,7 +71,7 @@ func newDatabase(t *testing.T) string {
 func newDatabaseBefore0044(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, connURL(t, pgEnv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -113,7 +88,7 @@ func newDatabaseBefore0044(t *testing.T) string {
 		if !have {
 			verb = "CREATE"
 		}
-		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 			t.Fatalf("%s role %s: %v", strings.ToLower(verb), r, err)
 		}
 	}
@@ -121,7 +96,7 @@ func newDatabaseBefore0044(t *testing.T) string {
 	// do, with the shared password when missing, and never altered.
 	for _, r := range []string{"ot_w_option_open", "ot_w_settings", "ot_w_underlying_resolve"} {
 		const create = `DO $$ BEGIN CREATE ROLE %s LOGIN PASSWORD '%s'; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`
-		if _, err := admin.Exec(ctx, fmt.Sprintf(create, r, rolePassword)); err != nil {
+		if _, err := admin.Exec(ctx, fmt.Sprintf(create, r, pgtest.RolePassword)); err != nil {
 			t.Fatalf("create role %s: %v", r, err)
 		}
 	}
@@ -144,7 +119,7 @@ func newDatabaseBefore0044(t *testing.T) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	ext, err := pgx.Connect(ctx, connURL(t, name, ""))
+	ext, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatalf("connect new database: %v", err)
 	}
@@ -155,11 +130,11 @@ func newDatabaseBefore0044(t *testing.T) string {
 	}
 	for _, f := range []string{"0001_master_session_day.sql", "0002_series.sql", "0003_ops_ledger.sql", "0004_session_day_grant.sql",
 		"0005_session_day_loader.sql", "0006_option_eod.sql", "0007_quote_snapshot.sql", "0008_master_instrument.sql"} {
-		applyMigration(t, connURL(t, name, ""), f)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 		if f == "0001_master_session_day.sql" {
 			// goose runs as ot_owner, which owns schema master; the foreign-key checks on master.instrument run as the
 			// table owner, so it needs the schema. Applying as the administrator needs the same ownership here.
-			own, err := pgx.Connect(ctx, connURL(t, name, ""))
+			own, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -171,7 +146,7 @@ func newDatabaseBefore0044(t *testing.T) string {
 		}
 	}
 	for _, f := range []string{"0032_option_contract.sql", "0033_underlying.sql"} {
-		applyMigration(t, connURL(t, name, ""), f)
+		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
 	for _, r := range []string{"ot_runner", "ot_ro_pages", "ot_w_master", "ot_w_option_eod", "ot_w_quote_snapshot"} {
 		if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO `+r); err != nil {
@@ -183,7 +158,7 @@ func newDatabaseBefore0044(t *testing.T) string {
 
 func connectAs(t *testing.T, name, user string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, user))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, user))
 	if err != nil {
 		t.Fatalf("connect as %s: %v", user, err)
 	}
@@ -200,7 +175,7 @@ func mustFail(t *testing.T, c *pgx.Conn, sql string, args ...any) {
 
 func openMaster(t *testing.T, name string) store.InstrumentStore {
 	t.Helper()
-	s, err := Open(context.Background(), connURL(t, name, "ot_w_master"))
+	s, err := Open(context.Background(), pgtest.ConnURL(t, name, "ot_w_master"))
 	if err != nil {
 		t.Fatal(err)
 	}

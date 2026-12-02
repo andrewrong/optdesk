@@ -6,48 +6,18 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/jackc/pgx/v5"
 )
 
-const rolePassword = "pg-test-only"
-
 var testRoles = []string{"ot_owner", "ot_ro_pages", "ot_runner", "ot_w_series_fred"}
-
-// connURL builds the URL of database dbname on the server the libpq variables name; user "" is the administrator.
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -59,7 +29,7 @@ func newDatabase(t *testing.T) string {
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
 	}
-	admin, err := pgx.Connect(ctx, connURL(t, cfg.Database, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -72,7 +42,7 @@ func newDatabase(t *testing.T) string {
 			t.Fatal(err)
 		}
 		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 				t.Fatalf("create role %s: %v", r, err)
 			}
 		}
@@ -97,7 +67,7 @@ func newDatabase(t *testing.T) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	c := pgxAs(t, name)
+	c := pgtest.ConnAs(t, name)
 	// The roles and the schemas rd and ops come from 0002 and 0003; 0063 is the change under test.
 	for _, f := range []string{"0002_series.sql", "0003_ops_ledger.sql", "0063_job_run.sql"} {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", f))
@@ -115,20 +85,10 @@ func newDatabase(t *testing.T) string {
 	return name
 }
 
-func pgxAs(t *testing.T, name string) *pgx.Conn {
-	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
-	if err != nil {
-		t.Fatalf("connect: %v", err)
-	}
-	t.Cleanup(func() { _ = c.Close(context.Background()) })
-	return c
-}
-
 // openAs opens the store with the DSN of role.
 func openAs(t *testing.T, name, role string) *Store {
 	t.Helper()
-	st, err := Open(context.Background(), connURL(t, name, role))
+	st, err := Open(context.Background(), pgtest.ConnURL(t, name, role))
 	if err != nil {
 		t.Fatal(err)
 	}

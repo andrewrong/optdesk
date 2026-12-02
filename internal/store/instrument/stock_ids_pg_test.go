@@ -5,13 +5,15 @@ package instrument
 import (
 	"context"
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 )
 
 // newStockIDsDatabase is newNamesDatabase with the view rd.stock_id_r1 (0069) applied.
 func newStockIDsDatabase(t *testing.T) string {
 	t.Helper()
 	name := newNamesDatabase(t)
-	applyMigration(t, connURL(t, name, ""), "0069_stock_id_view.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0069_stock_id_view.sql")
 	return name
 }
 
@@ -25,7 +27,7 @@ VALUES ($1, 'DUP', 'USD', 'XNYS', 'XNYS', 'active', 0.01, 1, now())`, typ); err 
 			t.Fatal(err)
 		}
 	}
-	s, err := OpenStockIDs(ctx, connURL(t, name, "ot_ro_pages"))
+	s, err := OpenStockIDs(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +60,7 @@ VALUES ('stock', $1, 'JPY', 'XTKS', 'XTKS', $2, 1, 1, now()) RETURNING instrumen
 	real := insert("JP4063", "active", "13905438")
 	insert("GONE", "inactive", "555")
 	bare := insert("BARE", "active", "")
-	s, err := OpenStockIDs(ctx, connURL(t, name, "ot_ro_pages"))
+	s, err := OpenStockIDs(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

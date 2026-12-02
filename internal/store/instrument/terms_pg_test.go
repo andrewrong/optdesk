@@ -7,6 +7,8 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -14,9 +16,9 @@ import (
 func newTermsDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
-	applyMigration(t, connURL(t, name, ""), "0009_master_option_terms.sql")
-	applyMigration(t, connURL(t, name, ""), "0010_instrument_names_view.sql")
-	applyMigration(t, connURL(t, name, ""), "0011_option_terms_writer.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0009_master_option_terms.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0010_instrument_names_view.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0011_option_terms_writer.sql")
 	owner := connectAs(t, name, "")
 	for range 2 {
 		if _, err := owner.Exec(context.Background(), `INSERT INTO master.instrument (instrument_type, name, currency, mic, calendar_id, status, price_increment, lot_size, recorded_at)
@@ -56,7 +58,7 @@ func TestOptionTermsReaderPG(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s, err := OpenOptionTerms(ctx, connURL(t, name, "ot_ro_pages"))
+	s, err := OpenOptionTerms(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +96,7 @@ func TestOptionTermsGrantsPG(t *testing.T) {
 func TestResolveWritesTermsPG(t *testing.T) {
 	name := newTermsDatabase(t)
 	ctx := context.Background()
-	s, err := Open(ctx, connURL(t, name, "ot_w_master"))
+	s, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_master"))
 	if err != nil {
 		t.Fatal(err)
 	}

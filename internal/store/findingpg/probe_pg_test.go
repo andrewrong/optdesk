@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -29,7 +31,7 @@ func openProbe(t *testing.T) (finding.Probe, *pgx.Conn) {
 	t.Helper()
 	ctx := context.Background()
 	name := newDatabase(t)
-	admin, err := pgx.Connect(ctx, connURL(t, name, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +47,7 @@ func openProbe(t *testing.T) (finding.Probe, *pgx.Conn) {
 			}
 		}
 	}
-	p, err := OpenProbe(ctx, connURL(t, name, "ot_w_datacheck"))
+	p, err := OpenProbe(ctx, pgtest.ConnURL(t, name, "ot_w_datacheck"))
 	if err != nil {
 		t.Fatal(err)
 	}

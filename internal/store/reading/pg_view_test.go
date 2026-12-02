@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
 )
@@ -23,7 +25,7 @@ func TestViewAgainstRoPages(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	w, err := Open(ctx, connURL(t, name, "ot_w_readings"))
+	w, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_readings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +35,7 @@ func TestViewAgainstRoPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustUpsert(t, w, readingkey.WriteCount{Skipped: 1}, dataDayRec(2, "missing_input", "2026-11-04"))
-	v, err := OpenView(ctx, connURL(t, name, "ot_ro_pages"))
+	v, err := OpenView(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func TestViewAgainstRoPages(t *testing.T) {
 		t.Fatalf("after bump got %+v, %v", got, err)
 	}
 	// The same reader works as ot_w_readings, and a table stays closed to the page role.
-	wv, err := OpenView(ctx, connURL(t, name, "ot_w_readings"))
+	wv, err := OpenView(ctx, pgtest.ConnURL(t, name, "ot_w_readings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +66,7 @@ func TestViewAgainstRoPages(t *testing.T) {
 	if got, err := wv.WinnerReadings(ctx, "market.ivp_own", "market", "VIXCLS", "2026-11-01", "2026-11-30"); err != nil || len(got) != 1 {
 		t.Errorf("as ot_w_readings: %+v, %v", got, err)
 	}
-	if _, err := pgxAs(t, name, "ot_ro_pages").Exec(ctx, `SELECT 1 FROM readings.reading_parameter`); err == nil {
+	if _, err := connectAs(t, name, "ot_ro_pages").Exec(ctx, `SELECT 1 FROM readings.reading_parameter`); err == nil {
 		t.Error("ot_ro_pages may read the parameter table")
 	}
 }
@@ -73,7 +75,7 @@ func TestViewParameterDataDay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	w, err := Open(ctx, connURL(t, name, "ot_w_readings"))
+	w, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_readings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +83,7 @@ func TestViewParameterDataDay(t *testing.T) {
 	if _, err := w.InsertReadings(ctx, []contracts.ReadingRecord{dataDayRec(1, "ok", "2026-11-05")}); err != nil {
 		t.Fatal(err)
 	}
-	v, err := OpenView(ctx, connURL(t, name, "ot_ro_pages"))
+	v, err := OpenView(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

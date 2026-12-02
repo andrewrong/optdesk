@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -17,7 +19,7 @@ import (
 
 func openUpserter(t *testing.T, name string) (store.ReadingStore, readingkey.ReadingUpserter) {
 	t.Helper()
-	st, err := Open(context.Background(), connURL(t, name, "ot_w_readings"))
+	st, err := Open(context.Background(), pgtest.ConnURL(t, name, "ot_w_readings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +72,7 @@ func TestUpsertReplacesDifferingAndSkipsEqualPG(t *testing.T) {
 		len(got[0].Parameters) != 1 || got[0].Parameters[0].Param != "window2" {
 		t.Errorf("children = %+v %+v", got[0].Inputs, got[0].Parameters)
 	}
-	admin := pgxAs(t, name, "")
+	admin := pgtest.ConnAs(t, name)
 	for sql, want := range map[string]int{
 		`SELECT count(*) FROM readings.reading`:                                1,
 		`SELECT count(*) FROM readings.reading_input_key`:                      1,
@@ -132,7 +134,7 @@ func TestOldInsertAddsNoRowForStoredKeyPG(t *testing.T) {
 	if n, err := st.InsertReadings(ctx, []contracts.ReadingRecord{other}); err != nil || n != 0 {
 		t.Fatalf("insert on a stored key = %d, %v", n, err)
 	}
-	if n := count1(t, pgxAs(t, name, ""), `SELECT count(*) FROM readings.reading WHERE rev = 1`); n != 1 {
+	if n := count1(t, pgtest.ConnAs(t, name), `SELECT count(*) FROM readings.reading WHERE rev = 1`); n != 1 {
 		t.Errorf("stored reading changed: %d rows at rev 1", n)
 	}
 }
@@ -186,7 +188,7 @@ func pageRows(t *testing.T, c *pgx.Conn, sql string) []string {
 func TestMigration0045KeepsTheWinnerOfTheOldRulePG(t *testing.T) {
 	t.Parallel()
 	name := newDatabaseWith(t, "0013_readings.sql", "0016_reading_parameter_view.sql")
-	admin := pgxAs(t, name, "")
+	admin := pgtest.ConnAs(t, name)
 	// A: ok at rev 1 below missing_input at rev 2 and 3 (winner rev 1). B: missing, then ok at rev 2 and 3 (winner 3).
 	// C: one missing_input only (winner rev 1).
 	for _, r := range []struct {
@@ -197,7 +199,7 @@ func TestMigration0045KeepsTheWinnerOfTheOldRulePG(t *testing.T) {
 		{"B", 3, "ok"}, {"C", 1, "missing_input"}} {
 		insertRaw(t, admin, r.s, r.rev, r.state)
 	}
-	pages := pgxAs(t, name, "ot_ro_pages")
+	pages := connectAs(t, name, "ot_ro_pages")
 	const viewSQL = `SELECT * FROM rd.reading_r1`
 	const paramSQL = `SELECT subject || rev::text FROM rd.reading_parameter_r1`
 	viewBefore := pageRows(t, pages, viewSQL)
@@ -232,7 +234,7 @@ func TestMigration0045KeepsTheWinnerOfTheOldRulePG(t *testing.T) {
 
 func TestMigration0045PrimaryKeysHaveNoRevPG(t *testing.T) {
 	t.Parallel()
-	admin := pgxAs(t, newDatabase(t), "")
+	admin := pgtest.ConnAs(t, newDatabase(t))
 	rows, err := admin.Query(context.Background(), `SELECT c.conrelid::regclass::text, array_agg(a.attname::text ORDER BY a.attname)
 		FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
 		WHERE c.contype = 'p' AND c.connamespace = 'readings'::regnamespace GROUP BY c.oid, c.conrelid`)
@@ -265,7 +267,7 @@ func TestGrantsAfter0045PG(t *testing.T) {
 	if _, err := up.UpsertReadings(ctx, []contracts.ReadingRecord{rec(1, "ok")}); err != nil {
 		t.Fatal(err)
 	}
-	w := pgxAs(t, name, "ot_w_readings")
+	w := connectAs(t, name, "ot_w_readings")
 	// Denied: DELETE from readings.reading, UPDATE of a key column, TRUNCATE.
 	for _, sql := range []string{`DELETE FROM readings.reading`, `UPDATE readings.reading SET name = 'x'`,
 		`UPDATE readings.reading SET day = day`, `TRUNCATE readings.reading_input`} {
@@ -279,7 +281,7 @@ func TestGrantsAfter0045PG(t *testing.T) {
 			t.Errorf("ot_w_readings cannot run %s: %v", sql, err)
 		}
 	}
-	pages := pgxAs(t, name, "ot_ro_pages")
+	pages := connectAs(t, name, "ot_ro_pages")
 	for _, sql := range []string{`SELECT 1 FROM rd.reading_r1`, `SELECT 1 FROM rd.reading_parameter_r1`} {
 		if _, err := pages.Exec(ctx, sql); err != nil {
 			t.Errorf("ot_ro_pages cannot run %s: %v", sql, err)

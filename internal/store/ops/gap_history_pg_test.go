@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -14,7 +16,7 @@ func TestGapsSincePG(t *testing.T) {
 	t.Parallel()
 	name := newSchedulerDatabase(t)
 	ctx := context.Background()
-	runner, err := OpenSchedulerLedger(ctx, connURL(t, name, "ot_runner"))
+	runner, err := OpenSchedulerLedger(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +31,7 @@ func TestGapsSincePG(t *testing.T) {
 	if err := runner.ClearGap(ctx, cleared); err != nil {
 		t.Fatal(err)
 	}
-	r, err := OpenGapHistory(ctx, connURL(t, name, "ot_ro_pages"))
+	r, err := OpenGapHistory(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}

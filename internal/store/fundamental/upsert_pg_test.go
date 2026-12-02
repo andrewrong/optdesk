@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -20,7 +22,7 @@ func openUpserter(t *testing.T, name string) (fundkey.FactUpserter, interface {
 	FactsFiledBy(context.Context, string, string, contracts.Day) ([]contracts.FundamentalFact, error)
 }) {
 	t.Helper()
-	s, err := Open(context.Background(), connURL(t, name, "ot_w_fundamental"))
+	s, err := Open(context.Background(), pgtest.ConnURL(t, name, "ot_w_fundamental"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +33,7 @@ func openUpserter(t *testing.T, name string) (fundkey.FactUpserter, interface {
 func retrievedOf(t *testing.T, name, doc string) time.Time {
 	t.Helper()
 	var at time.Time
-	if err := pgxAs(t, name).QueryRow(context.Background(),
+	if err := pgtest.ConnAs(t, name).QueryRow(context.Background(),
 		`SELECT retrieved_at FROM obs.fundamental_fact WHERE doc_id = $1`, doc).Scan(&at); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +130,7 @@ func TestFactsRoleCannotDelete(t *testing.T) {
 	if _, err := u.UpsertFacts(ctx, []contracts.FundamentalFact{fact("a1", "Assets", "", "2024-12-31", "2025-02-01")}, "w"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := pgx.Connect(ctx, connURL(t, name, "ot_w_fundamental"))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_w_fundamental"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +247,7 @@ func TestRolesCanSelectFactViewR2(t *testing.T) { // new
 	ctx := context.Background()
 	name := newDatabase(t)
 	for _, role := range []string{"ot_ro_pages", "ot_w_fundamental"} {
-		c, err := pgx.Connect(ctx, connURL(t, name, role))
+		c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, role))
 		if err != nil {
 			t.Fatalf("%s: connect: %v", role, err)
 		}

@@ -6,14 +6,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net"
-	"net/url"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 
 	"github.com/atombender/go-jsonschema/pkg/types"
 	"github.com/jackc/pgx/v5"
@@ -22,34 +22,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/shared"
 )
-
-const rolePassword = "pg-test-only"
-
-func connURL(t *testing.T, dbname, user string) string {
-	t.Helper()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil {
-		t.Fatalf("read libpq environment: %v", err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		t.Fatal("PGHOST and PGUSER name no server")
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))),
-		Path:   "/" + dbname,
-	}
-	if user != "" {
-		u.User = url.UserPassword(user, rolePassword)
-	}
-	mode := "disable"
-	if cfg.TLSConfig != nil {
-		mode = "prefer"
-	}
-	u.RawQuery = url.Values{"sslmode": {mode}}.Encode()
-	return u.String()
-}
 
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -70,7 +42,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
 	}
-	admin, err := pgx.Connect(ctx, connURL(t, cfg.Database, ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -97,7 +69,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	c, err := pgx.Connect(ctx, connURL(t, name, ""))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +99,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 	return name
 }
 
-// ensureRoles creates the roles of the migrations when missing and puts rolePassword on them.
+// ensureRoles creates the roles of the migrations when missing and puts pgtest.RolePassword on them.
 func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 	t.Helper()
 	for _, r := range []string{"ot_owner", "ot_runner", "ot_w_series_fred", "ot_ro_pages", "ot_w_option_eod", "ot_w_option_open"} {
@@ -139,7 +111,7 @@ func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 		if !have {
 			verb = "CREATE"
 		}
-		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+rolePassword+"'"); err != nil {
+		if _, err := admin.Exec(ctx, verb+" ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
 			t.Fatalf("%s role %s: %v", verb, r, err)
 		}
 	}
@@ -186,7 +158,7 @@ func TestOptionOpenRoundTripAndGrants(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	w, err := Open(ctx, connURL(t, name, "ot_w_option_open"))
+	w, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +172,7 @@ func TestOptionOpenRoundTripAndGrants(t *testing.T) {
 		t.Fatalf("a retry must add no row: %v", err)
 	}
 	// The pages role reads the same rows through the view and cannot touch the base table.
-	r, err := Open(ctx, connURL(t, name, "ot_ro_pages"))
+	r, err := Open(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +187,7 @@ func TestOptionOpenRoundTripAndGrants(t *testing.T) {
 	if !got[0].ReceivedAt.Equal(t0.Add(time.Minute)) || got[0].ReceivedAt.Location() != time.UTC {
 		t.Errorf("received_at = %v", got[0].ReceivedAt)
 	}
-	c, err := pgx.Connect(ctx, connURL(t, name, "ot_ro_pages"))
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +200,7 @@ func TestOptionOpenRoundTripAndGrants(t *testing.T) {
 	// A writer cannot delete or truncate. That it cannot update a key column is not asserted here: this database
 	// applies 0047, whose table-level UPDATE allows it (docs/design/option-captures.md Decision 8); the statement
 	// alone keeps the key (TestOptionOpenUpsertSetsNoKeyColumn).
-	wc, err := pgx.Connect(ctx, connURL(t, name, "ot_w_option_open"))
+	wc, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +218,7 @@ func TestOptionOpenKeyUpdateRefusedWithoutCaptures(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabaseAt(t, false)
-	wc, err := pgx.Connect(ctx, connURL(t, name, "ot_w_option_open"))
+	wc, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +228,7 @@ func TestOptionOpenKeyUpdateRefusedWithoutCaptures(t *testing.T) {
 
 func openWriter(t *testing.T, name string) openquote.Stores {
 	t.Helper()
-	w, err := Open(context.Background(), connURL(t, name, "ot_w_option_open"))
+	w, err := Open(context.Background(), pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +238,7 @@ func openWriter(t *testing.T, name string) openquote.Stores {
 
 func adminConn(t *testing.T, name string) *pgx.Conn {
 	t.Helper()
-	c, err := pgx.Connect(context.Background(), connURL(t, name, ""))
+	c, err := pgx.Connect(context.Background(), pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -473,7 +445,7 @@ func TestPlanLatestPerUnderlying(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	s, err := Open(ctx, connURL(t, name, "ot_w_option_open"))
+	s, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +478,7 @@ func TestNotListedLifecycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	s, err := Open(ctx, connURL(t, name, "ot_w_option_open"))
+	s, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +524,7 @@ func TestOptionContractPutAndList(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	name := newDatabase(t)
-	s, err := Open(ctx, connURL(t, name, "ot_w_option_open"))
+	s, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
 	if err != nil {
 		t.Fatal(err)
 	}
