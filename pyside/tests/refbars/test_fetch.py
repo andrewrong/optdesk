@@ -408,3 +408,17 @@ class TestFetchActions:
         )
         assert result["error_code"] == "rate_limited"
         assert "dividends" not in result
+
+
+def test_nan_close_is_logged_and_dropped(caplog: pytest.LogCaptureFixture) -> None:
+    nan = float("nan")
+    frame = _Frame([(_day(16), 1.0), (_day(17), nan), (_day(18), 3.0)], COLUMNS)
+    adjusted = _Frame([(_day(16), 1.0), (_day(17), nan), (_day(18), 3.0)], COLUMNS)
+    yf = _FakeYf({"AAPL": frame})
+    yf.adjusted_outcomes["AAPL"] = adjusted
+    with caplog.at_level("WARNING", logger="optdesk.refbars.fetch"):
+        result = make_fetcher(yf, adjusted=True)(_pair(), "2026-11-16", "2026-11-18")
+    assert [b["session_day"] for b in result["bars"]] == ["2026-11-16", "2026-11-18"]
+    messages = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert len(messages) == 2
+    assert all("AAPL" in m and "2026-11-17" in m for m in messages)

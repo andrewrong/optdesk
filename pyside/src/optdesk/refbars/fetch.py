@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import logging
 import math
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -10,6 +11,8 @@ from typing import Any
 
 from optdesk.refbars.api import Action, Bar, Fetcher, PairResult, PairSpec
 from optdesk.refbars.symbols import map_pair
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 10
 _EXPECTED_COLUMNS = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
@@ -43,7 +46,7 @@ def _code_of(yf: Any, exc: Exception) -> str:
 
 
 def _bars(
-    frame: Any, zone: datetime.tzinfo, from_day: str, to_day: str
+    frame: Any, zone: datetime.tzinfo, from_day: str, to_day: str, symbol: str
 ) -> list[Bar] | None:
     """Read the bars; None when the column set is not the expected one."""
     if not _EXPECTED_COLUMNS.issubset(set(frame.columns)):
@@ -53,11 +56,12 @@ def _bars(
         dict(frame[name].items()) for name in ("Open", "High", "Low", "Volume")
     )
     for stamp, value in frame["Close"].items():
-        if value is None or math.isnan(float(value)):
-            continue
         if stamp.tzinfo is not None:
             stamp = stamp.astimezone(zone)
         day = stamp.date().isoformat()
+        if value is None or math.isnan(float(value)):
+            logger.warning("dropped NaN Close: symbol=%s day=%s", symbol, day)
+            continue
         if from_day <= day <= to_day:
             bars.append(
                 {
@@ -92,15 +96,19 @@ def _actions(
     return found
 
 
-def _adjusted_closes(frame: Any, zone: datetime.tzinfo) -> dict[str, str]:
+def _adjusted_closes(
+    frame: Any, zone: datetime.tzinfo, symbol: str
+) -> dict[str, str]:
     """Close of the auto-adjusted frame by session day, as yfinance gives it."""
     closes: dict[str, str] = {}
     for stamp, value in frame["Close"].items():
-        if value is None or math.isnan(float(value)):
-            continue
         if stamp.tzinfo is not None:
             stamp = stamp.astimezone(zone)
-        closes[stamp.date().isoformat()] = close_text(float(value))
+        day = stamp.date().isoformat()
+        if value is None or math.isnan(float(value)):
+            logger.warning("dropped NaN adjusted Close: symbol=%s day=%s", symbol, day)
+            continue
+        closes[day] = close_text(float(value))
     return closes
 
 
@@ -154,7 +162,7 @@ def make_fetcher(
         if frame is None or frame.empty:
             result["error_code"] = "no_data"
             return result
-        bars = _bars(frame, target.zone, from_day, to_day)
+        bars = _bars(frame, target.zone, from_day, to_day, pair["symbol"])
         if bars is None:
             result["error_code"] = "source_changed"
         elif not bars:
@@ -162,7 +170,7 @@ def make_fetcher(
         else:
             if adjusted:
                 closes = (
-                    _adjusted_closes(adjusted_frame, target.zone)
+                    _adjusted_closes(adjusted_frame, target.zone, pair["symbol"])
                     if adjusted_frame is not None
                     and not adjusted_frame.empty
                     and "Close" in set(adjusted_frame.columns)
