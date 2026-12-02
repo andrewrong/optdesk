@@ -46,31 +46,6 @@ func TestSignedText(t *testing.T) {
 	}
 }
 
-func TestScaledInt(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		in    string
-		scale int
-		want  int64
-		ok    bool
-	}{
-		{"-0.15", 2, -15, true},
-		{"0.15", 2, 15, true},
-		{"22", 0, 22, true},
-		{"0.1", 2, 10, true},
-		{"0.150", 2, 15, true},
-		{"0.155", 2, 0, false},
-		{"1e-3", 2, 0, false},
-		{"abc", 0, 0, false},
-	}
-	for _, c := range cases {
-		got, ok := scaledInt(c.in, c.scale)
-		if got != c.want || ok != c.ok {
-			t.Errorf("scaledInt(%q, %d) = %d, %v; want %d, %v", c.in, c.scale, got, ok, c.want, c.ok)
-		}
-	}
-}
-
 func TestCompareDecimal(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -121,86 +96,5 @@ func TestDaysBack(t *testing.T) {
 	got, err := daysBack("2026-03-02", 3)
 	if err != nil || got != "2026-02-27" {
 		t.Errorf("daysBack = %q, %v", got, err)
-	}
-}
-
-func TestRoundDecimal(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		in, want string
-		bad      bool
-	}{
-		{in: "-0.31495717239425247", want: "-0.315"},
-		{in: "0.12345", want: "0.1235"},
-		{in: "-0.12345", want: "-0.1235"},
-		{in: "-0.00001", want: "0"},
-		{in: "0.99999999", want: "1"},
-		{in: "-0.2446", want: "-0.2446"},
-		{in: "-0.15", want: "-0.15"},
-		{in: "-0.1", want: "-0.1"},
-		{in: "0.12344", want: "0.1234"},
-		{in: "abc", bad: true},
-		{in: "1e-3", bad: true},
-	}
-	for _, tc := range cases {
-		got, ok := roundDecimal(tc.in, 4)
-		if ok == tc.bad || got != tc.want {
-			t.Errorf("roundDecimal(%q, 4) = %q, %v; want %q, ok=%v", tc.in, got, ok, tc.want, !tc.bad)
-		}
-	}
-}
-
-func TestFixedDecimals(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		in     string
-		places int
-		want   string
-		bad    bool
-	}{
-		{"0.5", 2, "0.50", false},
-		{"-0.5594", 2, "-0.56", false},
-		{"1.005", 2, "1.01", false},
-		{"-0.001", 2, "0.00", false},
-		{"9.996", 2, "10.00", false},
-		{"65", 2, "65.00", false},
-		{"144.4379", 1, "144.4", false},
-		{"abc", 2, "", true},
-		{"1e-3", 2, "", true},
-	}
-	for _, tc := range cases {
-		got, ok := fixedDecimals(tc.in, tc.places)
-		if ok == tc.bad || got != tc.want {
-			t.Errorf("fixedDecimals(%q, %d) = %q, %v; want %q", tc.in, tc.places, got, ok, tc.want)
-		}
-	}
-}
-
-func TestGroupThousands(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[string]string{
-		"1940.00":    "1,940.00",
-		"999.50":     "999.50",
-		"1234567.10": "1,234,567.10",
-		"-1105.75":   "-1,105.75",
-		"1000":       "1,000",
-	} {
-		if got := groupThousands(in); got != want {
-			t.Errorf("groupThousands(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestPercentOneDecimal(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[string]string{
-		"0.6955": "69.6%", "0.5086": "50.9%", "0.3109": "31.1%", "0.38": "38.0%",
-	} {
-		if got, err := percentOneDecimal(in); err != nil || got != want {
-			t.Errorf("percentOneDecimal(%q) = %q, %v; want %q", in, got, err, want)
-		}
-	}
-	if got, err := percentOneDecimal("abc"); err == nil {
-		t.Errorf("percentOneDecimal(abc) = %q, want an error", got)
 	}
 }

@@ -265,10 +265,9 @@ Contracts: unchanged
 Design: docs/design/buy-price-source.md#Decisions
 Plan: P5
 Acceptance:
-1. `markBadges` of `gates.go` leaves `buypriceapi.MarkValuation` and `buypriceapi.MarkHand` out; `buildCard` (`option_cards.go`, not edited) then adds no tag for them and keeps the reason "Passed" when they are the only marks; every other mark and an unknown mark are printed as before.
-2. `gates_test.go` names `TestMarkBadgesHideBuySource` (new: marks `["buy_from_valuation","itm"]` give the one badge of `itm`) and `TestMarkBadgesUnknownStillRaw` (new: `some_future_mark` is returned as stored).
-3. `git diff --name-only BASE` lists only the two files; the goldens of the package are unchanged.
-4. The result matches docs/design/buy-price-source.md#Decisions.
+1. (Retired: `markBadges` and its two tests were dead code and are deleted; the candidates page reads the buy source marks itself.)
+2. `git diff --name-only BASE` lists only the two files; the goldens of the package are unchanged.
+3. The result matches docs/design/buy-price-source.md#Decisions.
 
 ### 10 buyprice-ot-page
 

@@ -12,14 +12,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
 const (
-	schemaDir  = "../../../contracts/schemas/"
 	schemaHost = "https://optdesk.invalid/schemas/"
 	buildDay   = contracts.Day("2026-11-09")
 )
@@ -261,25 +262,11 @@ func TestStoreErrorFailsBuild(t *testing.T) {
 	}
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(schemaDir + file)
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func TestOutputValidatesAgainstSchema(t *testing.T) {
 	t.Parallel()
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	schema, err := c.Compile(schemaHost + "page.option_candidates_page.v2.json")
 	if err != nil {
 		t.Fatal(err)

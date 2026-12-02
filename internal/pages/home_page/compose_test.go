@@ -13,6 +13,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/andrewrong/optdesk/internal/pages/home_page"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 )
 
 const schemaHost = "https://optdesk.invalid/schemas/"
@@ -106,25 +107,11 @@ func compose(t *testing.T, in home_page.Input) map[string]any {
 	return m
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "schemas", file))
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func TestComposeValidatesAgainstSchema(t *testing.T) {
 	t.Parallel()
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	s, err := c.Compile(schemaHost + "page.home_page.v3.json")
 	if err != nil {
 		t.Fatal(err)

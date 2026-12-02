@@ -4,20 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
 	"github.com/andrewrong/optdesk/internal/compute/trackapi"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const (
-	schemaDir  = "../../../contracts/schemas/"
 	schemaHost = "https://optdesk.invalid/schemas/"
 )
 
@@ -204,25 +203,11 @@ func TestTwoAliasesTwoGroups(t *testing.T) {
 	}
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(schemaDir + file)
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func TestOutputValidatesAgainstSchema(t *testing.T) {
 	t.Parallel()
 	comp := jsonschema.NewCompiler()
 	comp.AssertFormat()
-	comp.UseLoader(fileLoader{})
+	comp.UseLoader(pagestest.FileLoader{})
 	schema, err := comp.Compile(schemaHost + "page.option_tracking_page.v1.json")
 	if err != nil {
 		t.Fatal(err)

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
-	"fmt"
 	"os"
 	"regexp"
 	"slices"
@@ -16,35 +15,21 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/optionattrapi"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
 
 const (
-	schemaDir  = "../../../contracts/schemas/"
 	schemaHost = "https://optdesk.invalid/schemas/"
 )
-
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(schemaDir + file)
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
 
 func validate(t *testing.T, name string, raw []byte) {
 	t.Helper()
 	comp := jsonschema.NewCompiler()
 	comp.AssertFormat()
-	comp.UseLoader(fileLoader{})
+	comp.UseLoader(pagestest.FileLoader{})
 	schema, err := comp.Compile(schemaHost + "page.option_pnl_page.v1.json")
 	if err != nil {
 		t.Fatal(err)

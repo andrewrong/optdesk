@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -13,15 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andrewrong/optdesk/internal/compute"
-	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/atombender/go-jsonschema/pkg/types"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 const (
-	schemaDir  = "../../../contracts/schemas/"
 	schemaHost = "https://optdesk.invalid/schemas/"
 	buildDay   = contracts.Day("2026-11-09")
 )
@@ -259,20 +259,6 @@ func TestStaleLabelWhenOlderDay(t *testing.T) {
 	}
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	file, ok := strings.CutPrefix(url, schemaHost)
-	if !ok || strings.ContainsAny(file, "/\\") {
-		return nil, fmt.Errorf("unexpected schema url %q", url)
-	}
-	b, err := os.ReadFile(schemaDir + file)
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func buildBytes(t *testing.T, c Config) []byte {
 	t.Helper()
 	b, err := Build(context.Background(), c, nil, buildDay, time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC))
@@ -286,7 +272,7 @@ func validate(t *testing.T, name string, b []byte) {
 	t.Helper()
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	schema, err := c.Compile(schemaHost + "page.option_notices_page.v1.json")
 	if err != nil {
 		t.Fatal(err)

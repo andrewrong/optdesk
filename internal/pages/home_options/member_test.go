@@ -17,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/home_options"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -98,16 +99,6 @@ func okCfg(secs ...compute.ResultSection) home_options.Config {
 	return cfg(ledger{aliases: map[string]int{"main": 2}}, results{sections: secs}, pos())
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "schemas", filepath.Base(url)))
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func build(t *testing.T, c home_options.Config) []byte {
 	t.Helper()
 	b, err := home_options.Build(context.Background(), c, day, generated)
@@ -116,7 +107,7 @@ func build(t *testing.T, c home_options.Config) []byte {
 	}
 	sc := jsonschema.NewCompiler()
 	sc.AssertFormat()
-	sc.UseLoader(fileLoader{})
+	sc.UseLoader(pagestest.FileLoader{})
 	s, err := sc.Compile("https://optdesk.invalid/schemas/page.options_summary.v4.json")
 	if err != nil {
 		t.Fatal(err)

@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/home_household"
 	"github.com/andrewrong/optdesk/internal/pages/home_page"
+	"github.com/andrewrong/optdesk/internal/pages/pagestest"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -97,21 +98,11 @@ func tilesOf(m map[string]any) map[string]map[string]any {
 	return out
 }
 
-type fileLoader struct{}
-
-func (fileLoader) Load(url string) (any, error) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "schemas", filepath.Base(url)))
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.UnmarshalJSON(bytes.NewReader(b))
-}
-
 func validate(t *testing.T, b []byte) {
 	t.Helper()
 	c := jsonschema.NewCompiler()
 	c.AssertFormat()
-	c.UseLoader(fileLoader{})
+	c.UseLoader(pagestest.FileLoader{})
 	s, err := c.Compile("https://optdesk.invalid/schemas/page.household_summary.v2.json")
 	if err != nil {
 		t.Fatal(err)
