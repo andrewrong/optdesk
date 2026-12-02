@@ -144,9 +144,11 @@ type summary struct {
 
 // reading is the winner macro.ease reading of one day that has a value.
 type reading struct {
-	value   *big.Rat
-	band    string
+	value *big.Rat
+	band  string
+	// dataDay is the oldest input day of the reading, lastDay the newest; the card shows both.
 	dataDay time.Time
+	lastDay time.Time
 }
 
 // Build returns the page.macro_summary.v2 JSON for day; at is generated_at, written in
@@ -195,9 +197,10 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 		if block != nil {
 			s.Card.Ease = block
 			s.Card.Say = fmt.Sprintf(sayEase, bandWords[cur.band], weekSay(block))
-			base, baseText = cur.dataDay, "Data day "+cur.dataDay.Format("01-02")
+			span := daySpan(cur.dataDay, cur.lastDay)
+			base, baseText = cur.dataDay, "Data day "+span
 			s.DataTimes = append(s.DataTimes, sourceTime{Source: "macro_ease", DataTime: midnight(base, c.Zone)})
-			s.Card.DataTimesText = "Ease data day " + base.Format("01-02") + ". " + noteDates
+			s.Card.DataTimesText = "Ease data day " + span + ". " + noteDates
 		}
 	}
 	if c.Events != nil {
@@ -232,6 +235,15 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 		Text:       baseText,
 	}
 	return json.Marshal(s)
+}
+
+// daySpan is "MM-DD" of the oldest day, "MM-DD to MM-DD" when the newest is later.
+func daySpan(oldest, newest time.Time) string {
+	span := oldest.Format("01-02")
+	if newest.After(oldest) {
+		span += " to " + newest.Format("01-02")
+	}
+	return span
 }
 
 // eventsFor reads the events of d and the eventWindow days after it once and keeps the first maxEvents of the
@@ -303,18 +315,18 @@ func readEase(ctx context.Context, read compute.ReadingFunc, day time.Time) (*re
 		return nil, fmt.Errorf("home_macro: %s value %q outside 0 to 100", easeName, *best.Value)
 	}
 	out := &reading{value: v}
-	out.band, out.dataDay = readParams(best, day)
+	out.band, out.dataDay, out.lastDay = readParams(best, day)
 	if _, ok := bandWords[out.band]; !ok {
 		return nil, nil
 	}
 	return out, nil
 }
 
-// readParams returns the band tag and the newest <input>.data_day of a reading; fallback is
-// the data day when none is stored.
-func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Time) {
+// readParams returns the band tag and the oldest and newest <input>.data_day of a reading; both are
+// the data day when none is stored. The card shows the oldest, never the newest, as its date.
+func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Time, time.Time) {
 	var tag string
-	var newest time.Time
+	var oldest, newest time.Time
 	for _, p := range r.Parameters {
 		if p.ValueTag == nil {
 			continue
@@ -323,15 +335,22 @@ func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Ti
 		case p.Param == "band":
 			tag = *p.ValueTag
 		case strings.HasSuffix(p.Param, ".data_day"):
-			if t, err := time.Parse(dayLayout, *p.ValueTag); err == nil && t.After(newest) {
+			t, err := time.Parse(dayLayout, *p.ValueTag)
+			if err != nil {
+				continue
+			}
+			if oldest.IsZero() || t.Before(oldest) {
+				oldest = t
+			}
+			if t.After(newest) {
 				newest = t
 			}
 		}
 	}
-	if newest.IsZero() {
-		newest = fallback
+	if oldest.IsZero() {
+		return tag, fallback, fallback
 	}
-	return tag, newest
+	return tag, oldest, newest
 }
 
 // roundHalfUp rounds r to places decimals, halves away from zero, as exact decimal text.

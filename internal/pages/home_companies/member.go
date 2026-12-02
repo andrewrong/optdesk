@@ -53,6 +53,11 @@ type Row struct {
 	Issuer, Market, Symbol, HandPrice string
 	// InstrumentID is the instrument of the symbol; 0 means none.
 	InstrumentID int64
+	// BandOff and VolatilityOff say the owner's configuration no longer computes the valuation band
+	// (fundamentals off or a name that is not active) or the HV30, IV30 and IV percentile (options off
+	// or not active); the gap then says so instead of promising a later run. cmd/ot fills them from
+	// the stored underlying.
+	BandOff, VolatilityOff bool
 }
 
 // Config holds the inputs of Build. A nil Read gives a gap on every figure, never a guess. Rows are
@@ -172,6 +177,8 @@ type reading struct {
 
 const (
 	reasonFewYears = "fewer_than_5_years"
+	// reasonNotConfigured is the reason of a figure the owner's configuration no longer computes.
+	reasonNotConfigured = "not_configured"
 )
 
 const (
@@ -210,7 +217,7 @@ func Build(ctx context.Context, cfg Config, generatedAt time.Time) ([]byte, erro
 		rows = rows[:maxRows]
 		doc.Card.Notes = append(doc.Card.Notes, fmt.Sprintf(noteFirstRows, maxRows, len(cfg.Rows)))
 	}
-	newest := time.Time{}
+	var inputDays []time.Time
 	priced := 0
 	for _, r := range rows {
 		cur, ok := currencyOf(r.Market)
@@ -218,16 +225,14 @@ func Build(ctx context.Context, cfg Config, generatedAt time.Time) ([]byte, erro
 			doc.Card.Gaps = append(doc.Card.Gaps, gap{"gap", "no_data", clip(fmt.Sprintf(noCurrencyText, r.Symbol, r.Market))})
 			continue
 		}
-		out, hasPrice, seen, err := cfg.rowOf(ctx, r, cur, day)
+		out, hasPrice, days, err := cfg.rowOf(ctx, r, cur, day)
 		if err != nil {
 			return nil, err
 		}
 		if hasPrice {
 			priced++
 		}
-		if seen.After(newest) {
-			newest = seen
-		}
+		inputDays = append(inputDays, days...)
 		doc.Card.Rows = append(doc.Card.Rows, out)
 	}
 	if cfg.Read == nil && len(rows) > 0 {
@@ -238,79 +243,88 @@ func Build(ctx context.Context, cfg Config, generatedAt time.Time) ([]byte, erro
 	if len(doc.Card.Rows) > 0 && priced < len(doc.Card.Rows) {
 		doc.RunStatus = "partial"
 	}
-	dataDay := day
-	if !newest.IsZero() {
-		dataDay = newest
+	// The card date is the oldest input day, never the newest: one fresh input must not vouch for
+	// the rest. When the inputs differ the text gives the range.
+	dataDay, newest := day, day
+	if len(inputDays) > 0 {
+		dataDay, newest = inputDays[0], inputDays[0]
+		for _, d := range inputDays {
+			if d.Before(dataDay) {
+				dataDay = d
+			}
+			if d.After(newest) {
+				newest = d
+			}
+		}
+	}
+	span := dataDay.Format("01-02")
+	if newest.After(dataDay) {
+		span += " to " + newest.Format("01-02")
 	}
 	at := time.Date(dataDay.Year(), dataDay.Month(), dataDay.Day(), 0, 0, 0, 0, zone)
 	doc.Card.Stale = stale{
 		DataTime: at.Format(timeLayout),
 		IsStale:  int(day.Sub(dataDay).Hours()/24) > staleDays,
-		Text:     "Data of " + dataDay.Format("01-02"),
+		Text:     "Data of " + span,
 	}
 	doc.StaleAfter = time.Date(dataDay.Year(), dataDay.Month(), dataDay.Day()+staleDays, 9, 30, 0, 0, zone).Format(timeLayout)
 	doc.DataTimes = []sourceTime{{Source: "held_companies", DataTime: at.Format(timeLayout)}}
-	doc.Card.DataTimesText = "Data day " + dataDay.Format("01-02")
+	doc.Card.DataTimesText = "Data day " + span
 	doc.Card.Say = fmt.Sprintf(sayText, len(doc.Card.Rows), priced)
 	return json.Marshal(doc)
 }
 
-// rowOf builds one row; seen is the newest reading day behind it, zero when none.
-func (c Config) rowOf(ctx context.Context, r Row, currency string, day time.Time) (out rowOut, hasPrice bool, seen time.Time, err error) {
+// rowOf builds one row; days are the days of every input behind it (readings and the daily bar), none
+// for an input that is absent.
+func (c Config) rowOf(ctx context.Context, r Row, currency string, day time.Time) (out rowOut, hasPrice bool, days []time.Time, err error) {
+	var seen time.Time
 	out = rowOut{
 		Symbol: r.Symbol, Currency: currency,
 		DaySharp: sharpMark{Kind: "none"}, FiveDaySharp: sharpMark{Kind: "none"},
 	}
 	if out.Earnings, err = c.earningsCell(ctx, r.Issuer, day); err != nil {
-		return out, false, seen, err
+		return out, false, nil, err
 	}
-	if out.DayChange, out.FiveDayChange, err = c.changeCells(ctx, r, day); err != nil {
-		return out, false, seen, err
+	var barDay time.Time
+	if out.DayChange, out.FiveDayChange, barDay, err = c.changeCells(ctx, r, day); err != nil {
+		return out, false, nil, err
+	}
+	if !barDay.IsZero() {
+		days = append(days, barDay)
 	}
 	hand := ""
 	if r.HandPrice != "" {
 		hand = " · hand " + r.HandPrice
 	}
-	band, bandReason, err := c.newest(ctx, bandName, r.Symbol, day)
+	band, bandReason, err := c.newest(ctx, bandName, r.Symbol, day, r.BandOff)
 	if err != nil {
-		return out, false, seen, err
+		return out, false, nil, err
 	}
-	hv, hvReason, err := c.newest(ctx, hvName, r.Symbol, day)
+	hv, hvReason, err := c.newest(ctx, hvName, r.Symbol, day, r.VolatilityOff)
 	if err != nil {
-		return out, false, seen, err
+		return out, false, nil, err
 	}
-	iv, ivReason, err := c.newest(ctx, ivName, r.Symbol, day)
+	iv, ivReason, err := c.newest(ctx, ivName, r.Symbol, day, r.VolatilityOff)
 	if err != nil {
-		return out, false, seen, err
+		return out, false, nil, err
 	}
 	ivp, ivpGap, err := c.ivpOf(ctx, r.Symbol, day)
 	if err != nil {
-		return out, false, seen, err
+		return out, false, nil, err
+	}
+	if ivp == nil && r.VolatilityOff {
+		ivpGap = mkGap("no_data", "IV percentile: "+notConfiguredText)
 	}
 	for _, rd := range []*reading{band, hv, iv, ivp} {
-		if rd != nil && rd.day.After(seen) {
+		if rd == nil {
+			continue
+		}
+		days = append(days, rd.day)
+		if rd.day.After(seen) {
 			seen = rd.day
 		}
 	}
-	switch {
-	case c.Read == nil:
-		out.Price = mkGap("no_reader", noReaderText+hand)
-	case band == nil:
-		out.Price = mkGap("no_data", bandGapText(bandReason)+hand)
-	default:
-		bandValue, derr := decimal.NewFromString(band.value)
-		if derr != nil {
-			out.Price = mkGap("no_data", bandNotNumber+hand)
-			break
-		}
-		shown := bandValue.String()
-		text := shown + hand
-		if band.day.Before(day) {
-			text = shown + " · " + band.day.Format("01-02") + hand
-		}
-		out.Price = figure{Kind: "value", Value: json.Number(shown), Text: clip(text), Unit: "price"}
-		hasPrice = true
-	}
+	out.Price, hasPrice = c.priceCell(band, bandReason, hand, day)
 	dataDay := day
 	if !seen.IsZero() {
 		dataDay = seen
@@ -330,7 +344,7 @@ func (c Config) rowOf(ctx context.Context, r Row, currency string, day time.Time
 		DataDay: dataDay.Format(dayLayout), Reconciliation: "not shown",
 		HV30: c.volatilityFigure(hv, hvReason, day, "HV30"), IV30: c.volatilityFigure(iv, ivReason, day, "IV30"), IVP: ivpFig,
 	}
-	return out, hasPrice, seen, nil
+	return out, hasPrice, days, nil
 }
 
 // volatilityFigure is the percent figure of an own HV30 or IV30 reading, or the gap that says why it is
@@ -369,13 +383,16 @@ func (c Config) percent(rd *reading, day time.Time, label, source string) any {
 // newest returns the newest ok reading of name for symbol within the lookback of day, nil when none
 // or when no reader is set. When there is none it also returns the reason tag of the newest not-ok row
 // of the same name inside the lookback, "" when that row has no tag or there is no row.
-func (c Config) newest(ctx context.Context, name, symbol string, day time.Time) (*reading, string, error) {
+func (c Config) newest(ctx context.Context, name, symbol string, day time.Time, off bool) (*reading, string, error) {
 	rows, err := c.rowsOf(ctx, name, symbol, day)
 	if err != nil {
 		return nil, "", err
 	}
 	if rd := newestOK(rows); rd != nil {
 		return rd, "", nil
+	}
+	if off {
+		return nil, reasonNotConfigured, nil
 	}
 	return nil, reasonOf(rows), nil
 }
@@ -399,6 +416,9 @@ func reasonOf(rows []contracts.ReadingRecord) string {
 // missingText is the gap sentence of a reading that is not stored ok: the reason when a not-ok row
 // names one, else that it is not computed yet.
 func missingText(label, reason string) string {
+	if reason == reasonNotConfigured {
+		return label + ": " + notConfiguredText
+	}
 	if reason == "" {
 		return label + ": " + notComputedText
 	}
@@ -516,4 +536,24 @@ func clip(s string) string {
 		return s
 	}
 	return string([]rune(s)[:maxText])
+}
+
+// priceCell is the price line: the buy band reading with the hand price, or the gap that says why not.
+func (c Config) priceCell(band *reading, reason, hand string, day time.Time) (any, bool) {
+	switch {
+	case c.Read == nil:
+		return mkGap("no_reader", noReaderText+hand), false
+	case band == nil:
+		return mkGap("no_data", bandGapText(reason)+hand), false
+	}
+	bandValue, err := decimal.NewFromString(band.value)
+	if err != nil {
+		return mkGap("no_data", bandNotNumber+hand), false
+	}
+	shown := bandValue.String()
+	text := shown + hand
+	if band.day.Before(day) {
+		text = shown + " · " + band.day.Format("01-02") + hand
+	}
+	return figure{Kind: "value", Value: json.Number(shown), Text: clip(text), Unit: "price"}, true
 }

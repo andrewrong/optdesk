@@ -8,19 +8,19 @@
   "data_times": [
     {
       "source": "held_companies",
-      "data_time": "2026-11-10T00:00:00+08:00"
+      "data_time": "2026-11-09T00:00:00+08:00"
     }
   ],
-  "stale_after": "2026-11-14T09:30:00+08:00",
+  "stale_after": "2026-11-13T09:30:00+08:00",
   "run_status": "ok",
   "card": {
     "title": "Held companies",
     "say": "持有公司：1 家 · 其中 1 家有价格线。",
     "subtitle": "Price line and volatility",
     "stale": {
-      "data_time": "2026-11-10T00:00:00+08:00",
+      "data_time": "2026-11-09T00:00:00+08:00",
       "is_stale": false,
-      "text": "Data of 11-10"
+      "text": "Data of 11-09 to 11-10"
     },
     "columns": [
       {
@@ -113,6 +113,6 @@
         "text": "sharp moves: 暂无急剧波动读数"
       }
     ],
-    "data_times_text": "Data day 11-10"
+    "data_times_text": "Data day 11-09 to 11-10"
   }
 }
