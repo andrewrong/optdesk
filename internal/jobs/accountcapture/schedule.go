@@ -20,6 +20,14 @@ func (j *job) RunBound() time.Duration { return j.m.sched.RunBound() }
 // RestartSensitive is true when a restart between the slot start and the window close must be avoided.
 func (j *job) RestartSensitive() bool { return j.m.sched.RestartSensitive() }
 
+// Window is the run window of a day: from the session open to the slot start (close plus the schedule
+// offset) plus the run bound, so the first run at close+offset lies inside it and a run in progress at
+// the slot start can still finish.
+func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
+	cal, _, _, offset := j.m.sched.Schedule()
+	return cal, 0, offset + j.m.sched.RunBound()
+}
+
 // manifest is job.toml.
 type manifest struct {
 	Version  int                  `toml:"version"`
