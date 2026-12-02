@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -77,7 +78,10 @@ func datasetRows(ctx context.Context, in Input) (out []Dataset, failuresOK bool,
 	failures, failuresOK := readFailures(ctx, in, ids, windows)
 	out = make([]Dataset, 0, len(ids))
 	for _, id := range ids {
-		d := datasetRow(in, id, rows, windows, newest)
+		d, err := datasetRow(ctx, in, id, rows, windows, newest)
+		if err != nil {
+			return nil, false, err
+		}
 		d.Repeated, d.FailuresTotal, d.FailuresHidden, d.FailuresHiddenText = failureView(failures[id])
 		out = append(out, d)
 	}
@@ -183,7 +187,7 @@ func onlyJPKeys(keys []string) bool {
 	return true
 }
 
-func datasetRow(in Input, id string, rows []coverage.Cell, windows map[string][]contracts.Day, newest []coverage.Newest) Dataset {
+func datasetRow(ctx context.Context, in Input, id string, rows []coverage.Cell, windows map[string][]contracts.Day, newest []coverage.Newest) (Dataset, error) {
 	job := jobOf(in.Jobs, id)
 	cal := calendarOf(in, id, windows)
 	var jobID *string
@@ -191,15 +195,23 @@ func datasetRow(in Input, id string, rows []coverage.Cell, windows map[string][]
 		jobID = &job.ID
 	}
 	cells := DatasetCells(rows, id, windows[cal])
+	overdue, dataDate, _, err := gapCells(ctx, in, id, cells)
+	if err != nil {
+		return Dataset{}, fmt.Errorf("read gaps of %s: %w", id, err)
+	}
 	applyDataset(cells, in.Jobs, id, in.Form, in.Now, in.Today)
 	LateText(id, cells, windows[cal], newest)
+	sayOverdue(cells, overdue)
 	gaps := GapDays(cells)
 	d := Dataset{DatasetID: id, Label: id, JobID: jobID, Calendar: cal, GapDays: len(gaps),
 		RepairAll: RepairAll(gaps, in.Form), Newest: []Newest{}, Cells: cells}
 	if id == fredDataset {
 		d.Newest = newestRows(newest, in.Today)
 	}
-	return d
+	if dataDate != "" {
+		d.Newest = storeNewest(id, dataDate, in.Today)
+	}
+	return d, nil
 }
 
 // newestRows gives the age in days of each series' newest observation at today, ordered by series id.
@@ -220,4 +232,9 @@ func newestRows(newest []coverage.Newest, today contracts.Day) []Newest {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SeriesID < out[j].SeriesID })
 	return out
+}
+
+// storeNewest is the newest row of a dataset with a contract: the data date the store holds, with its age at today.
+func storeNewest(id string, day, today contracts.Day) []Newest {
+	return newestRows([]coverage.Newest{{SeriesID: id, Day: day}}, today)
 }

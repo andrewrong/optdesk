@@ -146,3 +146,6 @@ const (
 	zhOptionOpenTitle   = "今日期权开盘运行 Today's option-open runs"
 	zhOptionOpenGapText = "无法读取期权开盘的运行记录，所以这一块缺席，不代表没有运行。"
 )
+
+// zhOverdueText says that a key is past its publish lag and still empty: it keeps being asked, with backoff.
+const zhOverdueText = "已超过最大发布滞后仍为空，仍在退避重试；源没有给出缺失证明前不会放弃"

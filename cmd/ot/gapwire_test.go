@@ -66,3 +66,27 @@ func TestLedgerPresentIgnoredWithoutContracts(t *testing.T) {
 		t.Fatalf("no store must leave the ledger in charge, got %v", g)
 	}
 }
+
+func TestPageGapReaderWiring(t *testing.T) {
+	t.Parallel()
+	st := observationmem.NewMemory(nil)
+	ct := completeness.Contract{Dataset: householdGapDataset}
+	tests := []struct {
+		name string
+		src  observationSource
+		cs   []completeness.Contract
+		want bool
+	}{
+		{"no source", nil, []completeness.Contract{ct}, false},
+		{"no contract", st, nil, false},
+		{"both", st, []completeness.Contract{ct}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := pageGapReader(tt.src, tt.cs) != nil; got != tt.want {
+				t.Fatalf("reader present = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
