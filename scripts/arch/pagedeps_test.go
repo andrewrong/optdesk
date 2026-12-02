@@ -23,7 +23,6 @@ const (
 // files in cmd/ot (site/wire) may import them.
 var retiringPages = map[string][]string{
 	"market_page":    {"market", "wire"},
-	"report_page":    {"report", "wire"},
 	"companies_page": {"companies_", "wire"},
 	"advice_page":    {"advice_", "wire"},
 	"macro_rates":    {"macro", "wire", "site_macro"},

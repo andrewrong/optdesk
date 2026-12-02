@@ -18,7 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
-// serveBody is a page body: its schema, its day and its blocks (under "blocks" for report_page, flat otherwise).
+// serveBody is a page body: its schema, its day and its blocks.
 func serveBody(t *testing.T, page, day string, blocks ...string) []byte {
 	t.Helper()
 	body := map[string]any{"schema": page, "schema_version": 1}
@@ -31,11 +31,7 @@ func serveBody(t *testing.T, page, day string, blocks ...string) []byte {
 	for _, b := range blocks {
 		inner[b] = []int{}
 	}
-	if page == "report_page" {
-		body["blocks"] = inner
-	} else {
-		maps.Copy(body, inner)
-	}
+	maps.Copy(body, inner)
 	b, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +99,7 @@ func TestCheckServeRoutes(t *testing.T) {
 	if e.c.failed {
 		t.Fatalf("a good site failed:\n%s", out)
 	}
-	if len(calls) != len(serveRoutes) || len(serveRoutes) != 17 {
+	if len(calls) != len(serveRoutes) || len(serveRoutes) != 13 {
 		t.Fatalf("calls %v", calls)
 	}
 	fresh := 0
@@ -168,50 +164,6 @@ func TestCheckBlockMissing(t *testing.T) {
 		if strings.HasPrefix(l, "FAIL") && !strings.Contains(l, "market_page") {
 			t.Errorf("other page failed: %s", l)
 		}
-	}
-}
-
-func TestCheckBlockUnknown(t *testing.T) {
-	t.Parallel()
-	e, out := serveEnv(t)
-	var calls []string
-	bodies := goodBodies(t, "2026-11-06")
-	blocks := append([]string{"candidates"}, checkBlockTable["report_page"]...)
-	bodies["/report?market=us&slot=open"] = serveBody(t, "report_page", "2026-11-06", blocks...)
-	checkServeRoutes(context.Background(), e, serveRepo(t), freshness{latest: "2026-11-06"}, fakeSite(bodies, nil, &calls), nil)
-	if !strings.Contains(out.String(), "FAIL serve.report_page.us.open.blocks 2026-11-06 unknown block candidates\n") {
-		t.Fatalf("unknown block not reported:\n%s", out)
-	}
-}
-
-func TestCheckReportVariants(t *testing.T) {
-	t.Parallel()
-	e, out := serveEnv(t)
-	var calls []string
-	bodies := goodBodies(t, "2026-11-06")
-	bodies["/report?market=jp&slot=close"] = serveBody(t, "report_page", "2026-11-06", "actions", "account_moves", "risks", "market_watch")
-	checkServeRoutes(context.Background(), e, serveRepo(t), freshness{latest: "2026-11-06"}, fakeSite(bodies, nil, &calls), nil)
-	got := map[string]bool{}
-	for _, c := range calls {
-		if strings.HasPrefix(c, "/report") {
-			got[c] = true
-		}
-	}
-	for _, want := range []string{"/report?market=us&slot=open", "/report?market=us&slot=close", "/report?market=jp&slot=open", "/report?market=jp&slot=close"} {
-		if !got[want] {
-			t.Errorf("variant %s not called", want)
-		}
-	}
-	if len(got) != 4 {
-		t.Errorf("report calls %v", got)
-	}
-	for _, v := range []string{"us.open", "us.close", "jp.open"} {
-		if !strings.Contains(out.String(), "PASS serve.report_page."+v+".blocks") {
-			t.Errorf("variant %s not PASS:\n%s", v, out)
-		}
-	}
-	if !strings.Contains(out.String(), "FAIL serve.report_page.jp.close.blocks 2026-11-06 missing block global_assets\n") {
-		t.Errorf("jp close not compared with the one list:\n%s", out)
 	}
 }
 

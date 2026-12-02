@@ -18,6 +18,7 @@ from ib_async import (
 )
 from kit.fakeclock import FakeClock
 
+from optdesk.ibkr import spec
 from optdesk.ibkr.api import DividendKey, DividendReading
 from optdesk.ibkr.ibgateway import IbGateway
 from optdesk.ibkr.model import QuoteRow, QuoteTarget
@@ -330,7 +331,7 @@ def test_account_never_leaves_gateway(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.DEBUG):
         results = asyncio.run(run())
     shape = "DU" + "7654321"
-    allowed = ("quote_done", "mkt_lines_in_use")
+    allowed = ("quote_done", "mkt_lines_in_use", "quote_batch_lines", "quote_retry")
     others = {r.name for r in caplog.records if not str(r.msg).startswith(allowed)}
     assert others <= {"asyncio"} and shape not in repr(results) + caplog.text
 
@@ -556,7 +557,7 @@ def test_stop_checked_after_pacer_wait() -> None:
         await spin(50)
         sent = len(fake.subscribed)  # 39: the pacer window is full
         fake.client.apiEnd.emit()
-        for _ in range(5):
+        for _ in range(int(spec.RECOVERY_DEADLINE_S) + 1):  # never restored
             await clock.advance(1)
         await task
         return sent, len(fake.subscribed), {r.status for r in rows}
@@ -595,6 +596,8 @@ def test_disconnect_marks_unanswered_disconnected() -> None:
         fake.tickers[51].updateEvent.emit(fake.tickers[51])
         await spin()
         fake.client.apiEnd.emit()
+        await spin()
+        await clock.advance(spec.RECOVERY_DEADLINE_S)  # never restored
         await task
         state = await gateway.status()
         return {r.con_id: r.status for r in rows}, state.connected

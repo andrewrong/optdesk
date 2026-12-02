@@ -13,8 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andrewrong/optdesk/internal/pages/shared"
-
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -291,53 +289,6 @@ func TestMacroPageDemoGoldenIgnoresExplanationText(t *testing.T) {
 	}
 }
 
-func TestPageReportFlags(t *testing.T) {
-	t.Parallel()
-	newApp := func(t *testing.T) (*app, *bytes.Buffer, *[]string) {
-		t.Helper()
-		a, _ := testApp(t, "")
-		a.profile.Name = "demo"
-		var out bytes.Buffer
-		a.stdout = &out
-		var got []string
-		a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
-		a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page { return fakePage("macro_page", "MACRO") }
-		a.deps.reportPage = func(m, s string, _ *time.Location, _ shared.RiskBlockFunc) pages.Page {
-			got = append(got, m, s)
-			return fakePage("report_page", "REPORT")
-		}
-		return a, &out, &got
-	}
-	a, out, got := newApp(t)
-	if err := runPage(a, []string{"--name", "report_page", "--market", "us", "--slot", "open"}); err != nil {
-		t.Fatal(err)
-	}
-	if out.String() != "REPORT" || strings.Join(*got, ",") != "US,open" {
-		t.Fatalf("out %q got %v", out.String(), *got)
-	}
-	for _, c := range []struct {
-		args []string
-		flag string
-	}{
-		{[]string{"--slot", "open"}, "--market"},
-		{[]string{"--market", "us"}, "--slot"},
-		{[]string{"--market", "xx", "--slot", "open"}, "--market"},
-		{[]string{"--market", "us", "--slot", "noon"}, "--slot"},
-	} {
-		a, out, _ := newApp(t)
-		err := runPage(a, append([]string{"--name", "report_page"}, c.args...))
-		if err == nil || !strings.Contains(err.Error(), c.flag) || out.Len() != 0 {
-			t.Errorf("%v: err %v out %q", c.args, err, out)
-		}
-	}
-	for name, want := range map[string]string{"macro_rates": "RATES", "macro_page": "MACRO"} {
-		a, out, _ := newApp(t)
-		if err := runPage(a, []string{"--name", name}); err != nil || out.String() != want {
-			t.Errorf("%s: %q %v", name, out, err)
-		}
-	}
-}
-
 // macroViewApp is an app with the profile of testApp, a macroPage fake that hands its read to got, and an
 // openReadingView fake that records the DSN it got and returns view.
 func macroViewApp(t *testing.T, env string, view *fakeView, gotDSN *[]string, got *compute.ReadingFunc) *app {
@@ -448,9 +399,6 @@ func TestPageMarketFlags(t *testing.T) {
 		a.stdout = &out
 		a.deps.pageList = []pages.Page{fakePage("macro_rates", "RATES")}
 		a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page { return fakePage("macro_page", "MACRO") }
-		a.deps.reportPage = func(string, string, *time.Location, shared.RiskBlockFunc) pages.Page {
-			return fakePage("report_page", "REPORT")
-		}
 		a.deps.marketPage = func(*time.Location, string, string, string, compute.ReadingFunc) pages.Page {
 			return fakePage("market_page", "MARKET")
 		}
@@ -469,9 +417,5 @@ func TestPageMarketFlags(t *testing.T) {
 		if err := runPage(a, []string{"--name", name}); err != nil || out.String() != want {
 			t.Errorf("%s: %q %v", name, out, err)
 		}
-	}
-	a, out = newApp(t)
-	if err := runPage(a, []string{"--name", "report_page", "--market", "us", "--slot", "open"}); err != nil || out.String() != "REPORT" {
-		t.Errorf("report_page: %q %v", out, err)
 	}
 }

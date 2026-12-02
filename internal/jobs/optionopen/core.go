@@ -92,6 +92,8 @@ type Result struct {
 	Rows    []contracts.OptionOpen
 	Summary Summary
 	Err     error // the error of a Flush: the run asked no more after it
+	// QuoteTime is the clock time spent inside broker snapshot calls, WriteTime the time spent in Flush.
+	QuoteTime, WriteTime time.Duration
 }
 
 type runState struct {
@@ -101,9 +103,11 @@ type runState struct {
 	progress map[int64]*StockProgress
 	order    []int64
 	lastBeat time.Time
-	flushed  int   // the rows already passed to Flush
-	err      error // the error of a Flush
-	added    int   // the added contracts of the live band met in this run
+	flushed  int           // the rows already passed to Flush
+	err      error         // the error of a Flush
+	added    int           // the added contracts of the live band met in this run
+	quote    time.Duration // clock time inside broker snapshot calls
+	write    time.Duration // clock time inside Flush
 }
 
 // Pull quotes the targets: per stock the first underlying snapshot, the band at the open spot, then the groups
@@ -134,7 +138,7 @@ func (c *Core) Pull(ctx context.Context, targets []Target) Result {
 		c.flush(ctx, st, false)
 	}
 	c.flush(ctx, st, true)
-	return Result{Rows: st.rows, Summary: c.summary(st), Err: st.err}
+	return Result{Rows: st.rows, Summary: c.summary(st), Err: st.err, QuoteTime: st.quote, WriteTime: st.write}
 }
 
 // logNotOk says which asked row ended partial or no_data and which of its fields are absent.
@@ -363,7 +367,9 @@ func callStatus(err error) (int, string) {
 // spot takes the underlying snapshot. A call error is returned; an answer with no usable price returns spot 0 and
 // the error code of the answer (the IBKR code, else the name of the status).
 func (c *Core) spot(ctx context.Context, st *runState, u broker.Contract) (float64, *time.Time, string, error) {
+	t0 := c.Clk.Now()
 	qs, err := c.B.Snapshot(ctx, broker.KindSnapshot, []broker.Contract{u})
+	st.quote += c.Clk.Now().Sub(t0)
 	c.beat(st)
 	if err != nil {
 		return 0, nil, "", err
@@ -523,6 +529,7 @@ func (c *Core) ask(ctx context.Context, st *runState, ts []Target) []answer {
 		}
 		sent := c.Clk.Now()
 		qs, err := c.B.Snapshot(ctx, kindOf, cs)
+		st.quote += c.Clk.Now().Sub(sent)
 		c.beat(st)
 		if err == nil && len(qs) != len(cs) {
 			err = errors.New("optionopen: broker answered a wrong number of quotes")

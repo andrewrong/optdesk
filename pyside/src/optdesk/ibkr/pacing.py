@@ -82,9 +82,12 @@ class MessagePacer:
 class LineBudget:
     """Leases of market-data lines (or of snapshots in flight), released in finally."""
 
-    def __init__(self, limit: int = DEFAULT_LINES) -> None:
+    def __init__(self, limit: int = DEFAULT_LINES, clock: Clock | None = None) -> None:
         self._start = self._limit = max(1, limit)
         self._in_use = 0
+        self._clock = clock
+        self._peak = 0
+        self._waited = 0.0
         self._waiters: list[asyncio.Future[None]] = []
 
     @property
@@ -102,6 +105,15 @@ class LineBudget:
     def in_use(self) -> int:
         return self._in_use
 
+    def take_stats(self) -> tuple[int, float]:
+        """The peak of leases held and the seconds spent waiting for the limit.
+
+        Both count from the last call; the peak restarts at the leases held now.
+        """
+        stats = (self._peak, self._waited)
+        self._peak, self._waited = self._in_use, 0.0
+        return stats
+
     def shrink(self, code: int) -> None:
         """On error 101 lower the limit to the lines in use less one, not below one."""
         if code == _LINE_LIMIT_CODE:
@@ -113,12 +125,16 @@ class LineBudget:
         while self._in_use >= self._limit:
             waiter: asyncio.Future[None] = asyncio.get_running_loop().create_future()
             self._waiters.append(waiter)
+            began = self._clock.monotonic() if self._clock else 0.0
             try:
                 await waiter
             finally:
+                if self._clock:
+                    self._waited += self._clock.monotonic() - began
                 if waiter in self._waiters:
                     self._waiters.remove(waiter)
         self._in_use += 1
+        self._peak = max(self._peak, self._in_use)
         try:
             yield
         finally:
