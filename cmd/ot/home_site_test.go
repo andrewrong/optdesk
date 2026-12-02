@@ -312,7 +312,8 @@ type homeOptReplay struct{}
 func (homeOptReplay) Replay(compute.LedgerInput, compute.LedgerParams) compute.LedgerResult {
 	return compute.LedgerResult{RuleVersion: 1, Positions: []compute.LedgerPosition{{
 		PositionID: "main:t1:0", Status: "open", Quantity: "-1", Multiplier: "100", Currency: "USD",
-		OpenedOn: "2026-11-03", OpenPrice: "2.00",
+		OpenedOn: "2026-11-03", OpenPrice: "2.00", PremiumIncome: "200.0000", Commissions: "0.0000",
+		Fills: []compute.LedgerFill{{Day: "2026-11-03", Action: "open", Quantity: "-1", Price: "2.00"}},
 	}}}
 }
 
@@ -334,7 +335,6 @@ func TestHomeOptionsTilesShowFigures(t *testing.T) {
 		optionLedger: homeOptLedger{},
 		ledgers:      func() compute.OptionLedger { return homeOptReplay{} },
 		structures:   func() compute.OptionStructures { return homeOptStructures{} },
-		results:      optionresult.New,
 	}
 	body, err := buildHome(t.Context(), a, fakeClock{time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)}, "2026-11-05", rd)
 	if err != nil {

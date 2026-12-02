@@ -8,96 +8,55 @@ import (
 	_ "time/tzdata" // the definition pins America/New_York even on bare hosts
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/fxpairs"
 )
 
-// DefinitionZone is the zone that decides which day "now" is, hence the month and the year
-// of the two windows. Trade dates are calendar dates already and are not shifted.
-const DefinitionZone = "America/New_York"
-
-// Windows of the definition.
+// The types of the definition are declared in compute/blockapi; the one definition below fills them.
 const (
-	WindowMonth = "month"
-	WindowYTD   = "ytd"
-)
+	DefinitionZone = blockapi.IncomeZone
+	WindowMonth    = blockapi.WindowMonth
+	WindowYTD      = blockapi.WindowYTD
 
-// FxQuote is one stored mid rate: units of the quote currency per one USD.
-type FxQuote struct {
-	Rate     string
-	Day      contracts.Day
-	QuotedAt time.Time
-}
+	GapNoPair     = blockapi.GapNoPair
+	GapNoRate     = blockapi.GapNoRate
+	GapStaleRate  = blockapi.GapStaleRate
+	GapNoFlexRate = blockapi.GapNoFlexRate
+	GapBadFigure  = blockapi.GapBadFigure
 
-// FxBook is the rate data the definition reads: the latest quote and the daily rows of
-// each pair (key: pair, e.g. as listed in fxpairs).
-type FxBook struct {
-	Latest map[string]FxQuote
-	Daily  map[string]map[contracts.Day]string
-}
-
-// IncomeInput is everything the definition needs. Positions must be option legs only: stock
-// legs (assignment or exercise deliveries, covered shares) are never an input.
-type IncomeInput struct {
-	Positions []compute.LedgerPosition
-	// FlexRate is the fxRateToBase of the Flex row of a position, by PositionID.
-	FlexRate map[string]string
-	// PureBuy lists positions that are a single bought leg with no counter leg; they stay
-	// out of the open premium (and the max loss).
-	PureBuy map[string]bool
-	Pairs   []fxpairs.Pair
-	FX      FxBook
-	Now     time.Time
-}
-
-// Gap is an amount left out of every figure, with the reason.
-type Gap struct {
-	PositionID, Currency, Reason string
-}
-
-// Gap reasons.
-const (
-	GapNoPair      = "no_pair"
-	GapNoRate      = "no_rate"
-	GapStaleRate   = "stale_rate"
-	GapNoFlexRate  = "no_flex_rate"
-	GapBadFigure   = "bad_figure"
 	gapUSD         = "USD"
 	definitionNote = "USD; batches by opening; net of commissions; month and YTD; options legs only"
 )
 
-// IncomeWindow is the figures of one window. Money is USD decimal text with four places.
-type IncomeWindow struct {
-	Name, From, To string
-	// SoldBatches and BoughtBatches count opening batches opened in the window.
-	SoldBatches, BoughtBatches int
-	// SoldPremium is the opening premium of the sold batches opened in the window, net of
-	// the commissions of the pieces; BoughtPremium the same for bought ones (negative).
-	SoldPremium, BoughtPremium string
-	// ClosedPieces counts pieces closed in the window; Realized is their realized result
-	// (cash net of commissions, converted); ClosedPremium the opening premium of the sold
-	// ones; KeptShare = Realized of sold / ClosedPremium, empty without a sold close.
-	ClosedPieces                                     int
-	Realized, ClosedPremium, SoldRealized, KeptShare string
+type (
+	FxQuote      = blockapi.FxQuote
+	FxBook       = blockapi.FxBook
+	IncomeInput  = blockapi.IncomeInput
+	Gap          = blockapi.Gap
+	IncomeWindow = blockapi.IncomeWindow
+	IncomeMonth  = blockapi.IncomeMonth
+	Income       = blockapi.Income
+)
+
+// NewIncome constructs the blockapi.OptionIncome that is the definition.
+func NewIncome() blockapi.OptionIncome { return OptionIncomeDefinition{} }
+
+// IsPureBuy reports a lone bought option (long call or long put, one leg): the only structure kept
+// out of the open premium and the max loss. A debit spread is not one.
+func IsPureBuy(s compute.Structure) bool {
+	return len(s.Legs) == 1 && (s.Kind == "long_put" || s.Kind == "long_call")
 }
 
-// IncomeMonth is the realized result of the pieces closed in a month (YYYY-MM).
-type IncomeMonth struct {
-	Month, Realized string
-	Pieces          int
-}
-
-// Income is the result of the definition.
-type Income struct {
-	Note    string
-	Windows []IncomeWindow // month, then YTD
-	Months  []IncomeMonth  // closed pieces by close month of the current year, oldest first
-	// OpenPremium is the premium of the open, not pure-bought pieces net of commissions.
-	OpenPremium string
-	OpenPieces  int
-	// RatesUsed lists the latest rate of every currency that was converted at the latest rate.
-	RatesUsed map[string]FxQuote
-	Gaps      []Gap
+// PureBuyPositions lists the positions of the lone bought structures, as IncomeInput.PureBuy wants them.
+func PureBuyPositions(structures []compute.Structure) map[string]bool {
+	out := map[string]bool{}
+	for _, s := range structures {
+		if IsPureBuy(s) {
+			out[s.Legs[0].PositionID] = true
+		}
+	}
+	return out
 }
 
 type usd struct {
@@ -113,7 +72,10 @@ type usd struct {
 // (fxpairs.FxStaleDay); a closed piece is converted at the rate of its opening day, or at
 // the Flex fxRateToBase when it opened before the first stored day of the pair. An amount
 // that cannot be converted is a gap and never counted as 1.
-func OptionIncomeDefinition(in IncomeInput) Income {
+type OptionIncomeDefinition struct{}
+
+// Income computes the definition of the input; see OptionIncomeDefinition.
+func (OptionIncomeDefinition) Income(in IncomeInput) Income {
 	loc, err := time.LoadLocation(DefinitionZone)
 	if err != nil {
 		loc = time.UTC
@@ -122,14 +84,27 @@ func OptionIncomeDefinition(in IncomeInput) Income {
 	to := contracts.Day(today.Format("2006-01-02"))
 	monthFrom := contracts.Day(today.Format("2006-01") + "-01")
 	yearFrom := contracts.Day(today.Format("2006") + "-01-01")
+	if len(in.Structures) > 0 {
+		pb := PureBuyPositions(in.Structures)
+		for id := range in.PureBuy {
+			pb[id] = true
+		}
+		in.PureBuy = pb
+	}
 	c := &usd{in: in, used: map[string]FxQuote{}}
 
 	wins := []*winAcc{newWin(WindowMonth, monthFrom, to), newWin(WindowYTD, yearFrom, to)}
 	months := map[string]*monthAcc{}
 	openPrem := new(big.Rat)
 	openN := 0
+	factors := map[string]string{}
 	for _, p := range in.Positions {
 		if p.Status == "open" {
+			if _, seen := factors[p.Currency]; !seen {
+				if f, ok := c.factor(p); ok {
+					factors[p.Currency] = f.FloatString(12)
+				}
+			}
 			if in.PureBuy[p.PositionID] {
 				continue
 			}
@@ -140,7 +115,10 @@ func OptionIncomeDefinition(in IncomeInput) Income {
 		}
 		c.account(p, wins, months, yearFrom, to)
 	}
-	out := Income{Note: definitionNote, OpenPremium: fixed(openPrem, 4), OpenPieces: openN, RatesUsed: c.used, Gaps: dedupGaps(c.gaps)}
+	out := Income{
+		Note: definitionNote, OpenPremium: fixed(openPrem, 4), OpenPieces: openN, RatesUsed: c.used, Factors: factors,
+		LoneBuys: loneBuys(in.Structures), LastTradeDay: lastTradeDay(in.Positions), Gaps: dedupGaps(c.gaps),
+	}
 	for _, w := range wins {
 		out.Windows = append(out.Windows, w.print())
 	}
@@ -150,7 +128,7 @@ func OptionIncomeDefinition(in IncomeInput) Income {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		out.Months = append(out.Months, IncomeMonth{Month: k, Realized: fixed(months[k].sum, 4), Pieces: months[k].n})
+		out.Months = append(out.Months, IncomeMonth{Month: k, Realized: fixed(months[k].sum, 4), ClosedPremium: fixed(months[k].prem, 4), Pieces: months[k].n})
 	}
 	return out
 }
@@ -186,8 +164,8 @@ func (w *winAcc) print() IncomeWindow {
 }
 
 type monthAcc struct {
-	sum *big.Rat
-	n   int
+	sum, prem *big.Rat
+	n         int
 }
 
 // BatchID is the opening batch of a position: the position id without its piece suffix.
@@ -250,7 +228,10 @@ func (c *usd) account(p compute.LedgerPosition, wins []*winAcc, months map[strin
 	if p.ClosedOn >= yearFrom && p.ClosedOn <= to {
 		m := string(p.ClosedOn[:7])
 		if months[m] == nil {
-			months[m] = &monthAcc{sum: new(big.Rat)}
+			months[m] = &monthAcc{sum: new(big.Rat), prem: new(big.Rat)}
+		}
+		if sold {
+			months[m].prem.Add(months[m].prem, c.openingNet(p, rate))
 		}
 		months[m].sum.Add(months[m].sum, realPnL)
 		months[m].n++
@@ -381,4 +362,32 @@ func dedupGaps(g []Gap) []Gap {
 		}
 	}
 	return out
+}
+
+func loneBuys(ss []compute.Structure) map[string]bool {
+	out := map[string]bool{}
+	for _, s := range ss {
+		if IsPureBuy(s) {
+			out[s.ID] = true
+		}
+	}
+	return out
+}
+
+// lastTradeDay is the newest open, close or fill day of the positions; text order is day order.
+func lastTradeDay(ps []compute.LedgerPosition) contracts.Day {
+	var newest contracts.Day
+	see := func(d contracts.Day) {
+		if d > newest {
+			newest = d
+		}
+	}
+	for _, p := range ps {
+		see(p.OpenedOn)
+		see(p.ClosedOn)
+		for _, f := range p.Fills {
+			see(f.Day)
+		}
+	}
+	return newest
 }

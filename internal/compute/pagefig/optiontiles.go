@@ -2,7 +2,6 @@ package pagefig
 
 import (
 	"math/big"
-	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
@@ -13,84 +12,51 @@ type optionTiles struct{}
 
 var _ blockapi.OptionTiles = optionTiles{}
 
-// NewOptionTiles constructs the option tile figures (own implementation of the sums: they need exact
-// big.Rat arithmetic and the two roundings of Decision 7, which no library gives).
+// NewOptionTiles constructs the option max loss figure (own implementation of the sums: they need exact
+// big.Rat arithmetic and the two roundings of Decision 7, which no library gives). The currency factor comes
+// from the shared option income definition; this package decides no currency and no opening day.
 func NewOptionTiles() blockapi.OptionTiles { return optionTiles{} }
 
-const usd = "USD"
-
-// Tiles evaluates the sold count, the open premium and the max loss.
+// Tiles evaluates the max loss over the open structures, a lone bought option (in.LoneBuys) left out.
 func (optionTiles) Tiles(in blockapi.OptionTilesIn) blockapi.OptionTilesOut {
-	out := blockapi.OptionTilesOut{SoldCount: soldCount(in), OpenCount: len(in.Structures)}
-	premium, loss := new(big.Rat), new(big.Rat)
+	var out blockapi.OptionTilesOut
+	loss := new(big.Rat)
 	numbered := 0
 	for _, s := range in.Structures {
-		if s.Currency != usd {
+		if in.LoneBuys[s.ID] {
+			continue
+		}
+		out.OpenCount++
+		f, ok := parse(in.Factor[s.Currency])
+		if !ok || f.Sign() <= 0 {
 			out.OtherCurrency++
 			continue
 		}
-		p, short, ok := legPremium(s.Legs)
-		if !ok {
+		if _, _, ok := legPremium(s.Legs); !ok {
 			out.Unreadable++
 			continue
 		}
-		if short && !singleBuy(s) {
-			premium.Add(premium, p) // a debit spread counts, as its negative net premium
-		}
-		if s.Kind == "covered_call" {
+		switch v, ok := parse(s.Figures.MaxLoss.Value); {
+		case s.Kind == "covered_call":
 			out.Covered++ // shown as "covered, not counted", in no total
-		} else if s.Kind == "naked_call" {
+		case s.Kind == "naked_call":
 			out.Uncovered++
 			out.MaxLossGap = "no_data"
-		} else if v, ok := parse(s.Figures.MaxLoss.Value); ok && s.Figures.MaxLoss.Gap == "" {
-			loss.Add(loss, v)
+		case ok && s.Figures.MaxLoss.Gap == "":
+			loss.Add(loss, v.Mul(v, f))
 			numbered++
-		} else {
+		default:
 			out.Unnumbered++
 		}
 	}
 	if out.OpenCount > 0 && out.OtherCurrency == out.OpenCount {
-		out.OpenPremiumGap, out.MaxLossGap = "unsupported_currency", "unsupported_currency"
+		out.MaxLossGap = "unsupported_currency"
 		return out
-	}
-	if premium.Sign() < 0 { // net paid: the tile shows no figure
-		out.OpenPremiumGap = "no_data"
-	} else {
-		out.OpenPremium = usdText(premium)
 	}
 	if out.Uncovered == 0 || numbered > 0 {
 		out.MaxLossUsd = usdText(new(big.Rat).Abs(loss))
 	}
 	return out
-}
-
-// singleBuy is a lone bought option (long call or long put): the only structure kept out of the open premium.
-func singleBuy(s compute.Structure) bool {
-	return len(s.Legs) == 1 && (s.Kind == "long_put" || s.Kind == "long_call")
-}
-
-// soldCount counts the distinct lots (PositionID before its last colon) sold in the month of the day.
-func soldCount(in blockapi.OptionTilesIn) int {
-	day := string(in.Day)
-	if len(day) < 7 {
-		return 0
-	}
-	lots := map[string]struct{}{}
-	for _, p := range in.Positions {
-		opened := string(p.OpenedOn)
-		if len(opened) < 7 || opened[:7] != day[:7] || opened > day {
-			continue
-		}
-		if q, ok := parse(p.Quantity); !ok || q.Sign() >= 0 {
-			continue
-		}
-		id := p.PositionID
-		if i := strings.LastIndex(id, ":"); i >= 0 {
-			id = id[:i]
-		}
-		lots[id] = struct{}{}
-	}
-	return len(lots)
 }
 
 // legPremium sums -Quantity x OpenPrice x Multiplier; short reports a leg of negative quantity; ok is
