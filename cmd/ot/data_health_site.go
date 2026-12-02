@@ -224,8 +224,9 @@ var dataHealthManifests = map[string]dataHealthManifest{
 // dataHealthNoLedger is the fixed list of the jobs of jobTable that store no ledger dataset, with the reason. recon_bars is the one that stores
 // a run of its own; a job added to jobTable without a dataset goes here with its reason.
 var dataHealthNoLedger = map[string]string{
-	"recon_bars": "it stores a reconciliation run and no ledger dataset",
-	"data_check": "it stores a check run and no ledger dataset",
+	"recon_bars":  "it stores a reconciliation run and no ledger dataset",
+	"data_check":  "it stores a check run and no ledger dataset",
+	"fx_intraday": "it writes the row of the day of obs.fx_rate that fx_refresh finishes, and the page counts that row under fx_refresh",
 }
 
 // dataHealthPresentOnly is the fixed list of jobs whose past-day run stores today's source under the day

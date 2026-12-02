@@ -16,3 +16,7 @@ type NewFxRefreshFunc func(broker.Broker, broker.HistoryClient, bar.FxRateWriter
 // job (false for any other contracts.Job, so a fake is left alone). A job without a source never asks one.
 // The implementation is fxrefresh.AttachSecondary.
 type AttachSecondaryFunc func(j contracts.Job, second sources.Source) bool
+
+// NewFxIntradayFunc is the constructor of the fx_intraday job (internal/jobs/fxrefresh.NewIntraday). The arguments
+// are the broker, the intraday FX writer and the clock.
+type NewFxIntradayFunc func(broker.Broker, bar.FxRateIntradayUpserter, clock.Clock) (contracts.Job, error)

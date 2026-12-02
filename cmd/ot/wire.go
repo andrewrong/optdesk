@@ -226,6 +226,7 @@ type deps struct {
 	openBar        bar.OpenBarFunc
 	newBarsRefresh barsrefresh.NewBarsRefreshFunc
 	newFxRefresh   fxrefresh.NewFxRefreshFunc
+	newFxIntraday  fxrefresh.NewFxIntradayFunc
 	newHistory     broker.NewHistoryFunc
 	// readFile reads watch.toml; nil means os.ReadFile.
 	readFile func(string) ([]byte, error)
@@ -264,6 +265,7 @@ func newDeps() deps {
 	d.openValuation = valuationpg.Open
 	d.planValueImport = valueimport.New().Plan
 	d.openBar, d.newBarsRefresh, d.newFxRefresh, d.newHistory = openBarStore, barsrefresh.New, fxrefresh.New, grpcbroker.DialHistory
+	d.newFxIntraday = fxrefresh.NewIntraday
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	return d
@@ -469,6 +471,10 @@ func (noBarStore) LatestFxRate(context.Context, string, contracts.Day) (contract
 	return contracts.FxRate{}, false, errors.New(reasonNoBarDSN)
 }
 
+func (noBarStore) UpsertFxRatesIntraday(context.Context, []contracts.FxRate, string) (bar.FxWriteCount, error) {
+	return bar.FxWriteCount{}, errors.New("no bar store")
+}
+
 func (noBarStore) Close() error { return nil }
 
 // unreachableHistory stands in for the history client when the broker is down: every call answers retryable.
@@ -499,6 +505,19 @@ func (f jobFactory) fxRefresh(b broker.Broker, h broker.HistoryClient) (contract
 		return nil, fmt.Errorf("build fx_refresh job failed: %w", err)
 	}
 	return withFxSecondary(j, f.src), nil
+}
+
+// fxIntraday builds fx_intraday over the broker and the bar store (its intraday upsert).
+func (f jobFactory) fxIntraday(b broker.Broker) (contracts.Job, error) {
+	w, ok := f.bars.(bar.FxRateIntradayUpserter)
+	if !ok {
+		return nil, fmt.Errorf("build fx_intraday job failed: the bar store has no intraday upsert")
+	}
+	j, err := f.d.newFxIntraday(b, w, f.clk)
+	if err != nil {
+		return nil, fmt.Errorf("build fx_intraday job failed: %w", err)
+	}
+	return j, nil
 }
 
 // barJobs builds bars_refresh and fx_refresh beside option_eod and opens the bar reader of the HV step. It is empty for
@@ -548,7 +567,14 @@ func (a *app) barJobs(
 	if err != nil {
 		return nil, "", err
 	}
-	return []contracts.Job{bj, fj}, reason, nil
+	if d.newFxIntraday == nil {
+		return []contracts.Job{bj, fj}, reason, nil
+	}
+	ij, err := f.fxIntraday(brk)
+	if err != nil {
+		return nil, "", err
+	}
+	return []contracts.Job{bj, fj, ij}, reason, nil
 }
 
 // redialers return the funcs the probe of ot scheduler uses to dial the broker and the history client anew; what

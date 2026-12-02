@@ -78,6 +78,14 @@ type FxRateUpserter interface {
 	UpsertFxRates(ctx context.Context, rows []contracts.FxRate, writtenBy string) (FxWriteCount, error)
 }
 
+// FxRateIntradayUpserter writes the intraday mid of a pair for the day of the quote: the row of the day is
+// inserted, or replaced by the newest mid and its quote instant while the row's last writer was an intraday run.
+// A row written by the end-of-day job (or any other writer) is final and is left alone (counted Unchanged).
+// writtenBy must start with "fx_intraday:". It is an optional method of the value OpenBarFunc returns.
+type FxRateIntradayUpserter interface {
+	UpsertFxRatesIntraday(ctx context.Context, rows []contracts.FxRate, writtenBy string) (FxWriteCount, error)
+}
+
 // FxRateReader reads daily FX rates.
 type FxRateReader interface {
 	// FxRates returns the rates of pair (six capitals, for example USDJPY) with

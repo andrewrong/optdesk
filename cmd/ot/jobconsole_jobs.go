@@ -77,6 +77,7 @@ var jobTable = []jobRow{
 	{ID: "calendar_hours_jp", Kind: kindTodayOnly, Zone: "Asia/Tokyo", ForceReason: "not_proved", ForceText: job_console.ZhForceNotProved},
 	todayOnly("underlying_resolve", "not_proved", job_console.ZhForceNotProved),
 	{ID: "fx_refresh", Kind: kindAnyDay, Force: true},
+	{ID: "fx_intraday", Kind: kindTodayOnly, Zone: marketZone, Force: true},
 	todayOnly("iv_history", "not_proved", job_console.ZhForceNotProved),
 	todayOnly("option_list_preopen", "not_proved", job_console.ZhForceNotProved),
 	todayOnly("option_list_zone", "not_proved", job_console.ZhForceNotProved),

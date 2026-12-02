@@ -15,6 +15,7 @@ import (
 // wantFourteen is the test's own list of the today-only jobs with their zones (Decision 6); no zone is read
 // out of a job, because most jobs carry none in Schedule().
 var wantFourteen = map[string]string{
+	"fx_intraday":            "America/New_York",
 	"account_capture":        "America/New_York",
 	"position_marks":         "America/New_York",
 	"option_eod":             "America/New_York",
@@ -46,7 +47,7 @@ func idsOfKind(kind string) []string {
 func TestTableIsTheWiredJobSet(t *testing.T) {
 	t.Parallel()
 	// The registered families plus the three jobs the wiring adds outside the registry.
-	want := append(familyIDs(), "position_marks", "bars_refresh", "fx_refresh")
+	want := append(familyIDs(), "position_marks", "bars_refresh", "fx_refresh", "fx_intraday")
 	var got []string
 	seen := map[string]bool{}
 	for _, r := range jobTable {
@@ -58,7 +59,7 @@ func TestTableIsTheWiredJobSet(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
-	if !slices.Equal(got, want) || len(got) != 36 {
+	if !slices.Equal(got, want) || len(got) != 37 {
 		t.Fatalf("table %v\nwired %v", got, want)
 	}
 }
@@ -73,7 +74,7 @@ func TestForceYesAreFredFundamentalsComputeCandidatesBookRiskEarningsDividendOpt
 	}
 	if !slices.Equal(yes, []string{"fred_series", "fundamentals", "compute_figures", "option_candidates", "book_risk", "earnings_refresh",
 		"dividend_capture", "option_eod", "option_eod_jp", "option_eod_index", "option_candidates_jp",
-		"calendar_refresh", "fx_refresh", "bars_refresh", "macro_events", "recon_bars", "data_check"}) {
+		"calendar_refresh", "fx_refresh", "fx_intraday", "bars_refresh", "macro_events", "recon_bars", "data_check"}) {
 		t.Fatalf("force yes: %v", yes)
 	}
 }

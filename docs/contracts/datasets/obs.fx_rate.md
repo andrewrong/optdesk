@@ -11,5 +11,6 @@ obs.fx_rate r1: the midpoint rate of one currency pair on one day.
 | rate | string | no | Positive rate as decimal text: units of the quote currency for one unit of the base. |
 | source | enum(ibkr_midpoint, fred_h10) | no | Where the rate came from. |
 | received_at | string (date-time) | no | Instant the row was received, UTC. |
+| quoted_at | string (date-time) | no | Instant the rate was quoted, UTC; the end-of-day value carries its receipt instant, an intraday value the moment of the quote. |
 
 Primary key: (pair, rate_day)

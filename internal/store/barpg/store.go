@@ -28,18 +28,29 @@ const (
 	insertPriceBarSQL = `INSERT INTO obs.price_bar (instrument_id, session_day, basis, adjust_epoch, open, high, low, ` +
 		`close, volume, currency, source, received_at) ` +
 		`VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT DO NOTHING`
-	// insertFxRateSQL arguments: pair, rate_day, rate, source, received_at.
-	insertFxRateSQL = `INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at) ` +
-		`VALUES ($1, $2::date, $3, $4, $5) ON CONFLICT DO NOTHING`
+	// insertFxRateSQL arguments: pair, rate_day, rate, source, received_at, quoted_at.
+	insertFxRateSQL = `INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at, quoted_at) ` +
+		`VALUES ($1, $2::date, $3, $4, $5, $6) ON CONFLICT DO NOTHING`
 )
 
-// upsertFxRateSQL arguments: pair, rate_day, rate, source, received_at, written_by. A stored row is replaced only when
-// its rate (numeric equality), source or status differs; received_at and the key are never set.
-const upsertFxRateSQL = `INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at, status, updated_at, written_by) ` +
-	`VALUES ($1, $2::date, $3::numeric, $4, $5, 'ok', now(), $6) ON CONFLICT (pair, rate_day) DO UPDATE SET ` +
-	`rate = EXCLUDED.rate, source = EXCLUDED.source, status = 'ok', updated_at = now(), ` +
-	`written_by = $6 WHERE (obs.fx_rate.rate, obs.fx_rate.source, obs.fx_rate.status) ` +
-	`IS DISTINCT FROM (EXCLUDED.rate, EXCLUDED.source, EXCLUDED.status) RETURNING pair`
+// upsertFxRateSQL arguments: pair, rate_day, rate, source, received_at, quoted_at, written_by. A stored row is replaced
+// when its rate (numeric equality), source or status differs, or when an intraday value sits in it (the end-of-day
+// value is final: it takes the row even when equal, and nothing intraday takes it back); received_at and the key are
+// never set.
+const upsertFxRateSQL = `INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at, quoted_at, status, updated_at, written_by) ` +
+	`VALUES ($1, $2::date, $3::numeric, $4, $5, $6, 'ok', now(), $7) ON CONFLICT (pair, rate_day) DO UPDATE SET ` +
+	`rate = EXCLUDED.rate, source = EXCLUDED.source, status = 'ok', quoted_at = EXCLUDED.quoted_at, updated_at = now(), ` +
+	`written_by = $7 WHERE (obs.fx_rate.rate, obs.fx_rate.source, obs.fx_rate.status) ` +
+	`IS DISTINCT FROM (EXCLUDED.rate, EXCLUDED.source, EXCLUDED.status) ` +
+	`OR obs.fx_rate.written_by LIKE 'fx_intraday:%' RETURNING pair`
+
+// upsertFxIntradaySQL arguments as upsertFxRateSQL. The row of the day is replaced by the newest mid and its quote
+// instant whenever it is absent or was last written by an intraday run; a row written by anything else (the
+// end-of-day job, a repair, a fill) is left alone.
+const upsertFxIntradaySQL = `INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at, quoted_at, status, updated_at, written_by) ` +
+	`VALUES ($1, $2::date, $3::numeric, $4, $5, $6, 'ok', now(), $7) ON CONFLICT (pair, rate_day) DO UPDATE SET ` +
+	`rate = EXCLUDED.rate, source = EXCLUDED.source, status = 'ok', quoted_at = EXCLUDED.quoted_at, updated_at = now(), ` +
+	`written_by = $7 WHERE obs.fx_rate.written_by LIKE 'fx_intraday:%' RETURNING pair`
 
 // upsertPriceBarSQL arguments: instrument_id, session_day, basis, open, high, low, close, volume, currency, source,
 // received_at, written_by. A stored row is replaced only when its prices, volume (numeric equality), currency, source or
@@ -140,7 +151,7 @@ func (s *Store) InsertPriceBars(ctx context.Context, rows []contracts.PriceBar) 
 // An empty input makes no database call.
 func (s *Store) InsertFxRates(ctx context.Context, rows []contracts.FxRate) (int, error) {
 	return insertAll(ctx, s.db, insertFxRateSQL, rows, func(r contracts.FxRate) []any {
-		return []any{r.Pair, r.RateDay.Format(time.DateOnly), r.Rate, string(r.Source), r.ReceivedAt}
+		return []any{r.Pair, r.RateDay.Format(time.DateOnly), r.Rate, string(r.Source), r.ReceivedAt, quotedAt(r)}
 	}, "insert fx rates")
 }
 
@@ -179,13 +190,34 @@ var _ bar.FxRateUpserter = (*Store)(nil)
 // an equal one touches nothing, and no old value is kept. Written is the rows inserted or replaced, Unchanged the rows
 // given minus those. An empty input makes no database call.
 func (s *Store) UpsertFxRates(ctx context.Context, rows []contracts.FxRate, writtenBy string) (bar.FxWriteCount, error) {
-	n, err := insertAll(ctx, s.db, upsertFxRateSQL, rows, func(r contracts.FxRate) []any {
-		return []any{r.Pair, r.RateDay.Format(time.DateOnly), r.Rate, string(r.Source), r.ReceivedAt, writtenBy}
-	}, "upsert fx rates")
+	return s.writeFx(ctx, upsertFxRateSQL, rows, writtenBy, "upsert fx rates")
+}
+
+var _ bar.FxRateIntradayUpserter = (*Store)(nil)
+
+// UpsertFxRatesIntraday writes the rows as UpsertFxRates does, except that a stored row is replaced only when its
+// last writer was an intraday run (written_by starts with "fx_intraday:"); the newest mid and its quote instant
+// replace the old ones even when the rate is equal.
+func (s *Store) UpsertFxRatesIntraday(ctx context.Context, rows []contracts.FxRate, writtenBy string) (bar.FxWriteCount, error) {
+	return s.writeFx(ctx, upsertFxIntradaySQL, rows, writtenBy, "upsert intraday fx rates")
+}
+
+func (s *Store) writeFx(ctx context.Context, sql string, rows []contracts.FxRate, writtenBy, what string) (bar.FxWriteCount, error) {
+	n, err := insertAll(ctx, s.db, sql, rows, func(r contracts.FxRate) []any {
+		return []any{r.Pair, r.RateDay.Format(time.DateOnly), r.Rate, string(r.Source), r.ReceivedAt, quotedAt(r), writtenBy}
+	}, what)
 	if err != nil {
 		return bar.FxWriteCount{}, err
 	}
 	return bar.FxWriteCount{Written: n, Unchanged: len(rows) - n}, nil
+}
+
+// quotedAt is the quote instant of r; a row that carries none was quoted when it was received.
+func quotedAt(r contracts.FxRate) time.Time {
+	if r.QuotedAt.IsZero() {
+		return r.ReceivedAt
+	}
+	return r.QuotedAt
 }
 
 // wrap keeps a typed error as it is, makes a constraint violation (SQLSTATE class 23) Permanent, because the

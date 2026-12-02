@@ -11,8 +11,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/sources"
 )
 
-// fredSeries is the FRED H.10 series of JPY per USD.
-const fredSeries = "DEXJPUS"
+// fredSeriesByQuote maps the quote currency of a USD-based pair to its FRED H.10 series (units of the quote per USD).
+var fredSeriesByQuote = map[string]string{"JPY": "DEXJPUS"}
 
 var _ AttachSecondaryFunc = AttachSecondary
 
@@ -26,9 +26,9 @@ func AttachSecondary(j contracts.Job, second sources.Source) bool {
 	return true
 }
 
-// fill asks the attached source for DEXJPUS over [day - fill_lookback_days, day] and inserts each point with a
-// positive value as source fred_h10. InsertFxRates leaves a stored key alone, so nothing is replaced. Every failure
-// is logged and never reaches the result of Run. No source attached means no call.
+// fill asks the attached source, for every listed pair that has a FRED series, over [day - fill_lookback_days, day]
+// and inserts each point with a positive value as source fred_h10. InsertFxRates leaves a stored key alone, so
+// nothing is replaced. Every failure is logged and never reaches the result of Run. No source attached means no call.
 func (j *job) fill(ctx context.Context, day contracts.Day) {
 	if j.second == nil {
 		return
@@ -38,7 +38,16 @@ func (j *job) fill(ctx context.Context, day contracts.Day) {
 		return
 	}
 	from := contracts.Day(d.AddDate(0, 0, -j.m.FillLookbackDays).Format(dayLayout))
-	pts, err := j.second.Fetch(ctx, sources.FetchPlan{SeriesIDs: []string{fredSeries}, From: from, To: day})
+	for _, p := range j.pairs {
+		series, ok := fredSeriesByQuote[p.Quote]
+		if ok && p.Base == "USD" {
+			j.fillPair(ctx, p.Pair, series, from, day)
+		}
+	}
+}
+
+func (j *job) fillPair(ctx context.Context, pair, series string, from, day contracts.Day) {
+	pts, err := j.second.Fetch(ctx, sources.FetchPlan{SeriesIDs: []string{series}, From: from, To: day})
 	if err != nil {
 		j.log.Warn("fx_refresh: fill source failed", "day", string(day), "error", err.Error())
 		return
@@ -51,7 +60,7 @@ func (j *job) fill(ctx context.Context, day contracts.Day) {
 		}
 		rows = append(rows, contracts.FxRate{
 			Pair: pair, Rate: strconv.FormatFloat(*p.Value, 'f', -1, 64),
-			RateDay: types.SerializableDate{Time: p.ObservationDate.Time}, ReceivedAt: now, Source: sourceFred,
+			RateDay: types.SerializableDate{Time: p.ObservationDate.Time}, ReceivedAt: now, QuotedAt: now, Source: sourceFred,
 		})
 	}
 	if len(rows) == 0 {

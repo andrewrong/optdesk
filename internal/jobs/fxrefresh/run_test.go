@@ -20,7 +20,10 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
 
-const runDay = contracts.Day("2026-11-09")
+const (
+	runDay = contracts.Day("2026-11-09")
+	pair   = "USDJPY"
+)
 
 type fixedClock struct{}
 

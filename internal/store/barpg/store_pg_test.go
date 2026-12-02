@@ -40,6 +40,7 @@ func newDatabase(t *testing.T) string {
 	applyUp(t, name, "0041_price_bar_repair.sql")
 	applyUp(t, name, "0050_fx_rate_source.sql")
 	applyUp(t, name, "0064_price_bar_source.sql")
+	applyUp(t, name, "0077_fx_rate_quoted_at.sql")
 	return name
 }
 

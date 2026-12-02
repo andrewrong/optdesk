@@ -176,11 +176,28 @@ type Slot struct {
 	Anchor     string
 	Zone       string
 	Offset     time.Duration
+	// Every and Span are the values of Repeated.Repeat; a zero Every is one start a day.
+	Every time.Duration
+	Span  time.Duration
 }
 
 // Scheduled is the optional method of a job: its schedule as plain values.
 type Scheduled interface {
 	Schedule() (calendarID, anchor, zone string, offset time.Duration)
+}
+
+// Repeated is the optional method of a Scheduled job whose slot repeats: a start every every from the
+// slot instant on, the last not later than span after it. Plain values, so a job package need not
+// import runner.
+type Repeated interface {
+	Repeat() (every, span time.Duration)
+}
+
+// KeyDue is the optional method of a job whose keys of one day fall due at their own instants: ok
+// true and at is the instant before which the key of subjectKey on day is held. A key it does not
+// know (ok false) is held only by the slot of the job.
+type KeyDue interface {
+	KeyDueAt(day, subjectKey string) (at time.Time, ok bool)
 }
 
 // Bounded is the optional method of a job: the longest time one run of a key may take.
