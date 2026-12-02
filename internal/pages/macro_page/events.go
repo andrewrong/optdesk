@@ -260,7 +260,10 @@ func withEvents(ctx context.Context, r store.SeriesReader, c Config, d time.Time
 	}
 	vm.events = events
 	vm.EventsTitle = fmt.Sprintf(eventsTitleFormat, pastDays, futureDays)
-	vm.Sentence = sentenceEv
+	vm.Sentence = sentenceNoEv
+	if c.Liquidity != nil {
+		vm.EventsHint = hintEventValues
+	}
 	vm.Gaps = vm.Gaps[:1]
 	vm.Events = rows
 	return gaps, nil

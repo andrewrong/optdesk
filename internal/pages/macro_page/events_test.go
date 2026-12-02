@@ -150,7 +150,7 @@ func TestEventsNilReaderKeepsGap(t *testing.T) {
 	if m["events_title"] != "\u672c\u5468\u548c\u4e0b\u5468 This week and next" {
 		t.Errorf("title %v", m["events_title"])
 	}
-	if m["sentence"] != "Macro indicators come from stored series; ease and events: no data yet." {
+	if m["sentence"] != sentenceNone {
 		t.Errorf("sentence %v", m["sentence"])
 	}
 	if _, ok := gapWithPrefix(m, "Event calendar: no data yet"); !ok {
@@ -170,7 +170,7 @@ func TestEventsReaderDropsOldGap(t *testing.T) {
 	if m["events_title"] != "\u8fd1 7 \u5929\u4e0e\u672a\u6765 60 \u5929" {
 		t.Errorf("title %v", m["events_title"])
 	}
-	if m["sentence"] != "Macro indicators come from stored series; ease: no data yet." {
+	if m["sentence"] != sentenceNoEv {
 		t.Errorf("sentence %v", m["sentence"])
 	}
 	if got := gapTexts(m); len(got) != 1 || got[0] != "Ease: no data yet" {
@@ -418,5 +418,49 @@ func TestMergedLineListsNoNameWhenNothingFits(t *testing.T) {
 	got := mergedLine(gapPrefixStale, []string{strings.Repeat("x", 250), "y"})
 	if want := gapPrefixStale + fmt.Sprintf(gapMoreAfterPrefix, 2); got != want {
 		t.Errorf("line %q, want %q", got, want)
+	}
+}
+
+// TestHintsAndLanguage: the page prose carries no design wording, the notes and the sentence are Chinese, the notes agree
+// with the rows (release times are shown, so the note does not say there are none), and the previous-value hint is on the
+// events table as well as in the lead.
+func TestHintsAndLanguage(t *testing.T) {
+	t.Parallel()
+	c := liqConfig(fullResult())
+	c.Events = healthy()
+	c.Window = func(context.Context, time.Time) (int, bool) { return 45, true }
+	m := liqBuild(t, c)
+	han := func(s string) bool {
+		return strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Han, r) })
+	}
+
+	var prose []string
+	for _, n := range m["notes"].([]any) {
+		prose = append(prose, n.(string))
+	}
+	prose = append(prose, m["sentence"].(string), m["events_hint"].(string))
+	for _, row := range m["lead"].(map[string]any)["rows"].([]any) {
+		prose = append(prose, row.(map[string]any)["hint"].(string))
+	}
+	for _, s := range prose {
+		for _, bad := range []string{"\u540c\u4e00\u5957", "\u8bbe\u8ba1", "Decision", "design"} {
+			if strings.Contains(s, bad) {
+				t.Errorf("%q holds design wording %q", s, bad)
+			}
+		}
+	}
+	for _, n := range m["notes"].([]any) {
+		if !han(n.(string)) {
+			t.Errorf("note %q is not Chinese", n)
+		}
+	}
+	if !han(m["sentence"].(string)) {
+		t.Errorf("sentence %v is not Chinese", m["sentence"])
+	}
+	if strings.Contains(prose[0], "no release time") {
+		t.Errorf("note contradicts the release times of the rows: %q", prose[0])
+	}
+	if m["events_hint"] != hintEventValues {
+		t.Errorf("events_hint %v", m["events_hint"])
 	}
 }

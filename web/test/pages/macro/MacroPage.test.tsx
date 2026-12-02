@@ -92,13 +92,13 @@ it('renders the Python gauge and every event and indicator with its label', asyn
       expect(rows[i]!.textContent).toContain(indicator.latest.text)
       expect(rows[i]!.textContent).toContain(indicator.source_text)
       expect(rows[i]!.querySelector('[data-slot=badge]')?.textContent).toBe(indicator.label)
-      // Issue #1456: the Detail link leads where Python's detail_href says; a row without one has no link.
-      expect(rows[i]!.querySelector('a')?.getAttribute('href') ?? null).toBe(indicator.detail_href)
+      // The Detail column is gone: no row prints a link.
+      expect(rows[i]!.querySelector('a')).toBeNull()
     },
   )
 })
 
-it('draws the 0 to 100 scale, every status text, the detail links and the missing cause once', async () => {
+it('draws the 0 to 100 scale, every status text, no detail links and the missing cause once', async () => {
   const payload = fixture('ok.json')
   await show(payload)
   await openEase()
@@ -114,10 +114,7 @@ it('draws the 0 to 100 scale, every status text, the detail links and the missin
   for (const indicator of payload.indicators as { label: string; detail_href: string | null }[]) {
     expect(host.querySelector('[data-indicators]')?.textContent).toContain(indicator.label)
   }
-  const hrefs = [...host.querySelectorAll('[data-indicators] a')].map((a) => a.getAttribute('href'))
-  expect(hrefs).toEqual(
-    payload.indicators.flatMap((i: { detail_href: string | null }) => (i.detail_href ? [i.detail_href] : [])),
-  )
+  expect(host.querySelectorAll('[data-indicators] a')).toHaveLength(0)
   // once in the dash's sr-only text and once printed beside it
   expect(host.textContent?.split('data source not connected')).toHaveLength(3)
   expect(host.textContent).toContain('No gaps.')
@@ -343,7 +340,7 @@ it('renders an event without actual as before', async () => {
   expect(host.querySelectorAll('[data-events] tbody tr')[0]!.querySelectorAll('td')[col]!.textContent).toBe('')
 })
 
-it('prints the event heads, indicator heads, group titles and detail link in Chinese', async () => {
+it('prints the event heads, indicator heads (no detail column) and group titles in Chinese', async () => {
   await show(withV2Fields())
   const text = (els: Iterable<Element>) => [...els].map((e) => e.textContent)
   expect(text(host.querySelectorAll('[data-events] thead th'))).toEqual([
@@ -361,9 +358,20 @@ it('prints the event heads, indicator heads, group titles and detail link in Chi
     '变化',
     '数据日',
     '来源',
-    '详情',
   ])
   expect(groups[0]!.textContent).toContain('利率与曲线 (Rates and curve)')
   expect(groups[1]!.textContent).toContain('信用与金融状况 (Credit and conditions)')
-  expect(groups[0]!.querySelector('a[href]')?.textContent).toBe('详情')
+  expect(groups[0]!.querySelector('a[href]')).toBeNull()
+})
+
+it('TestHintsAndLanguage: the previous head carries the events_hint, the detail column is gone', async () => {
+  const payload = { ...withV2Fields(), events_hint: 'hint events values' }
+  await show(payload)
+  const head = [...host.querySelectorAll('[data-events] thead th')].find((th) => th.textContent === '前值')
+  const trigger = head!.querySelector('[data-state]') as HTMLElement
+  await act(async () => {
+    trigger.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+  })
+  expect(document.body.textContent).toContain('hint events values')
+  expect(host.textContent).not.toContain('详情')
 })

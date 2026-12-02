@@ -31,20 +31,14 @@ const (
 	lookbackDays = 60
 	// maxIndicators is the maxItems of the indicators array in the schema.
 	maxIndicators = 20
-
-	sentence     = "Macro indicators come from stored series; ease and events: no data yet."
-	sentenceEase = "Macro indicators come from stored series; events: no data yet."
-	// With an events reader the sentences no longer say the events are missing.
-	sentenceEv     = "Macro indicators come from stored series; ease: no data yet."
-	sentenceEaseEv = "Macro indicators come from stored series."
 )
 
 var (
 	idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 	notes = []string{
-		"Dates come from the FRED release calendar and central bank schedules; dates only, no release times.",
-		"Each indicator is the latest stored period of its series; a series with none stored shows n/a.",
+		noteEventDates,
+		noteLatestPeriod,
 	}
 )
 
@@ -129,18 +123,20 @@ type staleLabel struct {
 }
 
 type viewModel struct {
-	Schema          string         `json:"schema"`
-	SchemaVersion   int            `json:"schema_version"`
-	RunID           string         `json:"run_id"`
-	BuildID         string         `json:"build_id"`
-	Scope           string         `json:"scope"`
-	GeneratedAt     string         `json:"generated_at"`
-	DataTimes       []sourceTime   `json:"data_times"`
-	RunStatus       string         `json:"run_status"`
-	Title           string         `json:"title"`
-	Sentence        string         `json:"sentence"`
-	EaseTitle       string         `json:"ease_title"`
-	EventsTitle     string         `json:"events_title"`
+	Schema        string       `json:"schema"`
+	SchemaVersion int          `json:"schema_version"`
+	RunID         string       `json:"run_id"`
+	BuildID       string       `json:"build_id"`
+	Scope         string       `json:"scope"`
+	GeneratedAt   string       `json:"generated_at"`
+	DataTimes     []sourceTime `json:"data_times"`
+	RunStatus     string       `json:"run_status"`
+	Title         string       `json:"title"`
+	Sentence      string       `json:"sentence"`
+	EaseTitle     string       `json:"ease_title"`
+	EventsTitle   string       `json:"events_title"`
+	// Written only with an Events reader: the hint of the previous and actual columns.
+	EventsHint      string         `json:"events_hint,omitempty"`
 	IndicatorsTitle string         `json:"indicators_title"`
 	NotesTitle      string         `json:"notes_title"`
 	Ease            any            `json:"ease"`
@@ -209,7 +205,7 @@ func Build(ctx context.Context, r store.SeriesReader, c Config, day contracts.Da
 		DataTimes:       []sourceTime{},
 		RunStatus:       "partial",
 		Title:           title,
-		Sentence:        sentence,
+		Sentence:        sentenceNone,
 		EaseTitle:       easeTitle,
 		EventsTitle:     eventsTitle,
 		IndicatorsTitle: indicatorsTitle,
@@ -234,7 +230,7 @@ func Build(ctx context.Context, r store.SeriesReader, c Config, day contracts.Da
 		}
 		if block != nil {
 			vm.Ease = block
-			vm.Sentence = sentenceEase
+			vm.Sentence = sentenceNoEase
 			if c.Events != nil {
 				vm.Sentence = sentenceEaseEv
 			}

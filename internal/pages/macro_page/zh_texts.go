@@ -1,7 +1,5 @@
 package macro_page
 
-// Design: docs/design/macro-page-v2.md#decisions 8.
-//
 // The Chinese hints of the page. This is the only file of the package with Chinese text;
 // TestHintsOnlyInZhTexts fails on any other. The web prints a hint as it is.
 const (
@@ -9,7 +7,7 @@ const (
 	hintHySpread  = "高收益债信用利差（ICE BofA，FRED BAMLH0A0HYM2）：越大说明市场越怕违约，常在股市下跌前后走阔；这里只提示，不挡单。"
 	hintNextEvent = "期权窗口内的重大事件（CPI、非农、PCE、GDP、联储议息、日本央行议息）：合约跨过这一天，要把事件风险算进去。"
 	hintIndexIV   = "指数隐含波动率（VIX、VXN、RVX，FRED收盘值，不是实时报价）：越高权利金越贵，卖方收入高，风险也高。"
-	hintWindow    = "事件列和窗口提示用同一套说明：“窗口内”指到期日不超过期权最长到期天数（默认45天）。"
+	hintWindow    = "“窗口内”指到期日不超过期权最长到期天数（默认 45 天）。"
 
 	hintDFF      = "联邦基金有效利率，美联储政策利率的实际水平，短期资金的价格。"
 	hintDGS2     = "两年期美国国债收益率，反映市场对未来一两年政策利率的预期。"
@@ -26,6 +24,16 @@ const (
 // The hint of the event columns: previous and actual are the last published figure and the release, the figure kinds
 // (y/y 同比, m/m 环比, NFP 非农月增, FOMC 目标区间), the latest vintage and the missing consensus.
 const hintEventValues = "前值/公布值：CPI、PCE、PPI为同比，零售为环比，非农为月增（千人），联储为目标区间；均为FRED最新版本；共识预期没有免费可靠来源，不显示。"
+
+// The sentences under the page title (with and without the ease and the events) and the two notes of the page.
+const (
+	sentenceNone     = "宏观指标取自已存的序列；宽松度与事件：暂无数据。"
+	sentenceNoEase   = "宏观指标取自已存的序列；事件：暂无数据。"
+	sentenceNoEv     = "宏观指标取自已存的序列；宽松度：暂无数据。"
+	sentenceEaseEv   = "宏观指标取自已存的序列。"
+	noteEventDates   = "日期来自 FRED 发布日历与各央行日程；发布时刻为通常时刻，读取日另注。"
+	noteLatestPeriod = "每个指标取其序列已存的最新一期；没有存档的序列显示 n/a。"
+)
 
 // The lead note, the two page sentences of the liquidity block, the notes of two of its taps and the zero line of the NFCI
 // sentence. The zero line follows an English clause of the sentence, so it carries no full stop of its own.

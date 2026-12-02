@@ -120,7 +120,7 @@ func indicator(m map[string]any, i int) map[string]any {
 const golden = `{"schema":"macro_page","schema_version":1,"run_id":"run-1","build_id":"build-1",` +
 	`"scope":"macro","generated_at":"2026-11-06T00:00:00+08:00",` +
 	`"data_times":[{"source":"DGS10","data_time":"2026-11-04T00:00:00+08:00"}],` +
-	`"run_status":"partial","title":"` + "\u5b8f\u89c2" + ` Macro","sentence":"Macro indicators come from stored series; ease and events: no data yet.",` +
+	`"run_status":"partial","title":"` + "\u5b8f\u89c2" + ` Macro","sentence":"` + sentenceNone + `",` +
 	`"ease_title":"` + "\u5bbd\u677e\u5ea6" + ` Ease",` +
 	`"events_title":"` + "\u672c\u5468\u548c\u4e0b\u5468" + ` This week and next",` +
 	`"indicators_title":"` + "\u6307\u6807" + ` Indicators","notes_title":"` + "\u8bf4\u660e" + ` Notes",` +
@@ -128,8 +128,8 @@ const golden = `{"schema":"macro_page","schema_version":1,"run_id":"run-1","buil
 	`"latest":{"value":4.3,"text":"4.3%","unit":"percent"},"status":"good","label":"` + "\u6309\u65f6" + ` On time",` +
 	`"source_text":"FRED","detail_href":"/indicator/DGS10"},{"name":"Name DGS2",` +
 	`"latest":{"reason":"no_data","text":"no data yet"},"status":"missing","label":"n/a",` +
-	`"source_text":"FRED","detail_href":null}],"notes":["Dates come from the FRED release calendar and central bank schedules; dates only, no release times.",` +
-	`"Each indicator is the latest stored period of its series; a series with none stored shows n/a."],"gaps":[{"reason":"no_data",` +
+	`"source_text":"FRED","detail_href":null}],"notes":["` + noteEventDates + `",` +
+	`"` + noteLatestPeriod + `"],"gaps":[{"reason":"no_data",` +
 	`"text":"Ease: no data yet"},{"reason":"no_data","text":"Event calendar: no data yet"}],` +
 	`"stale":{"data_time":"2026-11-04T00:00:00+08:00",` +
 	`"stale_after":"2026-11-05T09:30:00+08:00","text":"Data day 11-04, Name DGS10 (FRED publishes with a lag)"}}`
@@ -296,11 +296,11 @@ func TestBuildErrors(t *testing.T) {
 func TestBuildSentenceDropsEaseWhenFilled(t *testing.T) {
 	t.Parallel()
 	m := easeBuild(t, easeRow(t, easeDay, "56.42", "steady"))
-	if m["sentence"] != "Macro indicators come from stored series; events: no data yet." {
+	if m["sentence"] != sentenceNoEase {
 		t.Errorf("sentence %v", m["sentence"])
 	}
 	m = easeBuild(t)
-	if m["sentence"] != "Macro indicators come from stored series; ease and events: no data yet." {
+	if m["sentence"] != sentenceNone {
 		t.Errorf("sentence without a reading %v", m["sentence"])
 	}
 }
