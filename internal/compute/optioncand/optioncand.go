@@ -55,6 +55,7 @@ func evaluate(in compute.CandidateInput, p compute.CandidateParams, cur string) 
 			}
 		}
 	}
+	screenPuts(puts, spot, spotOK, p)
 	out := order(puts)
 	out = append(out, order(calls)...)
 	return append(out, order(guards)...)

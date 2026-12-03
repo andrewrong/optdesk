@@ -17,11 +17,13 @@ func TestShortlisterIsRealRule(t *testing.T) {
 	if s == nil {
 		t.Fatal("nil shortlister")
 	}
-	row := func(key, delta string) optionshortlistapi.Row {
+	row := func(key, delta string, marks ...string) optionshortlistapi.Row {
 		return optionshortlistapi.Row{Key: key, Company: "ACME", Ticker: "ACM", Strike: "94", Spot: "100",
-			Delta: delta, Bid: "1.10", Annualized: "0.12", DTE: "30"}
+			Delta: delta, Bid: "1.10", Annualized: "0.12", DTE: "30", Marks: marks}
 	}
-	res, err := s.Select(optionshortlistapi.Input{Rows: []optionshortlistapi.Row{row("keep", "-0.22"), row("out", "-0.40")}})
+	// the rule reads the marks the candidates job stored; it does not judge the delta itself
+	out := row("out", "-0.40", "not_in_strategy", "delta_out:0.4:0.15-0.3")
+	res, err := s.Select(optionshortlistapi.Input{Rows: []optionshortlistapi.Row{row("keep", "-0.22"), out}})
 	if err != nil {
 		t.Fatal(err)
 	}

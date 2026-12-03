@@ -12,7 +12,8 @@ import (
 )
 
 // The trial values of the tier rule that the page passes with the owner's delta bound
-// (candidates-tiers.md Decisions 5, 6 and 16); the rule echoes them in Result.Params for the legend.
+// (candidates-tiers.md Decisions 5, 6 and 16); the rule echoes them in Result.Params for the legend. The band
+// (OTM, delta range, cap per company) is not passed: the candidates job judges it and stores it in the marks.
 const (
 	deltaMaxDefault  = "0.3"
 	deltaMaxKey      = "put_delta_max"

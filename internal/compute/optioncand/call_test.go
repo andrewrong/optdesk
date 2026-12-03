@@ -17,6 +17,7 @@ func callQuote(id, strike, bid, ask string, expiry contracts.Day) compute.Option
 // 200 shares of alias A at average cost 100, no dividend.
 func callInput() compute.CandidateInput {
 	in := baseInput()
+	in.Spot = "105"
 	in.Quotes = []compute.OptionQuote{callQuote("C110", "110", "2.00", "2.05", addDays(runDay, 30))}
 	in.Accounts = []compute.AliasFunds{{Alias: "A", Shares: 200, AvgCost: "100", CaptureDay: runDay}}
 	in.Dividend = &compute.DividendInfo{State: "no_value", RowDay: runDay}

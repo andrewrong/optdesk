@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/compute/ruleparam"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
@@ -82,7 +84,7 @@ func (f jobFactory) optionCandidates() (contracts.Job, error) {
 		SessionDays: f.compute.SessionDays, Open: f.candOpen,
 		Quotes:   f.quotes,
 		Bars:     bars,
-		Strategy: f.shadow.strategy, Results: f.shadow.results,
+		Strategy: f.shadow.strategy, Results: f.shadow.results, PutDeltaMax: f.putDelta,
 	}
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		j, err := f.d.newOptionCandidates(st, f.d.newCandidateRule(), entries, f.clk)
@@ -127,6 +129,7 @@ func (a *app) candidateJob(ctx context.Context, cfg runOnceConfig, f *jobFactory
 		}
 	}
 	a.candidateOpen(ctx, cfg, f, extra)
+	a.candidateDelta(ctx, f, extra)
 	return f.optionCandidates()
 }
 
@@ -222,3 +225,27 @@ func jpListed(ctx context.Context, a *app, dsn string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// candidateDelta sets f.putDelta from the owner settings (the pages DSN line). No reader leaves it nil: the rule then
+// screens with its default put_delta_max.
+func (a *app) candidateDelta(ctx context.Context, f *jobFactory, extra *closerSet) {
+	owner, _ := openMacroOwner(ctx, a)
+	if owner == nil {
+		return
+	}
+	extra.addCloser(owner)
+	f.putDelta = func(ctx context.Context, at time.Time) (string, error) {
+		params, err := owner.Params(ctx, at)
+		if err != nil {
+			return "", fmt.Errorf("read owner settings: %w", err)
+		}
+		stored := make(map[string]string, len(params))
+		for _, p := range params {
+			stored[p.Key] = p.Value
+		}
+		return ruleparam.New().Resolve(stored)[putDeltaMaxKey], nil
+	}
+}
+
+// putDeltaMaxKey is the rule parameter that bounds |delta| of a short put.
+const putDeltaMaxKey = "put_delta_max"

@@ -54,7 +54,7 @@ func newPut(t *testing.T) strategy.Strategy {
 func baseSnap() strategy.Snapshot {
 	return strategy.Snapshot{
 		RunDay: runDay, ChainDay: runDay, SessionDays: weekdays(), Issuer: "ISS", Underlying: "XYZ", UnderlyingID: 7,
-		Spot: "105",
+		Spot: "110",
 		Quotes: []compute.OptionQuote{{
 			InstrumentID: "101", Expiry: addDays(runDay, 30), Right: "P", Strike: "100", Multiplier: "100",
 			Bid: "2.00", Ask: "2.05", BidSize: 5, OpenInterest: 50, Delta: "-0.25", IV: "0.31",
@@ -85,7 +85,7 @@ func TestShortPutEvaluateMapsEveryColumn(t *testing.T) {
 	}
 	okFacts := func() map[string]string {
 		return map[string]string{
-			"issuer": "ISS", "underlying_id": "7", "dte": "30", "bid": "2.00", "ask": "2.05", "spot": "105",
+			"issuer": "ISS", "underlying_id": "7", "dte": "30", "bid": "2.00", "ask": "2.05", "spot": "110",
 			"buy_price": "98", "break_even": "98", "annualized_yield": "0.243333", "delta": "-0.25", "iv": "0.31",
 			"marks": `["earnings_unconfirmed"]`, "fits": `{"A":"fit"}`,
 			"earnings_state": "listed", "next_earnings": "2027-02-01",
@@ -134,7 +134,7 @@ func TestShortPutEvaluateMapsEveryColumn(t *testing.T) {
 		{"no account", func(s *strategy.Snapshot) { s.Accounts = nil },
 			wantRow{"ok", 1, allPass, with(okFacts(), "fits", `{}`, "marks", `["earnings_unconfirmed","no_account"]`)}},
 		{"in the money", func(s *strategy.Snapshot) { s.Spot = "95" },
-			wantRow{"ok", 1, allPass, with(okFacts(), "spot", "95", "marks", `["itm","earnings_unconfirmed"]`)}},
+			wantRow{"ok", 1, allPass, with(okFacts(), "spot", "95", "marks", `["itm","earnings_unconfirmed","not_in_strategy","otm_low:-5.263158:5-15"]`)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

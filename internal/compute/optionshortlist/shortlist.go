@@ -7,27 +7,16 @@ import (
 	"math/big"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/optionshortlistapi"
 )
 
-// The bounds of the list are constants, not rule parameters
-// (docs/design/candidates-page-v2.md#Decisions, 6).
-const (
-	// OTMMinPct: the strike is at least this many percent below spot
-	// (docs/design/candidates-page-v2.md#Decisions, 7).
-	OTMMinPct = "5"
-	// OTMMaxPct: the strike is at most this many percent below spot
-	// (docs/design/candidates-page-v2.md#Decisions, 7).
-	OTMMaxPct = "15"
-	// DeltaMin: smallest absolute delta (docs/design/candidates-page-v2.md#Decisions, 8).
-	DeltaMin = "0.15"
-	// DeltaMax: largest absolute delta (docs/design/candidates-page-v2.md#Decisions, 8).
-	DeltaMax = "0.30"
-	// PerUnderlying: most rows shown per underlying (docs/design/candidates-page-v2.md#Decisions, 10).
-	PerUnderlying = 3
-)
+// The strategy screen (OTM, delta, per-company cap) is judged once, by the candidates job, and stored as marks
+// on each row: not_in_strategy and a reason mark that carries the numbers. This rule reads them and compares
+// nothing itself; the bounds it echoes are the numbers of those marks.
+const markNotInStrategy = "not_in_strategy"
 
 type shortlister struct{}
 
@@ -50,7 +39,40 @@ func rat(s string) (*big.Rat, bool) {
 	return new(big.Rat).SetString(s)
 }
 
-func mustRat(s string) *big.Rat { r, _ := new(big.Rat).SetString(s); return r }
+// storedReason is the code of the reason mark of a row marked not_in_strategy, "" for a row that is not.
+func storedReason(marks []string) string {
+	if !has(marks, markNotInStrategy) {
+		return ""
+	}
+	for _, m := range marks {
+		head, _, _ := strings.Cut(m, ":")
+		switch head {
+		case codeOTMLow, codeOTMHigh, codeNoDelta, codeDeltaOut, codeOverCap:
+			return head
+		}
+	}
+	return ""
+}
+
+// boundsOf reads the numbers of the reason marks: otm_x:v:lo-hi, delta_out:v:lo-hi and over_cap:n. A number no
+// row carries stays empty (the page shows a dash).
+func boundsOf(rows []optionshortlistapi.Row) optionshortlistapi.Bounds {
+	var b optionshortlistapi.Bounds
+	for _, r := range rows {
+		for _, m := range r.Marks {
+			parts := strings.Split(m, ":")
+			switch {
+			case len(parts) == 3 && (parts[0] == codeOTMLow || parts[0] == codeOTMHigh):
+				b.OTMMinPct, b.OTMMaxPct, _ = strings.Cut(parts[2], "-")
+			case len(parts) == 3 && parts[0] == codeDeltaOut:
+				b.DeltaMin, b.DeltaMax, _ = strings.Cut(parts[2], "-")
+			case len(parts) == 2 && parts[0] == codeOverCap:
+				b.PerUnderlying, _ = strconv.Atoi(parts[1])
+			}
+		}
+	}
+	return b
+}
 
 // decimal writes r with at most n decimals (half away from zero), trailing zeros trimmed.
 func decimal(r *big.Rat, n int) string {
@@ -89,24 +111,16 @@ func judge(r optionshortlistapi.Row) (string, kept) {
 		return codeNoSpot, k
 	}
 	k.strike = strike
+	if code := storedReason(r.Marks); code != "" {
+		return code, k
+	}
 	pct := new(big.Rat).Sub(spot, strike)
 	pct.Quo(pct, spot)
 	pct.Mul(pct, big.NewRat(100, 1))
-	if pct.Cmp(mustRat(OTMMinPct)) < 0 {
-		return codeOTMLow, k
+	k.otm = decimal(pct, 4)
+	if delta, ok := rat(r.Delta); ok {
+		k.absDelta = decimal(new(big.Rat).Abs(delta), 4)
 	}
-	if pct.Cmp(mustRat(OTMMaxPct)) > 0 {
-		return codeOTMHigh, k
-	}
-	delta, dOK := rat(r.Delta)
-	if !dOK {
-		return codeNoDelta, k
-	}
-	abs := new(big.Rat).Abs(delta)
-	if abs.Cmp(mustRat(DeltaMin)) < 0 || abs.Cmp(mustRat(DeltaMax)) > 0 {
-		return codeDeltaOut, k
-	}
-	k.otm, k.absDelta = decimal(pct, 4), decimal(abs, 4)
 	if r.QuoteReason == quoteWideSpread {
 		k.liquidity = quoteWideSpread
 	}
@@ -131,10 +145,7 @@ func before(a, b kept) bool {
 func (shortlister) Select(in optionshortlistapi.Input) (optionshortlistapi.Result, error) {
 	res := optionshortlistapi.Result{
 		Scanned: len(in.Rows),
-		Bounds: optionshortlistapi.Bounds{
-			OTMMinPct: OTMMinPct, OTMMaxPct: OTMMaxPct, DeltaMin: DeltaMin, DeltaMax: DeltaMax,
-			PerUnderlying: PerUnderlying,
-		},
+		Bounds:  boundsOf(in.Rows),
 	}
 	counts := map[string]int{}
 	var pass []kept
@@ -162,16 +173,10 @@ func (shortlister) Select(in optionshortlistapi.Input) (optionshortlistapi.Resul
 	res.DTEMin, res.DTEMax = dMinT, dMaxT
 	sort.SliceStable(pass, func(i, j int) bool { return before(pass[i], pass[j]) })
 
-	perCompany := map[string]int{}
 	groups := map[string]*optionshortlistapi.Group{}
 	var order []string
 	for _, k := range pass {
 		c := k.row.Company
-		if perCompany[c] >= PerUnderlying {
-			counts[codeOverCap]++
-			continue
-		}
-		perCompany[c]++
 		g := groups[c]
 		if g == nil {
 			g = &optionshortlistapi.Group{Company: c, Best: k.row.Annualized}

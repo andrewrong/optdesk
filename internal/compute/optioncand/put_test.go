@@ -46,8 +46,9 @@ func putQuote(id, strike, bid string, expiry contracts.Day) compute.OptionQuote 
 func baseInput() compute.CandidateInput {
 	q := putQuote("P100", "100", "2.00", addDays(runDay, 30))
 	q.Ask = "2.05"
+	q.Delta = "-0.2" // inside the strategy screen, with spot 110 (OTM 9.1%)
 	return compute.CandidateInput{
-		RunDay: runDay, ChainDay: runDay, SessionDays: weekdays(), Underlying: "XYZ", Spot: "105",
+		RunDay: runDay, ChainDay: runDay, SessionDays: weekdays(), Underlying: "XYZ", Spot: "110",
 		Quotes: []compute.OptionQuote{q}, BuyPrice: "98",
 		Earnings: &compute.EarningsInfo{State: "listed", Next: "2027-02-01", RowDay: runDay},
 		Rate:     "4.20", RateDay: runDay,

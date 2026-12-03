@@ -244,6 +244,7 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 	now := j.clk.Now().UTC()
 	currency := j.m.Source.Currency
 	var rows []store.Candidate
+	params := j.runParams(ctx)
 	for _, ul := range ulist {
 		entry := entryOf(es, ul.issuer)
 		ch, err := src.chain(ctx, ul, entry, false)
@@ -276,7 +277,7 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 			RunDay: day, ChainDay: ul.chainDay, SessionDays: trimSessionDays(days, inputs...), Underlying: ul.symbol,
 			Spot: ch.spot, Quotes: ch.quotes, BuyPrice: entry.BuyPrice, SalePrice: entry.SalePrice, Earnings: info,
 			Accounts: accts, Kinds: []compute.CandidateKind{compute.KindShortPut}, Currency: currency}
-		cands := j.rule.EvaluateIn(in, j.params)
+		cands := j.rule.EvaluateIn(in, params)
 		spreadMin, spreadMed := spreadFigures(ch.quotes, day, j.params.MinDTE, j.params.MaxDTE)
 		j.logger().Info("option_candidates_jp name", "component", "jobs", "job", j.m.ID, "symbol", ul.symbol,
 			"rows", len(cands), "outside_window", counts.outside, "unusable_quote", counts.unusable,

@@ -462,13 +462,13 @@
         "id": "strike",
         "label": "Strike below spot",
         "value": "5-15%",
-        "hint": "行权价低于现价的百分比范围，由 optionshortlist 的常量决定，不是设置。"
+        "hint": "行权价低于现价的百分比范围，由候选任务在计算时判定并存入标记，页面只读取。"
       },
       {
         "id": "delta",
         "label": "|Delta|",
         "value": "0.15-0.30",
-        "hint": "put delta 的绝对值范围，由 optionshortlist 的常量决定，不跟随设置里的 put_delta_max。"
+        "hint": "put delta 的绝对值范围，由候选任务按设置里的 put_delta_max 在计算时判定并存入标记，页面只读取。"
       },
       {
         "id": "cap",

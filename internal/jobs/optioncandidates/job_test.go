@@ -45,6 +45,7 @@ type fakes struct {
 	held        map[string]store.Candidate // the rows the store holds, by its key (DO NOTHING on a repeat)
 	writeErr    error
 	inputs      []compute.CandidateInput
+	deltaMax    []string // PutDeltaMax of each Evaluate call
 	rate        *float64
 	sessionDays []string
 }
@@ -139,9 +140,10 @@ func (f *fakes) SessionDays(_ context.Context, cal string, _, _ contracts.Day) (
 }
 
 // Evaluate records the input and returns one ok row per quote.
-func (f *fakes) Evaluate(in compute.CandidateInput, _ compute.CandidateParams) []compute.Candidate {
+func (f *fakes) Evaluate(in compute.CandidateInput, p compute.CandidateParams) []compute.Candidate {
 	f.mu.Lock()
 	f.inputs = append(f.inputs, in)
+	f.deltaMax = append(f.deltaMax, p.PutDeltaMax)
 	f.mu.Unlock()
 	var out []compute.Candidate
 	for i, q := range in.Quotes {
@@ -212,6 +214,21 @@ func TestRerunSameInputsStoresNothing(t *testing.T) {
 	checkRow(t, a)
 	if f.inputs[0].Spot != "100.0005" || f.inputs[0].BuyPrice != "91.5" || f.inputs[0].Kinds[0] != compute.KindShortPut {
 		t.Fatalf("input %+v", f.inputs[0])
+	}
+}
+
+func TestRunPassesOwnerPutDeltaMax(t *testing.T) {
+	t.Parallel()
+	f := newFakes()
+	st := f.stores()
+	owner := "0.25"
+	st.PutDeltaMax = func(context.Context, time.Time) (string, error) { return owner, nil }
+	j := build(t, st, f, usEntry())
+	j.Run(context.Background(), runDay, nil)
+	owner = "0.4" // the owner changed the setting: the next run uses it
+	j.Run(context.Background(), runDay, nil)
+	if len(f.deltaMax) != 2 || f.deltaMax[0] != "0.25" || f.deltaMax[1] != "0.4" {
+		t.Fatalf("put_delta_max per run %v", f.deltaMax)
 	}
 }
 

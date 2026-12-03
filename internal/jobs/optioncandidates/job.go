@@ -106,6 +106,22 @@ func New(st CandidateStores, rule compute.OptionCandidates, entries []jobs.Watch
 	return &job{m: m, slot: sl, params: params, st: st, rule: rule, entries: entries, clk: clk}, nil
 }
 
+// runParams is the manifest params with the owner's put_delta_max for the strategy screen. A missing reader, a read
+// error or an empty value keeps the default of the rule; the error is logged and never fails the run.
+func (j *job) runParams(ctx context.Context) compute.CandidateParams {
+	p := j.params
+	if j.st.PutDeltaMax == nil {
+		return p
+	}
+	v, err := j.st.PutDeltaMax(ctx, j.clk.Now().UTC())
+	if err != nil {
+		j.logger().Warn("put_delta_max not read, default used", "component", "jobs", "job", j.m.ID, "status", "degraded")
+		return p
+	}
+	p.PutDeltaMax = v
+	return p
+}
+
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
@@ -191,6 +207,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 	if err != nil {
 		return fail("read_rate_failed", err)
 	}
+	params := j.runParams(ctx)
 	now := j.clk.Now().UTC()
 	var rows []store.Candidate
 	shadow := newShadow(j.st)
@@ -223,7 +240,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 			Rate: rate, RateDay: rateDay, Accounts: accts, Kinds: []compute.CandidateKind{compute.KindShortPut},
 		}
 		shadow.add(in, ul, ev)
-		for _, c := range j.rule.Evaluate(in, j.params) {
+		for _, c := range j.rule.Evaluate(in, params) {
 			ch.addMarks(&c)
 			addBuySourceMark(&c, entry)
 			row, err := toStoreRow(c, day, ul, ev, now)

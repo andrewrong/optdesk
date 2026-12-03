@@ -96,10 +96,18 @@ func filtersOf(res optionshortlistapi.Result) []filterView {
 		{slChipExpiryID, slChipExpiryLabel, rangeText(res.DTEMin, res.DTEMax, slDaysSuffix), zhHintExpiry},
 		{slChipStrikeID, slChipStrikeLabel, rangeText(b.OTMMinPct, b.OTMMaxPct, slPct), zhHintStrike},
 		{slChipDeltaID, slChipDeltaLabel, rangeText(b.DeltaMin, b.DeltaMax, ""), zhHintDelta},
-		{slChipCapID, slChipCapLabel, strconv.Itoa(b.PerUnderlying), zhHintCap},
+		{slChipCapID, slChipCapLabel, capText(b.PerUnderlying), zhHintCap},
 		{slChipBidID, slChipBidLabel, slChipPresent, zhHintBidPresent},
 		{slChipOIID, slChipOILabel, slChipPresent, zhHintOIPresent},
 	}
+}
+
+// capText is the cap per underlying as stored in the reason marks, a dash when no row carries it.
+func capText(n int) string {
+	if n <= 0 {
+		return dash
+	}
+	return strconv.Itoa(n)
 }
 
 func shortColumns() []tierColumn {
