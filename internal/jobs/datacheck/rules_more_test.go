@@ -50,7 +50,7 @@ func (p *moreProbe) OpenGaps(context.Context) ([]finding.OpenGap, error) { retur
 
 func moreInput(p finding.Probe) Input {
 	in := wrongInput(p)
-	in.RuleVersions = map[string]string{datasetCandidate: "put_v2"}
+	in.RuleVersions = map[string]string{datasetCandidate: "put_v3"}
 	return in
 }
 
@@ -75,7 +75,7 @@ func TestCandidateRuleVersion(t *testing.T) {
 		want    int
 	}{
 		{"old version", "put_v1", 1},
-		{"current version", "put_v2", 0},
+		{"current version", "put_v3", 0},
 		{"rows disagree", "", 1},
 	}
 	for _, c := range cases {
@@ -210,7 +210,7 @@ func TestMoreRulesReturnProbeError(t *testing.T) {
 func TestJobRunsNineRules(t *testing.T) {
 	t.Parallel()
 	out := &fakeOut{}
-	j, err := New(Stores{Cov: &fakeCov{}, Probe: &moreProbe{}, Out: out, RuleVersions: map[string]string{datasetCandidate: "put_v2"}},
+	j, err := New(Stores{Cov: &fakeCov{}, Probe: &moreProbe{}, Out: out, RuleVersions: map[string]string{datasetCandidate: "put_v3"}},
 		clockwork.NewFakeClockAt(time.Date(2026, 11, 26, 23, 0, 0, 0, time.UTC)))
 	if err != nil {
 		t.Fatal(err)

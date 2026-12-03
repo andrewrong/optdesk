@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/big"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -191,7 +189,7 @@ func (s *sourceRun) chain(ctx context.Context, ul underlyingRef, entry jobs.Watc
 // chainOf reads the chain of an underlying from the open or the eod rows.
 func (s *sourceRun) chainOf(ctx context.Context, ul underlyingRef, entry jobs.WatchEntry, calls bool) (chainResult, error) {
 	if rows := s.open[int(ul.id)]; len(rows) > 0 {
-		res, usable, err := s.fromOpen(ctx, ul, entry, calls, rows)
+		res, usable, err := s.fromOpen(ctx, ul, calls, rows)
 		if err != nil {
 			return chainResult{}, err
 		}
@@ -281,7 +279,7 @@ func (j *job) termsOf(ctx context.Context, ids []int64) ([]store.OptionTerms, er
 
 // fromOpen builds the chain of an underlying from its open rows and says whether it is usable.
 func (s *sourceRun) fromOpen(
-	ctx context.Context, ul underlyingRef, entry jobs.WatchEntry, calls bool, rows []openRow,
+	ctx context.Context, ul underlyingRef, calls bool, rows []openRow,
 ) (chainResult, bool, error) {
 	res := chainResult{chainDay: s.day}
 	byID := map[int]openRow{}
@@ -315,7 +313,7 @@ func (s *sourceRun) fromOpen(
 		r := byID[int(t.InstrumentID)]
 		q := openQuote(t, r)
 		res.quotes = append(res.quotes, q)
-		if t.Right == "P" && s.countsAsUsable(q, entry.BuyPrice) {
+		if t.Right == "P" && countsAsUsable(q) {
 			usable++
 		}
 	}
@@ -347,28 +345,9 @@ func openQuote(t store.OptionTerms, r openRow) compute.OptionQuote {
 	return q
 }
 
-// countsAsUsable is a put quote inside the DTE window whose strike is at most need_high times the buy price.
-func (s *sourceRun) countsAsUsable(q compute.OptionQuote, buy string) bool {
-	if !q.QuoteOK {
-		return false
-	}
-	exp, err := time.Parse(time.DateOnly, string(q.Expiry))
-	day, ok := parseDay(s.day)
-	if err != nil || !ok {
-		return false
-	}
-	dte := int(exp.Sub(day).Hours() / 24)
-	if dte < s.j.params.MinDTE || dte > s.j.params.MaxDTE {
-		return false
-	}
-	b, hasBuy := new(big.Rat).SetString(strings.TrimSpace(buy))
-	if !hasBuy || b.Sign() <= 0 {
-		return true
-	}
-	high, _ := new(big.Rat).SetString(s.j.m.Source.NeedHigh)
-	strike, ok := new(big.Rat).SetString(q.Strike)
-	return ok && strike.Cmp(new(big.Rat).Mul(high, b)) <= 0
-}
+// countsAsUsable is a put quote that was captured (QuoteOK) with its contract terms read; every quote reaching it
+// has terms. The DTE window and the buy price are screening of the strategy, not of the capture.
+func countsAsUsable(q compute.OptionQuote) bool { return q.QuoteOK }
 
 // joinOpenInterest sets the open interest of each put of the open from the newest option_eod row of the same
 // instrument within the last oi_lookback_sessions session days; a put with none keeps 0.

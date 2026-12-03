@@ -393,14 +393,14 @@ func TestSourceFallsBackPerUnderlying(t *testing.T) {
 	}
 }
 
-func TestSourceBuyPriceBandDecidesUsable(t *testing.T) {
+func TestSourceBuyPriceDoesNotDecideUsable(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name, strike string
 		chainDay     contracts.Day
 	}{
 		{"at the band", "96.075", runDay}, // 1.05 times 91.5
-		{"above the band", "96.1", priorDay},
+		{"above the band", "96.1", runDay},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -588,5 +588,35 @@ func TestSourceIgnoresJPYOpenRowsOfTheUSJob(t *testing.T) {
 	e.run(t, true, entryFor("ABC", "cik:1", "91.5"))
 	if in := e.inputOf("ABC"); in.ChainDay != priorDay {
 		t.Fatalf("chain day %s, the JPY open row was read", in.ChainDay)
+	}
+}
+
+func TestOpenChainUsedWhenCapturedButUnfiltered(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnv()
+	e.underlying(7, "ABC")
+	e.put(7, 11, "500")                                                                                                           // strike far above the buy price
+	e.terms[11] = store.OptionTerms{InstrumentID: 11, Right: "P", Strike: "500", Multiplier: "100", ExpirationDate: "2030-01-18"} // far outside any DTE window
+	e.open = []contracts.OptionOpen{openRowOf(7, 11, 1, 2.0, 2.1)}
+	e.eod = []contracts.OptionEod{eodRowOf(7, 11, "2026-11-06", 1.5, 1.6, 40)}
+	e.run(t, true, entryFor("ABC", "cik:1", "91.5"))
+	if in := e.inputOf("ABC"); in.ChainDay != runDay {
+		t.Fatalf("chain day %s, want the open day %s", in.ChainDay, runDay)
+	}
+}
+
+func TestEodFallbackOnlyWhenNothingCaptured(t *testing.T) {
+	t.Parallel()
+	e := newSrcEnv()
+	e.underlying(7, "ABC")
+	e.put(7, 11, "90")
+	e.open = []contracts.OptionOpen{openRowOf(7, 11, 3, 0, 0)} // no usable quote
+	e.eod = []contracts.OptionEod{eodRowOf(7, 11, "2026-11-06", 1.5, 1.6, 40)}
+	e.run(t, true, entryFor("ABC", "cik:1", "91.5"))
+	if in := e.inputOf("ABC"); in.ChainDay != priorDay {
+		t.Fatalf("chain day %s, want the prior day %s", in.ChainDay, priorDay)
+	}
+	if len(e.written) == 0 || !strings.Contains(e.written[0].Marks, "eod_fallback") {
+		t.Fatalf("rows %+v", e.written)
 	}
 }

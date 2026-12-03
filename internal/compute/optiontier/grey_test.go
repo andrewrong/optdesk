@@ -16,8 +16,7 @@ func TestGreyPrecedence(t *testing.T) {
 		mod  func(*optiontierapi.Row)
 		want string
 	}{
-		{"no buy price and in the money", func(r *optiontierapi.Row) { r.BuyPrice = ""; r.Strike = "100.00" }, "no_buy_price"},
-		{"zero buy price", func(r *optiontierapi.Row) { r.BuyPrice = "0" }, "no_buy_price"},
+		{"no buy price and in the money", func(r *optiontierapi.Row) { r.BuyPrice = ""; r.Strike = "100.00" }, "in_the_money"},
 		{"no spot beats in the money", func(r *optiontierapi.Row) { r.Spot = ""; r.Bid = "" }, "no_spot"},
 		{"in the money beats no bid", func(r *optiontierapi.Row) { r.Strike = "100.00"; r.Bid = "" }, "in_the_money"},
 		{"empty bid", func(r *optiontierapi.Row) { r.Bid = "" }, "no_bid"},
@@ -67,7 +66,6 @@ func TestEvaluateSkippedForEarlyGrey(t *testing.T) {
 	t.Parallel()
 	f := load(t)
 	mods := []func(*optiontierapi.Row){
-		func(r *optiontierapi.Row) { r.BuyPrice = "" },
 		func(r *optiontierapi.Row) { r.Spot = "" },
 		func(r *optiontierapi.Row) { r.Bid = "" },
 	}
@@ -98,7 +96,6 @@ func TestEveryRowInOrder(t *testing.T) {
 	rows := []optiontierapi.Row{
 		mk("bid", func(r *optiontierapi.Row) { r.Bid = "" }),
 		mk("fit", nil),
-		mk("nobuy", func(r *optiontierapi.Row) { r.BuyPrice = "" }),
 		mk("chk", func(r *optiontierapi.Row) { r.Delta = "" }),
 		mk("itm", func(r *optiontierapi.Row) { r.Strike = "100.00" }),
 	}
@@ -111,8 +108,17 @@ func TestEveryRowInOrder(t *testing.T) {
 			t.Errorf("verdict %d key %q, want input order %q", i, v.Key, rows[i].Key)
 		}
 	}
-	want := []string{"fit", "chk", "nobuy", "itm", "bid"}
+	want := []string{"fit", "chk", "itm", "bid"}
 	if !reflect.DeepEqual(res.Order, want) {
 		t.Errorf("Order = %v, want %v", res.Order, want)
+	}
+}
+
+func TestNoBuyPriceIsNotGrey(t *testing.T) {
+	t.Parallel()
+	f := load(t)
+	v := one(t, f, func(r *optiontierapi.Row) { r.BuyPrice = "" }, "main")
+	if v.Tier != "fits" || v.Grey != "" {
+		t.Errorf("verdict = %+v, want fits and not grey", v)
 	}
 }

@@ -76,7 +76,7 @@ func TestJPWindowSixty(t *testing.T) {
 		t.Fatalf("a name with puts of 21 to 60 days was skipped: %v", j.(interface{ Skipped() []string }).Skipped())
 	}
 
-	// A name whose only puts are 58 days out is usable; one with only 20 or 61 days is not.
+	// A captured quote is usable whatever its DTE; only the 21 to 60 day window decides whether a row is written.
 	for _, c := range []struct {
 		exp  string
 		want bool
@@ -86,8 +86,8 @@ func TestJPWindowSixty(t *testing.T) {
 		if res.Err != nil {
 			t.Fatal(res.Err)
 		}
-		if got := !skippedHas(j, "no usable open quote"); got != c.want {
-			t.Errorf("expiry %s counted usable = %v, want %v", c.exp, got, c.want)
+		if skippedHas(j, "no usable open quote") {
+			t.Errorf("expiry %s: a captured quote was counted unusable", c.exp)
 		}
 		if _, got := w.rowOf(930); got != c.want {
 			t.Errorf("expiry %s has a row = %v, want %v", c.exp, got, c.want)

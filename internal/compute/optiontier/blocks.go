@@ -84,8 +84,6 @@ func companyState(rows []*rowState, shown int) string {
 		grey[s.v.Grey] = true
 	}
 	switch {
-	case grey[greyNoBuyPrice]:
-		return optiontierapi.StateNoBuyPrice
 	case grey[greyNoSpot] || grey[greyNoBid]:
 		return optiontierapi.StateNoQuote
 	}

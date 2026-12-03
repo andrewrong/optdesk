@@ -10,7 +10,6 @@ import (
 
 // Grey reasons, in the order of precedence (Decision 3).
 const (
-	greyNoBuyPrice = "no_buy_price"
 	greyNoSpot     = "no_spot"
 	greyInTheMoney = "in_the_money"
 	greyNoBid      = "no_bid"
@@ -20,7 +19,7 @@ const (
 )
 
 // greyOrder is the order of precedence and of display.
-var greyOrder = []string{greyNoBuyPrice, greyNoSpot, greyInTheMoney, greyNoBid, greyBadInput}
+var greyOrder = []string{greyNoSpot, greyInTheMoney, greyNoBid, greyBadInput}
 
 // numbers are the parsed inputs of a row; a flag is false for an empty or unreadable text.
 type numbers struct {
@@ -46,18 +45,16 @@ func nonPositive(text string, d decimal.Decimal, ok bool) bool {
 	return text == "" || (ok && !d.IsPositive())
 }
 
-// unreadable: some needed text is not a number, the mark says the gates are unreadable, or DTE is negative.
+// unreadable: a buy price given but not a number, some needed text is not a number, the mark says the gates are unreadable, or DTE is negative.
 func unreadable(r optiontierapi.Row, n numbers) bool {
-	return !n.okBuy || !n.okSpot || !n.okStrike || !n.okBid || hasMark(r.Marks, markUnreadableGates) || r.DTE < 0
+	return (r.BuyPrice != "" && !n.okBuy) || !n.okSpot || !n.okStrike || !n.okBid || hasMark(r.Marks, markUnreadableGates) || r.DTE < 0
 }
 
-// greyReason is the first grey reason of a row, "" when none. An empty or non-positive buy price, spot
+// greyReason is the first grey reason of a row, "" when none. An empty or non-positive spot
 // or bid is the reason of its own; a text that is not a number, or the mark unreadable_gates, is
 // bad_input, which comes last.
 func greyReason(r optiontierapi.Row, n numbers) string {
 	switch {
-	case nonPositive(r.BuyPrice, n.buy, n.okBuy):
-		return greyNoBuyPrice
 	case nonPositive(r.Spot, n.spot, n.okSpot):
 		return greyNoSpot
 	case n.okStrike && n.okSpot && n.strike.GreaterThan(n.spot):

@@ -61,13 +61,13 @@ func TestJPYMarkNeverFits(t *testing.T) {
 	}
 }
 
-func TestJPYNoBuyPriceGrey(t *testing.T) {
+func TestJPYNoBuyPriceIsNotGrey(t *testing.T) {
 	t.Parallel()
 	f := loadJPY(t)
 	r := f.JPY
 	r.BuyPrice = ""
 	r.Marks = []string{"no_jpy_rate", "no_jpy_funds"}
-	if v := judgeJPY(t, f, r); v.Tier != "grey" || v.Grey != "no_buy_price" {
+	if v := judgeJPY(t, f, r); v.Tier == "grey" {
 		t.Errorf("JPY no buy price: %+v", v)
 	}
 }
