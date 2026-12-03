@@ -411,14 +411,64 @@ func run(ctx context.Context, base, body, summaryPath string, stdout, stderr io.
 	return errors.New("the Contracts line of the pull request body disagrees with the diff; fix the line or drop it")
 }
 
+// Render formats derived entries as the "Contracts:" body line ParseBody accepts.
+// A proto entry has no version of its own; the package version of its id stands in.
+func Render(entries []Entry) string {
+	if len(entries) == 0 {
+		return "Contracts: unchanged"
+	}
+	parts := make([]string, len(entries))
+	for i, e := range entries {
+		parts[i] = renderEntry(e)
+	}
+	return "Contracts: " + strings.Join(parts, ", ")
+}
+
+func renderEntry(e Entry) string {
+	v := e.Version
+	if v == "" {
+		v = protoVersion(e.ID)
+	}
+	switch e.Kind {
+	case kindChanged:
+		return fmt.Sprintf("%s %s amended before first consumer", e.ID, v)
+	case kindAdditive:
+		return fmt.Sprintf("%s %s additive", e.ID, v)
+	case kindRetired:
+		return fmt.Sprintf("%s %s retired", e.ID, v)
+	}
+	return e.String()
+}
+
+// runDerive prints the one "Contracts:" line derived from base...HEAD.
+func runDerive(ctx context.Context, base string, stdout io.Writer) error {
+	changes, tree, err := collect(ctx, base)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(stdout, Render(Derive(changes, tree)))
+	return err
+}
+
 func main() {
 	base := flag.String("base", "", "base revision (the pull request base sha)")
 	bodyEnv := flag.String("body-env", "PR_BODY", "environment variable holding the pull request body")
 	summary := flag.String("summary", os.Getenv("GITHUB_STEP_SUMMARY"), "file the markdown summary is appended to")
+	derive := flag.Bool("derive", false, "print the derived Contracts line only; base defaults to origin/$FOREMAN_PR_BASE")
 	flag.Parse()
+	if *derive && *base == "" && os.Getenv("FOREMAN_PR_BASE") != "" {
+		*base = "origin/" + os.Getenv("FOREMAN_PR_BASE")
+	}
 	if *base == "" {
 		fmt.Fprintln(os.Stderr, "contracts: -base is required")
 		os.Exit(2)
+	}
+	if *derive {
+		if err := runDerive(context.Background(), *base, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "contracts:", err)
+			os.Exit(1)
+		}
+		return
 	}
 	if err := run(context.Background(), *base, os.Getenv(*bodyEnv), *summary, os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "contracts:", err)
