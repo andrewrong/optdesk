@@ -93,7 +93,7 @@ func TestBlockStateRule(t *testing.T) {
 		{"shown fit with grey", []m{nil, rowITM}, optiontierapi.StateSellable},
 		{"only check in band", []m{rowCheckInBand}, optiontierapi.StateSellable},
 		{"fits outside band", []m{rowOutBand}, optiontierapi.StateOutBand},
-		{"no buy price", []m{rowNoBuy, rowITM}, optiontierapi.StateNoBuyPrice},
+		{"no buy price is a fit like any other", []m{rowNoBuy, rowITM}, optiontierapi.StateSellable},
 		{"above buy with itm and no bid", []m{rowAboveBuy, rowITM, rowNoBid}, optiontierapi.StateSellable},
 		{"itm and no spot", []m{rowITM, rowNoSpot}, optiontierapi.StateNoQuote},
 		{"itm and no bid", []m{rowITM, rowNoBid}, optiontierapi.StateNoQuote},
@@ -220,7 +220,6 @@ func TestBlockCountsAddUp(t *testing.T) {
 	rows := []optiontierapi.Row{
 		mk("fit", "A", bid("2")),
 		mk("chk", "A", rowCheckInBand),
-		mk("nobuy", "A", rowNoBuy),
 		mk("nospot", "A", rowNoSpot),
 		mk("itm", "A", rowITM),
 		mk("nobid", "A", rowNoBid),
@@ -233,7 +232,7 @@ func TestBlockCountsAddUp(t *testing.T) {
 		mk("deltaout", "A", func(r *optiontierapi.Row) { r.Delta = "-0.05" }),
 		mk("other", "B", rowITM),
 	}
-	counts := map[string]int{"A": 13, "B": 1}
+	counts := map[string]int{"A": 12, "B": 1}
 	for _, b := range blocksOf(t, DefaultParams(), rows...) {
 		n := counts[b.Company]
 		if len(b.Shown)+len(b.Folded) != n {
@@ -255,7 +254,7 @@ func TestBlockCountsAddUp(t *testing.T) {
 	for _, w := range a.Why {
 		codes = append(codes, w.Code)
 	}
-	want := []string{"no_buy_price", "no_spot", "in_the_money", "no_bid", "bad_input",
+	want := []string{"no_spot", "in_the_money", "no_bid", "bad_input",
 		"no_open_interest", "otm_low", "otm_high", "no_delta", "delta_out"}
 	if !reflect.DeepEqual(codes, want) {
 		t.Errorf("Why order = %v, want %v", codes, want)
@@ -295,7 +294,7 @@ func TestBlockOrder(t *testing.T) {
 	for _, b := range blocksOf(t, DefaultParams(), rows...) {
 		got = append(got, b.Company)
 	}
-	want := []string{"R-80tie", "T-80", "X-above", "U-12", "V-noyield", "W-outband", "Y-blocked", "S-quote", "Z-nobuy"}
+	want := []string{"R-80tie", "T-80", "X-above", "Z-nobuy", "U-12", "V-noyield", "W-outband", "Y-blocked", "S-quote"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("order = %v, want %v", got, want)
 	}

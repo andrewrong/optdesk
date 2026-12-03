@@ -54,7 +54,7 @@ func TestEmptyFiguresHaveWhy(t *testing.T) {
 		t.Errorf("zero DTE: %+v", v)
 	}
 	v = one(t, f, func(r *optiontierapi.Row) { r.BuyPrice = "" }, "main")
-	if v.MarginPct != "" || v.Why["margin"] != "no_buy_price" {
+	if v.MarginPct != "" || v.Why["margin"] != "not_judged" {
 		t.Errorf("no buy price: %+v", v)
 	}
 }

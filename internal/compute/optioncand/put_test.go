@@ -315,3 +315,18 @@ func TestUnknownIsNotPass(t *testing.T) {
 		t.Errorf("bad strike gave %d rows", len(rows))
 	}
 }
+
+func TestStrongBuyMarkRanksFirst(t *testing.T) {
+	t.Parallel()
+	in := baseInput()
+	in.BuyPrice = "95.00"
+	hi := in.Quotes[0]
+	hi.InstrumentID, hi.Strike, hi.Bid = "hi", "99", "9.00" // richer yield, strike above the buy price
+	lo := in.Quotes[0]
+	lo.InstrumentID, lo.Strike, lo.Bid, lo.Ask = "lo", "95", "0.50", "0.55" // strike equal to the buy price
+	in.Quotes = []compute.OptionQuote{hi, lo}
+	rows := eval(in)
+	if len(rows) != 2 || rows[0].InstrumentID != "lo" || !hasMark(rows[0], "strong_buy") || hasMark(rows[1], "strong_buy") {
+		t.Fatalf("rows %+v", rows)
+	}
+}

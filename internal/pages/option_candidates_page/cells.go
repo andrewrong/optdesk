@@ -2,6 +2,7 @@ package option_candidates_page
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -127,16 +128,22 @@ func marksCell(c store.Candidate) any {
 		return unreadableCell()
 	}
 	cell := textCell(dash)
+	// Collection first (which chain was read, and why), then the marks of the strategy screening.
+	if note := dataSourceNote(c, marks); note != "" {
+		cell.Badges = append(cell.Badges, note)
+	}
 	for _, m := range marks {
+		if m == markEodFallback {
+			continue // said by the data source note
+		}
 		if m == buypriceapi.MarkValuation || m == buypriceapi.MarkHand {
 			continue // the source of the price is the badge of the strip and the short list, not a mark
 		}
 		if strings.HasPrefix(m, markSpotQuotePrefix) || m == markSpotChain {
 			continue // the day of the spot is the note of the card
 		}
-		if d, ok := strings.CutPrefix(m, markChainDayPrefix); ok {
-			cell.Badges = append(cell.Badges, zhChainDay+monthDay(d))
-			continue
+		if strings.HasPrefix(m, markChainDayPrefix) {
+			continue // said by the data source note
 		}
 		if h, ok := markHints[m]; ok {
 			m += fitSeparator + h
@@ -144,6 +151,22 @@ func marksCell(c store.Candidate) any {
 		cell.Badges = append(cell.Badges, m)
 	}
 	return cell
+}
+
+// dataSourceNote says where the option data of the row is from: the open of the session day, or the eod chain of
+// an earlier day with the reason it was used. "" when the row has neither a fallback mark nor a session day.
+func dataSourceNote(c store.Candidate, marks []string) string {
+	if slices.Contains(marks, markEodFallback) {
+		day := markDay(marks, markChainDayPrefix)
+		if day == "" {
+			return strings.TrimSpace(zhSourceEod) + zhSourceEodWhy
+		}
+		return zhSourceEod + monthDay(day) + zhSourceEodWhy
+	}
+	if c.SessionDay == "" {
+		return ""
+	}
+	return zhSourceOpen + monthDay(string(c.SessionDay))
 }
 
 func fitCell(c store.Candidate) any {

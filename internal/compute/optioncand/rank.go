@@ -14,6 +14,8 @@ type scored struct {
 	strike *big.Rat
 	// margin is (buy price - break-even) / buy price of a short put with both; nil otherwise.
 	margin *big.Rat
+	// strong: the strike is at most the buy price (mark strong_buy); such rows go first.
+	strong bool
 }
 
 // order sorts the rows: ok rows first, those with a margin before those without, the larger
@@ -39,6 +41,9 @@ func less(a, b scored) bool {
 		return aok
 	}
 	if aok {
+		if a.strong != b.strong {
+			return a.strong
+		}
 		if (a.margin == nil) != (b.margin == nil) {
 			return a.margin != nil
 		}

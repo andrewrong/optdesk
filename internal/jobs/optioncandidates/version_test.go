@@ -18,6 +18,7 @@ import (
 // change of what the put gates or tiers write changes the digest: bump RuleVersion and add a row; the old rows stay.
 var ruleDigests = map[string]string{
 	"put_v2": "19918056fc6c163d12e735edcfd40d674479065580fa0bba07a0e380836b0eef",
+	"put_v3": "d548b5f11a45c60d" + "9cc32195c27da39b" + "971d3cbf520dcf74" + "8b5f14650a959d9d",
 }
 
 type digestInput struct {

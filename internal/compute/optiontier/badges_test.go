@@ -117,7 +117,7 @@ func TestKeptCountsGreyReasons(t *testing.T) {
 	}
 	res := judge(t, f, rows, "main")
 	want := []optiontierapi.Kept{
-		{Code: "no_buy_price", N: 1}, {Code: "no_bid", N: 2},
+		{Code: "no_bid", N: 2},
 		{Code: "no_open_interest", N: 2}, {Code: "wide_quote", N: 1},
 	}
 	if !reflect.DeepEqual(res.Kept, want) {

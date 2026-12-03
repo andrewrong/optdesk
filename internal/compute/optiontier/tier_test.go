@@ -139,8 +139,8 @@ func TestCheckNeedsHardThree(t *testing.T) {
 		t.Errorf("hard three hold: %+v", v)
 	}
 	// The same badge with a hard condition failing stays grey.
-	v = one(t, f, func(r *optiontierapi.Row) { r.QuoteReason = "wide_spread"; r.BuyPrice = "" }, "main")
-	if v.Tier != "grey" || v.Grey != "no_buy_price" {
+	v = one(t, f, func(r *optiontierapi.Row) { r.QuoteReason = "wide_spread"; r.Bid = "" }, "main")
+	if v.Tier != "grey" || v.Grey != "no_bid" {
 		t.Errorf("hard condition fails: %+v", v)
 	}
 }

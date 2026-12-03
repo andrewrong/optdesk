@@ -43,7 +43,7 @@ func checkContract(t *testing.T, res optiontierapi.Result) {
 	if a := by["b"]; a.Tier != "check" || !reflect.DeepEqual(a.Badges, []string{"cash_short"}) || a.FitAlias != "" || a.Cash[0].Verdict != "short" {
 		t.Errorf("amber row = %+v", a)
 	}
-	if g := by["c"]; g.Tier != "grey" || g.Grey != "no_buy_price" {
+	if g := by["c"]; g.Tier != "grey" || g.Grey != "no_spot" {
 		t.Errorf("grey row = %+v", g)
 	}
 	if want := []string{"a", "b", "c"}; !reflect.DeepEqual(res.Order, want) {

@@ -98,9 +98,14 @@ func evaluatePutIn(in compute.CandidateInput, p compute.CandidateParams, q compu
 	if mark != "" {
 		marks = append(marks, mark)
 	}
-	if _, ok := parseDec(in.BuyPrice); !ok {
+	buy, hasBuy := parseDec(in.BuyPrice)
+	strong := hasBuy && strike.Cmp(buy) <= 0
+	switch {
+	case !hasBuy:
 		marks = append(marks, "no_buy_price")
-	} else if aboveBuyPrice(in, strike, premium) {
+	case strong:
+		marks = append(marks, "strong_buy")
+	case aboveBuyPrice(in, strike, premium):
 		marks = append(marks, "above_buy_price")
 	}
 	if q.OpenInterest == 0 {
@@ -125,7 +130,7 @@ func evaluatePutIn(in compute.CandidateInput, p compute.CandidateParams, q compu
 			margin = new(big.Rat).Quo(new(big.Rat).Sub(buy, breakEven), buy)
 		}
 	}
-	return scored{row: row, yield: yield, strike: strike, margin: margin}
+	return scored{row: row, yield: yield, strike: strike, margin: margin, strong: strong}
 }
 
 // status is blocked if any gate blocked, else unknown if any is unknown, else ok.

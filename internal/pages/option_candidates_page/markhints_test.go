@@ -14,7 +14,7 @@ func TestMarksCellShowsOpenSourceHints(t *testing.T) {
 		t.Fatalf("badges = %v", cell.Badges)
 	}
 	for i, hint := range []string{
-		"Price is from the last close, the open pull had no usable quote for this stock",
+		"数据来源：收盘",
 		"Open interest is from an earlier session",
 	} {
 		if !strings.Contains(cell.Badges[i], hint) {
@@ -46,7 +46,7 @@ func TestMarksCellHidesSourceMarks(t *testing.T) {
 	}
 	c.Marks = `["buy_from_valuation","eod_fallback","some_future_mark","buy_from_hand"]`
 	cell := marksCell(c).(valueCell)
-	if len(cell.Badges) != 2 || !strings.HasPrefix(cell.Badges[0], "eod_fallback") || cell.Badges[1] != "some_future_mark" {
+	if len(cell.Badges) != 2 || !strings.HasPrefix(cell.Badges[0], "数据来源：收盘") || cell.Badges[1] != "some_future_mark" {
 		t.Errorf("mixed: %v", cell.Badges)
 	}
 }
@@ -56,11 +56,35 @@ func TestMarksCellChainDay(t *testing.T) {
 	c := cand("short_put", 1, "ok")
 	c.Marks = `["eod_fallback","chain_day:2026-11-06","spot_quote:2026-11-06"]`
 	cell := marksCell(c).(valueCell)
-	if len(cell.Badges) != 2 || cell.Badges[1] != "期权数据 11-06" {
+	if len(cell.Badges) != 1 || cell.Badges[0] != "数据来源：收盘 11-06（开盘没有采到可用报价，已用前一日收盘链）" {
 		t.Errorf("badges = %v", cell.Badges)
 	}
 	c.Marks = `["spot_quote:2026-11-06","spot_chain"]`
-	if cell := marksCell(c).(valueCell); len(cell.Badges) != 0 || cell.Text != dash {
+	c.SessionDay = "2026-11-09"
+	cell = marksCell(c).(valueCell)
+	if len(cell.Badges) != 1 || cell.Badges[0] != "数据来源：开盘 11-09" {
 		t.Errorf("spot marks: %+v", cell)
+	}
+}
+
+func TestChainSourceNoteSeparatesCapture(t *testing.T) {
+	t.Parallel()
+	c := cand("short_put", 1, "ok")
+	c.Marks = `["eod_fallback","chain_day:2026-11-06","above_buy_price"]`
+	cell := marksCell(c).(valueCell)
+	if len(cell.Badges) != 2 {
+		t.Fatalf("badges = %v", cell.Badges)
+	}
+	if !strings.HasPrefix(cell.Badges[0], "数据来源：收盘 11-06") || !strings.Contains(cell.Badges[0], "开盘没有采到可用报价") {
+		t.Errorf("source note = %q", cell.Badges[0])
+	}
+	if strings.Contains(cell.Badges[1], "数据来源") || !strings.HasPrefix(cell.Badges[1], "above_buy_price") {
+		t.Errorf("screening mark = %q", cell.Badges[1])
+	}
+	c.Marks = `["strong_buy"]`
+	c.SessionDay = "2026-11-09"
+	cell = marksCell(c).(valueCell)
+	if len(cell.Badges) != 2 || cell.Badges[0] != "数据来源：开盘 11-09" || !strings.HasPrefix(cell.Badges[1], "strong_buy") {
+		t.Errorf("open: %v", cell.Badges)
 	}
 }
