@@ -176,7 +176,35 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 			res.Err = firstError(res.Err, r.Err)
 		}
 	}
+	if err := j.missingStatements(ctx, string(day)); err != nil {
+		res.Err = firstError(res.Err, err)
+	}
 	return res
+}
+
+// missingStatements fails for the first statement alias that has no equity row of the run day; nil when the run day
+// is not a session day or every statement alias has one. The text holds the alias and the day, never a value.
+func (j *job) missingStatements(ctx context.Context, runDay string) error {
+	sess, err := j.cfg.Calendar.Session(ctx, calendarID, contracts.Day(runDay))
+	if err != nil {
+		return retryable("calendar")
+	}
+	if !sess.IsSession {
+		return nil
+	}
+	for _, alias := range j.aliases {
+		if j.hasGateway(alias) {
+			continue
+		}
+		byDay, _, err := j.decodeRows(ctx, alias, sectionEquity, true)
+		if err != nil {
+			continue // the per-alias pass already reported it
+		}
+		if len(byDay[runDay]) == 0 {
+			return &typedError{kind: contracts.Retryable, text: "statementcapture: no statement for " + alias + " " + runDay}
+		}
+	}
+	return nil
 }
 
 // source is what an alias has stored, decoded.

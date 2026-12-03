@@ -40,4 +40,8 @@ The job writes only for the aliases of `Config.Aliases`, because readers take ev
 
 ## Schedule
 
-`job.toml`: `version = 1`, `id = "statement_capture"`, `[schedule]` calendar `XNYS`, anchor `session_close`, offset `95m`, `run_bound` `10m`, `restart_sensitive` false.
+`job.toml`: `version = 1`, `id = "statement_capture"`, `[schedule]` calendar `XNYS`, anchor `session_close`, offset `840m` (option_ledger starts at `780m` with a `30m` bound, so the ledger is finished or cut before this job starts; run day D sees the report date D), `run_bound` `10m`, `restart_sensitive` false.
+
+## Missing statement
+
+After the per-alias pass, for each alias that is not a gateway alias, when the run day is an XNYS session day and the alias has no `EquitySummaryByReportDateInBase` row of the run day, the result fails with a Retryable error `statementcapture: no statement for <alias> <day>`. The text holds the alias and the day and no value. A gateway alias never fails this way. An alias with an equity row but no `OpenPosition` row (a flat day) does not fail and writes no capture.

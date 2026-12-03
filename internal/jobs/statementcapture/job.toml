@@ -2,10 +2,10 @@
 version = 1
 id = "statement_capture"
 
-# Daily anchor on the close of the session, after option_ledger's 60 minutes and its 30 minute bound (Decision 9 of docs/design/statement-account.md).
+# Daily anchor on the close of the session. option_ledger starts at 780m (06:00 New York next morning) with a 30 minute bound, so 840m starts after the ledger is finished or cut; run day D then sees the Flex of report date D (Decision 9 of docs/design/statement-account.md).
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "95m"
+offset = "840m"
 run_bound = "10m"
 restart_sensitive = false
