@@ -152,7 +152,7 @@ func TestWritesOneCapturePerReportDay(t *testing.T) {
 	r := newRig()
 	r.seed("kid", "20261105")
 	r.seed("kid", "20261104")
-	res := r.run(t, []string{"kid"}, "2026-11-06")
+	res := r.run(t, []string{"kid"}, "2026-11-05")
 	if res.Err != nil || res.Usable != 2 || res.Returned != 2 {
 		t.Fatalf("result %+v", res)
 	}
@@ -203,6 +203,7 @@ func TestNoSectionPresentWritesNothing(t *testing.T) {
 	r.sec.statuses["kid"] = []flexsection.Status{
 		{Section: sectionPosition, State: "present"}, {Section: sectionEquity, State: "absent"},
 	}
+	r.cal.closed["2026-11-06"] = true // a run day without session: no missing statement is asked
 	res := r.run(t, []string{"kid"}, "2026-11-06")
 	if len(r.acc.captures) != 0 || res.Err != nil {
 		t.Fatalf("captures %v err %v", r.acc.order, res.Err)
@@ -258,7 +259,7 @@ func TestLotsOfTwoCurrenciesRefuseTheDay(t *testing.T) {
 	t.Parallel()
 	r := newRig()
 	r.seedLots("EUR")
-	res := r.run(t, []string{"kid"}, "2026-11-06")
+	res := r.run(t, []string{"kid"}, "2026-11-05")
 	if len(r.acc.captures) != 0 || res.Err == nil || res.Err.Kind() != contracts.Permanent {
 		t.Fatalf("captures %v err %v", r.acc.order, res.Err)
 	}
@@ -284,6 +285,7 @@ func TestOtherDateFormRefusesTheDay(t *testing.T) {
 	t.Parallel()
 	r := newRig()
 	r.seed("kid", "11/05/2026")
+	r.cal.closed["2026-11-06"] = true // a run day without session: no missing statement is asked
 	res := r.run(t, []string{"kid"}, "2026-11-06")
 	if len(r.acc.captures) != 0 || res.Err == nil || res.Err.Kind() != contracts.Permanent {
 		t.Fatalf("captures %v err %v", r.acc.order, res.Err)
@@ -298,6 +300,7 @@ func TestNonSessionDayIsSkippedNotFailed(t *testing.T) {
 	r := newRig()
 	r.seed("kid", "20261107")
 	r.cal.closed["2026-11-07"] = true
+	r.cal.closed["2026-11-08"] = true
 	res := r.run(t, []string{"kid"}, "2026-11-08")
 	if len(r.acc.captures) != 0 || res.Err != nil || res.Usable != 0 {
 		t.Fatalf("captures %v result %+v", r.acc.order, res)
@@ -374,7 +377,7 @@ func TestMissingAttributeIsPermanentWithoutValue(t *testing.T) {
 		"reportDate": "20261105", "levelOfDetail": "SUMMARY", "conid": "1", "assetCategory": "STK", "symbol": "XYZ",
 		"currency": "USD", "position": "100", "costBasisPrice": "49.99", "markPrice": "n/a",
 	})
-	res := r.run(t, []string{"kid"}, "2026-11-06")
+	res := r.run(t, []string{"kid"}, "2026-11-05")
 	if len(r.acc.captures) != 0 || res.Err == nil || res.Err.Kind() != contracts.Permanent {
 		t.Fatalf("captures %v err %v", r.acc.order, res.Err)
 	}
@@ -389,7 +392,7 @@ func TestTwoBaseCurrenciesRefuseTheDay(t *testing.T) {
 	r := newRig()
 	r.seed("kid", "20261105")
 	r.sec.add("kid", sectionNAV, "c|d", attrs{"fromDate": "3", "toDate": "4", "currency": "USD"}, recorded)
-	res := r.run(t, []string{"kid"}, "2026-11-06")
+	res := r.run(t, []string{"kid"}, "2026-11-05")
 	if len(r.acc.captures) != 0 || res.Err == nil || res.Err.Kind() != contracts.Permanent {
 		t.Fatalf("captures %v err %v", r.acc.order, res.Err)
 	}
@@ -411,7 +414,7 @@ func TestManifestSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	cal, anchor, zone, off := j.Schedule()
-	if j.ID() != "statement_capture" || cal != "XNYS" || anchor != "session_close" || zone != "" || off != 95*time.Minute ||
+	if j.ID() != "statement_capture" || cal != "XNYS" || anchor != "session_close" || zone != "" || off != 840*time.Minute ||
 		j.RunBound() != 10*time.Minute || j.RestartSensitive() {
 		t.Fatalf("slot %s %s %s %v %v %v", cal, anchor, zone, off, j.RunBound(), j.RestartSensitive())
 	}
