@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -266,6 +267,8 @@ type jobFactory struct {
 	candAliases []string
 	// candOpen reads the option_open snapshot for option_candidates; nil reads option_eod only.
 	candOpen openquote.OptionOpenReader
+	// putDelta reads the owner's put_delta_max for the strategy screen of option_candidates; nil keeps the default.
+	putDelta optioncandidates.PutDeltaMaxFunc
 	earnRd   store.EarningsDateReader
 	// div is the dividend store of dividend_capture, opened with the events line.
 	div dividend.Store

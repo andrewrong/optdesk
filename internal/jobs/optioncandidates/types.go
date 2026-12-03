@@ -47,6 +47,10 @@ type CandidateStores struct {
 	Strategy strategy.Strategy
 	Results  strategyresult.Writer
 
+	// PutDeltaMax answers the owner's put_delta_max (decimal text) at an instant; the run asks once at its start and
+	// passes the value to the strategy screen of the rule. Nil, an error or empty text keeps the rule's default 0.3.
+	PutDeltaMax PutDeltaMaxFunc
+
 	log *slog.Logger // the logger of the shadow; nil is slog.Default(), a test sets its own
 }
 
@@ -62,6 +66,9 @@ type NewOptionCandidatesJobFunc func(CandidateStores, compute.OptionCandidates, 
 // short_put rows, then the covered_call and held_call_guard rows of the same run id, with the next ex-date and
 // the amount of the newest dividend row. A nil dividend reader is an error; a read error of it fails the run.
 type NewOptionCandidatesCallsFunc func(CandidateStores, dividend.Reader, compute.OptionCandidates, []jobs.WatchEntry, clock.Clock) (contracts.Job, error)
+
+// PutDeltaMaxFunc answers the owner's put_delta_max in force at an instant; "" means none is stored.
+type PutDeltaMaxFunc func(ctx context.Context, at time.Time) (string, error)
 
 // SettingsVersionFunc answers the version of the owner settings in force at an instant (the shape of
 // ownerset.Reader.Version, so this package imports nothing of the store; docs/design/settings-form.md Decision 13).

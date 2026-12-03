@@ -9,6 +9,13 @@ import (
 	api "github.com/andrewrong/optdesk/internal/compute/optionshortlistapi"
 )
 
+// out is a row the candidates job marked outside the strategy, with the reason mark it stores.
+func out(key, reason string) api.Row {
+	r := good(key)
+	r.Marks = []string{"not_in_strategy", reason}
+	return r
+}
+
 // good is a row that passes every check; tests change one field.
 func good(key string) api.Row {
 	return api.Row{
@@ -41,17 +48,18 @@ func TestDistanceFromStrikeAndSpot(t *testing.T) {
 	if r.Shown != 1 || !strings.HasPrefix(r.Groups[0].Rows[0].OTM, "6.1") {
 		t.Fatalf("got %+v", r)
 	}
+	// the distance is shown, never judged here: a strike 3 percent out without marks stays
 	low := good("b")
-	low.Strike, low.Spot = "97", "100" // 3 percent; the break-even would be 11.5 percent below
-	r = sel(t, low)
-	if r.Shown != 0 || dropN(r, "otm_low") != 1 {
+	low.Strike, low.Spot = "97", "100"
+	if r = sel(t, low); r.Shown != 1 {
 		t.Fatalf("got %+v", r)
 	}
-	high := good("c")
-	high.Strike = "80"
-	high.Spot = "100"
-	if r = sel(t, high); dropN(r, "otm_high") != 1 {
+	r = sel(t, out("c", "otm_low:3:5-15"), out("d", "otm_high:20:5-15"))
+	if r.Shown != 0 || dropN(r, "otm_low") != 1 || dropN(r, "otm_high") != 1 {
 		t.Fatalf("got %+v", r)
+	}
+	if r.Bounds.OTMMinPct != "5" || r.Bounds.OTMMaxPct != "15" {
+		t.Fatalf("bounds %+v", r.Bounds)
 	}
 }
 
@@ -67,19 +75,28 @@ func TestAnnualizedIsStoredYield(t *testing.T) {
 	}
 }
 
-func TestDeltaBandUsesAbsoluteValue(t *testing.T) {
+func TestDeltaBoundFollowsStoredMarks(t *testing.T) {
 	t.Parallel()
-	a, b := good("a"), good("b")
+	b := out("b", "delta_out:0.35:0.15-0.25") // the owner set put_delta_max 0.25
 	b.Delta = "-0.35"
-	r := sel(t, a, b)
+	r := sel(t, good("a"), b)
 	if r.Shown != 1 || r.Groups[0].Rows[0].AbsDelta != "0.22" || dropN(r, "delta_out") != 1 {
+		t.Fatalf("got %+v", r)
+	}
+	if r.Bounds.DeltaMin != "0.15" || r.Bounds.DeltaMax != "0.25" {
+		t.Fatalf("bounds %+v", r.Bounds)
+	}
+	// a row with no marks is shown whatever its delta: the rule judges nothing itself
+	c := good("c")
+	c.Delta = "-0.9"
+	if r := sel(t, c); r.Shown != 1 {
 		t.Fatalf("got %+v", r)
 	}
 }
 
-func TestEmptyDeltaIsNoDelta(t *testing.T) {
+func TestNoDeltaIsStoredReason(t *testing.T) {
 	t.Parallel()
-	a := good("a")
+	a := out("a", "no_delta")
 	a.Delta = ""
 	if r := sel(t, a); dropN(r, "no_delta") != 1 || r.Shown != 0 {
 		t.Fatalf("got %+v", r)
@@ -136,10 +153,13 @@ func TestCapKeepsBestYield(t *testing.T) {
 	for i, y := range []string{"0.11", "0.15", "0.12", "0.14", "0.13"} {
 		r := good("k" + strconv.Itoa(i))
 		r.Annualized = y
+		if y == "0.11" || y == "0.12" { // the job kept the best three and marked the others
+			r.Marks = []string{"not_in_strategy", "over_cap:3"}
+		}
 		rows = append(rows, r)
 	}
 	r := sel(t, rows...)
-	if r.Shown != 3 || dropN(r, "over_cap") != 2 {
+	if r.Shown != 3 || dropN(r, "over_cap") != 2 || r.Bounds.PerUnderlying != 3 {
 		t.Fatalf("got %+v", r)
 	}
 	var keys []string
@@ -167,11 +187,10 @@ func TestTieBreakStable(t *testing.T) {
 
 func TestCountsAddUp(t *testing.T) {
 	t.Parallel()
-	rows := []api.Row{good("a"), good("b"), good("c"), good("d"), good("e")}
+	rows := []api.Row{good("a"), good("b"), good("c"), good("d"), out("e", "delta_out:0.5:0.15-0.3")}
 	rows[1].Bid = "0"
 	rows[2].Spot = ""
 	rows[3].Marks = []string{"unreadable_gates"}
-	rows[4].Delta = "x"
 	r := sel(t, append(rows, good("f"), good("g"))...)
 	sum := r.Shown
 	for _, d := range r.Dropped {
@@ -180,7 +199,7 @@ func TestCountsAddUp(t *testing.T) {
 	if r.Scanned != 7 || sum != r.Scanned || r.Shown != 3 {
 		t.Fatalf("got %+v", r)
 	}
-	if r.DTEMin != "30" || r.DTEMax != "30" || r.Bounds.PerUnderlying != 3 {
+	if r.DTEMin != "30" || r.DTEMax != "30" {
 		t.Fatalf("got %+v", r)
 	}
 	st := good("s")
@@ -195,6 +214,7 @@ func TestUnreadableBidDropsRow(t *testing.T) {
 	a, b, c := good("a"), good("b"), good("c")
 	b.Bid = "abc"
 	c.Company, c.Ticker, c.Delta = "CCC", "CCC", "n/a"
+	c.Marks = []string{"not_in_strategy", "no_delta"}
 	r := sel(t, a, b, c)
 	if r.Shown != 1 || dropN(r, "bad_row") != 1 || dropN(r, "no_delta") != 1 {
 		t.Fatalf("got %+v", r)

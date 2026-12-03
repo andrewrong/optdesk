@@ -22,7 +22,15 @@ func mk(key, co string, mod func(*optiontierapi.Row)) optiontierapi.Row {
 func bid(b string) func(*optiontierapi.Row) { return func(r *optiontierapi.Row) { r.Bid = b } }
 
 // rowOutBand fits but is 1 percent out, so outside the band.
-func rowOutBand(r *optiontierapi.Row) { r.Strike = "99"; r.BuyPrice = "100" }
+func rowOutBand(r *optiontierapi.Row) {
+	r.Strike, r.BuyPrice = "99", "100"
+	r.Marks = []string{markNotInStrategy, "otm_low:1:5-15"}
+}
+
+// stored is a modifier that gives the row the marks of the strategy screen of the candidates job.
+func stored(reason string) func(*optiontierapi.Row) {
+	return func(r *optiontierapi.Row) { r.Marks = []string{markNotInStrategy, reason} }
+}
 
 // Row makers by condition.
 var (
@@ -130,27 +138,24 @@ func TestCompanyAboveBuyIsSellableNotFolded(t *testing.T) {
 
 func TestBandCodes(t *testing.T) {
 	t.Parallel()
-	delta := func(d string) func(*optiontierapi.Row) { return func(r *optiontierapi.Row) { r.Delta = d } }
-	strike := func(s string) func(*optiontierapi.Row) { return func(r *optiontierapi.Row) { r.Strike = s } }
 	cases := []struct {
 		name string
 		mod  func(*optiontierapi.Row)
 		want string // "" is shown
 	}{
-		{"4 out", strike("96"), optiontierapi.FoldOTMLow},
-		{"16 out", strike("84"), optiontierapi.FoldOTMHigh},
-		{"delta 0.10", delta("-0.10"), optiontierapi.FoldDeltaOut},
-		{"delta 0.35 check", delta("-0.35"), optiontierapi.FoldDeltaOut},
-		{"no delta check", delta(""), optiontierapi.FoldNoDelta},
+		{"otm low", stored("otm_low:4:5-15"), optiontierapi.FoldOTMLow},
+		{"otm high", stored("otm_high:16:5-15"), optiontierapi.FoldOTMHigh},
+		{"delta out", stored("delta_out:0.45:0.15-0.3"), optiontierapi.FoldDeltaOut},
+		{"no delta", stored("no_delta"), optiontierapi.FoldNoDelta},
+		{"over cap", stored("over_cap:3"), optiontierapi.FoldOverCap},
 		{"low open interest", func(r *optiontierapi.Row) { r.QuoteReason = "low_open_interest" }, optiontierapi.FoldNoOpenInterest},
 		{"no open interest mark", rowCheck, optiontierapi.FoldNoOpenInterest},
-		{"edge 5", strike("95"), ""},
-		{"edge 15", strike("85"), ""},
-		{"edge delta 0.15", delta("-0.15"), ""},
-		{"edge delta 0.30", delta("-0.30"), ""},
-		{"two failures", func(r *optiontierapi.Row) { r.Strike = "96"; r.Delta = "-0.05"; r.Marks = []string{"no_open_interest"} }, optiontierapi.FoldNoOpenInterest},
-		{"two failures otm and delta", func(r *optiontierapi.Row) { r.Strike = "84"; r.Delta = "" }, optiontierapi.FoldOTMHigh},
-		{"no delta and delta", func(r *optiontierapi.Row) { r.Strike = "96"; r.Delta = "-0.05" }, optiontierapi.FoldOTMLow},
+		{"no marks, outside the old band, is shown", func(r *optiontierapi.Row) { r.Strike = "96"; r.Delta = "-0.05" }, ""},
+		{"reason mark without not_in_strategy", func(r *optiontierapi.Row) { r.Marks = []string{"delta_out:0.45:0.15-0.3"} }, ""},
+		{"not_in_strategy without a known reason", func(r *optiontierapi.Row) { r.Marks = []string{markNotInStrategy} }, ""},
+		{"open interest before the stored reason", func(r *optiontierapi.Row) {
+			r.Marks = []string{"no_open_interest", markNotInStrategy, "otm_low:4:5-15"}
+		}, optiontierapi.FoldNoOpenInterest},
 	}
 	for _, c := range cases {
 		b := blockOf(t, mk("x", "A", c.mod))
@@ -167,56 +172,43 @@ func TestBandCodes(t *testing.T) {
 	}
 }
 
-func TestBandFollowsDeltaMax(t *testing.T) {
+func TestBandIgnoresParams(t *testing.T) {
 	t.Parallel()
-	row := mk("x", "A", func(r *optiontierapi.Row) { r.Delta = "-0.25" })
+	row := mk("x", "A", stored("delta_out:0.25:0.15-0.2"))
 	p := DefaultParams()
-	p.DeltaMax = "0.20"
+	p.DeltaMax = "0.5"
 	b := blocksOf(t, p, row)[0]
 	if len(b.Shown) != 0 || b.Why[0].Code != optiontierapi.FoldDeltaOut {
-		t.Errorf("DeltaMax 0.20: %+v", b)
-	}
-	p.DeltaMax = "0.25"
-	if b := blocksOf(t, p, row)[0]; len(b.Shown) != 1 {
-		t.Errorf("DeltaMax 0.25: %+v", b)
-	}
-}
-
-func TestBandDefaults(t *testing.T) {
-	t.Parallel()
-	p := fillParams(optiontierapi.Params{BandOTMMinPct: "x"})
-	if p.BandOTMMinPct != "5" || p.BandOTMMaxPct != "15" || p.BandDeltaMin != "0.15" || p.DeltaMax != "0.3" || p.PerCompany != 3 {
-		t.Errorf("defaults = %+v", p)
-	}
-	res, err := New(&fakeEvaluator{}).Judge(optiontierapi.Input{})
-	if err != nil || res.Params != DefaultParams() {
-		t.Errorf("echo = %+v, %v", res.Params, err)
+		t.Errorf("the stored mark decides, not DeltaMax: %+v", b)
 	}
 }
 
 func TestBlockCap(t *testing.T) {
 	t.Parallel()
 	var rows []optiontierapi.Row
-	for i, b := range []string{"1", "2", "3", "4", "5"} {
-		rows = append(rows, mk(string(rune('a'+i)), "A", bid(b)))
+	for i, b := range []string{"3", "4", "5", "1", "2"} {
+		mod := bid(b)
+		if i >= 3 {
+			mod = func(r *optiontierapi.Row) { r.Bid = b; stored("over_cap:3")(r) }
+		}
+		rows = append(rows, mk(string(rune('a'+i)), "A", mod))
 	}
 	b := blockOf(t, rows...)
-	if want := []string{"e", "d", "c"}; !reflect.DeepEqual(b.Shown, want) {
+	if want := []string{"c", "b", "a"}; !reflect.DeepEqual(b.Shown, want) {
 		t.Errorf("Shown = %v, want %v", b.Shown, want)
 	}
 	if want := []optiontierapi.GreyCount{{Code: optiontierapi.FoldOverCap, N: 2}}; !reflect.DeepEqual(b.Why, want) || b.NOpen != 2 {
 		t.Errorf("Why = %v NOpen = %d", b.Why, b.NOpen)
 	}
 	p := DefaultParams()
-	p.PerCompany = 5
-	if b := blocksOf(t, p, rows...)[0]; len(b.Shown) != 5 || len(b.Folded) != 0 {
-		t.Errorf("cap 5: %+v", b)
+	p.PerCompany = 1
+	if b := blocksOf(t, p, rows...)[0]; len(b.Shown) != 3 {
+		t.Errorf("PerCompany is not a rule of the tier: %+v", b)
 	}
 }
 
 func TestBlockCountsAddUp(t *testing.T) {
 	t.Parallel()
-	strike := func(s string) func(*optiontierapi.Row) { return func(r *optiontierapi.Row) { r.Strike = s } }
 	rows := []optiontierapi.Row{
 		mk("fit", "A", bid("2")),
 		mk("chk", "A", rowCheckInBand),
@@ -225,11 +217,11 @@ func TestBlockCountsAddUp(t *testing.T) {
 		mk("nobid", "A", rowNoBid),
 		mk("above", "A", rowAboveBuy),
 		mk("bad", "A", rowBadInput),
-		mk("low", "A", strike("96")),
-		mk("high", "A", strike("84")),
-		mk("nodelta", "A", func(r *optiontierapi.Row) { r.Delta = "" }),
+		mk("low", "A", stored("otm_low:4:5-15")),
+		mk("high", "A", stored("otm_high:16:5-15")),
+		mk("nodelta", "A", stored("no_delta")),
 		mk("oi", "A", rowCheck),
-		mk("deltaout", "A", func(r *optiontierapi.Row) { r.Delta = "-0.05" }),
+		mk("deltaout", "A", stored("delta_out:0.05:0.15-0.3")),
 		mk("other", "B", rowITM),
 	}
 	counts := map[string]int{"A": 12, "B": 1}

@@ -2,9 +2,9 @@ package optiontier
 
 import (
 	"cmp"
+	"slices"
 	"sort"
-
-	"github.com/shopspring/decimal"
+	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/optiontierapi"
 )
@@ -22,34 +22,26 @@ var stateRank = map[string]int{
 	optiontierapi.StateNoQuote: 3, optiontierapi.StateNoBuyPrice: 4,
 }
 
-// bandFold is the fold code of a fit or check row outside the band, "" when it is inside
-// (candidates-by-company.md Decision 5).
-func bandFold(s *rowState, p optiontierapi.Params) string {
+// markNotInStrategy is the stored mark of a row the strategy screen of the candidates job dropped; the reason
+// follows as a second mark that starts with one of the fold codes (otm_low:3.2:5-15, delta_out:0.45:0.15-0.3,
+// over_cap:3, no_delta). The tier rule judges nothing about the band: it reads these marks.
+const markNotInStrategy = "not_in_strategy"
+
+// bandFold is the fold code of a fit or check row the stored marks put outside the strategy, "" when it is
+// inside (candidates-by-company.md Decision 5). The open-interest badge comes first; a row marked
+// not_in_strategy without a reason it knows is not folded.
+func bandFold(s *rowState, _ optiontierapi.Params) string {
 	if s.look[badgeNoOpenInterest] || s.look[badgeLowOpenInterest] {
 		return optiontierapi.FoldNoOpenInterest
 	}
-	spot, okSpot := parse(s.row.Spot)
-	strike, okStrike := parse(s.row.Strike)
-	minPct, _ := parse(p.BandOTMMinPct)
-	maxPct, _ := parse(p.BandOTMMaxPct)
-	if okSpot && okStrike {
-		// out of the money percent = (spot - strike) / spot * 100, compared without dividing.
-		gap := spot.Sub(strike).Mul(decimal.NewFromInt(100))
-		if gap.LessThan(minPct.Mul(spot)) {
-			return optiontierapi.FoldOTMLow
-		}
-		if gap.GreaterThan(maxPct.Mul(spot)) {
-			return optiontierapi.FoldOTMHigh
-		}
+	if !slices.Contains(s.row.Marks, markNotInStrategy) {
+		return ""
 	}
-	d, ok := parse(s.row.Delta)
-	if !ok {
-		return optiontierapi.FoldNoDelta
-	}
-	lo, _ := parse(p.BandDeltaMin)
-	hi, _ := parse(p.DeltaMax)
-	if abs := d.Abs(); abs.LessThan(lo) || abs.GreaterThan(hi) {
-		return optiontierapi.FoldDeltaOut
+	for _, m := range s.row.Marks {
+		head, _, _ := strings.Cut(m, ":")
+		if slices.Contains(bandFolds, head) && head != optiontierapi.FoldNoOpenInterest {
+			return head
+		}
 	}
 	return ""
 }
@@ -126,12 +118,6 @@ func companyBlock(name string, rows []*rowState, p optiontierapi.Params) optiont
 	}
 	sortByYield(inBand)
 	shown := inBand
-	if len(shown) > p.PerCompany {
-		shown = inBand[:p.PerCompany]
-		over := inBand[p.PerCompany:]
-		folded = append(folded, over...)
-		why[optiontierapi.FoldOverCap] = len(over)
-	}
 	b := optiontierapi.CompanyBlock{
 		Company: name, State: companyState(rows, len(shown)),
 		Shown: []string{}, Folded: []string{}, Why: []optiontierapi.GreyCount{},

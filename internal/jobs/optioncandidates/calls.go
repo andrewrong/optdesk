@@ -70,7 +70,7 @@ func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 	if err != nil {
 		return fail("read_rate_failed", err)
 	}
-	rc := runCtx{day: day, days: days, rate: rate, rateDay: rateDay, now: j.clk.Now().UTC()}
+	rc := runCtx{day: day, days: days, rate: rate, rateDay: rateDay, now: j.clk.Now().UTC(), params: j.runParams(ctx)}
 	var puts, calls, guards []store.Candidate
 	shadow := newShadow(j.st)
 	for _, ul := range ulist {
@@ -118,6 +118,7 @@ type runCtx struct {
 	rate    string
 	rateDay contracts.Day
 	now     time.Time
+	params  compute.CandidateParams
 }
 
 // underlying reads the stores of one underlying, evaluates the three kinds and maps the rows; a failure is the
@@ -169,7 +170,7 @@ func (j *callsJob) underlying(
 	}
 	shadow.add(in, ul, ev)
 	var rows []store.Candidate
-	for _, c := range j.rule.Evaluate(in, j.params) {
+	for _, c := range j.rule.Evaluate(in, rc.params) {
 		ch.addMarks(&c)
 		addBuySourceMark(&c, entry)
 		row, err := toStoreRow(c, rc.day, ul, ev, rc.now)
