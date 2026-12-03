@@ -32,7 +32,8 @@ const (
 	easeKind    = "market"
 	easeSubject = "WALCL"
 	weekDays    = 7
-	staleDays   = 4 // the freshness rule of macro_page: data day + 4 days at 09:30
+	lookback    = 400 // days before the target day that readEase searches for the latest reading
+	staleDays   = 4   // the freshness rule of macro_page: data day + 4 days at 09:30
 	bandLow     = "33.5"
 	bandHigh    = "66.5"
 	minus       = "−"
@@ -144,6 +145,7 @@ type summary struct {
 
 // reading is the winner macro.ease reading of one day that has a value.
 type reading struct {
+	day   time.Time // the day of the reading itself
 	value *big.Rat
 	band  string
 	// dataDay is the oldest input day of the reading, lastDay the newest; the card shows both.
@@ -284,23 +286,31 @@ func weekSay(b *ease) string {
 	return textNoWeek
 }
 
-// readEase reads macro.ease for day; nil with no error means no usable reading.
+// readEase reads macro.ease for the latest day up to and including day that has a usable reading; nil with
+// no error means no day has one. The reading's day is its own, not day.
 func readEase(ctx context.Context, read compute.ReadingFunc, day time.Time) (*reading, error) {
 	d := contracts.Day(day.Format(dayLayout))
-	rows, err := read(ctx, easeName, easeKind, easeSubject, d, d)
+	from := contracts.Day(day.AddDate(0, 0, -lookback).Format(dayLayout))
+	rows, err := read(ctx, easeName, easeKind, easeSubject, from, d)
 	if err != nil {
 		return nil, fmt.Errorf("home_macro: read %s: %w", easeName, err)
 	}
 	var best *contracts.ReadingRecord
 	for i := range rows {
 		r := &rows[i]
-		if r.Name != easeName || r.Version != easeVersion || r.Day.Format(dayLayout) != string(d) {
+		rd := r.Day.Format(dayLayout)
+		if r.Name != easeName || r.Version != easeVersion || rd > string(d) || rd < string(from) {
 			continue
 		}
 		if string(r.State) != "ok" || r.Value == nil {
 			continue
 		}
-		if best == nil || r.Rev > best.Rev {
+		if best == nil {
+			best = r
+			continue
+		}
+		bd := best.Day.Format(dayLayout)
+		if rd > bd || (rd == bd && r.Rev > best.Rev) {
 			best = r
 		}
 	}
@@ -315,7 +325,8 @@ func readEase(ctx context.Context, read compute.ReadingFunc, day time.Time) (*re
 		return nil, fmt.Errorf("home_macro: %s value %q outside 0 to 100", easeName, *best.Value)
 	}
 	out := &reading{value: v}
-	out.band, out.dataDay, out.lastDay = readParams(best, day)
+	out.day = best.Day.Time
+	out.band, out.dataDay, out.lastDay = readParams(best, out.day)
 	if _, ok := bandWords[out.band]; !ok {
 		return nil, nil
 	}
@@ -388,7 +399,7 @@ func easeFor(ctx context.Context, read compute.ReadingFunc, day time.Time) (*eas
 	if err != nil || cur == nil {
 		return nil, nil, err
 	}
-	prev, err := readEase(ctx, read, day.AddDate(0, 0, -weekDays))
+	prev, err := readEase(ctx, read, cur.day.AddDate(0, 0, -weekDays))
 	if err != nil {
 		return nil, nil, err
 	}

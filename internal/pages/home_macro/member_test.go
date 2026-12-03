@@ -571,3 +571,188 @@ func TestCardDateIsHonest(t *testing.T) {
 		t.Errorf("data_times_text = %q", doc.Card.DataTimesText)
 	}
 }
+
+// easeCard is the part of the macro card the fallback tests read.
+type easeCard struct {
+	DataTimes []struct {
+		Source   string `json:"source"`
+		DataTime string `json:"data_time"`
+	} `json:"data_times"`
+	Card struct {
+		Say   string `json:"say"`
+		Stale struct {
+			DataTime   string `json:"data_time"`
+			StaleAfter string `json:"stale_after"`
+			Text       string `json:"text"`
+		} `json:"stale"`
+		Ease          json.RawMessage `json:"ease"`
+		DataTimesText string          `json:"data_times_text"`
+	} `json:"card"`
+}
+
+type easeBlock struct {
+	Reason string `json:"reason"`
+	Text   string `json:"text"`
+	Figure struct {
+		Value json.Number `json:"value"`
+		Text  string      `json:"text"`
+	} `json:"figure"`
+	WeekChange struct {
+		Reason string      `json:"reason"`
+		Value  json.Number `json:"value"`
+		Text   string      `json:"text"`
+	} `json:"week_change"`
+}
+
+func easeCardOf(t *testing.T, b []byte) (easeCard, easeBlock) {
+	t.Helper()
+	var c easeCard
+	if err := json.Unmarshal(b, &c); err != nil {
+		t.Fatal(err)
+	}
+	var e easeBlock
+	if err := json.Unmarshal(c.Card.Ease, &e); err != nil {
+		t.Fatal(err)
+	}
+	return c, e
+}
+
+// The target day 2026-11-05 has no reading; 2026-11-03 is the latest day that has one.
+func TestEaseFallsBackToLatestReading(t *testing.T) {
+	t.Parallel()
+	read := readerOf(row(t, "2026-11-01", "40", "tighter"), row(t, "2026-11-03", "56.04", "steady"), row(t, "2026-11-06", "70", "looser"))
+	c, e := easeCardOf(t, build(t, read))
+	if e.Reason != "" {
+		t.Fatalf("ease is a gap %q (%s), want the 2026-11-03 reading", e.Reason, e.Text)
+	}
+	if e.Figure.Value != "56.0" || e.Figure.Text != "56" {
+		t.Fatalf("figure = %+v, want 56.0 from the latest reading on or before the day", e.Figure)
+	}
+	if c.Card.Say != "Ease neutral，较上周的变化：暂无数据。" {
+		t.Fatalf("say = %q, want the band of the 2026-11-03 reading", c.Card.Say)
+	}
+}
+
+func TestEaseFallbackShowsReadingDate(t *testing.T) {
+	t.Parallel()
+	c, e := easeCardOf(t, build(t, readerOf(row(t, "2026-11-03", "56.04", "steady"))))
+	if e.Reason != "" {
+		t.Fatalf("ease is a gap %q, want the 2026-11-03 reading", e.Reason)
+	}
+	if c.Card.Stale.DataTime != "2026-11-03T00:00:00+08:00" || c.Card.Stale.Text != "Data day 11-03" {
+		t.Errorf("stale = %+v, want the reading's own day 2026-11-03", c.Card.Stale)
+	}
+	if len(c.DataTimes) != 1 || c.DataTimes[0].Source != "macro_ease" || c.DataTimes[0].DataTime != "2026-11-03T00:00:00+08:00" {
+		t.Errorf("data_times = %+v, want macro_ease at 2026-11-03", c.DataTimes)
+	}
+	if !strings.HasPrefix(c.Card.DataTimesText, "Ease data day 11-03.") {
+		t.Errorf("data_times_text = %q", c.Card.DataTimesText)
+	}
+}
+
+func TestEaseFallbackStaleRuleUnchanged(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, readDay, staleAfter string
+		stale                     bool
+	}{
+		// 2026-10-30 is 6 days before the day: stale after 10-30 + 4 days at 09:30, before generated_at.
+		{"older than staleDays", "2026-10-30", "2026-11-03T09:30:00+08:00", true},
+		// 2026-11-03 + 4 days at 09:30 is after generated_at 2026-11-06 09:30.
+		{"within staleDays", "2026-11-03", "2026-11-07T09:30:00+08:00", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, e := easeCardOf(t, build(t, readerOf(row(t, tc.readDay, "56.04", "steady"))))
+			if e.Reason != "" {
+				t.Fatalf("ease is a gap %q, want the %s reading", e.Reason, tc.readDay)
+			}
+			if c.Card.Stale.StaleAfter != tc.staleAfter {
+				t.Fatalf("stale_after = %q, want %q", c.Card.Stale.StaleAfter, tc.staleAfter)
+			}
+			after, err := time.Parse(time.RFC3339, c.Card.Stale.StaleAfter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := generated.After(after); got != tc.stale {
+				t.Errorf("stale at generated_at = %v, want %v", got, tc.stale)
+			}
+		})
+	}
+}
+
+func TestEasePreviousFromFallbackDay(t *testing.T) {
+	t.Parallel()
+	t.Run("earlier reading gives the previous value", func(t *testing.T) {
+		t.Parallel()
+		// The used day is 2026-11-03; a week before is 2026-10-27, which has no reading, 2026-10-26 has.
+		read := readerOf(row(t, "2026-10-26", "50", "steady"), row(t, "2026-11-03", "56.04", "steady"))
+		c, e := easeCardOf(t, build(t, read))
+		if e.Reason != "" {
+			t.Fatalf("ease is a gap %q, want the 2026-11-03 reading", e.Reason)
+		}
+		if e.WeekChange.Reason != "" || e.WeekChange.Value != "6.0" || e.WeekChange.Text != "+6.0" {
+			t.Fatalf("week_change = %+v, want +6.0 against the 2026-10-26 reading", e.WeekChange)
+		}
+		if c.Card.Say != "Ease neutral，较上周 +6.0。" {
+			t.Errorf("say = %q", c.Card.Say)
+		}
+	})
+	t.Run("no earlier reading is not built", func(t *testing.T) {
+		t.Parallel()
+		c, e := easeCardOf(t, build(t, readerOf(row(t, "2026-11-03", "56.04", "steady"))))
+		if e.Reason != "" {
+			t.Fatalf("ease is a gap %q, want the 2026-11-03 reading", e.Reason)
+		}
+		if e.WeekChange.Reason != "no_data" || e.WeekChange.Text != "较上周的变化：暂无数据" {
+			t.Fatalf("week_change = %+v, want the no_data gap", e.WeekChange)
+		}
+		if c.Card.Say != "Ease neutral，较上周的变化：暂无数据。" {
+			t.Errorf("say = %q", c.Card.Say)
+		}
+	})
+}
+
+func TestEaseNoReadingAtAllStaysEmpty(t *testing.T) {
+	t.Parallel()
+	unusable := row(t, "2026-11-04", "56", "steady")
+	unusable.State = "failed"
+	unusable.Value = nil
+	cases := []struct {
+		name  string
+		read  compute.ReadingFunc
+		empty bool
+	}{
+		{"no rows", readerOf(), true},
+		{"only an unusable row", readerOf(unusable), true},
+		{"only a later day", readerOf(row(t, "2026-11-06", "56", "steady")), true},
+		// The empty reason means no reading at all, not no reading on the day itself.
+		{"an earlier reading", readerOf(unusable, row(t, "2026-11-02", "56", "steady")), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b, err := home_macro.Build(context.Background(), home_macro.Config{
+				RunID: "run-test", BuildID: "build-test", Scope: "scope-test", Zone: zone, Read: tc.read,
+			}, day, generated)
+			if err != nil {
+				t.Fatalf("Build err = %v", err)
+			}
+			validate(t, b)
+			c, e := easeCardOf(t, b)
+			if !tc.empty {
+				if e.Reason != "" {
+					t.Fatalf("ease is a gap %q, want the earlier reading", e.Reason)
+				}
+				return
+			}
+			if e.Reason != "no_data" || e.Text != "Ease：暂无数据" {
+				t.Fatalf("ease = %+v, want the no_data gap", e)
+			}
+			if c.Card.Say != "Ease：暂无数据。" || c.Card.Stale.Text != "无数据日" || len(c.DataTimes) != 0 {
+				t.Errorf("say = %q, stale = %+v, data_times = %+v", c.Card.Say, c.Card.Stale, c.DataTimes)
+			}
+		})
+	}
+}
