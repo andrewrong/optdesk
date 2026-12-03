@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -62,7 +63,9 @@ func (r *reconciler) rerunMarked(
 		}
 	}
 	if marked {
-		return true, nil
+		// A key that no run stored and that reached the window close as no_value turns the upstream ok
+		// without new data: the partial run already read its terminal end.
+		return !partial || !r.upstreamHasUnstoredKey(dc, dep, byKey), nil
 	}
 	return terminal && r.finishedBeforeUpstream(dc, dep, byKey, newestEnd), nil
 }
@@ -106,4 +109,19 @@ func (r *reconciler) upstreamFinished(dc *dayCtx, id string, byKey map[contracts
 		}
 	}
 	return end, !end.IsZero()
+}
+
+// upstreamHasUnstoredKey reports whether a key of an upstream in After() has no ok run: it failed or was
+// closed as no_value, so its upstream being ok brings no new quote.
+func (r *reconciler) upstreamHasUnstoredKey(dc *dayCtx, dep runner.Dependent, byKey map[contracts.ExpectedKey][]store.Run) bool {
+	for _, id := range dep.After() {
+		for _, k := range dc.keysOf(id) {
+			if !slices.ContainsFunc(byKey[k], func(run store.Run) bool {
+				return run.Status == store.RunDone && run.ErrorCode == ""
+			}) && len(byKey[k]) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }

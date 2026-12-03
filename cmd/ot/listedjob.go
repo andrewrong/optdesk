@@ -234,6 +234,14 @@ func (l *listedJob) Schedule() (calendarID, anchor, zone string, offset time.Dur
 	return "", "", "", 0
 }
 
+// After is a copy of the upstream ids of the newest inner job; empty when it has none.
+func (l *listedJob) After() []string {
+	if d, ok := l.current().(interface{ After() []string }); ok {
+		return slices.Clone(d.After())
+	}
+	return nil
+}
+
 // RunBound is the bound of the newest inner job.
 func (l *listedJob) RunBound() time.Duration {
 	if s, ok := l.current().(interface{ RunBound() time.Duration }); ok {
