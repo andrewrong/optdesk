@@ -46,14 +46,16 @@ func (r *reconciler) rerunMarked(
 			partial = false
 		}
 	}
-	allOK := true
+	terminal := true // every upstream is ok or ended: its terminal end is known
 	for _, id := range dep.After() {
 		st, err := r.upstreamState(ctx, dc, id, ends)
 		if err != nil {
 			return false, err
 		}
 		if st != upOK {
-			allOK = false
+			if st != upEnded {
+				terminal = false
+			}
 			if marked && (partial || st != upEnded) {
 				return false, nil
 			}
@@ -62,11 +64,11 @@ func (r *reconciler) rerunMarked(
 	if marked {
 		return true, nil
 	}
-	return allOK && r.finishedBeforeUpstream(dc, dep, byKey, newestEnd), nil
+	return terminal && r.finishedBeforeUpstream(dc, dep, byKey, newestEnd), nil
 }
 
 // finishedBeforeUpstream reports, for a dependent whose newest runs are unmarked, whether they all finished
-// before an upstream ended ok for the day.
+// before an upstream reached its terminal end for the day (every key stored, no_value or ended).
 func (r *reconciler) finishedBeforeUpstream(
 	dc *dayCtx, dep runner.Dependent, byKey map[contracts.ExpectedKey][]store.Run, newestEnd time.Time,
 ) bool {
@@ -78,9 +80,10 @@ func (r *reconciler) finishedBeforeUpstream(
 	return false
 }
 
-// upstreamFinished is the instant upstream id first ended ok on the day of dc: the latest, over its keys, of the
-// first ok run of the key. A later run of a key (a forced re-run, a manual pull) does not move it, so it starts
-// no dependent. False when the upstream has no key or a key has no ok run.
+// upstreamFinished is the terminal instant of upstream id on the day of dc: the latest, over its keys, of the
+// first ok run of the key, or for a key with no ok run (failed, partial) of its newest finished run. A later
+// run of an ok key (a forced re-run, a manual pull) does not move it, so it starts no dependent. False when the
+// upstream has no key or a key has no finished run.
 func (r *reconciler) upstreamFinished(dc *dayCtx, id string, byKey map[contracts.ExpectedKey][]store.Run) (time.Time, bool) {
 	var end time.Time
 	for _, k := range dc.keysOf(id) {
@@ -88,6 +91,11 @@ func (r *reconciler) upstreamFinished(dc *dayCtx, id string, byKey map[contracts
 		for _, run := range byKey[k] {
 			if run.Status == store.RunDone && run.ErrorCode == "" && (first.IsZero() || run.FinishedAt.Before(first)) {
 				first = run.FinishedAt
+			}
+		}
+		if first.IsZero() {
+			if runs := byKey[k]; len(runs) > 0 {
+				first = runs[len(runs)-1].FinishedAt
 			}
 		}
 		if first.IsZero() {

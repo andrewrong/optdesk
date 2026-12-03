@@ -221,3 +221,31 @@ func TestUnmarkedDependentAfterUpstreamIsNotRerun(t *testing.T) {
 		t.Fatalf("dep calls %d runs %+v, want none", len(d.calls), depRuns(led))
 	}
 }
+
+func TestUnmarkedDependentRerunsWhenUpstreamEndsNotOK(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		res  map[contracts.ExpectedKey]contracts.JobResult
+	}{
+		{"failed", map[contracts.ExpectedKey]contracts.JobResult{keyB: {Err: kindErr{kind: contracts.Permanent}}}},
+		{"no_value", map[contracts.ExpectedKey]contracts.JobResult{keyB: {Err: kindErr{kind: contracts.NoValue}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			led := dueLedger()
+			storedDep(t, led, reasonBackfill)
+			up, d := upJob(keyA, keyB), dep(-10*time.Minute, keyC)
+			up.results = tc.res
+			rec := dueRec(led, "2026-11-05T20:55:00Z", up, d)
+			reconcileN(t, rec, 1)
+			if len(d.calls) != 1 || len(depRuns(led)) != 2 {
+				t.Fatalf("dep calls %d runs %+v, want one rerun after the terminal end", len(d.calls), depRuns(led))
+			}
+			reconcileN(t, rec, 4)
+			if len(d.calls) != 1 {
+				t.Fatalf("dep calls %d, want the rerun to be the last", len(d.calls))
+			}
+		})
+	}
+}
