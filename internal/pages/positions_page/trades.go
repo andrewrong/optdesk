@@ -87,9 +87,9 @@ func (c Config) priorQuantities(ctx context.Context, alias string, sessions []co
 func (c Config) trades(ctx context.Context, alias, label string, sessions []contracts.Day, day contracts.Day) (tradesTable, error) {
 	t := tradesTable{Title: titleTrades, Columns: columnsOf(tradeHeads), Rows: []tradeRow{}}
 	from := sessions[max(0, len(sessions)-tradeDays)]
-	execs, err := c.Account.Executions(ctx, alias, string(from), string(day))
+	execs, err := c.executions(ctx, alias, string(from), string(day))
 	if err != nil {
-		return t, fmt.Errorf("positions_page: read executions: %w", err)
+		return t, err
 	}
 	if len(execs) == 0 {
 		t.Gap = &gapJSON{Reason: "no_data", Text: textNoTrades}
