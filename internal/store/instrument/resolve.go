@@ -48,7 +48,7 @@ ON CONFLICT (instrument_id) WHERE valid_to IS NULL DO NOTHING`
 
 var (
 	schemes     = map[string]bool{"ibkr_conid": true, "osi": true, "ticker_exchange": true, "jpx_option_code": true, "isin": true}
-	types       = map[string]bool{"stock": true, "index": true, "option": true}
+	types       = map[string]bool{"stock": true, "index": true, "option": true, "fx": true}
 	currencyRe  = regexp.MustCompile(`^[A-Z]{3}$`)
 	decimalRe   = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 	defaultStat = "active"
@@ -168,6 +168,9 @@ func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.
 	}
 	if spec.Type == "option" {
 		return id, writeTerms(ctx, tx, id, spec, ids, termsClass)
+	}
+	if spec.Type == "fx" {
+		return id, nil // a currency pair has no stock row
 	}
 	return id, tx.Exec(ctx, insertStockSQL, id, spec.Name, marketOf(spec.Currency))
 }

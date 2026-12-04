@@ -63,6 +63,7 @@ type job struct {
 	b     broker.Broker
 	ibkr  sources.Adapter // daily bars of the keys with no yfinance route and the IB steps
 	res   store.InstrumentResolver
+	book  shared.ConIDBook // master.instrument_identifier, when res keeps it; nil means the broker answers every time
 	w     bar.PriceBarWriter
 	r     bar.PriceBarReader
 	clk   clock.Clock
@@ -92,7 +93,8 @@ func New(
 	if err != nil {
 		return nil, err
 	}
-	j := &job{m: m, b: b, res: res, w: w, r: r, clk: clk, byKey: map[string]target{}, log: slog.Default(), pause: defaultPause,
+	book, _ := res.(shared.ConIDBook)
+	j := &job{book: book, m: m, b: b, res: res, w: w, r: r, clk: clk, byKey: map[string]target{}, log: slog.Default(), pause: defaultPause,
 		started: map[contracts.Day]map[string]bool{}, conIDs: map[string]int64{}}
 	j.ibkr = shared.NewIBKRAdapter(b, h, shared.IdentifierFunc(j.lookup), clk)
 	add := func(key string, t target) error {

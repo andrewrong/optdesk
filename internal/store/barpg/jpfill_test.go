@@ -17,7 +17,7 @@ func TestJpFillFromIbkrSourceRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := f.calls[0]
-	if !strings.Contains(c.sql, "EXCLUDED.source = 'ibkr' OR obs.price_bar.source <> 'ibkr'") {
+	if !strings.Contains(c.sql, barRankWins) {
 		t.Errorf("source rule missing: %s", c.sql)
 	}
 	if !contains(c.args, "ibkr") || !contains(c.args, "JPY") {

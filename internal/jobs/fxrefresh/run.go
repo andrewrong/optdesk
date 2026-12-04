@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/atombender/go-jsonschema/pkg/types"
@@ -79,6 +80,10 @@ type job struct {
 	primary  sources.Adapter // the ibkr_midpoint step fetches through it
 	offset   time.Duration
 	runBound time.Duration
+	b        shared.ContractResolver
+	book     shared.ConIDBook // master.instrument_identifier, when w keeps it; nil means the adapter resolves every time
+	mu       sync.Mutex
+	conIDs   map[string]int64 // con id of a pair after one lookup
 	w        bar.FxRateWriter
 	r        bar.FxRateReader
 	clk      clock.Clock
@@ -113,8 +118,9 @@ func build(raw []byte, b broker.Broker, h broker.HistoryClient, w bar.FxRateWrit
 	if err := fxpairs.Validate(m.Pairs); err != nil {
 		return nil, fmt.Errorf("fxrefresh: manifest: %w", err)
 	}
-	j := &job{m: m, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs}
-	j.primary = shared.NewIBKRAdapter(b, h, pairIdentifiers(m.Pairs), clk)
+	book, _ := w.(shared.ConIDBook)
+	j := &job{b: b, book: book, conIDs: map[string]int64{}, m: m, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs}
+	j.primary = shared.NewIBKRAdapter(b, h, shared.IdentifierFunc(j.lookup), clk)
 	var err error
 	if j.offset, err = time.ParseDuration(m.Schedule.Offset); err != nil {
 		return nil, errors.New("fxrefresh: manifest: schedule.offset is not a duration")
@@ -224,6 +230,9 @@ func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, p fxpairs.Pair
 		return 0, newErr(contracts.Permanent, "bad day")
 	}
 	from := contracts.Day(to.AddDate(0, 0, 1-days).Format(dayLayout))
+	if terr := j.ensureConID(ctx, p); terr != nil {
+		return 0, terr
+	}
 	bars, err := j.primary.Fetch(ctx, sources.SeriesRequest{Kind: sources.KindFX, Key: pair, From: from, To: day})
 	if err != nil {
 		return 0, asTyped(err, contracts.Retryable)

@@ -500,7 +500,7 @@ func (f jobFactory) barsRefresh(b broker.Broker, h broker.HistoryClient) (contra
 
 // fxRefresh builds fx_refresh over the broker, the history client and the bar store.
 func (f jobFactory) fxRefresh(b broker.Broker, h broker.HistoryClient) (contracts.Job, error) {
-	j, err := f.d.newFxRefresh(b, h, f.bars, f.bars, f.clk)
+	j, err := f.d.newFxRefresh(b, h, barsConIDs(f.bars, f.inst), f.bars, f.clk)
 	if err != nil {
 		return nil, fmt.Errorf("build fx_refresh job failed: %w", err)
 	}
@@ -513,7 +513,7 @@ func (f jobFactory) fxIntraday(b broker.Broker) (contracts.Job, error) {
 	if !ok {
 		return nil, fmt.Errorf("build fx_intraday job failed: the bar store has no intraday upsert")
 	}
-	j, err := f.d.newFxIntraday(b, w, f.clk)
+	j, err := f.d.newFxIntraday(b, withConIDs(w, f.inst), f.clk)
 	if err != nil {
 		return nil, fmt.Errorf("build fx_intraday job failed: %w", err)
 	}

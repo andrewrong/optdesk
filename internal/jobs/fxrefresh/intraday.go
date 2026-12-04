@@ -51,6 +51,7 @@ type intradayJob struct {
 	pairs []fxpairs.Pair // the pairs flagged for intraday refresh
 	b     broker.Broker
 	w     bar.FxRateIntradayUpserter
+	book  shared.ConIDBook // master.instrument_identifier, when w keeps it; nil means the broker answers every time
 	clk   clock.Clock
 	log   *slog.Logger
 }
@@ -91,7 +92,8 @@ func buildIntraday(raw []byte, b broker.Broker, w bar.FxRateIntradayUpserter, cl
 	if err != nil {
 		return nil, errors.New("fxrefresh: intraday manifest: zone is unknown")
 	}
-	return &intradayJob{m: m, sched: sched, loc: loc, pairs: fxpairs.Intraday(m.Pairs), b: b, w: w, clk: clk, log: slog.Default()}, nil
+	book, _ := w.(shared.ConIDBook)
+	return &intradayJob{book: book, m: m, sched: sched, loc: loc, pairs: fxpairs.Intraday(m.Pairs), b: b, w: w, clk: clk, log: slog.Default()}, nil
 }
 
 // ID is the job id of the manifest.
@@ -281,18 +283,16 @@ func mid(q broker.Quote) (string, bool) {
 	return text, true
 }
 
-// resolve looks each pair up through the broker, so every contract of the snapshot carries its con_id.
+// resolve gives every contract of the snapshot its con_id: the one of master.instrument_identifier, else one broker
+// lookup whose answer is written back there.
 func (j *intradayJob) resolve(ctx context.Context, pairs []fxpairs.Pair) ([]broker.Contract, contracts.TypedError) {
 	cs := make([]broker.Contract, len(pairs))
 	for i, p := range pairs {
-		got, err := j.b.ResolveContract(ctx, broker.Contract{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency})
-		if err != nil {
-			return nil, asTyped(err, contracts.Retryable)
+		c, terr := pairContract(ctx, j.book, j.b, p)
+		if terr != nil {
+			return nil, terr
 		}
-		if !got.Listed || got.Contract.ConID == 0 {
-			return nil, newErr(contracts.Permanent, "%s is not listed", p.Pair)
-		}
-		cs[i] = got.Contract
+		cs[i] = c
 	}
 	return cs, nil
 }
