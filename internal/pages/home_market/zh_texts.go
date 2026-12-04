@@ -35,3 +35,9 @@ const (
 	techStale   = "科技状态：数据已过期"
 	techMissing = "科技状态：无数据，输入不全"
 )
+
+// The source of a vol value, shown on the card.
+const (
+	volFromFred = "来源：FRED "
+	volFromIbkr = "来源：IBKR 指数日线"
+)
