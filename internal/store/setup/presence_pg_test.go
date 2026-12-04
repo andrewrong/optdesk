@@ -93,6 +93,7 @@ func seedRows(ctx context.Context, t *testing.T, c *pgx.Conn) {
 		`INSERT INTO obs.fx_rate (pair, rate_day, rate, source, received_at) VALUES ('USDJPY', '2026-11-02', 150, 'ibkr_midpoint', now())`,
 		`INSERT INTO account.capture (capture_id, alias, captured_at, session_day, status) VALUES ('c1', 'main', now(), '2026-11-02', 'ok')`,
 		`INSERT INTO account.value (capture_id, alias, captured_at, session_day, tag, value, currency) VALUES ('c1', 'main', now(), '2026-11-02', 'NetLiquidation', 1, 'USD')`,
+		`INSERT INTO obs.series_definition (series_id, unit) VALUES ('DGS10', 'percent') ON CONFLICT (series_id) DO NOTHING`,
 		`INSERT INTO obs.series_point (series_id, observation_date, realtime_start, realtime_end, value, status, unit, published_at, source, source_revision)
 		 VALUES ('DGS10', '2026-11-02', '2026-11-02', '9999-12-31', 4.1, 'present', 'percent', now(), 'fred', 'r1')`,
 	)
