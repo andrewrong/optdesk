@@ -7,6 +7,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/optionopen"
+	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/instrument"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
 )
@@ -78,12 +80,12 @@ func buildOptionList(ctx context.Context, a *app, jc *jobCtx, k listKind) (contr
 			own.brk = c
 		}
 	}
-	return listJobOf(a, &own, stores, reason, k)
+	return listJobOf(ctx, a, &own, stores, reason, k)
 }
 
 // optionListJob builds the US job over the opened store.
 func optionListJob(a *app, jc *jobCtx, stores openquote.Stores, reason string) (contracts.Job, string, error) {
-	return listJobOf(a, jc, stores, reason, listUS)
+	return listJobOf(context.Background(), a, jc, stores, reason, listUS)
 }
 
 // listPorts are the ports every list job gets: the spot of the zone check (a Snapshotter over the broker), the
@@ -107,7 +109,7 @@ func listPortsOf(jc *jobCtx, id string) (listPorts, error) {
 // OptionListStore holds the US job with list_absent (one startup line); a stand-in that answers a Permanent error
 // takes its place, so the key ends Permanent for the day should the job ever run. The zone and the JP job are
 // left out instead (when the store opened), with one startup line and a not_wired row naming the key of the store.
-func listJobOf(a *app, jc *jobCtx, stores openquote.Stores, reason string, k listKind) (contracts.Job, string, error) {
+func listJobOf(ctx context.Context, a *app, jc *jobCtx, stores openquote.Stores, reason string, k listKind) (contracts.Job, string, error) {
 	ports, err := listPortsOf(jc, k.id)
 	if err != nil {
 		return nil, "", err
@@ -133,8 +135,10 @@ func listJobOf(a *app, jc *jobCtx, stores openquote.Stores, reason string, k lis
 		reason = firstReason(reason, reasonListAbsent)
 	}
 	f := jc.f.optionsOn()
+	rec := reconcilePortsOf(ctx, a, jc, stores)
 	j, err := f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		return k.newJob(optionopen.ListDeps{
+			Listing: rec.listing, Retire: rec.retire, Terms: rec.terms, Reviser: rec.reviser,
 			Stored:       openStored(jc, stores, f.fixedEntries(entries)),
 			Lister:       lister,
 			ListStore:    ls,
@@ -146,6 +150,37 @@ func listJobOf(a *app, jc *jobCtx, stores openquote.Stores, reason string, k lis
 		})
 	})
 	return held(a, k.id, j, reason, err)
+}
+
+// reconcilePorts are the optional ports of the contract reconcile of a list job; a port that cannot be had is nil
+// and the job skips that part (it stores no listing, retires nothing or revises no terms).
+type reconcilePorts struct {
+	listing openquote.OptionListingStore
+	retire  openquote.OptionRetireStore
+	terms   store.OptionTermsReader
+	reviser openquote.OptionTermsReviser
+}
+
+// reconcilePortsOf takes the listing and retire writers from the option open store, the reviser from the instrument
+// store and opens the terms reader with the pages line (closed through jc.extra); a reader that does not open is
+// logged and left nil.
+func reconcilePortsOf(ctx context.Context, a *app, jc *jobCtx, stores openquote.Stores) reconcilePorts {
+	var p reconcilePorts
+	p.listing, _ = any(stores).(openquote.OptionListingStore)
+	p.retire, _ = any(stores).(openquote.OptionRetireStore)
+	p.reviser, _ = jc.f.inst.(openquote.OptionTermsReviser)
+	if p.reviser == nil || jc.cfg.pagesDSN == "" {
+		return p
+	}
+	terms, err := instrument.OpenOptionTerms(ctx, jc.cfg.pagesDSN)
+	if err != nil {
+		a.log.Warn("option terms reader not opened; terms are not compared", "component", "ot", "status", "terms_reader_absent")
+		p.reviser = nil
+		return p
+	}
+	jc.extra.addCloser(terms)
+	p.terms = terms
+	return p
 }
 
 // permanentErr is the error of a stand-in: its kind is Permanent.

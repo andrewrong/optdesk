@@ -87,14 +87,14 @@ func TestJPRequestsAreFullySpecified(t *testing.T) {
 	g := newJPRig(t, map[string][]int{"7203": {20}, "N225": {20}})
 	require.NoError(t, errOf(g.run(g.job())))
 	require.Len(t, g.rec.chains, 2)
-	require.Len(t, g.rec.lists, 2)
+	require.Len(t, g.rec.lists, 4, "the call side and the put side of each group")
 	want := map[string]string{"7203": "STK", "N225": "IND"}
 	classes := map[string]string{"7203": "7203", "N225": "225"}
 	var all []broker.Contract
 	all = append(all, g.rec.chains...)
 	for _, l := range g.rec.lists {
 		all = append(all, l.u)
-		require.Empty(t, l.right, "both rights in one call")
+		require.Contains(t, []string{"C", "P"}, l.right, "one right per call")
 		require.Equal(t, classes[l.u.Symbol], l.class)
 	}
 	for _, c := range all {

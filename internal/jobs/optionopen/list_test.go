@@ -135,12 +135,14 @@ type fakeLister struct {
 	chains func(sym string) ([]broker.Chain, error)
 	list   func(n int, sym string, expiry contracts.Day, class string) ([]broker.Contract, error)
 
-	mu       sync.Mutex
-	calls    []string
-	lists    int
-	conID    int64
-	inflight int
-	peak     int
+	mu         sync.Mutex
+	calls      []string
+	rightCalls []string // "SYM@expiry:right" of every ListContracts call
+	putHalf    map[string][]broker.Contract
+	lists      int
+	conID      int64
+	inflight   int
+	peak       int
 }
 
 func (f *fakeLister) enter(call string) {
@@ -170,19 +172,47 @@ func (f *fakeLister) ListChains(_ context.Context, c broker.Contract) (chs []bro
 }
 
 func (f *fakeLister) ListContracts(_ context.Context, u broker.Contract, expiry contracts.Day, right, class string) (got []broker.Contract, err error) {
+	key := fmt.Sprintf("%s@%s", u.Symbol, expiry)
 	f.mu.Lock()
+	f.rightCalls = append(f.rightCalls, key+":"+right)
+	if right == "P" {
+		// the put side of an answer whose call side was served: no new call, no time, no count
+		half, ok := f.putHalf[key]
+		delete(f.putHalf, key)
+		f.mu.Unlock()
+		if !ok {
+			return nil, fmt.Errorf("the put side is asked after the call side")
+		}
+		return half, nil
+	}
 	n := f.lists
 	f.lists++
 	f.mu.Unlock()
 	f.enter(fmt.Sprintf("list:%s@%s", u.Symbol, expiry))
 	defer func() { f.leave(err) }()
-	if right != "" {
-		return nil, fmt.Errorf("the job asks both rights")
-	}
 	if f.list != nil {
-		return f.list(n, u.Symbol, expiry, class)
+		got, err = f.list(n, u.Symbol, expiry, class)
+	} else {
+		got = f.sample(class, "")
 	}
-	return f.sample(class, ""), nil
+	if err != nil || right == "" {
+		return got, err
+	}
+	var calls, puts []broker.Contract
+	for _, c := range got {
+		if c.Right == "P" {
+			puts = append(puts, c)
+		} else {
+			calls = append(calls, c)
+		}
+	}
+	f.mu.Lock()
+	if f.putHalf == nil {
+		f.putHalf = map[string][]broker.Contract{}
+	}
+	f.putHalf[key] = puts
+	f.mu.Unlock()
+	return calls, nil
 }
 
 // sample is a list of the class: strikes 100, 105 and 110, both rights; strikes override the strike texts.

@@ -65,8 +65,14 @@ type ListDeps struct {
 	History      broker.HistoryClient
 	Spot         Snapshotter
 	ReasonWriter runview.ReasonWriter
-	Log          func(string)
-	Pause        func(ctx context.Context, d time.Duration) error
+	// Listing receives every contract of each answer (nil: not stored). Terms, Reviser and Retire reconcile the
+	// contract cache with a listed group (nil: that part is skipped).
+	Listing openquote.OptionListingStore
+	Terms   store.OptionTermsReader
+	Reviser openquote.OptionTermsReviser
+	Retire  openquote.OptionRetireStore
+	Log     func(string)
+	Pause   func(ctx context.Context, d time.Duration) error
 }
 
 // listRules is what a market adds to the job: which names it lists and the class, exchange and multiplier of
@@ -359,10 +365,10 @@ func (r *listRun) write(ctx context.Context, n *listName, g listGroup, list []br
 	yyyymmdd := strings.ReplaceAll(string(g.expiry), "-", "")
 	for _, c := range list {
 		key := refKey(g.expiry, c.Strike, c.Right, g.class)
-		if n.refSet[key] {
-			continue
-		}
-		if r.j.m.MaxNew > 0 && r.written >= r.j.m.MaxNew {
+		// A stored contract is resolved again: IBKR may list it under a conid its osi did not have, and the store
+		// rebinds (R-optdesk-120). It costs no new contract.
+		stored := n.refSet[key]
+		if !stored && r.j.m.MaxNew > 0 && r.written >= r.j.m.MaxNew {
 			return true, nil
 		}
 		cur := c.Currency
@@ -386,6 +392,9 @@ func (r *listRun) write(ctx context.Context, n *listName, g listGroup, list []br
 			}
 			return false, asTyped(err, contracts.Permanent)
 		}
+		if stored && n.refID[key] == iid {
+			continue
+		}
 		exch := c.Exchange
 		if exch == "" {
 			exch = r.exchange(n)
@@ -395,9 +404,11 @@ func (r *listRun) write(ctx context.Context, n *listName, g listGroup, list []br
 		if err != nil {
 			return false, asTyped(err, contracts.Retryable)
 		}
-		n.refSet[key] = true
-		n.refCount[g.key()]++
-		r.written++
+		n.refSet[key], n.refID[key] = true, iid
+		if !stored {
+			n.refCount[g.key()]++
+			r.written++
+		}
 	}
 	return false, nil
 }
@@ -464,14 +475,6 @@ func (r *listRun) summary(runErr contracts.TypedError) {
 		!r.start.Before(r.stopAt), chainMaxText(r.chainMax), r.windowNames, runErrText(runErr)))
 }
 
-// chainMaxText is the latest chain expiry of the run, or "none" when no chain showed one.
-func chainMaxText(d string) string {
-	if d == "" {
-		return "none"
-	}
-	return d
-}
-
 // BandParams are the manifest values of ListBand.
 type BandParams struct {
 	K        float64 // band_k
@@ -520,17 +523,6 @@ func zoneInside(spot, sigma float64, dte int, near, far, lo, hi float64) bool {
 		}
 	}
 	return true
-}
-
-func fmtStrike(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
-
-// daysTo is the calendar days from day t to the expiry.
-func daysTo(t time.Time, expiry contracts.Day) int {
-	e, err := dayTime(expiry)
-	if err != nil {
-		return 0
-	}
-	return int(math.Round(e.Sub(t).Hours() / 24))
 }
 
 // spotFrom is the price of a pre-open quote and whether it is usable: an EventTs within maxSpotAge of now (the
