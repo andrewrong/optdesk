@@ -41,7 +41,7 @@ func newDatabase(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(864)`); err != nil {
+	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(54)`); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range []string{"ot_owner", "ot_ro_pages", "ot_w_datacheck"} {
@@ -55,7 +55,7 @@ func newDatabase(t *testing.T) string {
 			}
 		}
 	}
-	_, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock(864)`)
+	_, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock(54)`)
 	suffix := make([]byte, 6)
 	if _, err := rand.Read(suffix); err != nil {
 		t.Fatal(err)
