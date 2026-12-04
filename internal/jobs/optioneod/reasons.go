@@ -17,6 +17,8 @@ const (
 	codeFieldMissing   = "field_missing"
 	codeFieldsComplete = "fields_complete"
 	codeNoConID        = "no_con_id"
+	codeNoBracket      = "no_bracket_expiry"
+	scopeBracket       = "expiry_bracket"
 	scopeQuotes        = "quotes"
 	scopeFields        = "fields"
 	causeUnreported    = "unreported"
@@ -49,6 +51,7 @@ type tally struct {
 	fields  map[string]map[string]int // column name -> cause -> count
 	noQuote map[string]int            // cause -> count of quotes of row status 2 or 5
 	skipped []skippedContract         // contracts left out because the instrument store refused them
+	gaps    []string                  // sides of 30 days without a listed expiry (bracketGaps)
 }
 
 // skippedContract is a contract left out of the chain: its osi and the text of the refusal.
@@ -163,6 +166,9 @@ func (t *tally) reasons(day contracts.Day, dataset, subject string, at time.Time
 	}
 	if t.usable > 0 && len(t.fields) == 0 {
 		row(scopeFields, codeFieldsComplete, fmt.Sprintf("no missing field in %d usable quotes", t.usable))
+	}
+	if len(t.gaps) > 0 {
+		row(scopeBracket, codeNoBracket, strings.Join(t.gaps, "; "))
 	}
 	if t.total > 0 {
 		for _, s := range t.skipped {

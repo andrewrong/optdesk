@@ -1,10 +1,12 @@
 package optioneod
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 )
@@ -29,7 +31,7 @@ func selectContracts(chain broker.Chain, u underlying, day string, price float64
 	d := strings.ReplaceAll(day, "-", "")
 	var expiries []string
 	if m.MaxDTE > 0 {
-		expiries = dteExpiries(chain.Expirations, d, m.MinDTE, m.MaxDTE)
+		expiries = withBracket(dteExpiries(chain.Expirations, d, m.MinDTE, m.MaxDTE), chain.Expirations, d)
 	} else {
 		expiries = nearestExpiries(chain.Expirations, d, m.MaxExpiries)
 	}
@@ -128,5 +130,56 @@ func nearestStrikes(all []string, price, lo, hi float64, perSide int) []strikeVa
 	}
 	out := slices.Concat(below, above)
 	sort.Slice(out, func(i, j int) bool { return out[i].value < out[j].value })
+	return out
+}
+
+// bracketDays is the horizon the stock selection must bracket with listed expiries (market.iv30_own needs 30 calendar days).
+const bracketDays = 30
+
+// bracketExpiries returns the nearest listed expiry at or below bracketDays days from day (YYYYMMDD) and the nearest at
+// or above it; an empty text is a side with no listed expiry. An expiry before day is not listed.
+func bracketExpiries(all []string, day string) (below, above string) {
+	d, err := time.Parse("20060102", day)
+	if err != nil {
+		return "", ""
+	}
+	for _, e := range all {
+		t, err := time.Parse("20060102", e)
+		if err != nil || t.Before(d) {
+			continue
+		}
+		dte := int(t.Sub(d).Hours() / 24)
+		if dte <= bracketDays && (below == "" || e > below) {
+			below = e
+		}
+		if dte >= bracketDays && (above == "" || e < above) {
+			above = e
+		}
+	}
+	return below, above
+}
+
+// withBracket adds the bracket expiries of all to keep, sorted and without a repeat.
+func withBracket(keep, all []string, day string) []string {
+	below, above := bracketExpiries(all, day)
+	for _, e := range []string{below, above} {
+		if e != "" && !slices.Contains(keep, e) {
+			keep = append(keep, e)
+		}
+	}
+	sort.Strings(keep)
+	return keep
+}
+
+// bracketGaps names each side of bracketDays days that has no listed expiry, as reason text.
+func bracketGaps(all []string, day string) []string {
+	below, above := bracketExpiries(all, day)
+	var out []string
+	if below == "" {
+		out = append(out, fmt.Sprintf("no listed expiry at or below %d days", bracketDays))
+	}
+	if above == "" {
+		out = append(out, fmt.Sprintf("no listed expiry at or above %d days", bracketDays))
+	}
 	return out
 }

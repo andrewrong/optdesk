@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -158,6 +159,8 @@ type runState struct {
 	dayTime time.Time
 	start   time.Time
 	slot    string // the slot argument of the capture id
+	mu      sync.Mutex
+	gaps    map[string][]string // symbol -> bracketGaps of its chain, set by pairs
 }
 
 // checkBudget is read before every broker call.
@@ -234,6 +237,7 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 	listed = r.dedupe(u, listed)
 	capture := captureID(r.day, k, r.slot)
 	var tl tally
+	tl.gaps = r.gapsOf(u.Symbol)
 	var chunkErr contracts.TypedError
 	for i := 0; i < len(listed); i += r.j.m.Chunk {
 		end := min(i+r.j.m.Chunk, len(listed))
@@ -268,7 +272,7 @@ func (r *runState) dedupe(u underlying, listed []broker.Contract) []broker.Contr
 // writeReasons replaces the reason rows of the key with its tally; a key that stored nothing, or a job without a
 // writer, writes nothing. A writer error is logged: it never fails the run.
 func (r *runState) writeReasons(ctx context.Context, k contracts.ExpectedKey, tl *tally) {
-	if r.j.reasons == nil || tl.total == 0 {
+	if r.j.reasons == nil || (tl.total == 0 && len(tl.gaps) == 0) {
 		return
 	}
 	rows := tl.reasons(r.day, k.DatasetID, k.SubjectKey, r.j.clk.Now().UTC())
@@ -372,6 +376,9 @@ func (r *runState) pairs(ctx context.Context, u underlying, price float64) ([]br
 		out = selectIndex(chain, u, row, r.j.m, string(r.day), price, r.sigma(ctx, row))
 	} else {
 		out = selectContracts(chain, u, string(r.day), price, sel)
+		if sel.MaxDTE > 0 {
+			r.noteGaps(u.Symbol, bracketGaps(chain.Expirations, strings.ReplaceAll(string(r.day), "-", "")))
+		}
 	}
 	if r.j.acct != nil {
 		held, err := r.j.heldOptions(ctx, u.Symbol, r.dayTime)
@@ -549,4 +556,21 @@ func listedClasses(chains []broker.Chain) string {
 		out = append(out, c.TradingClass)
 	}
 	return strings.Join(out, ",")
+}
+
+// noteGaps remembers the sides of 30 days a symbol's chain lists no expiry for; the key's reason rows carry them.
+func (r *runState) noteGaps(symbol string, gaps []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.gaps == nil {
+		r.gaps = map[string][]string{}
+	}
+	r.gaps[symbol] = gaps
+}
+
+// gapsOf is the text noted for symbol, none when the chain brackets 30 days.
+func (r *runState) gapsOf(symbol string) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.gaps[symbol]
 }
