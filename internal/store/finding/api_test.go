@@ -138,6 +138,9 @@ func (fakeProbe) EarningsChecks(context.Context, contracts.Day, contracts.Day) (
 func (fakeProbe) BarShapes(context.Context, contracts.Day, contracts.Day) ([]BarShape, error) {
 	return nil, nil
 }
+func (fakeProbe) VolDivergences(context.Context, contracts.Day, contracts.Day) ([]VolDivergence, error) {
+	return nil, nil
+}
 func (fakeProbe) Close() error { return nil }
 
 var _ Probe = fakeProbe{}
@@ -145,7 +148,7 @@ var _ Probe = fakeProbe{}
 func TestRuleIDsDistinct(t *testing.T) {
 	t.Parallel()
 	ids := []string{RuleReadingRepeat, RuleOpenLateQuote, RuleCandidatesStale, RuleCaptureGap, RulePlanAbsent,
-		RuleGapUnclosed, RuleCandidateRuleVersion, RuleEarningsCoverage, RuleBarOHLCShape}
+		RuleGapUnclosed, RuleCandidateRuleVersion, RuleEarningsCoverage, RuleBarOHLCShape, RuleVolDivergence}
 	seen := map[string]bool{}
 	for _, id := range ids {
 		if id == "" || seen[id] {
@@ -153,7 +156,7 @@ func TestRuleIDsDistinct(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	if len(seen) != 9 {
-		t.Errorf("got %d rule ids, want 9", len(seen))
+	if len(seen) != 10 {
+		t.Errorf("got %d rule ids, want 10", len(seen))
 	}
 }

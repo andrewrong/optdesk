@@ -66,3 +66,34 @@ func (p *pgProbe) BarShapes(ctx context.Context, from, to contracts.Day) ([]find
 	}
 	return out, nil
 }
+
+// volDivergencesSQL compares, per metric and day, the value of the source of priority 1 with that of priority 2; the
+// difference is in basis points of the first value.
+const volDivergencesSQL = `SELECT a.metric, to_char(a.day, 'YYYY-MM-DD'), round(abs(b.value - a.value) / abs(a.value) * 10000)::int
+FROM rd.vol_source_day_r1 a
+JOIN rd.vol_source_day_r1 b ON b.metric = a.metric AND b.day = a.day AND b.priority = 2
+WHERE a.priority = 1 AND a.day BETWEEN $1::date AND $2::date AND a.value <> 0
+  AND abs(b.value - a.value) > 0.005 * abs(a.value)
+ORDER BY a.day, a.metric`
+
+func (p *pgProbe) VolDivergences(ctx context.Context, from, to contracts.Day) ([]finding.VolDivergence, error) {
+	out := []finding.VolDivergence{}
+	rows, err := p.pool.Query(ctx, volDivergencesSQL, string(from), string(to))
+	if err != nil {
+		return nil, fmt.Errorf("findingpg: vol divergences: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d finding.VolDivergence
+		var day string
+		if err := rows.Scan(&d.Metric, &day, &d.BasisPoints); err != nil {
+			return nil, fmt.Errorf("findingpg: vol divergences: %w", err)
+		}
+		d.Day = contracts.Day(day)
+		out = append(out, d)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("findingpg: vol divergences: %w", err)
+	}
+	return out, nil
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 // ComputeStores is the seven store interfaces the compute_figures job reads and writes, and the optional PriceBars.
@@ -25,6 +26,9 @@ type ComputeStores struct {
 	// PriceBars is optional: nil skips the HV30 step (no key market.hv30_own is planned); set, the job plans and
 	// stores market.hv30_own for each underlying from the winner "trades" rows.
 	PriceBars bar.PriceBarReader
+	// Vol is optional: set, the VIX, VXN, RVX and VIX3M series are read per day from the preferred source of the
+	// priority table, and the source used is part of the input hash and of the reading; nil reads Series (FRED).
+	Vol vol.Reader
 	// IndexIDs is optional and declared for the rv20 step, which no code uses yet: it maps the index names of
 	// the manifest to instrument ids.
 	IndexIDs IndexIDReader

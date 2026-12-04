@@ -16,5 +16,6 @@ func defaultRules() []Rule {
 		{ID: finding.RuleCandidateRuleVersion, Run: ruleCandidateVersion},
 		{ID: finding.RuleEarningsCoverage, Run: ruleEarningsCoverage},
 		{ID: finding.RuleBarOHLCShape, Run: ruleBarShape},
+		{ID: finding.RuleVolDivergence, Run: ruleVolDivergence},
 	}
 }

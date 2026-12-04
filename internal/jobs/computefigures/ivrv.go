@@ -55,21 +55,18 @@ func (r *runState) ivRv20One(t target) {
 	name, rule := t.subj.name, t.rule
 	seriesID := r.j.m.IvRv20Series[name]
 	from := shiftDay(r.day, -lookbackDays(rule))
-	pts, err := r.j.stores.Series.SeriesPoints(r.ctx, seriesID, from, r.day)
+	sr, err := r.readSeries(seriesID, from, r.day)
 	if err != nil {
-		r.failStore(fmt.Errorf("computefigures: series %s: %w", seriesID, err))
+		r.failStore(err)
 		return
 	}
-	series := r.j.ops.FromSeriesPoints(pts)
+	series := sr.series
 	rows, err := r.j.stores.Readings.LatestReadings(r.ctx, r.j.m.Rv20, kindUnderlying, name, from, r.day)
 	if err != nil {
 		r.failStore(fmt.Errorf("computefigures: %s readings: %w", r.j.m.Rv20, err))
 		return
 	}
-	var lines []string
-	for _, p := range series {
-		lines = append(lines, seriesID+"|"+string(p.Day)+"|"+fnum(p.Value))
-	}
+	lines := slices.Clone(sr.lines)
 	byDay := map[contracts.Day]contracts.ReadingRecord{}
 	for _, rec := range rows {
 		d := dayOf(rec.Day)
@@ -87,7 +84,7 @@ func (r *runState) ivRv20One(t target) {
 	f := r.ivRv20Figure(t, series, byDay)
 	in := []input{{table: tableSeriesPoint, keys: []string{seriesID}},
 		{table: tableReadings, keys: []string{r.j.m.Rv20 + "|" + kindUnderlying + "|" + name}}}
-	r.store(t, f, hashLines(lines), in, volParams(rule, nil))
+	r.store(t, f, hashLines(lines), in, withSource(volParams(rule, nil), sourceTag([]seriesRead{sr})))
 }
 
 // ivRv20Figure joins the series point and the rv20 reading of the newest day that has both.
