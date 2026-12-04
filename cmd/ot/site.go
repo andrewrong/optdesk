@@ -34,6 +34,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
 	"github.com/andrewrong/optdesk/internal/store/runview"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 // pagesDSNName is the only .env line the site reads.
@@ -627,7 +628,8 @@ func buildMacro(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	read := homeReadings(a, rd)
 	var p pages.Page
 	if rd.macroEvents != nil {
-		p = newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, rd.macroEvents, rd.owner, rd.gaps)
+		vr, _ := siteReaderOf[vol.Reader](rd, siteVolKey)
+		p = newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, rd.macroEvents, rd.owner, rd.gaps, vr)
 	} else {
 		p = a.deps.macroPage(a.profile.Zone, buildIDOf(version), read)
 	}
