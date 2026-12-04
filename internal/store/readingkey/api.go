@@ -19,3 +19,17 @@ type WriteCount struct{ Written, Skipped int }
 type ReadingUpserter interface {
 	UpsertReadings(ctx context.Context, rows []contracts.ReadingRecord) (WriteCount, error)
 }
+
+// MissingKey names the newest rev of one reading whose state is missing_input.
+type MissingKey struct {
+	Name, SubjectKind, Subject string
+	Day                        contracts.Day
+	Rev                        int
+}
+
+// MissingReadingLister selects from the database, whatever the name and subject, the newest rev of every reading
+// that is missing_input on a day from since on. It is an optional method of the value store.OpenReadingFunc
+// returns; the caller asserts it.
+type MissingReadingLister interface {
+	MissingReadings(ctx context.Context, since contracts.Day) ([]MissingKey, error)
+}
