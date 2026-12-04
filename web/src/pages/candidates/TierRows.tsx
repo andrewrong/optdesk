@@ -332,7 +332,7 @@ function TierTable({ tier, columns, defs }: { tier: Tier; columns: TierColumn[];
   if (tier.companies && tier.companies.length > 0) {
     return (
       <div className="overflow-x-auto">
-        <div className="sm:min-w-[66rem]">
+        <div className="sm:min-w-264">
           <div className="max-sm:hidden">
             <TierHead columns={columns} />
           </div>
@@ -343,7 +343,7 @@ function TierTable({ tier, columns, defs }: { tier: Tier; columns: TierColumn[];
   }
   return (
     <div className="overflow-x-auto">
-      <div className="sm:min-w-[66rem]">
+      <div className="sm:min-w-264">
         <div className="max-sm:hidden">
           <TierHead columns={columns} />
         </div>

@@ -32,7 +32,7 @@ export function ExcessBars({ block }: { block: Payload['sectors'] }) {
       <p className="mb-2 text-sm text-muted-foreground" data-bars-caption>
         {block.bars_caption}
       </p>
-      <ChartContainer config={config} className="h-[360px] w-full">
+      <ChartContainer config={config} className="h-90 w-full">
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 56, top: 8, bottom: 8 }}>
           <CartesianGrid horizontal={false} stroke="var(--border)" />
           {/* 8 points beyond the extreme bars, rounded out to whole steps of 5: room for the label at the end of every bar. */}

@@ -28,19 +28,19 @@ type Point = Spot & { fund: string; note: string }
 // One fixed hue per sector fund (the mockup's ten plus a light blue for XLC), whatever the fund's rank today.
 // SMH is a hollow ring in a neutral colour.
 export const FUND_COLOR: Record<string, string> = {
-  XLK: '#4e79a7',
-  XLY: '#f28e2b',
-  XLV: '#59a14f',
-  XLI: '#b07aa1',
-  XLB: '#3d9a94',
-  XLP: '#c9a227',
-  XLU: '#9c755f',
-  XLRE: '#e377a0',
-  XLE: '#e15759',
-  XLF: '#1f4e79',
-  XLC: '#38b6e8',
+  XLK: 'var(--sector-xlk)',
+  XLY: 'var(--sector-xly)',
+  XLV: 'var(--sector-xlv)',
+  XLI: 'var(--sector-xli)',
+  XLB: 'var(--sector-xlb)',
+  XLP: 'var(--sector-xlp)',
+  XLU: 'var(--sector-xlu)',
+  XLRE: 'var(--sector-xlre)',
+  XLE: 'var(--sector-xle)',
+  XLF: 'var(--sector-xlf)',
+  XLC: 'var(--sector-xlc)',
 }
-const RING_COLOR = '#6b7280'
+const RING_COLOR = 'var(--sector-ring)'
 const RING_SYMBOL = 'SMH'
 
 // Each quadrant is bounded on both axes (0 to the axis end) so its name is drawn in its own plot corner.
@@ -215,7 +215,7 @@ export function RotationMap({ block }: { block: Sectors }) {
         {axes.note}
       </p>
       <div className="mt-2">
-        <ChartContainer config={config} className="h-[460px] w-full">
+        <ChartContainer config={config} className="h-115 w-full">
           <ScatterChart margin={{ left: 16, right: 24, top: 16, bottom: 8 }}>
             <CartesianGrid stroke="var(--border)" />
             <XAxis

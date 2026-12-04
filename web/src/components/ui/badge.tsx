@@ -25,6 +25,9 @@ const badgeVariants = cva(
         warning: "bg-warning/10 text-warning",
         warn: "bg-warn/10 text-warn",
         down: "bg-down/10 text-down",
+        "tier-fit": "bg-tier-fit-soft text-tier-fit",
+        "tier-check": "bg-tier-check-soft text-tier-check",
+        "tier-grey": "bg-tier-grey-soft text-tier-grey",
       },
     },
     defaultVariants: {
