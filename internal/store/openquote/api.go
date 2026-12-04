@@ -104,6 +104,9 @@ type OptionRef struct {
 	Strike       string
 	Right        string
 	InstrumentID int64
+	// Retired is true when the pre-open listing no longer shows the contract (retired_at is set). The plan, the
+	// gap pass and the pull skip a retired contract; a contract listed again is not retired.
+	Retired bool
 }
 
 // OptionContractStore is the one lookup from a contract to its stored instrument id (master.option_contract).
@@ -113,6 +116,54 @@ type OptionContractStore interface {
 	// ListOptions returns the contracts of the underlying ordered by expiry, strike (numeric), right and trading
 	// class; an underlying with none gives an empty slice.
 	ListOptions(ctx context.Context, underlyingID int64) ([]OptionRef, error)
+}
+
+// OptionRetireStore sets and clears retired_at of master.option_contract. It is separate from Stores.
+type OptionRetireStore interface {
+	// SetRetired sets retired_at (now) of the contracts, found by their identity (InstrumentID is ignored), or
+	// clears it when retired is false. A contract that does not exist is skipped. No contracts make no database call.
+	SetRetired(ctx context.Context, refs []OptionRef, retired bool) error
+}
+
+// ListingRecord is one contract of one answer of the pre-open listing: a row of master.option_listing. Strike and
+// Multiplier are the broker's decimal text; Deliverable is the delivery text of the answer, empty when it has none.
+type ListingRecord struct {
+	SessionDay   contracts.Day
+	UnderlyingID int64
+	Expiry       contracts.Day
+	Class        string
+	Right        string // "C" or "P"
+	ConID        int64
+	Strike       string
+	Multiplier   string
+	Deliverable  string
+	ListedAt     time.Time
+}
+
+// OptionTermsRevision asks for a new version of the terms of one option: the strike and multiplier of the listing,
+// from Day on (the session day of the listing that showed them).
+type OptionTermsRevision struct {
+	InstrumentID       int64
+	Strike, Multiplier string
+	Day                contracts.Day
+	Reason             string
+}
+
+// OptionTermsReviser writes a new version of option terms.
+type OptionTermsReviser interface {
+	// ReviseOptionTerms, in one transaction, closes the current version (valid_to) when its strike or multiplier
+	// differs from the revision, inserts the new current version with the other columns of the old one, and inserts
+	// the row of master.option_capture_exclusion (instrument, Day, Reason). It reports whether the terms changed;
+	// when they are equal, or the instrument has no current version, nothing is written. The same revision twice
+	// changes the terms once.
+	ReviseOptionTerms(ctx context.Context, r OptionTermsRevision) (changed bool, err error)
+}
+
+// OptionListingStore writes master.option_listing. It is separate from Stores.
+type OptionListingStore interface {
+	// PutListing writes the rows in one transaction; a row whose key (session day, underlying, expiry, class, right,
+	// conid) exists is replaced, so the same answer written twice leaves one row. No rows make no database call.
+	PutListing(ctx context.Context, rows []ListingRecord) error
 }
 
 // ListRecord is one row of master.option_list: one (underlying, expiry, class) group asked of the broker.

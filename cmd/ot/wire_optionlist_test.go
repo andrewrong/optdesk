@@ -210,7 +210,7 @@ func TestListJobsGetSpotHistoryReasons(t *testing.T) {
 		if p.Spot == nil || p.History == nil || p.Reasons != runview.ReasonWriter(h.reasons) {
 			t.Errorf("%s: ports %+v", k.id, p)
 		}
-		j, reason, err := listJobOf(h.a, h.jc, withLists{}, "", k)
+		j, reason, err := listJobOf(context.Background(), h.a, h.jc, withLists{}, "", k)
 		if err != nil || reason != "" || j == nil || j.ID() != k.id {
 			t.Errorf("%s: job %v reason %q err %v", k.id, j, reason, err)
 		}
@@ -218,7 +218,7 @@ func TestListJobsGetSpotHistoryReasons(t *testing.T) {
 	// A ledger that cannot write reasons is an error naming the job, never a nil port.
 	h := listHarness(t, deadEnv, true, true)
 	h.jc.reasons = nil
-	if _, _, err := listJobOf(h.a, h.jc, withLists{}, "", listZone); err == nil || !strings.Contains(err.Error(), jobOptionListZone) {
+	if _, _, err := listJobOf(context.Background(), h.a, h.jc, withLists{}, "", listZone); err == nil || !strings.Contains(err.Error(), jobOptionListZone) {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -279,7 +279,7 @@ func TestListLeftOutWithoutListStoreIsNotWired(t *testing.T) {
 	for _, k := range []listKind{listZone, listJP} {
 		h := listHarness(t, deadEnv, true, true)
 		h.jc.notWired = newNotWiredRecorder(h.reasons, h.jc.f.clk)
-		j, reason, err := listJobOf(h.a, h.jc, withoutLists{}, "", k)
+		j, reason, err := listJobOf(context.Background(), h.a, h.jc, withoutLists{}, "", k)
 		if j != nil || reason != "" || err != nil {
 			t.Fatalf("%s: job %v reason %q err %v", k.id, j, reason, err)
 		}

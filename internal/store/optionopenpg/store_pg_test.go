@@ -93,6 +93,7 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 	for _, f := range files {
 		applyUp(t, ctx, c, f)
 	}
+	applyListingTables(t, ctx, c)
 	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_w_option_open, ot_ro_pages`); err != nil {
 		t.Fatal(err)
 	}
@@ -553,5 +554,20 @@ func TestOptionContractPutAndList(t *testing.T) {
 	}
 	if none, err := s.ListOptions(ctx, 3); err != nil || none == nil || len(none) != 0 {
 		t.Errorf("none = %#v, %v", none, err)
+	}
+}
+
+// applyListingTables runs the part of 0084 that makes option_listing, option_capture_exclusion and retired_at, and
+// the grant of the option open writer; the grants on master.option_terms need tables this database does not have.
+func applyListingTables(t *testing.T, ctx context.Context, c *pgx.Conn) {
+	t.Helper()
+	raw, err := os.ReadFile("../../../migrations/0084_option_listing_reconcile.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
+	up, _, _ = strings.Cut(up, "GRANT INSERT, SELECT ON master.option_capture_exclusion")
+	if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
+		t.Fatalf("apply 0084: %v", err)
 	}
 }

@@ -351,7 +351,7 @@ func TestAListAndAPerStrikeResolveStoreOneRow(t *testing.T) {
 	}
 	require.True(t, cached[refKey(exp, "660", "C", "AAA")], "the evening resolve finds the listed contract")
 	require.Equal(t, map[string]bool{"660": true, "12.5": true}, strikes, "the strike text is the broker's, never 25/2")
-	require.Equal(t, 4, g.opts.puts, "one put by the resolve, three by the list")
+	require.Equal(t, 5, g.opts.puts, "one put by the resolve, four by the list: the stored 660 C is listed under another conid and follows it")
 }
 
 func TestRunRowsAtStartAndTheReasonsOfAnEnd(t *testing.T) {
@@ -429,7 +429,7 @@ func TestListMaxNewStopsTheWrites(t *testing.T) {
 	require.True(t, g.present(j))
 	g.lst.reset()
 	require.Nil(t, g.run(j).Err, "a re-run has its own count")
-	require.Equal(t, 16, g.opts.puts, "8 more: the cap counts per run")
+	require.Equal(t, 18, g.opts.puts, "8 new contracts more, the cap counts per run, and 2 stored ones that the fake lists under a new conid")
 }
 
 func TestAdjustedContractOfAnotherMultiplierIsNotWritten(t *testing.T) {

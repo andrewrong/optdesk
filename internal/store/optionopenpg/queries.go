@@ -348,10 +348,10 @@ const (
 		`trading_class, multiplier, expiry, strike, "right", resolved_at) ` +
 		`VALUES ($1, $2, $3, $4, $5, $6::numeric, $7, $8, $9, now()) ` +
 		`ON CONFLICT (underlying_id, currency, exchange, trading_class, multiplier, expiry, strike, "right") ` +
-		`DO UPDATE SET instrument_id = EXCLUDED.instrument_id, resolved_at = EXCLUDED.resolved_at`
+		`DO UPDATE SET instrument_id = EXCLUDED.instrument_id, resolved_at = EXCLUDED.resolved_at, retired_at = NULL`
 	// listOptionsSQL argument: underlying_id.
 	listOptionsSQL = `SELECT instrument_id, underlying_id, currency, exchange, trading_class, multiplier::text, ` +
-		`expiry, strike, "right" FROM master.option_contract WHERE underlying_id = $1 ` +
+		`expiry, strike, "right", retired_at IS NOT NULL FROM master.option_contract WHERE underlying_id = $1 ` +
 		`ORDER BY expiry, strike::numeric, "right", trading_class, exchange, currency, multiplier`
 )
 
@@ -373,7 +373,7 @@ func (s *store) ListOptions(ctx context.Context, underlyingID int64) ([]openquot
 		var r openquote.OptionRef
 		var exp time.Time
 		if err := sc.Scan(&r.InstrumentID, &r.UnderlyingID, &r.Currency, &r.Exchange, &r.TradingClass,
-			&r.Multiplier, &exp, &r.Strike, &r.Right); err != nil {
+			&r.Multiplier, &exp, &r.Strike, &r.Right, &r.Retired); err != nil {
 			return err
 		}
 		r.Expiry = dayOf(exp)

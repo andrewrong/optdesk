@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -57,8 +59,9 @@ type listName struct {
 	answered map[string]bool // groups the broker answered in this run
 	chainsOK bool            // ListChains answered in this run
 	refs     []openquote.OptionRef
-	refSet   map[string]bool // refKey of every stored contract
-	refCount map[string]int  // stored contracts per "expiry|class"
+	refSet   map[string]bool  // refKey of every stored contract
+	refCount map[string]int   // stored contracts per "expiry|class"
+	refID    map[string]int64 // instrument id of every stored contract, by refKey
 	loaded   bool
 	spot     float64
 	spotSt   int
@@ -566,8 +569,13 @@ func (r *listRun) ask(ctx context.Context, g listGroup) contracts.TypedError {
 			return terr
 		}
 	}
-	got, err := r.j.d.Lister.ListContracts(ctx, r.underlying(n), g.expiry, "", g.class)
+	got, err := r.listBothRights(ctx, n, g)
 	now := r.j.d.Clock.Now().UTC()
+	if err == nil {
+		if terr := r.putListing(ctx, n, g, got, now); terr != nil {
+			return terr
+		}
+	}
 	outcome, accepted := "", []broker.Contract(nil)
 	if err != nil {
 		if r.stop = r.callErr(ctx, err); r.stop != "" {
@@ -598,6 +606,9 @@ func (r *listRun) ask(ctx context.Context, g listGroup) contracts.TypedError {
 		if capped {
 			r.stop = reasonMaxNew
 			return nil
+		}
+		if terr := r.reconcile(ctx, n, g, accepted); terr != nil {
+			return terr
 		}
 		rec.ListedAt, rec.ListedSession, rec.Count = now, r.day, len(inBand)
 		rec.BandLo, rec.BandHi, rec.Sigma, rec.SigmaSource, rec.InBand = fmtStrike(lo), fmtStrike(hi), sigma, source, len(inBand)
@@ -641,10 +652,60 @@ func (r *listRun) loadRefs(ctx context.Context, n *listName) contracts.TypedErro
 	if err != nil {
 		return asTyped(err, contracts.Retryable)
 	}
-	n.refs, n.refSet, n.refCount, n.loaded = refs, map[string]bool{}, map[string]int{}, true
+	n.refs, n.refSet, n.refCount, n.refID, n.loaded = refs, map[string]bool{}, map[string]int{}, map[string]int64{}, true
 	for _, ref := range refs {
 		n.refSet[refKey(ref.Expiry, ref.Strike, ref.Right, ref.TradingClass)] = true
+		n.refID[refKey(ref.Expiry, ref.Strike, ref.Right, ref.TradingClass)] = ref.InstrumentID
 		n.refCount[string(ref.Expiry)+"|"+ref.TradingClass]++
 	}
 	return nil
+}
+
+// listBothRights asks the group once for the call side and once for the put side, strike left empty, and joins the
+// answers; the first error is the error of the group and the put side is not asked after it.
+func (r *listRun) listBothRights(ctx context.Context, n *listName, g listGroup) ([]broker.Contract, error) {
+	var out []broker.Contract
+	for _, right := range []string{"C", "P"} {
+		got, err := r.j.d.Lister.ListContracts(ctx, r.underlying(n), g.expiry, right, g.class)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, got...)
+	}
+	return out, nil
+}
+
+// putListing stores every contract of an answer in master.option_listing under the session day.
+func (r *listRun) putListing(ctx context.Context, n *listName, g listGroup, got []broker.Contract, at time.Time) contracts.TypedError {
+	if r.j.d.Listing == nil || len(got) == 0 {
+		return nil
+	}
+	rows := make([]openquote.ListingRecord, 0, len(got))
+	for _, c := range got {
+		rows = append(rows, openquote.ListingRecord{SessionDay: r.day, UnderlyingID: n.id, Expiry: g.expiry, Class: g.class,
+			Right: c.Right, ConID: c.ConID, Strike: c.Strike, Multiplier: c.Multiplier, ListedAt: at})
+	}
+	if err := r.j.d.Listing.PutListing(context.WithoutCancel(ctx), rows); err != nil {
+		return asTyped(err, contracts.Retryable)
+	}
+	return nil
+}
+
+// chainMaxText is the latest chain expiry of the run, or "none" when no chain showed one.
+func chainMaxText(d string) string {
+	if d == "" {
+		return "none"
+	}
+	return d
+}
+
+func fmtStrike(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+
+// daysTo is the calendar days from day t to the expiry.
+func daysTo(t time.Time, expiry contracts.Day) int {
+	e, err := dayTime(expiry)
+	if err != nil {
+		return 0
+	}
+	return int(math.Round(e.Sub(t).Hours() / 24))
 }

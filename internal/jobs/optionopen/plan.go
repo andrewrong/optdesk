@@ -362,6 +362,7 @@ func (j *planJob) nameInput(ctx context.Context, day time.Time, s stock, pos []s
 	if err != nil {
 		return fetch(err)
 	}
+	refs = liveRefs(refs)
 	if len(refs) == 0 {
 		none, err := j.listedNothing(ctx, id, contracts.Day(day.Format(time.DateOnly)))
 		if err != nil {

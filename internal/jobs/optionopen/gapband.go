@@ -36,6 +36,7 @@ func (c *chainCache) ListOptions(ctx context.Context, u int64) ([]openquote.Opti
 	if err != nil {
 		return nil, err
 	}
+	refs = liveRefs(refs)
 	c.m[u] = refs
 	return refs, nil
 }
@@ -56,6 +57,7 @@ func (c *Core) liveBand(ctx context.Context, day time.Time, spot float64, ts []T
 	if err != nil {
 		return liveBand{}, err
 	}
+	refs = liveRefs(refs)
 	var chain []Contract
 	for _, r := range refs {
 		if ct, ok := refContract(r); ok {
@@ -236,3 +238,14 @@ func finalIDs(items []contracts.OptionOpenItem, final []contracts.OptionOpen) (d
 // setClass sets the class of a stored item, whose type is generated: the module imports no generated package, so the
 // type is inferred from the field.
 func setClass[T ~string](dst *T, c Class) { *dst = T(c) }
+
+// liveRefs drops the contracts the pre-open listing retired: the plan, the gap pass and the pull do not collect them.
+func liveRefs(refs []openquote.OptionRef) []openquote.OptionRef {
+	out := make([]openquote.OptionRef, 0, len(refs))
+	for _, r := range refs {
+		if !r.Retired {
+			out = append(out, r)
+		}
+	}
+	return out
+}
