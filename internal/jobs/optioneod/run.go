@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
 	"github.com/andrewrong/optdesk/internal/symbol"
 )
@@ -41,6 +42,7 @@ type job struct {
 	logger *slog.Logger           // nil: slog.Default; set by tests
 	stored ContractReader         // nil: every pair is resolved at run time; set by WithContracts
 	insts  store.InstrumentReader // the instruments of the stored contracts
+	putter ContractWriter         // nil: a contract resolved at run time is not written to option_contract; set by WithContracts
 	// calendar gives the session close for a close-anchored slot; nil: such a run is never early. Set by WithCalendar.
 	calendar clock.Calendar
 
@@ -116,6 +118,15 @@ func (j *job) root(symbol string) string {
 	return j.sym.OSIRoot(symbol)
 }
 
+// MissingRateMax is the largest share of the expected contracts that may be missing for a key to be present
+// (manifest missing_rate_max). A job without a stored-contract list expects none, so it declares no rule.
+func (j *job) MissingRateMax() float64 {
+	if j.stored == nil {
+		return 0
+	}
+	return j.m.MissingRateMax
+}
+
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
@@ -160,6 +171,11 @@ type runState struct {
 	start   time.Time
 	slot    string // the slot argument of the capture id
 	mu      sync.Mutex
+	// expected is the con_id set of the stored, not retired contracts of the key being run, set by listed.
+	expected map[int64]struct{}
+	// runtime is the con_id set of the contracts of the key being run that listed had to resolve at run time.
+	runtime map[int64]struct{}
+	underID int64               // instrument id of the underlying of the key being run
 	gaps    map[string][]string // symbol -> bracketGaps of its chain, set by pairs
 }
 
@@ -235,9 +251,12 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 		}
 	}
 	listed = r.dedupe(u, listed)
+	before := *res
 	capture := captureID(r.day, k, r.slot)
+	r.underID = undID
 	var tl tally
 	tl.gaps = r.gapsOf(u.Symbol)
+	tl.expect(r.j, r.expected, listed)
 	var chunkErr contracts.TypedError
 	for i := 0; i < len(listed); i += r.j.m.Chunk {
 		end := min(i+r.j.m.Chunk, len(listed))
@@ -245,8 +264,49 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 			break
 		}
 	}
+	r.settle(res, before, &tl)
 	r.writeReasons(ctx, k, &tl)
 	return chunkErr
+}
+
+// storeContract writes the contract c, whose instrument is id, to option_contract when listed resolved it at run time
+// rather than read it from the stored list. A write error is logged: it never fails the run.
+func (r *runState) storeContract(ctx context.Context, u underlying, c broker.Contract, id int64) {
+	if r.j.putter == nil {
+		return
+	}
+	if _, ok := r.runtime[c.ConID]; !ok || len(c.Expiry) != 8 {
+		return
+	}
+	exch := c.Exchange
+	if exch == "" {
+		exch = u.Exchange
+	}
+	ref := openquote.OptionRef{UnderlyingID: r.underID, Currency: u.Currency, Exchange: exch, TradingClass: c.TradingClass,
+		Multiplier: c.Multiplier, Expiry: contracts.Day(c.Expiry[:4] + "-" + c.Expiry[4:6] + "-" + c.Expiry[6:]), Strike: c.Strike,
+		Right: c.Right, InstrumentID: id}
+	if err := r.j.putter.PutOption(ctx, ref); err != nil {
+		r.j.log().Warn("optioneod: contract not stored", "job", r.j.m.ID, "symbol", u.Symbol, "err", err.Error())
+	}
+}
+
+// settle makes the counts of the key the expected and the collected contracts when the key has an expected list: the
+// reconciler judges the missing share from them. A key with none keeps its rows as counted, Returned set to Usable so
+// that no missing share is read from them. before is the result before the key.
+func (r *runState) settle(res *contracts.JobResult, before contracts.JobResult, tl *tally) {
+	n := len(tl.expected)
+	if n == 0 {
+		if r.j.stored == nil {
+			return
+		}
+		res.Returned = before.Returned + (res.Usable - before.Usable)
+		return
+	}
+	res.Returned = before.Returned + n
+	res.Usable = before.Usable + len(tl.collected)
+	if miss := tl.missing(); len(miss) > 0 {
+		r.j.log().Warn("optioneod: contracts missing", "job", r.j.m.ID, "expected", n, "missing", len(miss))
+	}
 }
 
 // dedupe drops the later contracts of a con_id the list already holds, so the broker is asked once for each; order and
@@ -272,7 +332,7 @@ func (r *runState) dedupe(u underlying, listed []broker.Contract) []broker.Contr
 // writeReasons replaces the reason rows of the key with its tally; a key that stored nothing, or a job without a
 // writer, writes nothing. A writer error is logged: it never fails the run.
 func (r *runState) writeReasons(ctx context.Context, k contracts.ExpectedKey, tl *tally) {
-	if r.j.reasons == nil || (tl.total == 0 && len(tl.gaps) == 0) {
+	if r.j.reasons == nil || (tl.total == 0 && len(tl.gaps) == 0 && len(tl.missing()) == 0) {
 		return
 	}
 	rows := tl.reasons(r.day, k.DatasetID, k.SubjectKey, r.j.clk.Now().UTC())
@@ -460,6 +520,7 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 			}
 			return asTyped(err, contracts.Permanent)
 		}
+		r.storeContract(ctx, u, c, id)
 		ids = append(ids, id)
 		kept = append(kept, c)
 	}
@@ -491,6 +552,9 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 	}
 	for i, q := range qs {
 		tl.add(q, rows[i].Status)
+		if rows[i].Status == statusOK {
+			tl.collect(cs[i].ConID)
+		}
 	}
 	res.Returned += len(rows)
 	res.Usable += usable

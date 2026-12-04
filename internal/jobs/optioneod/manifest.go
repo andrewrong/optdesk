@@ -89,17 +89,20 @@ type manifest struct {
 	Schedule shared.ScheduleTable `toml:"schedule"`
 	// Slot is the label of the run's slot: "HHMM", or "close-<minutes>m" for a schedule anchored at the session close.
 	// A manifest key only: it is in the capture id, never in the plan hash.
-	Slot                 string  `toml:"slot"`
-	MaxExpiries          int     `toml:"max_expiries"`
-	StrikeBand           float64 `toml:"strike_band"`
-	MaxStrikesPerSide    int     `toml:"max_strikes_per_side"`
-	StrikeBandBelow      float64 `toml:"strike_band_below"`
-	StrikeBandAbove      float64 `toml:"strike_band_above"`
-	MinDTE               int     `toml:"min_dte"`
-	MaxDTE               int     `toml:"max_dte"`
-	MaxStrikes           int     `toml:"max_strikes"`
-	Chunk                int     `toml:"chunk"`
-	BudgetMinutes        int     `toml:"budget_minutes"`
+	Slot              string  `toml:"slot"`
+	MaxExpiries       int     `toml:"max_expiries"`
+	StrikeBand        float64 `toml:"strike_band"`
+	MaxStrikesPerSide int     `toml:"max_strikes_per_side"`
+	StrikeBandBelow   float64 `toml:"strike_band_below"`
+	StrikeBandAbove   float64 `toml:"strike_band_above"`
+	MinDTE            int     `toml:"min_dte"`
+	MaxDTE            int     `toml:"max_dte"`
+	MaxStrikes        int     `toml:"max_strikes"`
+	Chunk             int     `toml:"chunk"`
+	BudgetMinutes     int     `toml:"budget_minutes"`
+	// MissingRateMax is the largest share of the expected contracts (the stored, not retired list inside the
+	// collection scope) that may be missing for the key to be present; 0 leaves the rule off.
+	MissingRateMax       float64 `toml:"missing_rate_max"`
 	FreezeAfter          string  `toml:"freeze_after"`
 	OptionPriceIncrement string  `toml:"option_price_increment"`
 	// TradingClass, when set, makes the chain choice take the chain of that trading class on the underlying's exchange.
@@ -356,6 +359,9 @@ func closeSlotMinutes(s string) (minutes int, ok bool) {
 
 // validateSlot accepts an empty slot, four digits, or "close-<minutes>m" that agrees with a session_close schedule offset.
 func (m manifest) validateSlot() error {
+	if m.MissingRateMax < 0 || m.MissingRateMax > 1 {
+		return fmt.Errorf("optioneod: manifest: missing_rate_max must be between 0 and 1")
+	}
 	if m.Slot == "" || fourDigits(m.Slot) {
 		return nil
 	}

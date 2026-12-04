@@ -241,21 +241,21 @@ func TestSourceNeedHighEqualsNeedRow(t *testing.T) {
 			high = r.High
 		}
 	}
-	if high == "" || m.Source.NeedHigh != high || m.Source.OpenMinRows != 1 || m.Source.OILookbackSessions != 3 {
+	if high == "" || m.Source.NeedHigh != high || m.Source.OpenMinRatio != 0.9 || m.Source.OILookbackSessions != 3 {
 		t.Fatalf("source %+v, short_put high %q", m.Source, high)
 	}
 }
 
 func TestSourceManifestErrorNamesKeyNotValue(t *testing.T) {
 	t.Parallel()
-	err := checkSource(sourceParams{OpenMinRows: 1, NeedHigh: "secret-value", OILookbackSessions: 3})
+	err := checkSource(sourceParams{OpenMinRatio: 0.9, NeedHigh: "secret-value", OILookbackSessions: 3})
 	if err == nil || !strings.Contains(err.Error(), "need_high") || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("err %v", err)
 	}
-	if err := checkSource(sourceParams{NeedHigh: "1.05", OILookbackSessions: 3}); err == nil || !strings.Contains(err.Error(), "open_min_rows") {
+	if err := checkSource(sourceParams{NeedHigh: "1.05", OILookbackSessions: 3}); err == nil || !strings.Contains(err.Error(), "open_min_ratio") {
 		t.Fatalf("err %v", err)
 	}
-	if err := checkSource(sourceParams{OpenMinRows: 1, NeedHigh: "1.05"}); err == nil || !strings.Contains(err.Error(), "oi_lookback_sessions") {
+	if err := checkSource(sourceParams{OpenMinRatio: 0.9, NeedHigh: "1.05"}); err == nil || !strings.Contains(err.Error(), "oi_lookback_sessions") {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -324,6 +324,15 @@ func TestSourceKeepsOnlyUSDOpenRows(t *testing.T) {
 	}
 }
 
+// fillUsable adds n usable puts of underlying ul with ids from 100, so the open chain passes open_min_ratio while the
+// test looks at a few other rows.
+func (e *srcEnv) fillUsable(ul int, n int) {
+	for i := range n {
+		e.put(int64(ul), int64(100+i), "80")
+		e.open = append(e.open, openRowOf(ul, 100+i, 1, 2.0, 2.1))
+	}
+}
+
 func TestSourceDropsDeferredAndNotListed(t *testing.T) {
 	t.Parallel()
 	e := newSrcEnv()
@@ -335,6 +344,7 @@ func TestSourceDropsDeferredAndNotListed(t *testing.T) {
 		openRowOf(7, 11, 1, 2.0, 2.1), openRowOf(7, 12, 7, 0, 0), openRowOf(7, 13, 4, 0, 0),
 		openRowOf(7, 14, 3, 0, 0), openRowOf(7, 15, 5, 0, 0), openRowOf(7, 16, 9, 0, 0),
 	}
+	e.fillUsable(7, 40)
 	e.run(t, true, entryFor("ABC", "cik:1", "91.5"))
 	if e.hasRow(12) || e.hasRow(13) {
 		t.Fatalf("a deferred or not listed row was joined: %d rows", len(e.written))
@@ -343,7 +353,7 @@ func TestSourceDropsDeferredAndNotListed(t *testing.T) {
 	for _, q := range e.inputOf("ABC").Quotes {
 		ok[q.InstrumentID] = q.QuoteOK
 	}
-	if len(ok) != 4 || !ok["11"] || ok["14"] || ok["15"] || ok["16"] {
+	if len(ok) != 44 || !ok["11"] || ok["14"] || ok["15"] || ok["16"] {
 		t.Fatalf("quotes %v", ok)
 	}
 }
@@ -357,6 +367,7 @@ func TestSourcePartialWithBidAskIsQuote(t *testing.T) {
 	full := openRowOf(7, 11, 2, 2.0, 2.1)
 	full.Delta, full.IvDecimal = new(-0.2), new(0.3)
 	e.open = []contracts.OptionOpen{full, openRowOf(7, 12, 2, 2.0, 0)}
+	e.fillUsable(7, 9)
 	e.run(t, true, entryFor("ABC", "cik:1", "91.5"))
 	got := map[string]compute.OptionQuote{}
 	for _, q := range e.inputOf("ABC").Quotes {

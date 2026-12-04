@@ -13,6 +13,8 @@ buy_low = "0.80"
 buy_high = "1.05"
 chunk = 50
 budget_minutes = 8
+# Largest share of the expected contracts (stored, not retired, inside the scope) that may be missing for the key to be present.
+missing_rate_max = 0.01
 freeze_after = "1550"
 # Minimum tick in JPY; the tick table (1 yen under 100, 5 yen from 100) is not recorded.
 option_price_increment = "1"

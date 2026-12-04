@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,9 +33,9 @@ const (
 
 // sourceParams are the values of the [source] table of job.toml.
 type sourceParams struct {
-	OpenMinRows        int    `toml:"open_min_rows"`
-	NeedHigh           string `toml:"need_high"`
-	OILookbackSessions int    `toml:"oi_lookback_sessions"`
+	OpenMinRatio       float64 `toml:"open_min_ratio"`
+	NeedHigh           string  `toml:"need_high"`
+	OILookbackSessions int     `toml:"oi_lookback_sessions"`
 	// Currency is the currency of the open rows the job reads ("USD" in job.toml, "JPY" in job_jp.toml).
 	Currency string `toml:"currency"`
 	// EodFallback says whether a name with no usable open chain takes the option_eod chain (true in job.toml).
@@ -305,7 +306,7 @@ func (s *sourceRun) fromOpen(
 		return res, false, err
 	}
 	s.noTerm += len(byID) - len(terms)
-	usable := 0
+	usable, expected := 0, 0
 	for _, t := range terms {
 		if !calls && t.Right != "P" {
 			continue
@@ -313,11 +314,14 @@ func (s *sourceRun) fromOpen(
 		r := byID[int(t.InstrumentID)]
 		q := openQuote(t, r)
 		res.quotes = append(res.quotes, q)
-		if t.Right == "P" && countsAsUsable(q) {
-			usable++
+		if t.Right == "P" {
+			expected++
+			if countsAsUsable(q) {
+				usable++
+			}
 		}
 	}
-	if usable < s.j.m.Source.OpenMinRows {
+	if !enoughUsable(usable, expected, s.j.m.Source.OpenMinRatio) {
 		return res, false, nil
 	}
 	s.puts = append(s.puts, ul.symbol+"="+strconv.Itoa(usable))
@@ -325,6 +329,12 @@ func (s *sourceRun) fromOpen(
 		return res, false, err
 	}
 	return res, true, nil
+}
+
+// enoughUsable is whether usable of the expected puts reach the ratio; no expected put is never enough. The ceiling
+// keeps ratio*expected from missing a whole number by floating point error.
+func enoughUsable(usable, expected int, ratio float64) bool {
+	return expected > 0 && float64(usable) >= math.Ceil(ratio*float64(expected)-1e-9)
 }
 
 // openQuote maps one open row and its terms to the quote of the rule. QuoteOK is status 1, or status 2 with a bid

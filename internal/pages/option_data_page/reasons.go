@@ -9,8 +9,10 @@ import (
 
 // The reason codes of the field reasons the page lists.
 const (
-	codeFieldMissing   = "field_missing"
-	codeFieldsComplete = "fields_complete"
+	codeFieldMissing    = "field_missing"
+	codeFieldsComplete  = "fields_complete"
+	codeNoConID         = "no_con_id"
+	codeMissingContract = "missing_contract"
 )
 
 // reasonNotes returns the Detail, as stored, of each field reason of day whose subject is the page's symbol, in the
@@ -25,7 +27,7 @@ func reasonNotes(ctx context.Context, c Config, day contracts.Day) ([]string, er
 	}
 	var notes []string
 	for _, r := range rs {
-		if (r.Code == codeFieldMissing || r.Code == codeFieldsComplete) && r.Subject == c.Symbol {
+		if shown(r.Code) && r.Subject == c.Symbol {
 			notes = append(notes, r.Detail)
 		}
 	}
@@ -33,6 +35,15 @@ func reasonNotes(ctx context.Context, c Config, day contracts.Day) ([]string, er
 		return []string{fmt.Sprintf("no field reasons recorded for %s", day)}, nil
 	}
 	return notes, nil
+}
+
+// shown is whether the page lists a reason with this code: the field reasons and the contract reasons.
+func shown(code string) bool {
+	switch code {
+	case codeFieldMissing, codeFieldsComplete, codeNoConID, codeMissingContract:
+		return true
+	}
+	return false
 }
 
 // pageNotes are the reason notes of day followed by Config.Notes, at most maxNotes.

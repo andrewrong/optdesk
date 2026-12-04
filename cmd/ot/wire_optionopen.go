@@ -119,8 +119,12 @@ func buildOpenPull(ctx context.Context, a *app, jc *jobCtx, id string,
 	if !ok {
 		return nil, "", nil
 	}
+	rw, err := jc.reasonsFor(id)
+	if err != nil {
+		return nil, "", err
+	}
 	j, err := newJob(optionopen.PullDeps{
-		Broker: jc.brk, Plans: stores, Contracts: stores, Writer: stores,
+		Broker: jc.brk, Plans: stores, Contracts: stores, Writer: stores, Reasons: rw,
 		Instruments: jc.f.inst, Clock: jc.f.clk, Log: jc.f.log,
 	})
 	return held(a, id, j, reason, err)

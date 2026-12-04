@@ -213,6 +213,9 @@ func (k *keyRunner) verdict(
 		}
 		return "", nil
 	}
+	if mr, ok := job.(missingRater); ok && res.Returned > 0 {
+		return k.missingVerdict(mr.MissingRateMax(), res, rec)
+	}
 	switch {
 	case res.Usable > 0:
 		return store.StatusPresent, nil

@@ -34,7 +34,7 @@ min_report_gap_days = 60
 # The chain of a name is the option_open_jp rows of the day in JPY; there is no eod fallback (Decision 5).
 # oi_lookback_sessions is the XTKS session days searched back in option_eod for the open interest of an open row.
 [source]
-open_min_rows = 1
+open_min_ratio = 0.9
 need_high = "1.05"
 oi_lookback_sessions = 3
 currency = "JPY"

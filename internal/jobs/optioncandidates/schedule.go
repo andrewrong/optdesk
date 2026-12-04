@@ -79,8 +79,8 @@ func parseManifest(b []byte) (manifest, slot, compute.CandidateParams, error) {
 
 // checkSource names the key of [source] that is wrong, never its value.
 func checkSource(src sourceParams) error {
-	if src.OpenMinRows < 1 {
-		return errors.New("optioncandidates: manifest: source.open_min_rows is invalid")
+	if src.OpenMinRatio <= 0 || src.OpenMinRatio > 1 {
+		return errors.New("optioncandidates: manifest: source.open_min_ratio is invalid")
 	}
 	if r, ok := new(big.Rat).SetString(src.NeedHigh); src.NeedHigh == "" || !ok || r.Sign() <= 0 {
 		return errors.New("optioncandidates: manifest: source.need_high is invalid")
