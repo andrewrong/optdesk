@@ -39,7 +39,7 @@ export function PriceBand({ band }: { band: Band }) {
   const fairHigh = band.marks.find((m) => m.name === 'fair_high')
   return (
     <div data-chart="price-band" className="space-y-2">
-      <div role="img" aria-label={`Price band from ${band.min} to ${band.max}`} className="h-[120px] w-full">
+      <div role="img" aria-label={`Price band from ${band.min} to ${band.max}`} className="h-30 w-full">
         <ChartContainer config={CONFIG} className="h-full w-full">
           <ComposedChart margin={{ left: 16, right: 16, top: 24, bottom: 8 }}>
             <XAxis

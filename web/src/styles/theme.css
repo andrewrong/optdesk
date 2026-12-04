@@ -3,9 +3,8 @@
 @import 'shadcn/tailwind.css';
 
 /*
- * The v2 design system on the shadcn Nova variables (ADR 0034, Theming; issue #1109). Source of truth:
- * docs/design/v2/design-system-shadcn.html sections 2 and 3; where the boards are silent the colours are the
- * ones of THEME in src/option_trader/reports/render.py. THEME-MAPPING.md lists every old variable, its new
+ * The site look on the shadcn Nova variables (ADR 0034, Theming; issue #1109). Source of truth:
+ * docs/design/site-look.md; where it is silent the colours are the ones of THEME in src/option_trader/reports/render.py. THEME-MAPPING.md lists every old variable, its new
  * name, both values and the measured contrast. Dark mode is CSS only and follows the device setting.
  */
 @custom-variant dark (@media (prefers-color-scheme: dark));
@@ -61,6 +60,18 @@
   --color-tier-check-soft: var(--tier-check-soft);
   --color-tier-grey: var(--tier-grey);
   --color-tier-grey-soft: var(--tier-grey-soft);
+  --color-sector-xlk: var(--sector-xlk);
+  --color-sector-xly: var(--sector-xly);
+  --color-sector-xlv: var(--sector-xlv);
+  --color-sector-xli: var(--sector-xli);
+  --color-sector-xlb: var(--sector-xlb);
+  --color-sector-xlp: var(--sector-xlp);
+  --color-sector-xlu: var(--sector-xlu);
+  --color-sector-xlre: var(--sector-xlre);
+  --color-sector-xle: var(--sector-xle);
+  --color-sector-xlf: var(--sector-xlf);
+  --color-sector-xlc: var(--sector-xlc);
+  --color-sector-ring: var(--sector-ring);
   --color-banner-normal: var(--banner-normal);
   --color-banner-normal-foreground: var(--banner-normal-foreground);
   --color-banner-partial: var(--banner-partial);
@@ -132,6 +143,18 @@
   --tier-check-soft: var(--unknown);
   --tier-grey: #566275;
   --tier-grey-soft: #eceff3;
+  --sector-xlk: #4e79a7;
+  --sector-xly: #f28e2b;
+  --sector-xlv: #59a14f;
+  --sector-xli: #b07aa1;
+  --sector-xlb: #3d9a94;
+  --sector-xlp: #c9a227;
+  --sector-xlu: #9c755f;
+  --sector-xlre: #e377a0;
+  --sector-xle: #e15759;
+  --sector-xlf: #1f4e79;
+  --sector-xlc: #38b6e8;
+  --sector-ring: #6b7280;
   --ok: #e3f4ea;
   --ok-foreground: #14794a;
   --hold: #fbe4e2;
@@ -190,6 +213,18 @@
     --tier-check-soft: var(--unknown);
     --tier-grey: #a3b0c2;
     --tier-grey-soft: #252e3b;
+    --sector-xlk: #7aa5d2;
+    --sector-xly: #f5a65b;
+    --sector-xlv: #7cc274;
+    --sector-xli: #c99bbd;
+    --sector-xlb: #5fbab4;
+    --sector-xlp: #dcbc4a;
+    --sector-xlu: #b8977f;
+    --sector-xlre: #ee9bbb;
+    --sector-xle: #ee7f81;
+    --sector-xlf: #5b93c7;
+    --sector-xlc: #5ec7ef;
+    --sector-ring: #9aa4b2;
     --ok: #173326;
     --ok-foreground: #5fd39a;
     --hold: #3d1b19;

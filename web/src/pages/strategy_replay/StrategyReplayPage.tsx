@@ -12,7 +12,7 @@ import { validate, type Payload } from '@/types/strategy_replay_page'
 import { ReplayReport } from './ReplayReport'
 
 const SELECT_CLASS =
-  'h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50'
+  'h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 function FieldRow({ field }: { field: Field }) {
   const id = `replay-${field.name}`

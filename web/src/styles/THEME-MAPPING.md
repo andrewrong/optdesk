@@ -1,7 +1,7 @@
 # Theme mapping: the old report variables (`THEME` in `reports/render.py`) on the shadcn variables of `theme.css`
 
-Source of truth: sections 2 (主题令牌) and 3 (组件映射表) of `docs/design/v2/design-system-shadcn.html`. Where the boards
-are silent (the signal and banner colours) the values are those of `THEME` in `src/option_trader/reports/render.py`.
+Source of truth: `docs/design/site-look.md`. Where it
+is silent (the signal and banner colours) the values are those of `THEME` in `src/option_trader/reports/render.py`.
 Light is `:root`, dark is `@media (prefers-color-scheme: dark)`; there is no toggle and no `data-theme`.
 
 One row per old variable. "Text colour" and "on" are the new variables of the pair measured; the values are those of
@@ -50,7 +50,7 @@ and dark values (the tier tokens resolve through `--success`, `--warn`, `--ok` a
 | scale | `--text-xl`          | `1.0625rem`                                                                                                          | same                      |
 | scale | `--text-2xl`         | `1.375rem`                                                                                                           | same                      |
 
-## Where the values differ from the v2 boards
+## Where the values differ from the earlier boards
 
 - Issue #1769 (superseded by #3214 for the values): `--warn` and `--down` are tokens, and `--warning` and `--destructive` point at them. The badge tints are 10% in both themes.
 - Site look (issue #3214): every surface, text and line token is the hex of the candidates mockup (Decision 6); `--ring` is the accent (`#1f5fbf` / `#7aa8f0`); `--primary` is the accent. `--chart-*` and `--sidebar-*` keep their values.
