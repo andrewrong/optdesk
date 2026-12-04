@@ -191,3 +191,14 @@ def test_cache_error_of_the_earnings_dates_call_is_cache_error() -> None:
 
     result = make_fetcher(lambda _s: {}, dates_of)(US, "2026-11-01")
     assert (result["error_code"], result["dates"]) == ("cache_error", [])
+
+
+def test_fetch_warning_survives_scrubber(caplog: pytest.LogCaptureFixture) -> None:
+    # covers: A2
+    from optdesk.ibkr.transport import configure_logging
+
+    configure_logging()
+    with caplog.at_level(logging.WARNING):
+        _fetch(sqlite3.OperationalError("database is locked " + "x" * 1000))
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("fetch failed: OperationalError: database is locked" in m for m in warnings), warnings
