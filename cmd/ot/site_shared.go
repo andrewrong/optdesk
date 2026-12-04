@@ -348,4 +348,25 @@ func (r reasonLedger) CloseRunning(ctx context.Context, now time.Time, reason st
 	return c.CloseRunning(ctx, now, reason)
 }
 
+// UnmarkPresent forwards to the inner ledger when it has the method, which the reconciler's repair at start looks for;
+// it is an error when it does not.
+func (r reasonLedger) UnmarkPresent(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) error {
+	u, ok := r.OpsLedger.(presentUnmarker)
+	if !ok {
+		return errors.New("the ledger cannot unmark present keys")
+	}
+	return u.UnmarkPresent(ctx, day, key)
+}
+
+// presentUnmarker is the method of the ledger that the reconciler's repair at start asserts; every ledger type the
+// production wiring builds must have it, or the repair silently does nothing.
+type presentUnmarker interface {
+	UnmarkPresent(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) error
+}
+
+var (
+	_ presentUnmarker = reasonLedger{}
+	_ presentUnmarker = presenceLedgerCloser{}
+)
+
 func openRunsFailed(line string) error { return fmt.Errorf("open run store with %s failed", line) }
