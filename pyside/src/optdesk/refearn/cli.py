@@ -6,7 +6,6 @@ import argparse
 import contextlib
 import datetime
 import json
-import tempfile
 from collections.abc import Sequence
 from typing import Any, NoReturn, TextIO
 
@@ -74,40 +73,38 @@ def run(
     started = clock.monotonic()
     results: list[SymbolResult] = []
     stop = ""
-    with tempfile.TemporaryDirectory(prefix="refearn-tz-") as cache_dir:
-        yf.set_tz_cache_location(cache_dir)
-        debug = yf.config.debug
-        previous = debug.hide_exceptions
-        debug.hide_exceptions = False
+    debug = yf.config.debug
+    previous = debug.hide_exceptions
+    debug.hide_exceptions = False
 
-        def calendar_of(yahoo_symbol: str) -> Any:
-            return yf.Ticker(yahoo_symbol).calendar
+    def calendar_of(yahoo_symbol: str) -> Any:
+        return yf.Ticker(yahoo_symbol).calendar
 
-        def dates_of(yahoo_symbol: str) -> Any:
-            frame = yf.Ticker(yahoo_symbol).get_earnings_dates(limit=3)
-            if frame is None:
-                return []
-            return [stamp.date() for stamp in frame.index]
+    def dates_of(yahoo_symbol: str) -> Any:
+        frame = yf.Ticker(yahoo_symbol).get_earnings_dates(limit=3)
+        if frame is None:
+            return []
+        return [stamp.date() for stamp in frame.index]
 
-        fetch = make_fetcher(calendar_of, dates_of)
-        try:
-            # yfinance may print; stdout carries the answer only.
-            with contextlib.redirect_stdout(err):
-                for index, symbol in enumerate(request["symbols"]):
-                    if not stop:
-                        if index > 0:
-                            clock.sleep(GAP_SECONDS)
-                        if clock.monotonic() - started >= deadline:
-                            stop = "timeout"
-                    if stop:
-                        results.append(_unreached(symbol, stop))
-                        continue
-                    result = fetch(symbol, request["from_day"])
-                    results.append(result)
-                    if result["error_code"] == "rate_limited":
-                        stop = "rate_limited"
-        finally:
-            debug.hide_exceptions = previous
+    fetch = make_fetcher(calendar_of, dates_of)
+    try:
+        # yfinance may print; stdout carries the answer only.
+        with contextlib.redirect_stdout(err):
+            for index, symbol in enumerate(request["symbols"]):
+                if not stop:
+                    if index > 0:
+                        clock.sleep(GAP_SECONDS)
+                    if clock.monotonic() - started >= deadline:
+                        stop = "timeout"
+                if stop:
+                    results.append(_unreached(symbol, stop))
+                    continue
+                result = fetch(symbol, request["from_day"])
+                results.append(result)
+                if result["error_code"] == "rate_limited":
+                    stop = "rate_limited"
+    finally:
+        debug.hide_exceptions = previous
     answer: Answer = {"results": results}
     out.write(json.dumps(answer))
     out.write("\n")

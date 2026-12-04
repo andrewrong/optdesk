@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import datetime
+import logging
+import sqlite3
 from typing import Any
+
+import peewee
+import pytest
 
 from optdesk.refearn.api import SymbolSpec
 from optdesk.refearn.fetch import make_fetcher
@@ -153,3 +158,36 @@ def test_earnings_dates_given_as_datetimes_are_source_changed_not_crash() -> Non
         {"Earnings Date": [D(2026, 11, 18)]}, [datetime.datetime(2027, 2, 24, 16)]
     )
     assert result["error_code"] == "source_changed"
+
+
+class _NamedOddly(Exception):
+    """An exception of no known class whose text names a locked cache database."""
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        sqlite3.OperationalError("unable to open database file"),
+        peewee.OperationalError("database is locked"),
+        _NamedOddly("Cannot operate on a closed database."),
+    ],
+    ids=["sqlite3", "peewee", "message"],
+)
+def test_operational_error_is_cache_error_and_logged(
+    exc: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    # covers: A4
+    with caplog.at_level(logging.WARNING):
+        result, asked = _fetch(exc)
+    assert asked == ["BRK-B"]
+    assert (result["error_code"], result["dates"]) == ("cache_error", [])
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any(type(exc).__name__ in m and str(exc) in m for m in warnings), warnings
+
+
+def test_cache_error_of_the_earnings_dates_call_is_cache_error() -> None:
+    def dates_of(_symbol: str) -> Any:
+        raise sqlite3.OperationalError("database is locked")
+
+    result = make_fetcher(lambda _s: {}, dates_of)(US, "2026-11-01")
+    assert (result["error_code"], result["dates"]) == ("cache_error", [])

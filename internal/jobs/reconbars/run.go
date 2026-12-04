@@ -96,13 +96,14 @@ func (e *deadlineError) Code() string  { return sources.BarCodeTimeout }
 // codeError is an error that names its reason code itself.
 type codeError interface{ Code() string }
 
-// failureCode is the reason code of a source error: the code the error names when it is one of the four, timeout
+// failureCode is the reason code of a source error: the code the error names when it is one of the five, timeout
 // for a deadline, else network.
 func failureCode(err error) string {
 	var ce codeError
 	if errors.As(err, &ce) {
 		switch c := ce.Code(); c {
-		case sources.BarCodeRateLimited, sources.BarCodeNetwork, sources.BarCodeTimeout, sources.BarCodeSourceChanged:
+		case sources.BarCodeRateLimited, sources.BarCodeNetwork, sources.BarCodeTimeout, sources.BarCodeSourceChanged,
+			sources.BarCodeCacheError:
 			return c
 		}
 	}

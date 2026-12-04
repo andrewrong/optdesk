@@ -83,7 +83,7 @@ export interface CrossCheck {
   diff: Count;
   missing: Count;
   skipped?: Count;
-  reason?: "no_run" | "rate_limited" | "network" | "timeout" | "source_changed";
+  reason?: "no_run" | "rate_limited" | "network" | "timeout" | "source_changed" | "cache_error";
   reason_zh?: Optional;
   tolerance_text: Optional;
   source_id: Text;

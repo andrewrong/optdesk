@@ -102,6 +102,7 @@ const (
 	nameNetwork      = "网络错误"
 	nameTimeout      = "超时"
 	nameSourceChange = "数据源格式变了"
+	nameCacheError   = "数据源缓存错误，稍后会重试"
 	nameNoData       = "数据源没有数据"
 	nameSourceLacks  = "数据源没有这一天"
 	toleranceJoinZh  = "；"

@@ -48,8 +48,23 @@ def test_refearn_api_is_declarations_only() -> None:
     assert len(init.body) == 1
 
 
+ERROR_CODES = {
+    "rate_limited",
+    "no_data",
+    "network",
+    "timeout",
+    "source_changed",
+    "cache_error",
+}
+
+
 def test_error_codes_are_those_of_refbars() -> None:
     assert api.ERROR_CODES == refbars_api.ERROR_CODES
+
+
+def test_refearn_error_codes_include_cache_error() -> None:
+    # covers: A6
+    assert set(api.ERROR_CODES) == ERROR_CODES
 
 
 def test_declared_keys() -> None:

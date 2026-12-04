@@ -128,7 +128,7 @@
         "diff": {"$ref": "#/$defs/Count"},
         "missing": {"$ref": "#/$defs/Count"},
         "skipped": {"$ref": "#/$defs/Count"},
-        "reason": {"type": "string", "enum": ["no_run", "rate_limited", "network", "timeout", "source_changed"]},
+        "reason": {"type": "string", "enum": ["no_run", "rate_limited", "network", "timeout", "source_changed", "cache_error"]},
         "reason_zh": {"$ref": "#/$defs/Optional"},
         "tolerance_text": {"$ref": "#/$defs/Optional"},
         "source_id": {"$ref": "#/$defs/Text"},
