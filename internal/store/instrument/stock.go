@@ -68,7 +68,7 @@ func (s *instrumentStore) RegisterStock(ctx context.Context, r stockreg.Registra
 		if err != nil {
 			return err
 		}
-		if id, err = resolveTx(ctx, tx, key, spec, nil, &termsClass); err != nil {
+		if id, err = resolveTx(ctx, tx, key, spec, nil, &termsClass, nil); err != nil {
 			return err
 		}
 		return writeStock(ctx, tx, id, r, issuerID)
