@@ -91,7 +91,7 @@ func TestRetryableAfterCloseExpires(t *testing.T) {
 			runs := []store.Run{retryableRun("1", tc.finished)}
 			led.runs[lateDay] = runs
 			rec := forceRec(led, clk, &fakeJob{keys: []contracts.ExpectedKey{keyA}})
-			closed, err := rec.expireIfClosed(ctx, runs, lateCloseAt, lateDay, keyA)
+			closed, err := rec.expireIfClosed(ctx, runs, lateCloseAt, time.Time{}, lateDay, keyA)
 			if err != nil || !closed {
 				t.Fatalf("closed %v err %v, want closed", closed, err)
 			}
