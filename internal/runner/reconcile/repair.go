@@ -24,9 +24,10 @@ type presentUnmarker interface {
 	UnmarkPresent(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) error
 }
 
-// repairStaleMarks takes back, for the days up to the cursor, every done mark whose key has no usable row in the
-// real table (the job's rowCounter), so the next turn collects it again. A key recorded as empty at the retry cap
-// keeps its mark. The cursor goes back to the day before the earliest day repaired. The answer is read from the
+// repairStaleMarks takes back, for the days from the lookback start up to upTo (also the days after the cursor),
+// every done or no_value mark whose key has no usable row in the real table (the job's rowCounter), so the next
+// turn collects it again. A key recorded as empty at the retry cap keeps its mark. The cursor goes back to the day
+// before the earliest day repaired when that is before it, and is never moved forward. The answer is read from the
 // tables, not from a list of days.
 func (r *reconciler) repairStaleMarks(ctx context.Context, cur store.Cursor, upTo contracts.Day) error {
 	un, ok := r.ledger.(presentUnmarker)
@@ -38,7 +39,7 @@ func (r *reconciler) repairStaleMarks(ctx context.Context, cur store.Cursor, upT
 		return fmt.Errorf("repair marks: cursor day: %w", err)
 	}
 	from := contracts.Day(curDay.AddDate(0, 0, -repairLookbackDays).Format(time.DateOnly))
-	days, sessions, err := r.walk(ctx, from, min(upTo, cur.Day))
+	days, sessions, err := r.walk(ctx, from, upTo)
 	if err != nil {
 		return err
 	}
@@ -59,7 +60,11 @@ func (r *reconciler) repairStaleMarks(ctx context.Context, cur store.Cursor, upT
 	if t, err := time.Parse(time.DateOnly, string(earliest)); err == nil {
 		before = t.AddDate(0, 0, -1)
 	}
-	return r.ledger.SetCursor(ctx, store.Cursor{Day: contracts.Day(before.Format(time.DateOnly))})
+	back := contracts.Day(before.Format(time.DateOnly))
+	if back >= cur.Day {
+		return nil // repair never moves the cursor forward
+	}
+	return r.ledger.SetCursor(ctx, store.Cursor{Day: back})
 }
 
 // repairDay unmarks the stale keys of one day and returns how many it took back.
