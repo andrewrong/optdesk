@@ -39,7 +39,9 @@ type manifest struct {
 	Version     int    `toml:"version"`
 	ID          string `toml:"id"`
 	HistoryFrom string `toml:"history_from"`
-	Schedule    struct {
+	// EmptyRetryCap is the number of runs without a returned row after which a day is recorded as empty.
+	EmptyRetryCap int `toml:"empty_retry_cap"`
+	Schedule      struct {
 		Calendar         string `toml:"calendar"`
 		Anchor           string `toml:"anchor"`
 		Offset           string `toml:"offset"`
@@ -91,6 +93,9 @@ func newJob(s OptionLedgerStores, cfg OptionLedgerConfig, clk clock.Clock, log *
 	if m.ID == "" {
 		return nil, errors.New("optionledger: manifest needs an id")
 	}
+	if m.EmptyRetryCap < 2 {
+		return nil, errors.New("optionledger: manifest: empty_retry_cap must be at least 2")
+	}
 	offset, err := time.ParseDuration(m.Schedule.Offset)
 	if err != nil {
 		return nil, errors.New("optionledger: manifest: schedule.offset is not a duration")
@@ -122,6 +127,9 @@ func (j *job) ID() string { return j.m.ID }
 func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
 	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, "", j.offset
 }
+
+// EmptyRetryCap is the number of runs that return no row after which the day is recorded as empty (job.toml).
+func (j *job) EmptyRetryCap() int { return j.m.EmptyRetryCap }
 
 // RunBound is the longest time one run may take.
 func (j *job) RunBound() time.Duration { return j.runBound }

@@ -97,6 +97,49 @@ func (j *job) Schedule() (calendar, anchor, zone string, offset time.Duration) {
 	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, "", j.m.offset
 }
 
+// EmptyRetryCap is the number of runs without usable rows after which the day is recorded as empty (job.toml).
+func (j *job) EmptyRetryCap() int { return j.m.EmptyRetryCap }
+
+// KeyDueAt is the instant the statement of day is due: the session close plus the schedule offset. A run before
+// it never marks the key done, a manual run included. False for a day that is no session or has no close.
+func (j *job) KeyDueAt(day, _ string) (time.Time, bool) {
+	sess, err := j.cfg.Calendar.Session(context.Background(), calendarID, contracts.Day(day))
+	if err != nil || !sess.IsSession || sess.CloseAt.IsZero() {
+		return time.Time{}, false
+	}
+	return sess.CloseAt.Add(j.m.offset), true
+}
+
+// UsableRows is the number of capture rows the account store holds on day for the statement alias that holds the
+// fewest (a gateway alias is not counted): 0 while any statement alias has none, so the day is not done. An
+// unreadable store is an error and never a count.
+func (j *job) UsableRows(ctx context.Context, day, _ string) (int, error) {
+	if j.cfg.Existing == nil {
+		return 0, errors.New("statementcapture: no account reader")
+	}
+	least, counted := 0, false
+	for _, alias := range j.aliases {
+		if j.hasGateway(alias) {
+			continue
+		}
+		pos, err := j.cfg.Existing.Positions(ctx, alias, day)
+		if err != nil {
+			return 0, retryable("read positions")
+		}
+		vals, err := j.cfg.Existing.Values(ctx, alias, day)
+		if err != nil {
+			return 0, retryable("read values")
+		}
+		if n := len(pos) + len(vals); !counted || n < least {
+			least, counted = n, true
+		}
+	}
+	if !counted {
+		return 0, errors.New("statementcapture: no statement alias")
+	}
+	return least, nil
+}
+
 // RunBound is the longest time one run may take.
 func (j *job) RunBound() time.Duration { return j.m.runBound }
 
@@ -111,9 +154,11 @@ func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKe
 }
 
 type manifest struct {
-	Version  int    `toml:"version"`
-	ID       string `toml:"id"`
-	Schedule struct {
+	Version int    `toml:"version"`
+	ID      string `toml:"id"`
+	// EmptyRetryCap is the number of runs without usable rows after which a day is recorded as empty.
+	EmptyRetryCap int `toml:"empty_retry_cap"`
+	Schedule      struct {
 		Calendar         string `toml:"calendar"`
 		Anchor           string `toml:"anchor"`
 		Offset           string `toml:"offset"`
@@ -134,6 +179,9 @@ func parseManifest(data []byte) (manifest, error) {
 	}
 	if m.ID == "" || m.Schedule.Calendar == "" || m.Schedule.Anchor != "session_close" {
 		return manifest{}, errors.New("statementcapture: manifest: id, schedule.calendar and a session_close schedule.anchor are required")
+	}
+	if m.EmptyRetryCap < 2 {
+		return manifest{}, errors.New("statementcapture: manifest: empty_retry_cap must be at least 2")
 	}
 	var err error
 	if m.offset, err = time.ParseDuration(m.Schedule.Offset); err != nil {

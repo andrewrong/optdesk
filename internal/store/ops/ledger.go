@@ -27,6 +27,7 @@ const (
 		`WHERE session_day = $1 ORDER BY dataset_id, subject_key`
 	markPresentSQL = `INSERT INTO ops.capture_present (session_day, dataset_id, subject_key, status) ` +
 		`VALUES ($1, $2, $3, $4) ON CONFLICT (session_day, dataset_id, subject_key) DO UPDATE SET status = EXCLUDED.status`
+	unmarkPresentSQL = `DELETE FROM ops.capture_present WHERE session_day = $1 AND dataset_id = $2 AND subject_key = $3`
 	selectPresentSQL = `SELECT dataset_id, subject_key, status FROM ops.capture_present WHERE session_day = $1`
 	putWindowSQL     = `INSERT INTO ops.dataset_window (dataset_id, session_day, open_at, close_at) ` +
 		`VALUES ($1, $2, $3, $4) ON CONFLICT (dataset_id, session_day) DO UPDATE SET ` +
@@ -139,6 +140,16 @@ func (l *ledger) MarkPresent(ctx context.Context, day contracts.Day, key contrac
 		return err
 	}
 	return wrap("mark present", l.db.Exec(ctx, markPresentSQL, d, key.DatasetID, key.SubjectKey, string(status)))
+}
+
+// UnmarkPresent takes the mark of key on day back, so the next turn runs the key again. It is the optional
+// method the reconciler's repair at start looks for.
+func (l *ledger) UnmarkPresent(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) error {
+	d, err := parseDay(day)
+	if err != nil {
+		return err
+	}
+	return wrap("unmark present", l.db.Exec(ctx, unmarkPresentSQL, d, key.DatasetID, key.SubjectKey))
 }
 
 func (l *ledger) Present(ctx context.Context, day contracts.Day) (map[contracts.ExpectedKey]store.PresentStatus, error) {

@@ -3,6 +3,8 @@ version = 1
 id = "option_ledger"
 # First day fetched for a query with no stored ok fetch, or when an allow-listed account has no stored row.
 history_from = "2025-12-01"
+# A run that returns no row for an alias is asked again on the next turn; after this many such runs the day is recorded as empty (no trades) and not asked again.
+empty_retry_cap = 6
 # Age in session days after which a mark is no longer used by the figures (read by the ledger reader, not by this job).
 mark_max_age_sessions = 5
 

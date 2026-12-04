@@ -2,6 +2,9 @@
 version = 1
 id = "statement_capture"
 
+# A run that leaves no usable row is asked again on the next turn; after this many such runs the day is recorded as empty (a holiday, no trades) and not asked again.
+empty_retry_cap = 6
+
 # Daily anchor on the close of the session. option_ledger starts at 780m (06:00 New York next morning) with a 30 minute bound, so 840m starts after the ledger is finished or cut; run day D then sees the Flex of report date D (Decision 9 of docs/design/statement-account.md).
 [schedule]
 calendar = "XNYS"
