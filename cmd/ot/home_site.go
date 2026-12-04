@@ -25,6 +25,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/hoursnotice"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 // Design: docs/design/pages-real-data.md#17 ot-home-route.
@@ -249,6 +250,9 @@ func homeIndexIDs(ctx context.Context, rd siteReaders) (map[string]int64, error)
 
 // homeMarketConfig adds the IBKR index bars of obs.price_bar to the market card config when the site has them.
 func homeMarketConfig(ctx context.Context, mc home_market.Config, rd siteReaders) (home_market.Config, error) {
+	if vr, ok := siteReaderOf[vol.Reader](rd, siteVolKey); ok {
+		mc.Vol = vr
+	}
 	if rd.bars == nil {
 		return mc, nil
 	}
