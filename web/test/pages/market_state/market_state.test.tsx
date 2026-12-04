@@ -291,7 +291,7 @@ describe('market state page', () => {
     const colours = ['XLK', 'XLC', 'XLY', 'XLF', 'XLI', 'XLE', 'XLV', 'XLB', 'XLU', 'XLP'].map(stroke)
     expect(new Set(colours).size).toBe(colours.length)
     expect(colours).not.toContain(stroke('SMH'))
-    expect(stroke('SMH')).toBe('#6b7280')
+    expect(stroke('SMH')).toBe('var(--sector-ring)')
     const ring = host.querySelector('[data-scatter=SMH] [data-tail-point]')!
     expect(ring.getAttribute('fill')).toBe('var(--background)')
   })
@@ -299,7 +299,7 @@ describe('market state page', () => {
   it('gives XLC the eleventh hue whatever its rank', async () => {
     await show(fixture('ok'))
     const xlc = host.querySelector('[data-scatter=XLC] [data-tail-point]')!
-    expect(xlc.getAttribute('stroke')).toBe('#38b6e8')
+    expect(xlc.getAttribute('stroke')).toBe('var(--sector-xlc)')
   })
 
   it('titles the axes with the captions and leaves room above the top tick', async () => {

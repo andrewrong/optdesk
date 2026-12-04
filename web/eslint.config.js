@@ -48,6 +48,21 @@ const syntaxEverywhere = [
   },
 ]
 
+// Pages take colours and sizes from the theme (docs/design/site-look.md): no raw colour, no arbitrary pixel class.
+const HEX = '(^|[^\\w&])#[0-9a-fA-F]{3,8}\\b'
+const RGB = '\\b(rgb|rgba|hsl|hsla)\\('
+const ARBITRARY_PX = '\\[-?[0-9.]+px\\]'
+const colourMessage = '[theme-token] Use a theme token (var(--name) or a token class), not a raw colour literal.'
+const pxMessage = '[theme-token] Use a Tailwind scale class or a theme size token, not an arbitrary [Npx] value.'
+const syntaxInPages = ['Literal', 'TemplateElement'].flatMap((node) => {
+  const value = node === 'Literal' ? 'value' : 'value.cooked'
+  return [
+    { selector: `${node}[${value}=/${HEX}/]`, message: colourMessage },
+    { selector: `${node}[${value}=/${RGB}/]`, message: colourMessage },
+    { selector: `${node}[${value}=/${ARBITRARY_PX}/]`, message: pxMessage },
+  ]
+})
+
 const globals = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({
   name,
   message: '[network] The browser makes no network request; the payload is embedded in the page.',
@@ -63,6 +78,12 @@ export default tseslint.config(
       'no-restricted-imports': ['error', outsideUiImports],
       'no-restricted-syntax': ['error', ...syntaxEverywhere],
       'no-restricted-globals': ['error', ...globals],
+    },
+  },
+  {
+    files: ['src/pages/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...syntaxEverywhere, ...syntaxInPages],
     },
   },
   {

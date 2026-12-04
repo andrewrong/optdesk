@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/vol"
+
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/liquidityapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -84,6 +86,9 @@ type Config struct {
 	Liquidity       liquidityapi.Func
 	LiquidityParams liquidityapi.Params
 	Net             liquidityapi.NetFunc
+	// Vol is optional: the priority reader of VIX, VXN and RVX (store/vol). With it the index_iv lead row reads each
+	// part from the preferred source per day and prints the source it used. Nil reads FRED alone and prints none.
+	Vol vol.Reader
 }
 
 type gap struct {
@@ -395,7 +400,7 @@ func withGroupsAndLead(ctx context.Context, r store.SeriesReader, c Config, d, g
 	}
 	window, stored := windowOf(ctx, c, generatedAt)
 	markWindow(vm.Events, d, window)
-	vm.Lead, err = buildLead(ctx, r, vm.events, d, window, stored)
+	vm.Lead, err = buildLead(ctx, r, c.Vol, vm.events, d, window, stored)
 	return oldest, err
 }
 

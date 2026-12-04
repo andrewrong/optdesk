@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { withBrowserErrors } from './browser-errors'
 
 const webDir = path.resolve(import.meta.dirname, '..')
 const distDir = path.resolve(webDir, '../internal/pages/embed/dist')
 const fixturesDir = path.join(webDir, 'fixtures')
-const outDir = path.join(import.meta.dirname, 'out')
 const origin = 'http://optdesk.test'
 const widths = [390, 1280]
+const outDir = path.join(webDir, 'e2e/out')
 
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -19,6 +20,7 @@ const mime: Record<string, string> = {
   '.png': 'image/png',
 }
 
+// Render check only: no screenshot is written or compared (ADR 0034).
 const fixtureDirs = readdirSync(fixturesDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(path.join(fixturesDir, entry.name, 'ok.json')))
   .map((entry) => entry.name)
@@ -48,41 +50,42 @@ async function pageWithPayload(fixture: string): Promise<string> {
   return html.replace(pattern, (_all, open: string, close: string) => `${open}${payload}${close}`)
 }
 
-test.beforeAll(() => {
-  mkdirSync(outDir, { recursive: true })
-})
-
 test('there is a fixture page to render', () => {
   expect(fixtureDirs.length).toBeGreaterThan(0)
 })
 
 for (const fixture of fixtureDirs) {
   for (const width of widths) {
-    test(`${fixture} at ${width}`, async ({ page }) => {
-      const html = await pageWithPayload(fixture)
-      await page.route(`${origin}/**`, async (route) => {
-        const { pathname } = new URL(route.request().url())
-        if (pathname === '/' || pathname === '/index.html') {
-          await route.fulfill({ status: 200, contentType: mime['.html'], body: html })
-          return
-        }
-        const file = path.join(distDir, path.normalize(pathname))
-        if (!file.startsWith(distDir + path.sep) || !existsSync(file)) {
-          await route.fulfill({ status: 404, body: 'not found' })
-          return
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: mime[path.extname(file)] ?? 'application/octet-stream',
-          body: readFileSync(file),
+    test(`renders ${fixture} at ${width}`, async ({ page }) => {
+      await withBrowserErrors(page, async () => {
+        const html = await pageWithPayload(fixture)
+        await page.route(`${origin}/**`, async (route) => {
+          const { pathname } = new URL(route.request().url())
+          if (pathname === '/' || pathname === '/index.html') {
+            await route.fulfill({ status: 200, contentType: mime['.html'], body: html })
+            return
+          }
+          const file = path.join(distDir, path.normalize(pathname))
+          if (!file.startsWith(distDir + path.sep) || !existsSync(file)) {
+            await route.fulfill({ status: 404, body: 'not found' })
+            return
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: mime[path.extname(file)] ?? 'application/octet-stream',
+            body: readFileSync(file),
+          })
         })
-      })
 
-      await page.setViewportSize({ width, height: 900 })
-      await page.goto(`${origin}/`)
-      await expect(page.locator('#fail-closed')).toBeHidden()
-      await expect.poll(async () => (await page.locator('#root').innerText()).length).toBeGreaterThan(20)
-      await page.screenshot({ path: path.join(outDir, `${fixture}.${width}.png`), fullPage: true })
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`${origin}/`)
+        await expect(page.locator('#fail-closed')).toBeHidden()
+        await expect.poll(async () => (await page.locator('#root').innerText()).length).toBeGreaterThan(20)
+        // A text line, not an image: the workflow's upload step has if-no-files-found: error and the
+        // workflow is not ours to change, so a passed page leaves one small file there.
+        mkdirSync(outDir, { recursive: true })
+        writeFileSync(path.join(outDir, `${fixture}-${width}.txt`), `rendered ${fixture} at ${width}\n`)
+      })
     })
   }
 }

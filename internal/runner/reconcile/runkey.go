@@ -728,13 +728,14 @@ func (r *reconciler) reconcileKeys(
 		if _, ok := present[k]; ok {
 			continue
 		}
-		closeAt := closes[k.DatasetID]
-		if expired, err := r.expireIfClosed(ctx, byKey[k], closeAt, dc.day, k); err != nil {
+		dueAt := keyDueOf(job, dc.day, k)
+		closeAt := effectiveClose(closes[k.DatasetID], dueAt)
+		if expired, err := r.expireIfClosed(ctx, byKey[k], closeAt, dueAt, dc.day, k); err != nil {
 			return fail(err)
 		} else if expired {
 			continue
 		}
-		crashed, start, reason := r.nextAttemptDue(byKey[k], closeAt, keyDueOf(job, dc.day, k))
+		crashed, start, reason := r.nextAttemptDue(byKey[k], closeAt, dueAt)
 		// A lapsed run is closed as crashed even when the brake stops the key.
 		if crashed != nil {
 			if err := r.markCrashed(ctx, *crashed); err != nil {
@@ -776,4 +777,14 @@ func keyDueOf(job contracts.Job, day contracts.Day, key contracts.ExpectedKey) t
 	}
 	at, _ := kd.KeyDueAt(string(day), key.SubjectKey)
 	return at
+}
+
+// effectiveClose is the close of a key's window as the reconciler uses it: a KeyDue key whose stored close is
+// before its due time dueAt closes at dueAt+24h instead, so it can still run once it is due. It is the one rule
+// of runkey.go and upended.go; with no close or no due time closeAt is unchanged.
+func effectiveClose(closeAt, dueAt time.Time) time.Time {
+	if closeAt.IsZero() || dueAt.IsZero() || !closeAt.Before(dueAt) {
+		return closeAt
+	}
+	return dueAt.Add(24 * time.Hour)
 }

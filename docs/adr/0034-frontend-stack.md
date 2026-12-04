@@ -177,7 +177,7 @@ wait for the owner.
 
 **Accessibility and phone rules.** Design width is 390 px with a floor of 360 px: one column, no horizontal page
 scroll, wide tables scroll inside their container; on desktop the content is full width, no max-width column (owner 2026-11-10;
-docs/design/web-shell-layout.md Decisions); the 390 px phone rules stay. Body text 14 px and smallest text 11 px
+`docs/design/site-look.md`); the 390 px phone rules stay. Body text 14 px and smallest text 11 px
 (amended 2026-11-19, ask 5206, replacing "Text at least 16 px"), touch
 targets at least 44 px, visible focus, colour never the only signal, contrast checked in both themes. Motion
 respects reduced motion: `<MotionConfig reducedMotion="user">` (Motion defaults to "never"), chart animation
@@ -219,14 +219,18 @@ designated in the copied source; one that adds a package goes to the owner first
 - Vitest: view-model mapping, keyboard use, both themes, unsupported `schema_version`, identity mismatch
   (`run_id` or scope), the hostile-string tooltip, the `</script>` embed. Expected values come from the
   Python-side fixture or the issue's reference values.
-- Layout tests use Playwright (owner approved 2026-10-23), Chromium only, run in CI on the self-hosted runner
-  only: Chromium cannot launch inside the worker sandbox on macOS (mach_port_rendezvous bootstrap_check_in
-  denied, measured 2026-10-23), so workers write the tests and never run them, verify sessions do not run them,
-  Chromium is in the owner's runner image of option-trader since 2026-10-24 (Playwright version pinned in the lockfile), and missing
-  baselines are produced by CI with --update-snapshots, uploaded as an artifact and committed by the worker; `toHaveScreenshot` against committed baselines rendered from invented
-  fixtures only, at 390 px and a desktop width in both themes, in the CI `quick` job; alternatives were weighed and
-  rejected (Cypress: heavier, visual diff needs a paid cloud; Puppeteer: Chrome only, no assertions; Percy,
-  Chromatic, Applitools: screenshots leave the machine; Vitest browser mode: Playwright underneath).
+- Render check (Playwright, owner approved 2026-10-23), Chromium only, run in CI on the self-hosted runner only:
+  Chromium cannot launch inside the worker sandbox on macOS (mach_port_rendezvous bootstrap_check_in denied,
+  measured 2026-10-23), so workers write the tests and never run them, and verify sessions do not run them;
+  Chromium is in the owner's runner image of option-trader (Playwright version pinned in the lockfile). The
+  `ui-shots` job loads the built page with each fixture `web/fixtures/<dir>/ok.json` as payload at 390 px and
+  1280 px and passes when `#fail-closed` stays hidden, `#root` has content, and no page error or console error
+  occurred. It writes no screenshot and compares none: no `toHaveScreenshot`, no committed baselines.
+- Fixture ratchet (vitest, `web/test/e2e/fixturePages.test.ts`): every directory of `web/src/pages` has a
+  render fixture (`web/e2e/fixture-pages.ts`) or is on `web/e2e/pages-without-fixture.json`. A new page without
+  either fails the test and is named; the list may only shrink, and an entry whose page now has a fixture fails
+  until it is removed. Alternatives weighed and rejected: visual diff services (Cypress cloud, Percy, Chromatic,
+  Applitools: screenshots leave the machine) and Vitest browser mode (Playwright underneath).
 - Tests never touch the network; the build reaches the npm registry only at install time.
 
 ## Migration order

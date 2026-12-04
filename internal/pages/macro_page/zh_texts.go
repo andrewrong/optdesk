@@ -2,6 +2,12 @@ package macro_page
 
 // The Chinese hints of the page. This is the only file of the package with Chinese text;
 // TestHintsOnlyInZhTexts fails on any other. The web prints a hint as it is.
+// The labels of the source of a value on the index_iv lead row.
+const (
+	labelFred = "FRED"
+	labelIBKR = "IBKR指数日线"
+)
+
 const (
 	hintTbill     = "三个月美国国债收益率，就是无风险现金利率；卖期权的收入要拿它来比，它高时现金本身就有回报。"
 	hintHySpread  = "高收益债信用利差（ICE BofA，FRED BAMLH0A0HYM2）：越大说明市场越怕违约，常在股市下跌前后走阔；这里只提示，不挡单。"

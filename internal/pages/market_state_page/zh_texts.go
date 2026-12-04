@@ -53,3 +53,11 @@ const (
 	axisX = "63 日对 SPY 的差距，百分点 63-session gap to SPY, pp"
 	axisY = "21 日差距减 63 日差距的三分之一，百分点 21-session gap minus a third of the 63-session gap, pp"
 )
+
+// The note of the source of VIX and VIX3M; it takes the label of each.
+const (
+	volSourceNote = "VIX %s，VIX3M %s"
+	labelFred     = "来自 FRED"
+	labelIBKR     = "来自 IBKR 指数日线"
+	labelNone     = "无数据"
+)
