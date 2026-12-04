@@ -257,3 +257,11 @@ func newGatewayPass(a *app, sent store.SentStore, s notify.Sender, clk clockwork
 	}
 	return &gatewayPass{src: src, n: n, w: w, clk: clk, log: a.log}
 }
+
+// wireReconnect makes a gateway that comes back up trigger the catch-up check of the console host; a pass that is not
+// a gatewayPass, or a nil host, is left as it is.
+func wireReconnect(g gatewayPasser, host *consoleHost) {
+	if gp, ok := g.(*gatewayPass); ok && host != nil {
+		gp.onReconnect = host.recaptureAccountToday
+	}
+}

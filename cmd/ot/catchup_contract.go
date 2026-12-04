@@ -42,6 +42,8 @@ type contractPass struct {
 	scanParallel int
 	// scanLimit is the most requests one round of the weekly scan makes; 0 is catchUpCap.
 	scanLimit int
+	// scanWeekday is the day of the week the scan runs on, in the market zone; the zero value is Sunday.
+	scanWeekday time.Weekday
 }
 
 // setContractPass turns on the store-driven pass for the datasets of the contracts.

@@ -262,9 +262,7 @@ func runScheduler(
 		defer func() { _ = gw.Close() }()
 	}
 	gaps.gateways = newGatewayPass(a, sent, sender, fw, gw)
-	if gp, ok := gaps.gateways.(*gatewayPass); ok && host != nil {
-		gp.onReconnect = host.recaptureAccountToday
-	}
+	wireReconnect(gaps.gateways, host)
 	if host != nil {
 		sctx, cancel := clockTimeout(ctx, fw, startPhase)
 		if err := host.Start(sctx); err != nil {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
@@ -15,9 +16,6 @@ import (
 // Design: R-optdesk-89. Once a week the store is compared with every contract from its start day, and what is
 // missing goes to the requests of the catch-up pass (catchup_contract.go) with the same backoff, not_backfillable
 // record and cap. The scan runs no job.
-
-// scanEvery is the least gap between the end of one scan and the start of the next.
-const scanEvery = 7 * 24 * time.Hour
 
 // scanLedger keeps the time of the last finished scan; the scheduler ledger of the database implements it.
 type scanLedger interface {
@@ -33,6 +31,11 @@ type scanRun struct{ left []string }
 // weeklyScan runs one round of the weekly scan: it starts a scan when a week has passed since the last finished
 // one, or continues the one a cut-off round left, and records the finish once every dataset is done.
 func (h *consoleHost) weeklyScan(ctx context.Context) error {
+	return h.weeklyScanWithin(ctx, catchUpCap)
+}
+
+// weeklyScanWithin is weeklyScan with at most room requests, what the pass cap leaves after the catch-up.
+func (h *consoleHost) weeklyScanWithin(ctx context.Context, room int) error {
 	p := h.contractPassOf()
 	if p == nil || p.scanLedger == nil || h.post == nil {
 		return nil
@@ -41,8 +44,11 @@ func (h *consoleHost) weeklyScan(ctx context.Context) error {
 	if err != nil || run == nil {
 		return err
 	}
-	left, err := h.scanRound(ctx, p, run.left)
+	left, sent, err := h.scanRound(ctx, p, run.left, room)
 	run.left = left
+	if h.log != nil {
+		h.log.Info("weekly scan", "component", "ot", "dispatched", sent, "deferred", len(left))
+	}
 	if err != nil || len(left) > 0 {
 		return err
 	}
@@ -66,7 +72,11 @@ func (h *consoleHost) scanToRun(ctx context.Context, p *contractPass) (*scanRun,
 	if err != nil {
 		return nil, fmt.Errorf("read the last weekly scan: %w", err)
 	}
-	if !last.IsZero() && h.clk.Now().Sub(last) < scanEvery {
+	loc, err := time.LoadLocation(marketZone)
+	if err != nil {
+		return nil, fmt.Errorf("zone %s: %w", marketZone, err)
+	}
+	if !sched.ScanDue(h.clk.Now(), last, p.scanWeekday, loc) {
 		return nil, nil
 	}
 	h.scan = &scanRun{left: p.datasets()}
@@ -87,24 +97,22 @@ func (p *contractPass) datasets() []string {
 // scanRound reads the gaps of the datasets with scanParallel workers, one worker per dataset, and requests them
 // one dataset at a time up to the limit of the round. It returns the datasets that are not done: those cut at the
 // limit, those that failed and those not reached after an error.
-func (h *consoleHost) scanRound(ctx context.Context, p *contractPass, datasets []string) ([]string, error) {
+func (h *consoleHost) scanRound(ctx context.Context, p *contractPass, datasets []string, room int) ([]string, int, error) {
 	today, err := dayOrDefault(h.clk, "")
 	if err != nil {
-		return datasets, err
+		return datasets, 0, err
 	}
 	rows, err := h.post.Recent(ctx, catchUpRecent)
 	if err != nil {
-		return datasets, err
+		return datasets, 0, err
 	}
-	budget := p.scanLimit
-	if budget <= 0 {
-		budget = catchUpCap
-	}
+	budget := sched.ScanRoom(catchUpCap, catchUpCap-room, p.scanLimit)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var (
 		mu       sync.Mutex // guards budget, n, done and first
 		n        catchUpCounts
+		sent     int
 		done     = map[string]bool{}
 		first    error
 		work     = make(chan string, len(datasets))
@@ -138,6 +146,7 @@ func (h *consoleHost) scanRound(ctx context.Context, p *contractPass, datasets [
 				mu.Lock()
 				q, cut, err := h.requestGaps(ctx, p, ds, gaps, rows, today, budget, &n)
 				budget -= q
+				sent += q
 				mu.Unlock()
 				finished(ds, err)
 				if cut {
@@ -150,7 +159,7 @@ func (h *consoleHost) scanRound(ctx context.Context, p *contractPass, datasets [
 	}
 	workers.Wait()
 	left := slices.DeleteFunc(slices.Clone(datasets), func(ds string) bool { return done[ds] })
-	return left, first
+	return left, sent, first
 }
 
 // recaptureAccountToday asks for today's account snapshot after the gateway came back: account_capture runs once
