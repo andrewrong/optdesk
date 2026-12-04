@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 
+	"github.com/andrewrong/optdesk/internal/clock"
+	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
@@ -17,12 +20,21 @@ import (
 
 // datasetContracts are the dataset contracts the runner reads gaps for. A key of a dataset with no contract keeps the
 // ledger's answer; the FRED daily, weekly and monthly series are declared first (docs/design/data-completeness.md).
-func datasetContracts() []completeness.Contract {
+func datasetContracts(ctx context.Context, log *slog.Logger, cal clock.Calendar, watch []jobs.WatchEntry) []completeness.Contract {
 	cs, err := fredContracts()
 	if err != nil {
+		log.Warn("fred contracts not built", "component", "ot", "dataset", "obs.series_point", "error", err.Error())
 		return nil
 	}
-	return cs
+	if cal == nil {
+		return cs
+	}
+	more, err := catchUpContracts(ctx, log, cal, watch)
+	if err != nil {
+		log.Warn("catch-up contracts not built", "component", "ot", "error", err.Error())
+		return cs
+	}
+	return append(cs, more...)
 }
 
 // fredContracts are the contracts of the fred_series job.
@@ -95,8 +107,9 @@ func pageGapReader(src observationSource, cs []completeness.Contract) gapview.Re
 // openPageGaps opens the observation store for the pages (closed with the other page readers) and returns the gap
 // reader over it. Like startGapSource it opens only where the real stores are wired and a contract exists; a store
 // that does not open leaves the pages on their ledger cells, which is logged.
-func openPageGaps(ctx context.Context, a *app, dsn string, track func(io.Closer, error) bool) gapview.Reader {
-	if a.deps.openJobRun == nil || len(datasetContracts()) == 0 {
+func openPageGaps(ctx context.Context, a *app, dsn string, cal clock.Calendar, track func(io.Closer, error) bool) gapview.Reader {
+	cs := datasetContracts(ctx, a.log, cal, pageWatch(a))
+	if a.deps.openJobRun == nil || len(cs) == 0 {
 		return nil
 	}
 	st, err := observationpg.Open(ctx, dsn)
@@ -104,5 +117,24 @@ func openPageGaps(ctx context.Context, a *app, dsn string, track func(io.Closer,
 		a.log.Warn("observation store not opened for pages", "component", "ot", "status", "failed")
 		return nil
 	}
-	return pageGapReader(st, datasetContracts())
+	return pageGapReader(st, cs)
+}
+
+// fredOnlyContracts are the FRED contracts, for the scheduler, whose catch-up contracts come from startContractPass.
+func fredOnlyContracts() []completeness.Contract {
+	cs, err := fredContracts()
+	if err != nil {
+		return nil
+	}
+	return cs
+}
+
+// pageWatch is the watch list the page contracts name; a list that cannot be read is logged and gives none.
+func pageWatch(a *app) []jobs.WatchEntry {
+	w, err := loadWatch(a)
+	if err != nil {
+		a.log.Warn("watch list not read for page gaps", "component", "ot", "error", err.Error())
+		return nil
+	}
+	return w
 }

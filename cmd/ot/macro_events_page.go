@@ -62,7 +62,7 @@ func openMacroGaps(ctx context.Context, a *app) (gapview.Reader, func()) {
 		closers = append(closers, c)
 		return true
 	}
-	g := openPageGaps(ctx, a, env[store.DSNEnvPages], track)
+	g := openPageGaps(ctx, a, env[store.DSNEnvPages], nil, track)
 	return g, func() {
 		for _, c := range closers {
 			_ = c.Close()

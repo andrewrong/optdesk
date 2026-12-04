@@ -336,7 +336,11 @@ func openSiteReaders(ctx context.Context, a *app) (siteReaders, func(), error) {
 	if rd.ext, extOK = openFamilyReaders(ctx, a, track); !extOK {
 		return fail()
 	}
-	rd.gaps = openPageGaps(ctx, a, dsn, track)
+	var cal clock.Calendar
+	if sessions != nil && a.deps.newCalendar != nil {
+		cal = a.deps.newCalendar(sessions)
+	}
+	rd.gaps = openPageGaps(ctx, a, dsn, cal, track)
 	return withPositionsRules(a, rd), closeAll, nil
 }
 

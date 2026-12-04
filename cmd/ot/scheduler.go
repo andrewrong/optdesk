@@ -213,7 +213,7 @@ func runScheduler(
 	defer closeRuns()
 	obs, closeObs := startGapSource(ctx, a, cfg.runnerDSN) // the store the gaps are read from, beside the ledger of runs
 	defer closeObs()
-	cs := append(datasetContracts(), startContractPass(a, host, obs, sl, w.cal, cfg.catchUpPermanentEvery, cfg.scanParallel)...)
+	cs := append(fredOnlyContracts(), startContractPass(ctx, a, host, obs, sl, w.cal, cfg.catchUpPermanentEvery, cfg.scanParallel)...)
 	withRuns, giveGaps := withJobLocksAndRuns(runs), withGaps(obs, cs, kr)
 	build := newBuild(d.newReconciler, func(r runner.Reconciler, bf runner.Backfiller, l runner.JobLocks) {
 		withRuns(r, bf, l)
