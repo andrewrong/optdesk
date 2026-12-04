@@ -258,8 +258,8 @@ func TestJPStockDTEWindow(t *testing.T) {
 func TestJPStockNoExpiryNoValue(t *testing.T) {
 	t.Parallel()
 	for name, ch := range map[string]broker.Chain{
-		"no expiry in window": stockChainOf("1111", []string{"20261112", "20270311"}, []string{"3000"}),
-		"no strike":           stockChainOf("1111", []string{"20261210"}, []string{"9000"}),
+		"no expiry listed": stockChainOf("1111", []string{"20261101", "20261105"}, []string{"3000"}),
+		"no strike":        stockChainOf("1111", []string{"20261210"}, []string{"9000"}),
 	} {
 		r := newStockRig(t, stockWatch(), ch)
 		res := r.run(jpDay, stockKey1)
