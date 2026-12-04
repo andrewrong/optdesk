@@ -58,7 +58,9 @@ type reconciler struct {
 	// when the reconciler was built; a calendar of it that later runs out is logged and loses its
 	// jobs, any other calendar's error is returned.
 	known map[string]bool
-	log   *slog.Logger
+	// repaired is set once the repair at start has run.
+	repaired *sync.Once
+	log      *slog.Logger
 	// locks is the per-job lock set; WithJobLocks replaces the private one.
 	locks runner.JobLocks
 }
@@ -90,7 +92,8 @@ func newReconciler(
 	if kr == nil {
 		kr = NewKeyRunner(l, sched, fclk)
 	}
-	r := &reconciler{ledger: l, cal: cal, clk: clk, jobs: jobs, rule: rule, kr: kr, sched: sched, fclk: fclk, log: slog.Default(), locks: shared.NewJobLocks()}
+	r := &reconciler{ledger: l, cal: cal, clk: clk, jobs: jobs, rule: rule, kr: kr, sched: sched, fclk: fclk, log: slog.Default(),
+		locks: shared.NewJobLocks(), repaired: new(sync.Once)}
 	r.known = r.probeKnown()
 	return r
 }
@@ -117,6 +120,12 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 
 	cur, err := r.ledger.Cursor(ctx)
 	if err != nil {
+		return err
+	}
+	if err := r.repairOnce(ctx, cur, day); err != nil {
+		return err
+	}
+	if cur, err = r.ledger.Cursor(ctx); err != nil {
 		return err
 	}
 	days, sessionsByDay, err := r.walk(ctx, cur.Day, day)
@@ -465,7 +474,7 @@ func (r *reconciler) nextAttempt(runs []store.Run, closeAt time.Time) (crashed *
 		case isCrash(run):
 			crashes++
 		case noRun(run): // a console_stop or ordered_stop run is no attempt and no crash
-		case run.ReasonCode == reasonEmptyBeforeClose, isRetryable(run) && endedBeforeClose(run, closeAt):
+		case run.ReasonCode == reasonEmptyBeforeClose, keptRetryable(run), isRetryable(run) && endedBeforeClose(run, closeAt):
 		default:
 			counted++
 			latest = &runs[i]
@@ -477,7 +486,7 @@ func (r *reconciler) nextAttempt(runs []store.Run, closeAt time.Time) (crashed *
 	if crashes >= crashBrake || counted >= 2 || (latest != nil && latest.Status != store.RunPartial) {
 		return crashed, false, ""
 	}
-	if beforeClose && (now.Sub(lastEmptyFinish(runs)) < emptyRetryGap || retriesBeforeClose(runs, closeAt) >= retryBeforeCloseCap) {
+	if heldBack(runs, closeAt, now, beforeClose) {
 		return crashed, false, ""
 	}
 	return crashed, true, reason
@@ -499,7 +508,7 @@ func closeRow(runs []store.Run, closeAt time.Time) (idx int, reason string, ok b
 		case isCrash(run):
 			crashes++
 			lastCrash = i
-		case run.ReasonCode == reasonEmptyBeforeClose, isRetryable(run):
+		case run.ReasonCode == reasonEmptyBeforeClose, keptRetryable(run), isRetryable(run):
 		default:
 			latest = i
 		}
