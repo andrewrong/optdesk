@@ -734,7 +734,7 @@ func (r *reconciler) reconcileKeys(
 		} else if expired {
 			continue
 		}
-		crashed, start, reason := r.nextAttempt(byKey[k], closeAt)
+		crashed, start, reason := r.nextAttemptDue(byKey[k], closeAt, keyDueOf(job, dc.day, k))
 		// A lapsed run is closed as crashed even when the brake stops the key.
 		if crashed != nil {
 			if err := r.markCrashed(ctx, *crashed); err != nil {
@@ -766,4 +766,14 @@ func (r *reconciler) reconcileKeys(
 		t.complete = t.complete && ok
 	}
 	return t, end
+}
+
+// keyDueOf is the due time of key on day when job is a KeyDue job that knows it, else zero.
+func keyDueOf(job contracts.Job, day contracts.Day, key contracts.ExpectedKey) time.Time {
+	kd, ok := job.(runner.KeyDue)
+	if !ok {
+		return time.Time{}
+	}
+	at, _ := kd.KeyDueAt(string(day), key.SubjectKey)
+	return at
 }

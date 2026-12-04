@@ -455,6 +455,23 @@ func retriesBeforeClose(runs []store.Run, closeAt time.Time) int {
 // the same rule. Before the close no run starts once retryBeforeCloseCap retryable runs have ended before it.
 // closeAt is the close of the key's dataset window, zero when it has none.
 func (r *reconciler) nextAttempt(runs []store.Run, closeAt time.Time) (crashed *store.Run, start bool, reason string) {
+	return r.nextAttemptDue(runs, closeAt, time.Time{})
+}
+
+// notAnAttempt reports whether run is no attempt of a key that has a due time: it ended before dueAt, or it ended
+// without a usable row. Neither stops the scheduled run (a key that has a usable row is present and never gets here).
+func notAnAttempt(run store.Run, dueAt time.Time) bool {
+	if dueAt.IsZero() || run.Status != store.RunDone {
+		return false
+	}
+	if !run.FinishedAt.IsZero() && run.FinishedAt.Before(dueAt) {
+		return true
+	}
+	return run.ErrorCode == "" && run.UsableN == 0
+}
+
+// nextAttemptDue is nextAttempt for a key with its own due time dueAt (zero when it has none).
+func (r *reconciler) nextAttemptDue(runs []store.Run, closeAt, dueAt time.Time) (crashed *store.Run, start bool, reason string) {
 	now := r.clk.Now()
 	if !closeAt.IsZero() && now.After(closeAt) {
 		reason = reasonLate
@@ -475,6 +492,7 @@ func (r *reconciler) nextAttempt(runs []store.Run, closeAt time.Time) (crashed *
 			crashes++
 		case noRun(run): // a console_stop or ordered_stop run is no attempt and no crash
 		case run.ReasonCode == reasonEmptyBeforeClose, keptRetryable(run), isRetryable(run) && endedBeforeClose(run, closeAt):
+		case notAnAttempt(run, dueAt):
 		default:
 			counted++
 			latest = &runs[i]
