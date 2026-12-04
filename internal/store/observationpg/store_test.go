@@ -57,3 +57,69 @@ func TestLedgerNoCompletionColumns(t *testing.T) {
 		}
 	}
 }
+
+// tableDB answers each SELECT by the table its SQL names: rows are (subject, day) pairs. Anything else, the view
+// rd.observation_view_r1 among it, is empty, as it is for jobs that never write ops.observation_raw.
+type tableDB struct {
+	fakeDB
+	tables map[string][][2]string
+	asked  []string
+}
+
+type pairScanner [2]string
+
+func (p pairScanner) Scan(dest ...any) error {
+	for i, d := range dest {
+		if s, ok := d.(*string); ok && i < 2 {
+			*s = p[i]
+		}
+	}
+	return nil
+}
+
+func (f *tableDB) Select(_ context.Context, sql string, _ []any, scan func(scanner) error) error {
+	f.asked = append(f.asked, sql)
+	for table, rows := range f.tables {
+		if !strings.Contains(sql, table) {
+			continue
+		}
+		for _, r := range rows {
+			if err := scan(pairScanner(r)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func barsContract(subjects ...string) c.Contract {
+	var ss []c.Subject
+	for _, s := range subjects {
+		ss = append(ss, c.Subject{ID: s})
+	}
+	return c.Contract{
+		Dataset: "obs.price_bar", Currency: c.USD, Scope: c.ScopeMarket, Zone: c.ZoneDisplay,
+		Expected: c.Expected{Calendar: c.WeekdayCalendar{}, Frequency: c.Daily, Start: "2026-12-02", Subjects: ss},
+		Fetch:    c.Fetch{Source: "ibkr", Backfillable: true}, Class: c.ClassBars,
+	}
+}
+
+// covers: A1
+func TestCatchupPresenceFromPriceBarTable(t *testing.T) {
+	t.Parallel()
+	db := &tableDB{tables: map[string][][2]string{
+		"rd.price_bar_r1": {{"INTU", "2026-12-02"}, {"stock:INTU", "2026-12-02"}, {"sym:INTU", "2026-12-02"}},
+	}}
+	s := &Store{db: db}
+	stored, err := s.View(context.Background(), "obs.price_bar", "", "2026-12-02", "2026-12-03")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gaps := c.Gaps(barsContract("INTU"), "2026-12-03", stored)
+	if len(gaps) != 1 || gaps[0].Key.Subject != "INTU" || gaps[0].Key.Day != "2026-12-03" {
+		t.Fatalf("gaps %+v, want only INTU on 2026-12-03 (12-02 has a row in the table)", gaps)
+	}
+	if got := c.Gaps(barsContract("TSLA"), "2026-12-03", stored); len(got) != 2 {
+		t.Fatalf("gaps %+v, want both days of TSLA, which has no row", got)
+	}
+}

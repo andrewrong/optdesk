@@ -135,6 +135,11 @@ func (g *gapSyncer) wantedGaps(
 			marks[k] = store.StatusPresent
 		}
 	}
+	for _, r := range runs {
+		if _, contracted := states[r.Key]; !contracted && datasetFilled(states, r.Key.DatasetID) {
+			marks[r.Key] = store.StatusPresent
+		}
+	}
 	want, err := g.keyGaps(ctx, day, runs, marks)
 	if err != nil {
 		return nil, err
@@ -148,6 +153,23 @@ func (g *gapSyncer) wantedGaps(
 		}
 	}
 	return want, nil
+}
+
+// datasetFilled reports whether the store holds a valid value for every contract key of the dataset on the day, and
+// the dataset has one. A key the contract does not name (an intraday slot of obs.fx_rate) is then no gap of that day:
+// the day's value is there, so a failed slot does not keep the dataset gapped.
+func datasetFilled(states map[contracts.ExpectedKey]shared.KeyState, dataset string) bool {
+	found := false
+	for k, st := range states {
+		if k.DatasetID != dataset {
+			continue
+		}
+		if st != shared.KeyFilled {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 // datasetUnfilled reports whether the store still lacks a key of the dataset on the day.

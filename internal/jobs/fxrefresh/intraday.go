@@ -210,9 +210,9 @@ func (j *intradayJob) Run(ctx context.Context, day contracts.Day, keys []contrac
 	if len(asked) == 0 {
 		return res
 	}
-	cs := make([]broker.Contract, len(asked))
-	for i, p := range asked {
-		cs[i] = broker.Contract{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency}
+	cs, terr := j.resolve(ctx, asked)
+	if terr != nil {
+		return contracts.JobResult{Err: terr}
 	}
 	qs, err := j.b.Snapshot(ctx, broker.KindSnapshot, cs)
 	if err != nil {
@@ -279,4 +279,20 @@ func mid(q broker.Quote) (string, bool) {
 		text = strings.TrimRight(strings.TrimRight(text, "0"), ".")
 	}
 	return text, true
+}
+
+// resolve looks each pair up through the broker, so every contract of the snapshot carries its con_id.
+func (j *intradayJob) resolve(ctx context.Context, pairs []fxpairs.Pair) ([]broker.Contract, contracts.TypedError) {
+	cs := make([]broker.Contract, len(pairs))
+	for i, p := range pairs {
+		got, err := j.b.ResolveContract(ctx, broker.Contract{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency})
+		if err != nil {
+			return nil, asTyped(err, contracts.Retryable)
+		}
+		if !got.Listed || got.Contract.ConID == 0 {
+			return nil, newErr(contracts.Permanent, "%s is not listed", p.Pair)
+		}
+		cs[i] = got.Contract
+	}
+	return cs, nil
 }

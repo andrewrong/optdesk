@@ -87,6 +87,8 @@ func TestAccountMigration(t *testing.T) {
 	t.Cleanup(func() { _ = inDB.Close(ctx) })
 	for _, v := range []string{"capture", "position", "value", "execution"} {
 		view, table := "rd.account_"+v+"_r1", "account."+v
+		// migration 0081: the scheduler reads the capture and value views to tell which days the store holds.
+		runnerView := v == "capture" || v == "value"
 		for _, c := range []struct {
 			role, object, priv string
 			want               bool
@@ -94,7 +96,7 @@ func TestAccountMigration(t *testing.T) {
 			{roleRoPages, view, "SELECT", true},
 			{roleRoPages, table, "SELECT", false},
 			{roleRoPages, table, "INSERT", false},
-			{roleRunner, view, "SELECT", false},
+			{roleRunner, view, "SELECT", runnerView},
 			{roleRunner, table, "SELECT", false},
 			{roleAlerts, table, "SELECT", false},
 			{roleCandidate, view, "SELECT", false},

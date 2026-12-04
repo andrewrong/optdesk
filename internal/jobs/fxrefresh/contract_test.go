@@ -30,7 +30,17 @@ func TestFxContractValidates(t *testing.T) {
 	if c.Expected.Frequency != completeness.Daily || !c.Fetch.Backfillable {
 		t.Fatalf("frequency %q backfillable %v, want a daily backfillable series", c.Expected.Frequency, c.Fetch.Backfillable)
 	}
-	if len(c.Expected.Subjects) != 1 || c.Expected.Subjects[0].ID != "USD.JPY" {
-		t.Fatalf("subjects %+v, want USD.JPY only", c.Expected.Subjects)
+}
+
+// covers: A3
+func TestFxContractSubjectMatchesRunKey(t *testing.T) {
+	t.Parallel()
+	c, err := fxrefresh.Contract(xnys{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The run key subject of fx_refresh is the pair "USDJPY"; a stored row is written under it.
+	if len(c.Expected.Subjects) != 1 || c.Expected.Subjects[0].ID != "USDJPY" {
+		t.Fatalf("subjects %+v, want the run key USDJPY only", c.Expected.Subjects)
 	}
 }
