@@ -18,6 +18,7 @@ var ruleLabels = map[string]string{
 	finding.RuleCaptureGap:      "采集缺口",
 	finding.RulePlanAbsent:      "没有计划",
 	finding.RuleGapUnclosed:     "缺口未关闭",
+	finding.RuleVolDivergence:   "波动率来源分歧",
 }
 
 var severityLabels = map[finding.Severity]string{

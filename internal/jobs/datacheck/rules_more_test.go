@@ -54,14 +54,14 @@ func moreInput(p finding.Probe) Input {
 	return in
 }
 
-func TestDefaultRulesNine(t *testing.T) {
+func TestDefaultRulesTen(t *testing.T) {
 	t.Parallel()
 	var ids []string
 	for _, r := range defaultRules() {
 		ids = append(ids, r.ID)
 	}
 	want := []string{"reading_repeat", "option_open_late_quote", "candidates_older_than_settings", "capture_gap", "plan_absent", "gap_unclosed",
-		"candidate_rule_version", "earnings_coverage", "bar_ohlc_shape"}
+		"candidate_rule_version", "earnings_coverage", "bar_ohlc_shape", "vol_source_divergence"}
 	if !reflect.DeepEqual(ids, want) {
 		t.Fatalf("ids = %v", ids)
 	}
@@ -207,7 +207,7 @@ func TestMoreRulesReturnProbeError(t *testing.T) {
 	}
 }
 
-func TestJobRunsNineRules(t *testing.T) {
+func TestJobRunsTenRules(t *testing.T) {
 	t.Parallel()
 	out := &fakeOut{}
 	j, err := New(Stores{Cov: &fakeCov{}, Probe: &moreProbe{}, Out: out, RuleVersions: map[string]string{datasetCandidate: "put_v3"}},
@@ -218,7 +218,7 @@ func TestJobRunsNineRules(t *testing.T) {
 	if res := j.Run(context.Background(), checkDay, nil); res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if len(out.inserted) != 1 || out.inserted[0].RulesTotal != 9 {
+	if len(out.inserted) != 1 || out.inserted[0].RulesTotal != 10 {
 		t.Fatalf("inserted %+v", out.inserted)
 	}
 }
