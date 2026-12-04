@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/sources/nyfed"
 	"github.com/andrewrong/optdesk/internal/store/observation"
 )
@@ -41,11 +44,25 @@ func (f jobFactory) fredWithSecond(cfg nyfed.Config) (contracts.Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build fred_series second source failed: %w", err)
 	}
-	j, err := fredseries.NewWithObservations(f.src, second, f.obs, f.ser, f.clk)
+	j, err := fredseries.NewWithObservations(f.fredAdapterSource(), second, f.obs, f.ser, f.clk)
 	if err != nil {
 		return nil, fmt.Errorf("build fred_series job failed: %w", err)
 	}
 	return j, nil
+}
+
+// fredAdapterSource puts the FRED client behind the source router, so the job asks an adapter and never the client.
+// The rank is FRED alone: a series moves to another source by a rank entry and an identifier row here, not by code,
+// and production config names none. Without a FRED client it is nil and the job refuses to build, as before.
+func (f jobFactory) fredAdapterSource() sources.Source {
+	if f.src == nil {
+		return nil
+	}
+	r, err := shared.NewRouter(slog.Default(), map[string]sources.Adapter{"fred": shared.NewFREDAdapter(f.src, f.clk)}, []string{"fred"}, nil)
+	if err != nil {
+		return nil
+	}
+	return shared.SeriesSource(r)
 }
 
 // openFredObservations opens the observation store with the runner line for fred_series; a build without the real

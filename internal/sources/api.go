@@ -295,3 +295,65 @@ const (
 	BarCodeSourceChanged = "source_changed"
 	BarCodeCacheError    = "cache_error"
 )
+
+// SeriesKind names what an adapter fetches: daily bars, an FX rate or a data series.
+type SeriesKind string
+
+// The kinds of SeriesRequest.
+const (
+	KindBar    SeriesKind = "bar"
+	KindFX     SeriesKind = "fx"
+	KindSeries SeriesKind = "series"
+)
+
+// SeriesRequest asks for one series over the inclusive day range From to To. Key is the key our storage
+// uses (a symbol for a bar, a pair for an FX rate, a series id for a series); the identifier of the key at
+// the source is the adapter's own business.
+type SeriesRequest struct {
+	Kind SeriesKind
+	Key  string
+	From contracts.Day
+	To   contracts.Day
+	// Basis asks for the adjusted_last series of a bar key instead of the trades one; empty means trades.
+	Basis string
+	// Adjusted asks for the adjusted close of each bar (Row.Values "adj_close") and Actions for the dividends and
+	// splits of the range (rows with Values "action" = "dividend" or "split" and "value" = the amount or ratio).
+	Adjusted bool
+	Actions  bool
+}
+
+// BasisAdjusted is the SeriesRequest.Basis of the adjusted_last series.
+const BasisAdjusted = "adjusted_last"
+
+// Row is one fetched day in our storage format. Values holds decimal text under "open", "high", "low",
+// "close" and "volume" for a bar or an FX rate, and under "value" for a series; a key is absent when the
+// source gave none. Status is "ok" or "no_value" (a day the source has no number for). Unit, Currency and
+// Revision are the series metadata as the source gives them; RealtimeStart and RealtimeEnd are the vintage
+// of a series point, empty meaning Day.
+type Row struct {
+	Kind          SeriesKind
+	Key           string
+	Day           contracts.Day
+	Values        map[string]string
+	Status        string
+	Unit          string
+	Currency      string
+	Revision      string
+	RealtimeStart contracts.Day
+	RealtimeEnd   contracts.Day
+	Source        string
+	FetchedAt     time.Time
+}
+
+// Adapter is the one interface every source sits behind. Fetch makes one request for the whole range where
+// the source supports a range, never one per day. It returns ErrNotServed (wrapped or not) when the source
+// has no identifier for the key, and contracts.TypedError values for every other failure; no text holds a
+// key or an address.
+type Adapter interface {
+	// Name is the source name written to Row.Source and used in the rank configuration.
+	Name() string
+	Fetch(ctx context.Context, req SeriesRequest) ([]Row, error)
+}
+
+// ErrNotServed means the adapter has no identifier for the requested key, so it was never asked.
+var ErrNotServed = errors.New("sources: key not served by this adapter")

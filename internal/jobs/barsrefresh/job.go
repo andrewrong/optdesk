@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -60,16 +61,16 @@ type target struct {
 type job struct {
 	m     Manifest
 	b     broker.Broker
-	h     broker.HistoryClient
+	ibkr  sources.Adapter // daily bars of the keys with no yfinance route and the IB steps
 	res   store.InstrumentResolver
 	w     bar.PriceBarWriter
 	r     bar.PriceBarReader
 	clk   clock.Clock
 	keys  []string
 	byKey map[string]target
-	src   sources.BarSource // the yfinance fallback; nil means none (WithFallback)
-	cal   clock.Calendar    // the session calendar the fallback filters by
-	pres  Presence          // decides whether a key has its bar for the day; nil falls back to the stored rows
+	yf    sources.Adapter // the yfinance fallback; nil means none (WithFallback)
+	cal   clock.Calendar  // the session calendar the fallback filters by
+	pres  Presence        // decides whether a key has its bar for the day; nil falls back to the stored rows
 	log   *slog.Logger
 	pause func(ctx context.Context, d time.Duration) error // waits before a history retry; tests replace it
 
@@ -91,8 +92,9 @@ func New(
 	if err != nil {
 		return nil, err
 	}
-	j := &job{m: m, b: b, h: h, res: res, w: w, r: r, clk: clk, byKey: map[string]target{}, log: slog.Default(), pause: defaultPause,
+	j := &job{m: m, b: b, res: res, w: w, r: r, clk: clk, byKey: map[string]target{}, log: slog.Default(), pause: defaultPause,
 		started: map[contracts.Day]map[string]bool{}, conIDs: map[string]int64{}}
+	j.ibkr = shared.NewIBKRAdapter(b, h, shared.IdentifierFunc(j.lookup), clk)
 	add := func(key string, t target) error {
 		if key == "" || key == indexPrefix {
 			return errors.New("barsrefresh: an entry needs a key")

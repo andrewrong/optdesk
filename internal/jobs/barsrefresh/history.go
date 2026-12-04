@@ -16,7 +16,7 @@ import (
 // currency other than USD or JPY, or a job built without a yfinance source (WithFallback). A key with a
 // route asks IB for no daily bar at all (docs/design/stock-history-yfinance.md, Decisions 1 and 6).
 func (r *runState) routeOf(c broker.Contract) (sources.BarPair, bool) {
-	if r.j.src == nil || r.j.cal == nil {
+	if r.j.yf == nil || r.j.cal == nil {
 		return sources.BarPair{}, false
 	}
 	return pairOf(c)
@@ -157,9 +157,7 @@ func (r *runState) askYfinance(ctx context.Context, key string, pair sources.Bar
 	if r.yfDown {
 		return fail(sources.BarCodeRateLimited, nil)
 	}
-	res, err := r.j.src.DailyBars(ctx, sources.BarRequest{
-		Pairs: []sources.BarPair{pair}, From: from, To: r.day, Actions: true, Adjusted: true,
-	})
+	res, err := r.yfinanceBars(ctx, key, pair, from)
 	if err != nil {
 		return fail(codeSourceFailed, err)
 	}

@@ -82,9 +82,7 @@ func (r *runState) olderThanWindow(
 	var out []contracts.PriceBar
 	for oldest.After(floor) {
 		days := min(r.j.m.DeepenPieceDays, int(oldest.Sub(floor).Hours()/24))
-		bars, err := r.j.h.Bars(ctx, broker.BarQuery{
-			Contract: c, Kind: broker.BarTrades, DurationDays: days, End: oldest.AddDate(0, 0, -1).Format(dayLayout),
-		})
+		bars, err := r.history(ctx, broker.BarTrades, days, oldest.AddDate(0, 0, -1).Format(dayLayout))
 		if err != nil {
 			if isNoData(err) {
 				break // before the first day of the history: the end of the pull, not a failure

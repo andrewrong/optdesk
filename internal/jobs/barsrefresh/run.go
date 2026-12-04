@@ -58,6 +58,7 @@ type runState struct {
 	dayTime time.Time
 	past    bool             // the day is before the UTC date of the clock: a repair run
 	conIDs  map[string]int64 // con id of a key resolved through the broker in this run
+	key     string           // the key runKey is working on: the adapter asks by key (keys run one after the other)
 
 	retries int // history retries made in this run: at most histDownAfter
 }
@@ -100,6 +101,7 @@ func (r *runState) runKey(ctx context.Context, key string) (returned, usable int
 	if !ok {
 		return 0, 0, newErr(contracts.Permanent, "unknown key %q", key)
 	}
+	r.key = key
 	conID, terr := r.conID(ctx, key, t)
 	if terr != nil {
 		return 0, 0, terr
@@ -212,9 +214,9 @@ func defaultPause(ctx context.Context, d time.Duration) error {
 // pull asks the trades bars of c for `days` days ending at the run day, and drops the bars after it.
 // A run of today sends no End.
 func (r *runState) pull(ctx context.Context, c broker.Contract, days int) ([]broker.Bar, error) {
-	q := broker.BarQuery{Contract: c, Kind: broker.BarTrades, DurationDays: days}
+	end := ""
 	if r.past {
-		q.End = string(r.day)
+		end = string(r.day)
 	}
 	var bars []broker.Bar
 	var err error
@@ -228,7 +230,7 @@ func (r *runState) pull(ctx context.Context, c broker.Contract, days int) ([]bro
 				break
 			}
 		}
-		if bars, err = r.j.h.Bars(ctx, q); err == nil {
+		if bars, err = r.history(ctx, broker.BarTrades, days, end); err == nil {
 			return r.dropAfterDay(bars, nil)
 		}
 		var te contracts.TypedError

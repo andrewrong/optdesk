@@ -26,7 +26,7 @@ func (r *runState) adjusted(ctx context.Context, id int64, c broker.Contract) co
 	if len(stored) > 0 && r.dayTime.Sub(newestReceivedDay(stored)) < time.Duration(cadence)*24*time.Hour {
 		return nil
 	}
-	bars, err := r.j.h.Bars(ctx, broker.BarQuery{Contract: c, Kind: broker.BarAdjustedLast, DurationDays: r.j.m.BackfillDays})
+	bars, err := r.history(ctx, broker.BarAdjustedLast, r.j.m.BackfillDays, "")
 	if err != nil {
 		return asTyped(err, contracts.Retryable)
 	}
