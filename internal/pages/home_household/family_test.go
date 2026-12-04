@@ -377,3 +377,45 @@ func TestFamilyCardStaleCaptureIsMarkedAfterThreeSessionDays(t *testing.T) {
 		}
 	}
 }
+
+// covers: A2
+func TestFamilyAccountDaysShown(t *testing.T) {
+	t.Parallel()
+	res := twoOfThree()
+	res.Rows[1].Day = "2026-11-09"
+	rows := twoCaptured()
+	delete(rows["wife"], "2026-11-10")
+	c, _, _ := book(res, rows)
+	m, _ := build(t, c)
+	for _, want := range []string{"账户（main）数据日 2026-11-10", "账户（wife）数据日 2026-11-09"} {
+		if !hasNote(m, want) {
+			t.Errorf("notes %q lack %q", notesOf(m), want)
+		}
+	}
+}
+
+// covers: A2
+func TestFamilyChangeSkipsMismatchedDays(t *testing.T) {
+	t.Parallel()
+	res := twoOfThree()
+	res.DayAmount, res.DayPct = gapv("stale_input"), gapv("stale_input")
+	res.MonthAmount, res.MonthPct = gapv("stale_input"), gapv("stale_input")
+	res.Rows[1].Day = "2026-11-09"
+	c, _, _ := book(res, twoCaptured())
+	m, _ := build(t, c)
+	g := figureOf(m, "month_to_date")
+	if g["reason"] != "stale_input" || g["text"] != "各账户数据日不同，不显示月变化" {
+		t.Errorf("month gap = %v", g)
+	}
+}
+
+// covers: A3
+func TestFamilyNetWorthExplainNamesAllAccounts(t *testing.T) {
+	t.Parallel()
+	c, _, _ := book(twoOfThree(), twoCaptured())
+	m, _ := build(t, c)
+	ex, _ := tilesOf(m)["net_worth"]["explain"].(string)
+	if !strings.Contains(ex, "全部账户") || !strings.Contains(ex, "之和") || strings.HasPrefix(ex, "主账户") {
+		t.Errorf("net_worth explain = %q", ex)
+	}
+}

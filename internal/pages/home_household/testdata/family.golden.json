@@ -37,7 +37,7 @@
         "caption": {
           "text": "USD · 数据日 2026-11-10"
         },
-        "explain": "主账户的净清算值（券商 NetLiquidation，美元），取自最近一次采集。"
+        "explain": "全部账户净清算值（券商 NetLiquidation，美元）之和，不是主账户的净清算值；各账户取自自己最近一次采集。"
       },
       "day_change": {
         "label": "Previous trading day",

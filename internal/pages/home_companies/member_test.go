@@ -748,3 +748,30 @@ func TestNotConfiguredText(t *testing.T) {
 		t.Errorf("a configured row keeps the pending text, got %q", got)
 	}
 }
+
+// covers: A4
+func TestCompaniesMissingIvMarksOnlyRow(t *testing.T) {
+	t.Parallel()
+	view := fakeView{rows: map[key][]contracts.ReadingRecord{
+		{"market.hv30_own", "DEMOJ"}: {rec("market.hv30_own", "DEMOJ", "2026-11-10", "0.31", "ok")},
+		{"market.iv30_own", "DEMOJ"}: {
+			rec("market.iv30_own", "DEMOJ", "2026-11-03", "0.401", "ok"),
+			notOkRow("market.iv30_own", "DEMOJ", "2026-11-10", "short_history"),
+		},
+	}}
+	m, _ := build(t, config(home_companies.Config{
+		Rows: []home_companies.Row{{Market: "JP", Symbol: "DEMOJ"}},
+		Read: view,
+	}))
+	c := m["card"].(map[string]any)
+	if c["stale"].(map[string]any)["is_stale"] != false {
+		t.Errorf("one row's missing IV30 made the card stale: %v", c["stale"])
+	}
+	row := c["rows"].([]any)[0].(map[string]any)
+	iv := row["volatility"].(map[string]any)["iv30"].(map[string]any)["text"].(string)
+	for _, want := range []string{"11-03", "short history"} {
+		if !strings.Contains(iv, want) {
+			t.Errorf("iv30 text %q lacks %q", iv, want)
+		}
+	}
+}

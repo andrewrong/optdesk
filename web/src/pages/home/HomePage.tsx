@@ -16,6 +16,7 @@ import { MacroCard } from './MacroCard'
 import { MarketSummaryCard } from './MarketSummaryCard'
 import { OptionsSummaryCard } from './OptionsSummaryCard'
 import { OverviewCard } from './OverviewCard'
+import { StaleAlert, useClock } from './StaleAlert'
 
 type Validation = { ok: true; payload: Payload } | { ok: false; gap: Gap; errors: never[] }
 
@@ -71,11 +72,26 @@ function Reports({ links }: { links: readonly Link[] }) {
   )
 }
 
+// The envelope's own freshness: shown only once the device clock is past the top-level stale_after.
+function FreshnessBanner({ payload }: { payload: Payload }) {
+  const now = useClock()
+  if (now <= Date.parse(payload.stale_after)) return null
+  return (
+    <div data-home-stale-banner>
+      <StaleAlert
+        stale={{ text: '首页数据已超过新鲜期，请核对各卡片的数据日。', stale_after: payload.stale_after }}
+        generatedAt={payload.generated_at}
+      />
+    </div>
+  )
+}
+
 export function HomePage({ payload }: { payload: Payload }) {
   // Card i of the page takes the href of overview line i for its title (macro, market, household, companies, options).
   const [macro, market, household, companies, options] = payload.overview.items.map((item) => item.href)
   return (
     <div className="space-y-4" data-page="home-page">
+      <FreshnessBanner payload={payload} />
       <OverviewCard payload={payload} />
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
         <div className="min-w-0">

@@ -22,6 +22,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 )
 
 const (
@@ -33,6 +34,8 @@ const (
 	figIvRv20     = "market.iv_rv20"
 	subjectKind   = "underlying"
 	seriesChart   = "SP500"
+	barsChart     = "price_bar:SPX" // data_times source of the chart when it reads the IBKR index bars
+	barBasis      = "trades"
 	chartDays     = 30 // newest points of the chart
 	chartLookback = 60 // calendar days read for the chart
 	levelLookback = 10 // calendar days read for a level
@@ -45,6 +48,11 @@ type Config struct {
 	RunID, BuildID, Scope string
 	Zone                  *time.Location      // generated_at is written in it; nil is an error of Build
 	Readings              compute.ReadingFunc // the method value WinnerReadings of the page-role reader; nil is an error of Build
+	// Bars and IndexIDs are optional. With Bars set and IndexIDs["SPX"] non-zero (the instrument id of the
+	// IBKR index bars of obs.price_bar), the chart and its data day are the IBKR SPX daily closes; otherwise the
+	// chart reads the FRED series SP500.
+	Bars     bar.PriceBarReader
+	IndexIDs map[string]int64
 }
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -170,7 +178,7 @@ type volSpec struct{ name, series string }
 var volSpecs = []volSpec{{"VIX", "VIXCLS"}, {"VXN", "VXNCLS"}, {"RVX", "RVXCLS"}}
 
 // dataTimeSeries is the order of data_times.
-var dataTimeSeries = []string{"VIXCLS", "VXNCLS", "RVXCLS", seriesChart}
+var dataTimeSeries = []string{"VIXCLS", "VXNCLS", "RVXCLS", seriesChart, barsChart}
 
 // Build returns the page.market_summary.v3 JSON for day, generatedAt written in c.Zone. A reader
 // error is an error of Build, never a Gap.
@@ -205,7 +213,7 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	vols, volFailed := buildVols(volPts, d, days)
 	failed += volFailed
 
-	cpts, err := storedPoints(ctx, r, seriesChart, d, chartLookback)
+	chartKey, cpts, err := chartPoints(ctx, c, r, d)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +221,7 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	if len(cpts) == 0 {
 		failed++
 	} else {
-		days.add(seriesChart, cpts[0].date)
+		days.add(chartKey, cpts[0].date)
 	}
 
 	techNote, techGaps, err := techNotes(ctx, c, d, notes)
@@ -246,6 +254,30 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	fillTimes(&vm, days, d, c.Zone)
 	vm.Card.Gaps = append(collectGaps(vm.Card), techGaps...)
 	return json.Marshal(vm)
+}
+
+// chartPoints is the chart input, newest first, and its data_times source: the IBKR SPX bars of obs.price_bar
+// when c.Bars and the SPX instrument are set, else the FRED SP500 points.
+func chartPoints(ctx context.Context, c Config, r store.SeriesReader, d time.Time) (string, []point, error) {
+	id := c.IndexIDs["SPX"]
+	if c.Bars == nil || id == 0 {
+		pts, err := storedPoints(ctx, r, seriesChart, d, chartLookback)
+		return seriesChart, pts, err
+	}
+	from := contracts.Day(d.AddDate(0, 0, -chartLookback).Format(dayLayout))
+	bars, err := c.Bars.PriceBars(ctx, id, barBasis, from, contracts.Day(d.Format(dayLayout)))
+	if err != nil {
+		return "", nil, fmt.Errorf("home_market: read SPX price bars: %w", err)
+	}
+	out := []point{}
+	for _, b := range slices.Backward(bars) {
+		text, err := shiftRound(b.Close, 0, 2)
+		if err != nil || b.Close == "" {
+			continue
+		}
+		out = append(out, point{date: dateOf(b.SessionDay.Time), text: text})
+	}
+	return barsChart, out, nil
 }
 
 // readVolPoints reads the stored points of the three volatility index series once, by series id.
