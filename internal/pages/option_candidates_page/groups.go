@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/compute/optionfigapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -195,7 +197,7 @@ func buildTable(defs []colDef, kind string, rows []store.Candidate, stale, withR
 			r.Cells[d.ID] = cell
 		}
 		if withReasons {
-			if gates, err := parseGates(c.Gates); err == nil {
+			if gates, err := shared.ParseGates(c.Gates); err == nil {
 				r.Reasons = reasonsOf(gates)
 			}
 		}

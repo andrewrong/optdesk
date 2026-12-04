@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -55,7 +57,7 @@ func limitCountsOf(rows []store.Candidate) []limitCount {
 		if c.Status != "blocked" {
 			continue
 		}
-		gates, err := parseGates(c.Gates)
+		gates, err := shared.ParseGates(c.Gates)
 		if err != nil {
 			continue
 		}

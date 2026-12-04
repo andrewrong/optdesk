@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/compute/buypriceapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -205,7 +207,7 @@ func contractCell(c store.Candidate) any {
 
 // guardCell is the reason of the guard gate, or the pass.
 func guardCell(c store.Candidate) any {
-	gates, err := parseGates(c.Gates)
+	gates, err := shared.ParseGates(c.Gates)
 	if err != nil {
 		return unreadableCell()
 	}
@@ -222,7 +224,7 @@ func guardCell(c store.Candidate) any {
 
 // reasonsCell is the reasons of the gates in one line.
 func reasonsCell(c store.Candidate) any {
-	gates, err := parseGates(c.Gates)
+	gates, err := shared.ParseGates(c.Gates)
 	if err != nil {
 		return unreadableCell()
 	}

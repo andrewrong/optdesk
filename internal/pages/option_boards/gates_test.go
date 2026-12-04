@@ -2,12 +2,14 @@ package option_boards
 
 import (
 	"testing"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 func TestParseGates(t *testing.T) {
 	t.Parallel()
 	text := `[{"gate":"quote","status":"pass","reason":""},{"gate":"events","status":"block","reason":"earnings_before_expiry"}]`
-	gates, err := parseGates(text)
+	gates, err := shared.ParseGates(text)
 	if err != nil || len(gates) != 2 {
 		t.Fatalf("parseGates = %v, %v", gates, err)
 	}
@@ -22,8 +24,8 @@ func TestParseGates(t *testing.T) {
 	}
 	for _, bad := range []string{``, `null`, `{}`, `[{"gate":"Q","status":"pass"}]`,
 		`[{"gate":"quote","status":"maybe"}]`, `[{"gate":"quote","status":"block","reason":"Bad Code"}]`} {
-		if _, err := parseGates(bad); err == nil {
-			t.Errorf("parseGates(%q) want an error", bad)
+		if _, err := shared.ParseGates(bad); err == nil {
+			t.Errorf("shared.ParseGates(%q) want an error", bad)
 		}
 	}
 }

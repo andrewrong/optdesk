@@ -5,12 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
 func TestReasonsFromGates(t *testing.T) {
 	t.Parallel()
-	gates, err := parseGates(`[{"gate":"buy_price","status":"pass","reason":""},` +
+	gates, err := shared.ParseGates(`[{"gate":"buy_price","status":"pass","reason":""},` +
 		`{"gate":"events","status":"block","reason":"earnings_before_expiry"},` +
 		`{"gate":"chain_fresh","status":"unknown","reason":"stale_chain"}]`)
 	if err != nil {
@@ -61,7 +63,7 @@ func TestEveryRuleCodeHasSentence(t *testing.T) {
 
 func TestUnknownCodeShownAsCode(t *testing.T) {
 	t.Parallel()
-	gates, err := parseGates(`[{"gate":"new_gate","status":"block","reason":"brand_new_code"}]`)
+	gates, err := shared.ParseGates(`[{"gate":"new_gate","status":"block","reason":"brand_new_code"}]`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,8 +92,8 @@ func TestBadGatesJSONKeepsRow(t *testing.T) {
 	}
 	for _, g := range []string{`[{"gate":"Bad","status":"block","reason":"x"}]`, `[{"gate":"a","status":"maybe","reason":"x"}]`,
 		`[{"gate":"a","status":"block","reason":""}]`, "null"} {
-		if _, err := parseGates(g); err == nil {
-			t.Errorf("parseGates(%s) has no error", g)
+		if _, err := shared.ParseGates(g); err == nil {
+			t.Errorf("shared.ParseGates(%s) has no error", g)
 		}
 	}
 }
