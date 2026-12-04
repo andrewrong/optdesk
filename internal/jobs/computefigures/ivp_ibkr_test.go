@@ -36,7 +36,7 @@ func runKeys(t *testing.T, j contracts.Job, names ...string) {
 	for _, n := range names {
 		keys = append(keys, contracts.ExpectedKey{DatasetID: "readings.reading", SubjectKey: n + "|underlying|SPY"})
 	}
-	if res := j.Run(context.Background(), dayD, keys); res.Err != nil {
+	if res := j.Run(context.Background(), dayD, keys); hardErr(res) != nil {
 		t.Fatalf("run: %v", res.Err)
 	}
 }

@@ -163,7 +163,7 @@ func TestTechStoresRankStateAndEvidence(t *testing.T) {
 	t.Parallel()
 	fake := &techFake{res: okTech()}
 	j, f, _ := techWorld(t, fake, newIndexes())
-	if res := runTech(j); res.Err != nil || res.Usable != 1 {
+	if res := runTech(j); hardErr(res) != nil || res.Usable != 1 {
 		t.Fatalf("result %+v", res)
 	}
 	r := techReading(t, f)
@@ -200,7 +200,7 @@ func TestTechStoresGapAsMissingInput(t *testing.T) {
 	t.Parallel()
 	fake := &techFake{res: blockapi.TechResult{Reason: compute.ShortHistory, DataDay: dayD, State: "LEADING", Rank: 1}}
 	j, f, _ := techWorld(t, fake, newIndexes())
-	if res := runTech(j); res.Err != nil || res.Usable != 1 {
+	if res := runTech(j); !errors.Is(res.Err, errMissingInput) || res.Usable != 1 {
 		t.Fatalf("result %+v", res)
 	}
 	r := techReading(t, f)

@@ -23,6 +23,9 @@ const (
 	tableReadings    = "readings.reading"
 )
 
+// errMissingInput is the cause of the retryable error of a key whose reading is stored as missing_input.
+var errMissingInput = errors.New("the input is missing")
+
 // runState is one Run: what it has stored and the first failure.
 type runState struct {
 	j        *job
@@ -32,7 +35,13 @@ type runState struct {
 	usable   int
 	failed   int
 	noTerms  int // option rows dropped for want of a current terms version
-	firstErr contracts.TypedError
+	// openMissing is set on the state of a Run: a key whose reading is stored as missing_input is not done, so it
+	// ends as a Retryable failure. The throwaway states of earlier days leave it unset.
+	openMissing bool
+	// missingErr is the first such failure; it is the run's error only when no other failure was recorded, so a
+	// missing input never hides a configuration or store failure.
+	missingErr contracts.TypedError
+	firstErr   contracts.TypedError
 }
 
 func (r *runState) fail(kind contracts.ErrorKind, err error) {
@@ -117,6 +126,7 @@ func (r *runState) runMarket(ts []target) {
 		}
 		r.marketDay(t)
 		r.catchUpMarket(t)
+		r.recomputeMissing(t, func(sub *runState, t target) { sub.marketDay(t) })
 	}
 }
 
@@ -239,7 +249,7 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 	if n := len(prev); n > 0 {
 		p := prev[n-1]
 		if p.State == rec.State && p.RowsSha256 == rec.RowsSha256 && sameReason(p.ReasonCode, rec.ReasonCode) {
-			r.usable++
+			r.counted(t, rec)
 			return
 		}
 		rec.Rev = p.Rev + 1
@@ -254,6 +264,18 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 	if _, err := upsertReadings(r.ctx, r.j.stores, []contracts.ReadingRecord{rec}); err != nil {
 		r.failStore(fmt.Errorf("computefigures: insert readings: %w", err))
 		return
+	}
+	r.counted(t, rec)
+}
+
+// counted accounts for a key whose reading is stored: an ok reading is usable. A missing_input reading is stored
+// for the page but the key is not done: it is a retryable failure, so the reconciler keeps the key open and runs it
+// again within its retry cap, and the Postcondition (ok only) never marks it.
+func (r *runState) counted(t target, rec contracts.ReadingRecord) {
+	if rec.State == "missing_input" && r.openMissing {
+		if r.missingErr == nil {
+			r.missingErr = &typedError{kind: contracts.Retryable, err: fmt.Errorf("computefigures: %s of %s on %s: %w", t.rule.ID, t.subj.name, r.day, errMissingInput)}
+		}
 	}
 	r.usable++
 }

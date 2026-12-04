@@ -339,7 +339,7 @@ func runIv30(t *testing.T, f *fx) contracts.ReadingRecord {
 	t.Helper()
 	j := newJob(t, f, newFigs())
 	res := j.Run(context.Background(), dayD, []contracts.ExpectedKey{keyOf("market.iv30_own", "underlying", "SPY")})
-	if res.Err != nil || res.Usable != 1 {
+	if hardErr(res) != nil || res.Usable != 1 {
 		t.Fatalf("run: %+v", res)
 	}
 	rows, _ := f.LatestReadings(context.Background(), "market.iv30_own", "underlying", "SPY", dayD, dayD)

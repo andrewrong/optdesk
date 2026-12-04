@@ -287,7 +287,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 }
 
 func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
-	r := &runState{j: j, ctx: ctx, day: day}
+	r := &runState{j: j, ctx: ctx, day: day, openMissing: true}
 	var market []target
 	var l underlyingLists
 	var rvs, ivrvs []string
@@ -353,8 +353,11 @@ func (r *runState) result() contracts.JobResult {
 		slog.Info("computefigures: option rows dropped for want of current terms", "day", string(r.day), "count", r.noTerms)
 	}
 	res := contracts.JobResult{Returned: r.returned, Usable: r.usable}
-	if r.firstErr != nil {
+	switch {
+	case r.firstErr != nil:
 		res.Err = r.firstErr
+	case r.missingErr != nil:
+		res.Err = r.missingErr
 	}
 	return res
 }

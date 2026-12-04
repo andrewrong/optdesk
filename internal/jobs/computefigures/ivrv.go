@@ -44,42 +44,50 @@ func (r *runState) runIvRv20(names []string) {
 			return
 		}
 		t := target{rule: rule, subj: subject{kind: kindUnderlying, name: name}}
-		seriesID := r.j.m.IvRv20Series[name]
-		from := shiftDay(r.day, -lookbackDays(rule))
-		pts, err := r.j.stores.Series.SeriesPoints(r.ctx, seriesID, from, r.day)
-		if err != nil {
-			r.failStore(fmt.Errorf("computefigures: series %s: %w", seriesID, err))
-			continue
-		}
-		series := r.j.ops.FromSeriesPoints(pts)
-		rows, err := r.j.stores.Readings.LatestReadings(r.ctx, r.j.m.Rv20, kindUnderlying, name, from, r.day)
-		if err != nil {
-			r.failStore(fmt.Errorf("computefigures: %s readings: %w", r.j.m.Rv20, err))
-			continue
-		}
-		var lines []string
-		for _, p := range series {
-			lines = append(lines, seriesID+"|"+string(p.Day)+"|"+fnum(p.Value))
-		}
-		byDay := map[contracts.Day]contracts.ReadingRecord{}
-		for _, rec := range rows {
-			d := dayOf(rec.Day)
-			if dd := contracts.Day(tagParam(rec, "data_day")); dd != "" {
-				if old, ok := byDay[dd]; !ok || dayOf(old.Day) < d {
-					byDay[dd] = rec
-				}
-			}
-			val := ""
-			if rec.Value != nil {
-				val = *rec.Value
-			}
-			lines = append(lines, "rv20|"+string(d)+"|"+string(rec.State)+"|"+val+"|"+tagParam(rec, "data_day"))
-		}
-		f := r.ivRv20Figure(t, series, byDay)
-		in := []input{{table: tableSeriesPoint, keys: []string{seriesID}},
-			{table: tableReadings, keys: []string{r.j.m.Rv20 + "|" + kindUnderlying + "|" + name}}}
-		r.store(t, f, hashLines(lines), in, volParams(rule, nil))
+		r.refreshRv20(name)
+		r.recomputeMissing(t, func(sub *runState, t target) { sub.ivRv20One(t) })
+		r.ivRv20One(t)
 	}
+}
+
+// ivRv20One stores market.iv_rv20 of t for the day of r.
+func (r *runState) ivRv20One(t target) {
+	name, rule := t.subj.name, t.rule
+	seriesID := r.j.m.IvRv20Series[name]
+	from := shiftDay(r.day, -lookbackDays(rule))
+	pts, err := r.j.stores.Series.SeriesPoints(r.ctx, seriesID, from, r.day)
+	if err != nil {
+		r.failStore(fmt.Errorf("computefigures: series %s: %w", seriesID, err))
+		return
+	}
+	series := r.j.ops.FromSeriesPoints(pts)
+	rows, err := r.j.stores.Readings.LatestReadings(r.ctx, r.j.m.Rv20, kindUnderlying, name, from, r.day)
+	if err != nil {
+		r.failStore(fmt.Errorf("computefigures: %s readings: %w", r.j.m.Rv20, err))
+		return
+	}
+	var lines []string
+	for _, p := range series {
+		lines = append(lines, seriesID+"|"+string(p.Day)+"|"+fnum(p.Value))
+	}
+	byDay := map[contracts.Day]contracts.ReadingRecord{}
+	for _, rec := range rows {
+		d := dayOf(rec.Day)
+		if dd := contracts.Day(tagParam(rec, "data_day")); dd != "" {
+			if old, ok := byDay[dd]; !ok || dayOf(old.Day) < d {
+				byDay[dd] = rec
+			}
+		}
+		val := ""
+		if rec.Value != nil {
+			val = *rec.Value
+		}
+		lines = append(lines, "rv20|"+string(d)+"|"+string(rec.State)+"|"+val+"|"+tagParam(rec, "data_day"))
+	}
+	f := r.ivRv20Figure(t, series, byDay)
+	in := []input{{table: tableSeriesPoint, keys: []string{seriesID}},
+		{table: tableReadings, keys: []string{r.j.m.Rv20 + "|" + kindUnderlying + "|" + name}}}
+	r.store(t, f, hashLines(lines), in, volParams(rule, nil))
 }
 
 // ivRv20Figure joins the series point and the rv20 reading of the newest day that has both.

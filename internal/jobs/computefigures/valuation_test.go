@@ -131,7 +131,7 @@ func TestStandardFromFacts(t *testing.T) {
 	f := world()
 	addIvRv20Inputs(f) // the iv_rv20 keys find their inputs and end without Retryable
 	j := valuationJobOf(t, f, fk.deps(facts, []jobs.WatchEntry{entry(vIssuer, vSymbol)}))
-	if r := runAll(t, j); r.Err != nil {
+	if r := runAll(t, j); hardErr(r) != nil {
 		t.Fatalf("run: %v", r.Err)
 	}
 	if fk.gotStd != valuationapi.JGAAP || fk.buildCall != 1 {
@@ -160,7 +160,7 @@ func TestThreeReadingsPerCompany(t *testing.T) {
 	if got := valuationKeys(t, j); len(got) != 3 {
 		t.Fatalf("keys %v, want 3 (none for the entry without issuer)", got)
 	}
-	if r := runAll(t, j); r.Err != nil {
+	if r := runAll(t, j); hardErr(r) != nil {
 		t.Fatalf("run: %v", r.Err)
 	}
 	checkThreeOK(t, f)

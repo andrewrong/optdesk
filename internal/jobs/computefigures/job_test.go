@@ -169,8 +169,9 @@ func TestRunStoresOkAndMissing(t *testing.T) {
 	addIvRv20Inputs(f) // a point and an rv20 of the session day: the iv_rv20 keys end without the Retryable error
 	j := rvJob(t, f, newFigs())
 	res := runAll(t, j)
-	if res.Err != nil || res.Returned != 23 || res.Usable != 23 {
-		t.Fatalf("result %+v, want 23 of 23 and no error", res)
+	// rv60, hv30 and sp500 are stored missing, so the run ends with the retryable error of a key that is not done.
+	if hardErr(res) != nil || res.Err == nil || res.Returned != 23 || res.Usable != 23 {
+		t.Fatalf("result %+v, want 23 of 23 and the missing-input retry", res)
 	}
 	iv := reading(t, f, "market.iv30_own", "underlying", "SPY")
 	if iv.State != "ok" || iv.Value == nil || *iv.Value != "0.200000" || iv.Rev != 1 {
@@ -253,7 +254,7 @@ func TestFirstRunOnEmptyStores(t *testing.T) {
 	keys := plan(t, j)
 	res := j.Run(context.Background(), dayD, keys)
 	// the empty world has no session day, so the iv_rv20 keys are not Retryable (Decision 10 needs a known session day)
-	if res.Err != nil || res.Usable != len(keys) {
+	if hardErr(res) != nil || res.Usable != len(keys) {
 		t.Fatalf("result %+v for %d keys", res, len(keys))
 	}
 	for _, k := range keys {
@@ -304,7 +305,7 @@ func TestMarketPointBehindIsOk(t *testing.T) {
 	f := marketWorld(false)
 	f.addPoint("VIXCLS", shiftDay(dayD, -1), 20)
 	res := runAll(t, rvJob(t, f, newFigs()))
-	if res.Err != nil {
+	if hardErr(res) != nil {
 		t.Fatalf("Err %v, want none", res.Err)
 	}
 	r := reading(t, f, "market.vix_pctile_3y", "market", "VIXCLS")
@@ -336,7 +337,7 @@ func TestMarketInputCurrentIsDone(t *testing.T) {
 	f.addPoint("RVXCLS", dayD, 20)
 	f.addPoint("SP500", dayD, 20)
 	res := runAll(t, rvJob(t, f, newFigs()))
-	if res.Err != nil {
+	if hardErr(res) != nil {
 		t.Fatalf("Err %v, want none", res.Err)
 	}
 }
@@ -352,7 +353,7 @@ func TestMarketInputBehindOnHolidayIsDone(t *testing.T) {
 		f.addRv20(p[0], d5, "0.100000", string(d5))
 	}
 	res := runAll(t, rvJob(t, f, newFigs()))
-	if res.Err != nil {
+	if hardErr(res) != nil {
 		t.Fatalf("Err %v, want none: the as-of day is no session", res.Err)
 	}
 }
