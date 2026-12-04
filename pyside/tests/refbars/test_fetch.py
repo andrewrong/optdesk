@@ -569,3 +569,16 @@ def test_text_or_empty_return_value_unchanged(
     messages = _warnings(caplog)
     assert len(messages) == 1, messages
     assert "high" in messages[0].lower() and "AAPL" in messages[0], messages
+
+
+def test_fetch_warning_survives_scrubber(caplog: pytest.LogCaptureFixture) -> None:
+    # covers: A2
+    # Real logger with the production scrubber installed; the warning is longer than 200 chars.
+    from optdesk.ibkr.transport import configure_logging
+
+    configure_logging()
+    exc = sqlite3.OperationalError("database is locked " + "x" * 1000)
+    with caplog.at_level(logging.WARNING):
+        make_fetcher(_FakeYf({"AAPL": exc}))(_pair(), "2026-11-16", "2026-11-17")
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("fetch failed: OperationalError: database is locked" in m for m in warnings), warnings

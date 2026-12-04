@@ -145,6 +145,7 @@ WORDS = frozenset(
     }
 )
 MAX_TEXT = 200
+TRUNCATED = "...[truncated]"
 
 _ACCOUNT_SHAPE = re.compile(r"acct_[a-z]{1,8}|\b[A-Za-z]+\d{5,9}(?![A-Za-z0-9])")
 
@@ -154,9 +155,9 @@ def _strip_accounts(text: str) -> str:
 
 
 def scrub(text: str) -> str:
-    """Remove account shapes from text and drop free text over MAX_TEXT characters."""
+    """Remove account shapes from text and cut free text over MAX_TEXT characters."""
     clean = _strip_accounts(text)
-    return clean if len(clean) <= MAX_TEXT else ""
+    return clean if len(clean) <= MAX_TEXT else clean[:MAX_TEXT] + TRUNCATED
 
 
 def _allowed_value(value: object) -> bool:

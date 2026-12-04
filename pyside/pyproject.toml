@@ -9,6 +9,7 @@ dependencies = [
     "grpcio>=1.85.1,<2",
     "protobuf>=7,<8",
     "yfinance==1.8.0",
+    "peewee>=4,<5",
 ]
 
 [build-system]

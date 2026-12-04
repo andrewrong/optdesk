@@ -243,6 +243,9 @@ async def serve(
     on_ready: Callable[[int | None], None] | None = None,
 ) -> None:
     """Serve the sockets of every gateway until stop is set, or SIGINT or SIGTERM."""
+    import yfinance
+
+    init_tz_cache(yfinance, config.home / "state" / "yf-tz")
     clock = clock or SystemClock()
     factory = make_gateway or gateway_factory(config, clock)
     gateways = {spec.name: factory(spec) for spec in config.gateways}
@@ -252,9 +255,6 @@ async def serve(
     health: HealthServer | None = None
     started = False
     try:
-        import yfinance
-
-        init_tz_cache(yfinance, config.home / "state" / "yf-tz")
         for spec, paths in plan:
             if not paths:
                 continue

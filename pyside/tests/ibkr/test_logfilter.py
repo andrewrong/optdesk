@@ -78,6 +78,17 @@ def test_ib_async_debug_never_reaches_handler(capture: _Capture) -> None:
     assert capture.messages == []
 
 
-def test_long_free_text_dropped() -> None:
+def test_scrubber_truncates_long_record() -> None:
+    # covers: A1
     assert scrub("x" * MAX_TEXT) == "x" * MAX_TEXT
-    assert scrub("x" * (MAX_TEXT + 1)) == ""
+    long = "fetch failed: Boom: " + "y" * 500
+    clean = scrub(long)
+    assert clean.startswith("fetch failed: Boom: yyy")
+    assert len(clean) <= MAX_TEXT + 20
+    assert len(clean) < len(long)
+
+
+def test_truncated_record_still_loses_account_shapes() -> None:
+    clean = scrub(_shape() + " " + "z" * 500)
+    assert _shape() not in clean
+    assert clean.strip().startswith("z")

@@ -659,3 +659,34 @@ def test_connection_lines_name_their_gateway(caplog: pytest.LogCaptureFixture) -
     assert any(m.startswith("session_down gateway=wife") for m in lines)
     assert any(m.startswith("session_down gateway=main") for m in lines)
     assert not any("gateway=wife" in m and m.startswith("connect_ok") for m in lines)
+
+
+def test_serve_inits_tz_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    # covers: A3
+    # serve() sets the yfinance tz cache location first: before any gateway is even built,
+    # so nothing it starts can fetch ahead of the cache location.
+    events: list[str] = []
+    fake = FakeGateway()
+
+    def record(_yf: Any, directory: Path) -> None:
+        events.append(f"init {directory.parent.name}/{directory.name}")
+
+    def make(_spec: GatewaySpec) -> Gateway:
+        events.append("gateway")
+        return cast(Gateway, fake)
+
+    monkeypatch.setattr("optdesk.ibkr.server.init_tz_cache", record)
+
+    async def scenario(config: Config) -> None:
+        stop = asyncio.Event()
+        ready: asyncio.Future[int | None] = asyncio.get_running_loop().create_future()
+        task = asyncio.ensure_future(
+            serve(config, FakeClock(), make_gateway=make, stop=stop, on_ready=ready.set_result)
+        )
+        await ready
+        stop.set()
+        await task
+
+    with short_socket_dir() as home:
+        asyncio.run(scenario(make_config(home, spec("a", 1))))
+    assert events == ["init state/yf-tz", "gateway"]
