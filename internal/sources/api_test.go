@@ -217,3 +217,25 @@ func TestBarsApiKeyedLiteral(t *testing.T) {
 		t.Fatalf("request flags not carried: %+v", req)
 	}
 }
+
+type fakeAdapter struct{}
+
+func (fakeAdapter) Name() string { return "fake" }
+func (fakeAdapter) Fetch(_ context.Context, r sources.SeriesRequest) ([]sources.Row, error) {
+	if r.Key == "" {
+		return nil, sources.ErrNotServed
+	}
+	return []sources.Row{{Kind: r.Kind, Key: r.Key, Day: r.From, Values: map[string]string{"close": "1"}, Status: "ok", Source: "fake"}}, nil
+}
+
+func TestAdapterContract(t *testing.T) {
+	t.Parallel()
+	var a sources.Adapter = fakeAdapter{}
+	rows, err := a.Fetch(context.Background(), sources.SeriesRequest{Kind: sources.KindBar, Key: "AAPL", From: "2026-11-01", To: "2026-11-04"})
+	if err != nil || len(rows) != 1 || rows[0].Source != a.Name() {
+		t.Fatalf("rows %+v err %v", rows, err)
+	}
+	if _, err := a.Fetch(context.Background(), sources.SeriesRequest{Kind: sources.KindBar}); err == nil {
+		t.Fatal("want ErrNotServed")
+	}
+}

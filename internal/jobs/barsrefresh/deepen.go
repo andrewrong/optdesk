@@ -57,9 +57,7 @@ func (r *runState) deepen(ctx context.Context, key string, id int64, c broker.Co
 	}
 	for oldest.After(reach) {
 		days := min(m.DeepenPieceDays, int(oldest.Sub(target).Hours()/24))
-		bars, err := r.j.h.Bars(ctx, broker.BarQuery{
-			Contract: c, Kind: broker.BarTrades, DurationDays: days, End: oldest.AddDate(0, 0, -1).Format(dayLayout),
-		})
+		bars, err := r.history(ctx, broker.BarTrades, days, oldest.AddDate(0, 0, -1).Format(dayLayout))
 		if err != nil {
 			if isNoData(err) {
 				return false, nil // the piece lies before the listing: the end of history, not a failure

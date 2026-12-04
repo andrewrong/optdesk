@@ -7,6 +7,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
 
@@ -31,7 +32,7 @@ func WithFallback(j contracts.Job, src sources.BarSource, cal clock.Calendar) (c
 	if !ok {
 		return nil, errors.New("barsrefresh: the fallback attaches only to a job built by New")
 	}
-	jb.src, jb.cal = src, cal
+	jb.yf, jb.cal = shared.NewYFinanceAdapter(src, shared.IdentifierFunc(jb.lookup), jb.clk), cal
 	return jb, nil
 }
 

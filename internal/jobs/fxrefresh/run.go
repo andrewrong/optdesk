@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/fxpairs"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -75,10 +76,9 @@ func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 
 type job struct {
 	m        manifest
+	primary  sources.Adapter // the ibkr_midpoint step fetches through it
 	offset   time.Duration
 	runBound time.Duration
-	b        broker.Broker
-	h        broker.HistoryClient
 	w        bar.FxRateWriter
 	r        bar.FxRateReader
 	clk      clock.Clock
@@ -113,7 +113,8 @@ func build(raw []byte, b broker.Broker, h broker.HistoryClient, w bar.FxRateWrit
 	if err := fxpairs.Validate(m.Pairs); err != nil {
 		return nil, fmt.Errorf("fxrefresh: manifest: %w", err)
 	}
-	j := &job{m: m, b: b, h: h, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs}
+	j := &job{m: m, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs}
+	j.primary = shared.NewIBKRAdapter(b, h, pairIdentifiers(m.Pairs), clk)
 	var err error
 	if j.offset, err = time.ParseDuration(m.Schedule.Offset); err != nil {
 		return nil, errors.New("fxrefresh: manifest: schedule.offset is not a duration")
@@ -213,40 +214,35 @@ func (j *job) pairOf(name string) (fxpairs.Pair, bool) {
 
 func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, p fxpairs.Pair, day contracts.Day) (int, contracts.TypedError) {
 	pair := p.Pair
-	got, err := j.b.ResolveContract(ctx, broker.Contract{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency})
-	if err != nil {
-		return 0, asTyped(err, contracts.Retryable)
-	}
-	if !got.Listed || got.Contract.ConID == 0 {
-		return 0, newErr(contracts.Permanent, "%s is not listed", pair)
-	}
 	now := j.clk.Now().UTC()
 	days, err := j.windowDays(ctx, pair, day)
 	if err != nil {
 		return 0, asTyped(err, contracts.Retryable)
 	}
-	q := broker.BarQuery{Contract: got.Contract, Kind: broker.BarMidpoint, DurationDays: days}
-	if string(day) < now.Format(dayLayout) {
-		q.End = string(day)
+	to, err := time.Parse(dayLayout, string(day))
+	if err != nil {
+		return 0, newErr(contracts.Permanent, "bad day")
 	}
-	bars, err := j.h.Bars(ctx, q)
+	from := contracts.Day(to.AddDate(0, 0, 1-days).Format(dayLayout))
+	bars, err := j.primary.Fetch(ctx, sources.SeriesRequest{Kind: sources.KindFX, Key: pair, From: from, To: day})
 	if err != nil {
 		return 0, asTyped(err, contracts.Retryable)
 	}
 	var rows []contracts.FxRate
 	for _, b := range bars {
-		d, err := time.Parse(dayLayout, b.Day)
+		d, err := time.Parse(dayLayout, string(b.Day))
 		if err != nil {
 			return 0, newErr(contracts.Permanent, "bad bar day")
 		}
-		if v, ok := new(big.Rat).SetString(b.Close); !ok || v.Sign() <= 0 {
+		closePx := b.Values["close"]
+		if v, ok := new(big.Rat).SetString(closePx); !ok || v.Sign() <= 0 {
 			return 0, newErr(contracts.Permanent, "bar close is not a positive decimal")
 		}
-		if b.Day > string(day) {
+		if b.Day > day {
 			continue
 		}
 		rows = append(rows, contracts.FxRate{
-			Pair: pair, Rate: b.Close, RateDay: types.SerializableDate{Time: d}, ReceivedAt: now,
+			Pair: pair, Rate: closePx, RateDay: types.SerializableDate{Time: d}, ReceivedAt: now,
 			Source: sourceMidpoint, QuotedAt: now,
 		})
 	}
