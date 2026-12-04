@@ -92,7 +92,7 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		ATMFor:   newATMFor(r.Days, r.Terms, optionevidence.NewATMPicker()),
 		Readings: r.View,
 		Tiers:    r.Tiers, Account: r.Account, Aliases: r.Aliases, Owner: r.Owner, RuleParams: r.RuleParams,
-		Valuation: r.Valuation, ValueLines: newValueLines(), Buy: newBuyPriceResolver(),
+		Valuation: r.Valuation, Buy: newBuyPriceResolver(),
 		Shortlist: r.Shortlist,
 		OpenRows:  r.OpenRows, NameOpen: r.NameOpen, JPNames: r.JPNames,
 	}
