@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
-import tempfile
 from collections.abc import Sequence
 from typing import Any, NoReturn, TextIO
 
@@ -77,28 +76,26 @@ def run(
     started = clock.monotonic()
     results: list[PairResult] = []
     stop = ""
-    with tempfile.TemporaryDirectory(prefix="refbars-tz-") as cache_dir:
-        yf.set_tz_cache_location(cache_dir)
-        fetch = make_fetcher(
-            yf,
-            with_actions=request.get("with_actions", False),
-            adjusted=request.get("adjusted", False),
-        )
-        # yfinance may print; stdout carries the answer only.
-        with contextlib.redirect_stdout(err):
-            for index, pair in enumerate(request["pairs"]):
-                if not stop:
-                    if index > 0:
-                        clock.sleep(GAP_SECONDS)
-                    if clock.monotonic() - started >= deadline:
-                        stop = "timeout"
-                if stop:
-                    results.append(_unreached(pair, stop))
-                    continue
-                result = fetch(pair, request["from_day"], request["to_day"])
-                results.append(result)
-                if result["error_code"] == "rate_limited":
-                    stop = "rate_limited"
+    fetch = make_fetcher(
+        yf,
+        with_actions=request.get("with_actions", False),
+        adjusted=request.get("adjusted", False),
+    )
+    # yfinance may print; stdout carries the answer only.
+    with contextlib.redirect_stdout(err):
+        for index, pair in enumerate(request["pairs"]):
+            if not stop:
+                if index > 0:
+                    clock.sleep(GAP_SECONDS)
+                if clock.monotonic() - started >= deadline:
+                    stop = "timeout"
+            if stop:
+                results.append(_unreached(pair, stop))
+                continue
+            result = fetch(pair, request["from_day"], request["to_day"])
+            results.append(result)
+            if result["error_code"] == "rate_limited":
+                stop = "rate_limited"
     answer: Answer = {"results": results}
     out.write(json.dumps(answer))
     out.write("\n")

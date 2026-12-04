@@ -6,10 +6,14 @@ import datetime
 import io
 import json
 import os
+import runpy
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
+
+import pytest
 
 from optdesk.refbars.cli import run
 
@@ -129,6 +133,7 @@ def _go(
 
 
 def test_answer_matches_golden() -> None:
+    # covers: A3
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     clock = _Clock()
     yf = _Yf(
@@ -222,11 +227,43 @@ def test_bad_json_exit_2() -> None:
     assert (code, out) == (2, "")
 
 
-def test_tz_cache_is_a_temporary_directory_removed_at_exit() -> None:
+def test_run_leaves_the_tz_cache_location_alone() -> None:
     clock = _Clock()
-    yf = _Yf(clock, {})
-    _go(_request(), yf, clock)
+    day = datetime.datetime(2026, 11, 16, tzinfo=NY)
+    yf = _Yf(clock, {"A": _Frame([(day, 10.0)])})
+    code, out, _ = _go(_request(("A", "USD")), yf, clock)
+    assert code == 0
+    assert json.loads(out)["results"][0]["error_code"] == ""
+    assert yf.cache == []
+
+
+def test_module_entry_uses_its_own_temporary_tz_cache_and_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    day = datetime.datetime(2026, 11, 16, tzinfo=NY)
+    yf = _Yf(clock, {"A": _Frame([(day, 10.0)])})
+    seen_at_fetch: list[list[str]] = []
+    history_of = yf.Ticker
+
+    def ticker(symbol: str) -> Any:
+        seen_at_fetch.append(list(yf.cache))
+        return history_of(symbol)
+
+    monkeypatch.setattr(yf, "Ticker", ticker)
+    out = io.StringIO()
+    monkeypatch.setitem(sys.modules, "yfinance", yf)
+    monkeypatch.setattr(sys, "argv", ["optdesk.refbars", "--deadline", "100"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(_request(("A", "USD"))))
+    monkeypatch.setattr(sys, "stdout", out)
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_module("optdesk.refbars", run_name="__main__", alter_sys=True)
+    assert exited.value.code == 0
+    answer = json.loads(out.getvalue())
+    assert [(r["symbol"], r["error_code"]) for r in answer["results"]] == [("A", "")]
+    assert len(yf.cache) == 1
     assert yf.cache_existed == [True]
+    assert seen_at_fetch == [yf.cache]
     assert not os.path.exists(yf.cache[0])
 
 

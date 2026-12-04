@@ -293,4 +293,5 @@ const (
 	BarCodeNetwork       = "network"
 	BarCodeTimeout       = "timeout"
 	BarCodeSourceChanged = "source_changed"
+	BarCodeCacheError    = "cache_error"
 )

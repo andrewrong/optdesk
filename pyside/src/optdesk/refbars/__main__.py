@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import threading
 import time
 
@@ -20,4 +21,7 @@ class _SystemClock:
 
 
 if __name__ == "__main__":
-    sys.exit(run(sys.argv[1:], sys.stdin, sys.stdout, sys.stderr, _SystemClock(), yfinance))
+    with tempfile.TemporaryDirectory(prefix="refbars-tz-") as cache_dir:
+        yfinance.set_tz_cache_location(cache_dir)
+        code = run(sys.argv[1:], sys.stdin, sys.stdout, sys.stderr, _SystemClock(), yfinance)
+    sys.exit(code)

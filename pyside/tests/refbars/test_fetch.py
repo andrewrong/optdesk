@@ -5,10 +5,13 @@ from __future__ import annotations
 import datetime
 import io
 import json
+import logging
+import sqlite3
 from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import peewee
 import pytest
 
 from optdesk.refbars.cli import run
@@ -424,6 +427,75 @@ def test_nan_close_is_logged_and_dropped(caplog: pytest.LogCaptureFixture) -> No
     assert len(messages) == 2
     assert all("AAPL" in m and "2026-11-17" in m for m in messages)
 
+
+class _NamedOddly(Exception):
+    """An exception of no known class whose text names a closed cache database."""
+
+
+CACHE_FAILURES = [
+    sqlite3.OperationalError("database is locked"),
+    peewee.OperationalError("unable to open database file"),
+    _NamedOddly("Cannot operate on a closed database."),
+]
+
+
+@pytest.mark.parametrize("exc", CACHE_FAILURES, ids=["sqlite3", "peewee", "message"])
+def test_operational_error_is_cache_error_and_logged(
+    exc: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    # covers: A4
+    yf = _FakeYf({"AAPL": exc})
+    with caplog.at_level(logging.WARNING):
+        result = make_fetcher(yf)(_pair(), "2026-11-16", "2026-11-17")
+    assert (result["error_code"], result["bars"]) == ("cache_error", [])
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any(type(exc).__name__ in m and str(exc) in m for m in warnings), warnings
+
+
+def test_logged_exception_text_is_cut_at_300_chars(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The ibkr log scrubber (a process-wide record factory some other test may have installed)
+    # blanks records over 200 characters; this test is about the cut of this module alone.
+    monkeypatch.setattr(logging, "_logRecordFactory", logging.LogRecord)
+    exc = sqlite3.OperationalError("database is locked " + "x" * 1000)
+    with caplog.at_level(logging.WARNING):
+        result = make_fetcher(_FakeYf({"AAPL": exc}))(
+            _pair(), "2026-11-16", "2026-11-17"
+        )
+    assert result["error_code"] == "cache_error"
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    kept = [m for m in warnings if "OperationalError" in m and "x" * 281 in m]
+    assert kept, warnings
+    assert all("x" * 282 not in m for m in warnings)
+
+
+def test_cache_error_is_not_retried_and_cache_not_reset() -> None:
+    # covers: A5
+    good = _Frame([(_day(16), 1.0)], COLUMNS)
+    yf = _FakeYf({"AAPL": sqlite3.OperationalError("database is locked"), "MSFT": good})
+    request = {
+        "pairs": [_pair("AAPL"), _pair("MSFT")],
+        "from_day": "2026-11-16",
+        "to_day": "2026-11-16",
+    }
+    out = io.StringIO()
+    code = run(
+        ["--deadline", "100"],
+        io.StringIO(json.dumps(request)),
+        out,
+        io.StringIO(),
+        _FakeClock(),
+        yf,
+    )
+    results = json.loads(out.getvalue())["results"]
+    assert code == 0
+    assert [(r["symbol"], r["error_code"]) for r in results] == [
+        ("AAPL", "cache_error"),
+        ("MSFT", ""),
+    ]
+    assert [s for s, _ in yf.calls] == ["AAPL", "MSFT"]
+    assert yf.cache == []
 
 def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]

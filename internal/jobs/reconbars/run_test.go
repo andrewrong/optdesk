@@ -277,6 +277,39 @@ func TestSourceDownFailedReason(t *testing.T) {
 	}
 }
 
+// TestCacheErrorIsRetryableNotSourceChanged: a cache_error of the source is kept as the reason of the failed run and of
+// a partial run, and the run result is retryable.
+func TestCacheErrorIsRetryableNotSourceChanged(t *testing.T) {
+	// covers: A7
+	t.Parallel()
+	f := build(t, nil)
+	f.src.answer, f.src.err = sources.BarResult{}, plainCodedError{"cache_error"}
+	res := f.run(t)
+	r := f.onlyRun(t)
+	if r.Status != "failed" || r.Reason != "cache_error" || len(r.Items) != 0 {
+		t.Fatalf("failed run: status %q reason %q items %d", r.Status, r.Reason, len(r.Items))
+	}
+	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
+		t.Fatalf("result error %v is not retryable", res.Err)
+	}
+
+	p := build(t, func(_ *fixtureOurs, s *fixtureSource) { s.Unanswered = nil })
+	p.src.answer.Unanswered = []sources.BarUnanswered{
+		{Pair: sources.BarPair{Symbol: "MSFT", Currency: "USD"}, Code: "no_data"},
+		{Pair: sources.BarPair{Symbol: "AAPL", Currency: "USD"}, Code: "cache_error"},
+	}
+	p.run(t)
+	if pr := p.onlyRun(t); pr.Status != "partial" || pr.Reason != "cache_error" {
+		t.Fatalf("partial run: status %q reason %q", pr.Status, pr.Reason)
+	}
+}
+
+// plainCodedError names its code but not its kind, as the source error of a failed call does.
+type plainCodedError struct{ code string }
+
+func (e plainCodedError) Error() string { return "source: " + e.code }
+func (e plainCodedError) Code() string  { return e.code }
+
 func TestPartialRunHasReason(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {

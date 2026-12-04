@@ -45,6 +45,7 @@ from optdesk.ibkr.transport import (
 )
 from optdesk.refbars.rpc import add_refbars_service
 from optdesk.refearn.rpc import add_refearn_service
+from optdesk.yfcache import init_tz_cache
 
 _LOG = logging.getLogger("optdesk.ibkr.server")
 
@@ -251,6 +252,9 @@ async def serve(
     health: HealthServer | None = None
     started = False
     try:
+        import yfinance
+
+        init_tz_cache(yfinance, config.home / "state" / "yf-tz")
         for spec, paths in plan:
             if not paths:
                 continue

@@ -5,9 +5,12 @@ from __future__ import annotations
 import datetime
 import logging
 import math
+import sqlite3
 import sys
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+
+import peewee
 
 from optdesk.refbars.api import Action, Bar, Fetcher, PairResult, PairSpec
 from optdesk.refbars.symbols import map_pair
@@ -37,12 +40,26 @@ def _text_or_empty(value: Any, field: str, symbol: str, day: str) -> str:
     return close_text(float(value))
 
 
+_CACHE_MESSAGES = ("database is locked", "unable to open database file", "closed database")
+
+
+def _is_cache_error(exc: Exception) -> bool:
+    """True for a failure of yfinance's sqlite cache; the exception is logged (stderr is lost)."""
+    logger.warning("fetch failed: %s: %.300s", type(exc).__name__, str(exc))
+    if isinstance(exc, (sqlite3.OperationalError, peewee.OperationalError)):
+        return True
+    text = str(exc).lower()
+    return any(m in text for m in _CACHE_MESSAGES)
+
+
 def _code_of(yf: Any, exc: Exception) -> str:
     errors = yf.exceptions
     if isinstance(exc, errors.YFRateLimitError):
         return "rate_limited"
     if isinstance(exc, (errors.YFPricesMissingError, errors.YFTzMissingError)):
         return "no_data"
+    if _is_cache_error(exc):
+        return "cache_error"
     names = {cls.__name__ for cls in type(exc).__mro__}
     if isinstance(exc, TimeoutError) or "Timeout" in names:
         return "timeout"

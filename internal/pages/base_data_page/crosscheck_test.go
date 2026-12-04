@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +108,62 @@ func TestFailedRunIsUnknown(t *testing.T) {
 		if len(calls) != 0 {
 			t.Fatalf("%s: Verdict called", code)
 		}
+	}
+}
+
+// TestCacheErrorHasOwnReason: a run that failed on a source cache error is shown with reason cache_error and its own
+// Chinese text, and every reason the page schema allows is named in Chinese on the page.
+func TestCacheErrorHasOwnReason(t *testing.T) {
+	// covers: A7
+	t.Parallel()
+	run := r6Run()
+	run.Status, run.Reason = "failed", "cache_error"
+	cc := crossOf(t, reconInput([]reconstore.Run{run}, basecheckapi.Pass, nil))
+	zh, _ := cc["reason_zh"].(string)
+	if cc["level"] != "unknown" || cc["reason"] != "cache_error" || !strings.HasPrefix(zh, "未能比对：") ||
+		!strings.Contains(zh, "缓存") || strings.Contains(zh, "cache_error") {
+		t.Fatalf("cache_error: cross_check = %v", cc)
+	}
+
+	raw, err := os.ReadFile("../../../contracts/schemas/page.base_data_page.v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	var enum []string
+	for _, def := range schema.Defs {
+		if e := def.Properties["reason"].Enum; slices.Contains(e, "no_run") {
+			enum = e
+		}
+	}
+	if !slices.Contains(enum, "cache_error") {
+		t.Fatalf("schema reason enum %v lacks cache_error", enum)
+	}
+	seen := map[string]string{}
+	for _, code := range enum {
+		if code == "no_run" {
+			continue
+		}
+		run := r6Run()
+		run.Status, run.Reason = "failed", code
+		cc := crossOf(t, reconInput([]reconstore.Run{run}, basecheckapi.Pass, nil))
+		zh, _ := cc["reason_zh"].(string)
+		if cc["reason"] != code || zh == "未能比对："+code {
+			t.Fatalf("%s has no Chinese name: %v", code, cc)
+		}
+		if other, dup := seen[zh]; dup {
+			t.Fatalf("%s and %s share the text %q", code, other, zh)
+		}
+		seen[zh] = code
 	}
 }
 

@@ -5,8 +5,13 @@ from __future__ import annotations
 import datetime
 import io
 import json
+import os
+import runpy
+import sys
 from types import SimpleNamespace
 from typing import Any
+
+import pytest
 
 from optdesk.refearn.cli import run
 
@@ -31,11 +36,16 @@ class _Yf:
         self.calendars = calendars
         self.dates = dates or {}
         self.config = SimpleNamespace(debug=SimpleNamespace(hide_exceptions=True))
+        self.cache: list[str] = []
+        self.cache_existed: list[bool] = []
+        self.cache_at_ticker: list[list[str]] = []
 
     def set_tz_cache_location(self, path: str) -> None:
-        pass
+        self.cache.append(path)
+        self.cache_existed.append(os.path.isdir(path))
 
     def Ticker(self, symbol: str) -> Any:
+        self.cache_at_ticker.append(list(self.cache))
         outcome = self.calendars[symbol]
         if isinstance(outcome, Exception):
             raise outcome
@@ -69,6 +79,7 @@ def _spec(symbol: str) -> dict[str, str]:
 
 
 def test_round_trip_one_answer_in_order() -> None:
+    # covers: A3
     yf = _Yf({"AAPL": {"Earnings Date": [datetime.date(2026, 12, 5)]}, "MSFT": {}})
     code, out, _ = _run(
         {"symbols": [_spec("AAPL"), _spec("MSFT")], "from_day": "2026-11-01"}, yf
@@ -142,3 +153,34 @@ def test_earnings_dates_failure_gets_code() -> None:
         _run({"symbols": [_spec("A")], "from_day": "2026-11-01"}, yf)[1]
     )
     assert answer["results"][0]["error_code"] == "rate_limited"
+
+
+def test_refearn_run_leaves_the_tz_cache_location_alone() -> None:
+    yf = _Yf({"AAPL": {"Earnings Date": [datetime.date(2026, 12, 5)]}})
+    code, out, _ = _run({"symbols": [_spec("AAPL")], "from_day": "2026-11-01"}, yf)
+    assert code == 0
+    assert json.loads(out)["results"][0]["dates"] == ["2026-12-05"]
+    assert yf.cache == []
+
+
+def test_refearn_module_entry_uses_its_own_temporary_tz_cache_and_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    yf = _Yf({"AAPL": {"Earnings Date": [datetime.date(2026, 12, 5)]}})
+    request = {"symbols": [_spec("AAPL")], "from_day": "2026-11-01"}
+    out = io.StringIO()
+    monkeypatch.setitem(sys.modules, "yfinance", yf)
+    monkeypatch.setattr(sys, "argv", ["optdesk.refearn", "--deadline", "60"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request)))
+    monkeypatch.setattr(sys, "stdout", out)
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_module("optdesk.refearn", run_name="__main__", alter_sys=True)
+    assert exited.value.code == 0
+    answer = json.loads(out.getvalue())
+    assert [(r["symbol"], r["error_code"], r["dates"]) for r in answer["results"]] == [
+        ("AAPL", "", ["2026-12-05"])
+    ]
+    assert len(yf.cache) == 1
+    assert yf.cache_existed == [True]
+    assert yf.cache_at_ticker == [yf.cache]
+    assert not os.path.exists(yf.cache[0])

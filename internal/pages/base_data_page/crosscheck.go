@@ -51,7 +51,7 @@ type crossCheckVM struct {
 // reasonNames are the Chinese names of the reason codes of a run.
 var reasonNames = map[string]string{
 	"rate_limited": nameRateLimited, "network": nameNetwork, "timeout": nameTimeout,
-	"source_changed": nameSourceChange, "no_data": nameNoData, "source_lacks": nameSourceLacks,
+	"source_changed": nameSourceChange, "cache_error": nameCacheError, "no_data": nameNoData, "source_lacks": nameSourceLacks,
 }
 
 func reasonName(code string) string {

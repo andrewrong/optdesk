@@ -161,10 +161,14 @@ func TestFakeBarSourceServesCaller(t *testing.T) {
 	}
 }
 
-func TestBarCodesAreFive(t *testing.T) {
+func TestBarCodesAreSix(t *testing.T) {
+	// covers: A7, A8
 	t.Parallel()
-	want := []string{"rate_limited", "no_data", "network", "timeout", "source_changed"}
-	got := []string{sources.BarCodeRateLimited, sources.BarCodeNoData, sources.BarCodeNetwork, sources.BarCodeTimeout, sources.BarCodeSourceChanged}
+	want := []string{"rate_limited", "no_data", "network", "timeout", "source_changed", "cache_error"}
+	got := []string{
+		sources.BarCodeRateLimited, sources.BarCodeNoData, sources.BarCodeNetwork, sources.BarCodeTimeout,
+		sources.BarCodeSourceChanged, sources.BarCodeCacheError,
+	}
 	seen := map[string]bool{}
 	for i, c := range got {
 		if c != want[i] || seen[c] {

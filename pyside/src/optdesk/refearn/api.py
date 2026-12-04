@@ -14,7 +14,7 @@ Rules every producer keeps:
 
 from typing import Protocol, TypedDict, runtime_checkable
 
-ERROR_CODES: tuple[str, ...] = ("rate_limited", "no_data", "network", "timeout", "source_changed")
+ERROR_CODES: tuple[str, ...] = ("rate_limited", "no_data", "network", "timeout", "source_changed", "cache_error")
 
 
 class SymbolSpec(TypedDict):

@@ -22,7 +22,15 @@ from optdesk.refbars.api import (
 )
 
 ANSWER = Path(__file__).resolve().parent.parent / "refbars" / "answer.json"
-ERROR_CODES = {"", "rate_limited", "no_data", "network", "timeout", "source_changed"}
+ERROR_CODES = {
+    "",
+    "rate_limited",
+    "no_data",
+    "network",
+    "timeout",
+    "source_changed",
+    "cache_error",
+}
 
 
 def test_refbars_api_is_declarations_only() -> None:
@@ -103,3 +111,9 @@ def test_new_fields_are_optional_and_shown_both_sides() -> None:
         "volume": "", "adj_close": "0.9000",
     }
     assert bar["adj_close"] == "0.9000"
+
+
+def test_error_codes_include_cache_error() -> None:
+    # covers: A6
+    assert set(api.ERROR_CODES) == ERROR_CODES - {""}
+    assert len(api.ERROR_CODES) == len(set(api.ERROR_CODES))
