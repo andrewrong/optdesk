@@ -473,6 +473,7 @@ func notAnAttempt(run store.Run, dueAt time.Time) bool {
 // nextAttemptDue is nextAttempt for a key with its own due time dueAt (zero when it has none).
 func (r *reconciler) nextAttemptDue(runs []store.Run, closeAt, dueAt time.Time) (crashed *store.Run, start bool, reason string) {
 	now := r.clk.Now()
+	closeAt = effectiveClose(closeAt, dueAt)
 	if !closeAt.IsZero() && now.After(closeAt) {
 		reason = reasonLate
 	}
@@ -514,7 +515,7 @@ func (r *reconciler) nextAttemptDue(runs []store.Run, closeAt, dueAt time.Time) 
 // window has closed: the index of the run to rewrite, the reason it gets, or ok false when no
 // row matches. Retryable runs are not counted by rows 2 and 4, and a console_stop run is no run at all
 // for any row: a newest console_stop row never hides an earlier retryable run.
-func closeRow(runs []store.Run, closeAt time.Time) (idx int, reason string, ok bool) {
+func closeRow(runs []store.Run, closeAt, dueAt time.Time) (idx int, reason string, ok bool) {
 	crashes, latest := 0, -1
 	lastCrash, newest := -1, -1 // newest: the last run that is not console_stop
 	for i, run := range runs {
@@ -527,6 +528,7 @@ func closeRow(runs []store.Run, closeAt time.Time) (idx int, reason string, ok b
 			crashes++
 			lastCrash = i
 		case run.ReasonCode == reasonEmptyBeforeClose, keptRetryable(run), isRetryable(run):
+		case notAnAttempt(run, dueAt): // ended before the key was due: no verdict
 		default:
 			latest = i
 		}
@@ -549,8 +551,9 @@ func closeRow(runs []store.Run, closeAt time.Time) (idx int, reason string, ok b
 // expired). A key with a running run, with no window, or that no row matches is left alone.
 // It reports whether it closed the key.
 func (r *reconciler) expireIfClosed(
-	ctx context.Context, runs []store.Run, closeAt time.Time, day contracts.Day, k contracts.ExpectedKey,
+	ctx context.Context, runs []store.Run, closeAt, dueAt time.Time, day contracts.Day, k contracts.ExpectedKey,
 ) (bool, error) {
+	closeAt = effectiveClose(closeAt, dueAt)
 	if len(runs) == 0 || closeAt.IsZero() || r.clk.Now().Before(closeAt) {
 		return false, nil
 	}
@@ -559,7 +562,7 @@ func (r *reconciler) expireIfClosed(
 			return false, nil
 		}
 	}
-	idx, reason, ok := closeRow(runs, closeAt)
+	idx, reason, ok := closeRow(runs, closeAt, dueAt)
 	if !ok {
 		return false, nil
 	}
