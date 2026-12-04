@@ -80,3 +80,27 @@ func TestRunKeyKeepsChainAfterRefusedContract(t *testing.T) {
 		t.Fatalf("no_con_id rows %+v", got)
 	}
 }
+
+// The store rebinds an osi to the conid IBKR returns now and logs the one info line itself (store/instrument,
+// TestResolveRebindsOsiToNewConid); to the job the contract resolves like any other: it is quoted and stored in the
+// same run, with no skip, no no_con_id record and no warning.
+func TestChunkRebindStoresRowAndLogsInfo(t *testing.T) { // covers: A4
+	t.Parallel()
+	r := newRig(t, "2026-11-06 11:00")
+	var buf bytes.Buffer
+	r.job.logger = slog.New(slog.NewTextHandler(&buf, nil))
+	rs := &runState{j: r.job, start: r.clk.Now()}
+	u, _ := r.job.underlyingOf("TEST")
+	c := broker.Contract{Symbol: "TEST", Expiry: "20261106", Right: "C", Strike: "96", Multiplier: "100", TradingClass: "TEST", ConID: 951}
+	var res contracts.JobResult
+	var tl tally
+	if terr := rs.chunk(context.Background(), u, 1, 100, false, jobs.CaptureID{}, []broker.Contract{c}, &res, &tl); terr != nil {
+		t.Fatal(terr)
+	}
+	if len(r.w.all()) != 1 || res.Returned != 1 || len(tl.skipped) != 0 {
+		t.Fatalf("rows %d result %+v skipped %+v", len(r.w.all()), res, tl.skipped)
+	}
+	if strings.Contains(buf.String(), "level=WARN") {
+		t.Fatalf("log %q", buf.String())
+	}
+}

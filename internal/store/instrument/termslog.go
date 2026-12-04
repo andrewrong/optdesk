@@ -28,3 +28,9 @@ func sqlClass(err error) string {
 func (s *instrumentStore) logTermsRolledBack(id int64, class string) {
 	s.logger().Warn("option terms insert rolled back", "component", "store", "status", "rolled_back", "instrument_id", id, "err", class)
 }
+
+// logRebound writes the one info line of a rebind: the osi, the old and the new ibkr_conid and the day.
+func (s *instrumentStore) logRebound(r rebound, newConid string) {
+	// r.day is the database day of the transaction.
+	s.logger().Info("instrument rebound to a new ibkr_conid", "component", "store", "osi", r.osi, "old_conid", r.old, "new_conid", newConid, "day", r.day)
+}

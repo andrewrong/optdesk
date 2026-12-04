@@ -82,7 +82,7 @@ func recordConIDTx(ctx context.Context, tx execer, key store.Identifier, spec st
 	}
 	if !found {
 		var termsClass string
-		_, err := resolveTx(ctx, tx, key, spec, nil, &termsClass)
+		_, err := resolveTx(ctx, tx, key, spec, nil, &termsClass, nil)
 		return 0, err
 	}
 	if held == key.Value {

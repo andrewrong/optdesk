@@ -450,8 +450,8 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 		key := store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(c.ConID, 10)}
 		id, err := r.j.res.ResolveInstrument(ctx, key, spec, []store.Identifier{{Scheme: "osi", Value: osi}})
 		if err != nil {
-			// The store refuses a contract whose osi names an instrument of another conid: that contract is
-			// left out; the rest of the chain is still stored. Any other error ends the key.
+			// The store rebinds an osi to a new conid itself (and logs it); it still refuses a conflict of another
+			// kind: that contract is left out and the rest of the chain is stored. Any other error ends the key.
 			var te contracts.TypedError
 			if errors.As(err, &te) && te.Kind() == contracts.Permanent {
 				r.j.log().Warn("optioneod: contract skipped, instrument refused", "osi", osi, "err", err.Error())

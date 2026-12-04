@@ -455,37 +455,6 @@ func TestResolveNoTerms(t *testing.T) {
 	}
 }
 
-func TestResolveOsiCollision(t *testing.T) {
-	t.Parallel()
-	f := newFake()
-	f.ids[extraO] = 7 // an SPX option already holds this osi under another broker id
-	f.answer = func(sql string, args []any, scan func(scanner) error) (bool, error) {
-		if sql == identifierSQL && args[0] == int64(7) && args[1] == "ibkr_conid" {
-			return true, scan(valsScanner{"555"})
-		}
-		return false, nil
-	}
-	_, err := (&instrumentStore{db: f}).ResolveInstrument(context.Background(), store.Identifier{Scheme: "ibkr_conid", Value: "999"},
-		goodSpec(), []store.Identifier{extraO})
-	assertPermanent(t, err)
-	for _, want := range []string{"already names instrument", "7", "555", "999"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Fatalf("error %q lacks %q", err, want)
-		}
-	}
-	if got := termsStmts(f); len(got) != 0 {
-		t.Fatalf("terms statements %q", got)
-	}
-	for _, q := range f.stmts {
-		if q == insertInstrumentSQL || q == insertIdentifierSQL {
-			t.Fatalf("write after a collision: %s", q)
-		}
-	}
-	if !reflect.DeepEqual(f.events, []string{"begin", "rollback"}) {
-		t.Fatalf("events %v", f.events)
-	}
-}
-
 func TestResolveOptionTermsTargetedConflict(t *testing.T) {
 	t.Parallel()
 	f := newFake()

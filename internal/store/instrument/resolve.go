@@ -15,6 +15,9 @@ const (
 	// alone would let two callers create two instruments.
 	lockSQL = `SELECT pg_advisory_xact_lock(hashtext($1::text || ':' || $2::text))`
 
+	// daySQL is the database day, for the rebind log line.
+	daySQL = `SELECT now()::date::text`
+
 	lookupSQL = `SELECT instrument_id FROM master.instrument_identifier WHERE scheme = $1 AND value = $2 AND valid_to IS NULL`
 
 	insertInstrumentSQL = `INSERT INTO master.instrument (instrument_type, name, currency, mic, calendar_id, status, price_increment, lot_size, recorded_at)
@@ -91,10 +94,13 @@ func checkInput(key store.Identifier, spec store.InstrumentSpec, extra []store.I
 // ResolveInstrument returns the id of the instrument that key names now. When none exists it creates the instrument
 // with spec (status "active" when spec has none) and the identifiers key and extra, valid from the database's now(),
 // in one transaction that first takes an advisory lock over key. For a new option with a valid osi identifier it also
-// inserts the current master.option_terms row inside a savepoint; a failure there never fails the call. An osi extra that already names an instrument
-// with no ibkr_conid is the same contract: the key joins it and its id is returned. Any other extra that already names
-// an instrument, or an osi that holds another ibkr_conid, is a Permanent error and nothing is written; so is any invalid input, before any statement. A new
-// instrument also gets its symbol and, for a stock or index, its master.stock row; a found stock or index with an empty
+// inserts the current master.option_terms row inside a savepoint; a failure there never fails the call. An osi extra
+// that already names an instrument with no ibkr_conid is the same contract: the key joins it and its id is returned.
+// An osi that holds another ibkr_conid is rebound (IBKR is authoritative): the old conid gets valid_to and stays in
+// the table, the asked one joins the same instrument, and one info line is logged. Any other extra that already names
+// an instrument, or two osi of different instruments, is a Permanent error and nothing is written; so is any invalid
+// input, before any statement. A new instrument also gets its symbol and, for a stock or index, its master.stock row;
+// a found stock or index with an empty
 // symbol gets both once (docs/design/instrument-company.md Decision 8a); a JPY symbol with a dot is Permanent.
 func (s *instrumentStore) ResolveInstrument(ctx context.Context, key store.Identifier, spec store.InstrumentSpec, extra []store.Identifier) (int64, error) {
 	if err := checkInput(key, spec, extra); err != nil {
@@ -104,10 +110,11 @@ func (s *instrumentStore) ResolveInstrument(ctx context.Context, key store.Ident
 		spec.Status = defaultStat
 	}
 	var id int64
+	var rebinds []rebound
 	var termsClass string // the class of a rolled-back terms insert, "" when none
 	err := s.db.InTx(ctx, func(tx execer) error {
 		var err error
-		id, err = resolveTx(ctx, tx, key, spec, extra, &termsClass)
+		id, err = resolveTx(ctx, tx, key, spec, extra, &termsClass, &rebinds)
 		return err
 	})
 	if err != nil {
@@ -116,6 +123,9 @@ func (s *instrumentStore) ResolveInstrument(ctx context.Context, key store.Ident
 	if termsClass != "" {
 		s.logTermsRolledBack(id, termsClass)
 	}
+	for _, r := range rebinds {
+		s.logRebound(r, key.Value)
+	}
 	return id, nil
 }
 
@@ -123,7 +133,8 @@ func (s *instrumentStore) ResolveInstrument(ctx context.Context, key store.Ident
 // A new instrument gets its symbol (the osi identifier of an option, else spec.Name) and, for a stock or an index, its
 // master.stock row. A found stock or index whose symbol is empty gets both once; a found option is left alone. A
 // symbol with a dot on a JPY instrument is a Permanent error before any statement.
-func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.InstrumentSpec, extra []store.Identifier, termsClass *string) (int64, error) {
+func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.InstrumentSpec, extra []store.Identifier,
+	termsClass *string, rebinds *[]rebound) (int64, error) {
 	ids := []store.Identifier{key}
 	for _, e := range extra {
 		if e != key {
@@ -147,7 +158,7 @@ func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.
 	if found != 0 {
 		return found, repairSymbol(ctx, tx, found, spec, symbol)
 	}
-	if reused, err := checkExtras(ctx, tx, key, ids[1:]); err != nil || reused != 0 {
+	if reused, err := checkExtras(ctx, tx, key, ids[1:], rebinds); err != nil || reused != 0 {
 		return reused, err
 	}
 	var id int64
@@ -246,8 +257,9 @@ func firstOSI(ids []store.Identifier) (string, bool) {
 // of the instrument the key was added to when an osi extra names one that holds no ibkr_conid (the same contract stored
 // before its broker id was known); the extras that name no instrument are added to it too. It returns 0 when no extra
 // is taken, and a Permanent error, with nothing written, for any other taken extra, whatever its place in extras.
-func checkExtras(ctx context.Context, tx execer, key store.Identifier, extras []store.Identifier) (int64, error) {
+func checkExtras(ctx context.Context, tx execer, key store.Identifier, extras []store.Identifier, rebinds *[]rebound) (int64, error) {
 	var reuse int64
+	var rebind *rebound
 	var free []store.Identifier
 	for _, e := range extras {
 		taken, err := lookup(ctx, tx, e)
@@ -265,14 +277,25 @@ func checkExtras(ctx context.Context, tx execer, key store.Identifier, extras []
 		if err != nil {
 			return 0, err
 		}
-		if held != "" {
-			return 0, permanent(fmt.Errorf("instrument: identifier %s %q already names instrument %d, which holds ibkr_conid %q, not the asked %q",
-				e.Scheme, e.Value, taken, held, key.Value))
+		if held != "" && held != key.Value {
+			rebind = &rebound{osi: e.Value, old: held}
 		}
 		reuse = taken
 	}
 	if reuse == 0 {
 		return 0, nil
+	}
+	if rebind != nil {
+		// IBKR is authoritative: the old conid keeps its row with valid_to set, the asked one is inserted below.
+		if err := tx.Exec(ctx, closeConIDSQL, reuse); err != nil {
+			return 0, err
+		}
+		if err := tx.Query(ctx, daySQL, nil, func(r scanner) error { return r.Scan(&rebind.day) }); err != nil {
+			return 0, err
+		}
+		if rebinds != nil { // callers without extras pass nil
+			*rebinds = append(*rebinds, *rebind)
+		}
 	}
 	for _, i := range append([]store.Identifier{key}, free...) {
 		if err := tx.Exec(ctx, insertIdentifierSQL, reuse, i.Scheme, i.Value); err != nil {
@@ -281,6 +304,9 @@ func checkExtras(ctx context.Context, tx execer, key store.Identifier, extras []
 	}
 	return reuse, nil
 }
+
+// rebound is a contract whose osi moved from the ibkr_conid old to the asked one.
+type rebound struct{ osi, old, day string }
 
 // heldConid returns the valid ibkr_conid of the instrument id, "" when it has none.
 func heldConid(ctx context.Context, tx execer, id int64) (string, error) {
