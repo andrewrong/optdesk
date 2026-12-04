@@ -48,8 +48,12 @@ type PullDeps struct {
 	// Reader reads the rows stored for a batch; optional: the Writer is used when it also reads.
 	Reader      openquote.OptionOpenSlotReader
 	Instruments store.InstrumentReader
-	Clock       clock.Clock
-	Log         *slog.Logger
+	// Resolver and Options are optional: with both, and a Broker that lists contracts, a contract of the open scope
+	// that has no con id is filled by one batch request per (underlying, expiry, class, side).
+	Resolver store.InstrumentResolver
+	Options  openquote.OptionContractStore
+	Clock    clock.Clock
+	Log      *slog.Logger
 }
 
 // NewPullFunc is the constructor of the option_open job (NewPull).
@@ -361,7 +365,8 @@ func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, sto
 	if len(ask) == 0 {
 		return final, prior.counts, nil
 	}
-	ts, err := p.targets(ctx, ask, chain)
+	fill := newConidFiller(p.d.Broker, p.d.Resolver, p.d.Options)
+	ts, err := p.targets(ctx, ask, chain, fill)
 	if err != nil {
 		return nil, prior.counts, asTyped(err, contracts.Retryable)
 	}
@@ -370,7 +375,7 @@ func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, sto
 		B: p.d.Broker, Clk: p.d.Clock, Params: DefaultPlanParams(), Slot: p.m.Slot, Chunk: p.m.Chunk, Retry: p.retry,
 		Budget: time.Duration(p.m.BudgetMinutes) * time.Minute, Beat: time.Duration(p.m.HeartbeatSeconds) * time.Second,
 		Log: p.d.Log, Flush: keepStoredPartial(prior.partial, p.d.Writer.InsertOptionOpen),
-		Contracts: chain, Instruments: p.d.Instruments, Done: done, StoredAdded: storedAdded,
+		Contracts: chain, Instruments: p.d.Instruments, Fill: fill, Done: done, StoredAdded: storedAdded,
 	}
 	r := c.Pull(ctx, ts)
 	c.logger().Info(r.Summary.String(), "key", b.subject)
@@ -387,7 +392,7 @@ func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, sto
 
 // targets builds the contracts of the items from the stored option contracts and instruments. An item whose
 // contract cannot be built is a target with a Problem, which ends `error`.
-func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, chain ContractLister) ([]Target, error) {
+func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, chain ContractLister, fill *conidFiller) ([]Target, error) {
 	ids := map[int64]bool{}
 	for _, it := range items {
 		ids[int64(it.UnderlyingID)], ids[int64(it.InstrumentID)] = true, true
@@ -400,16 +405,7 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 	if err != nil {
 		return nil, err
 	}
-	conID := map[int64]int64{}
-	spec := map[int64]store.InstrumentSpec{}
-	for _, in := range insts {
-		spec[in.ID] = in.Spec
-		for _, idf := range in.Identifiers {
-			if n, err := strconv.ParseInt(idf.Value, 10, 64); err == nil && idf.Scheme == "ibkr_conid" {
-				conID[in.ID] = n
-			}
-		}
-	}
+	conID, spec := conIDs(insts), specsOf(insts)
 	refs := map[int64]map[int64]openquote.OptionRef{}
 	var out []Target
 	for _, it := range items {
@@ -427,6 +423,7 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 		t := Target{Item: it, Currency: p.m.Currency}
 		ref, hasRef := refs[u][o]
 		us, hasU := spec[u]
+		p.fillConID(ctx, fill, conID, spec, u, o, hasRef, ref)
 		switch {
 		case !hasU || conID[u] == 0 || conID[o] == 0:
 			t.Problem = "NO_INSTRUMENT"
@@ -468,4 +465,29 @@ func logKeyTiming(l *slog.Logger, key string, total time.Duration, r Result) {
 	wait := max(total-r.QuoteTime-r.WriteTime, 0)
 	l.Info("option_open key timing", "key", key, "wait_ms", wait.Milliseconds(), "quote_ms", r.QuoteTime.Milliseconds(),
 		"write_ms", r.WriteTime.Milliseconds(), "total_ms", total.Milliseconds())
+}
+
+// fillConID sets conID[o] from the filler when the stored contract has no con id of its own, its underlying has one
+// and its row is known; it stays 0 when the answer of the group lacks the contract.
+func (p *pull) fillConID(ctx context.Context, fill *conidFiller, conID map[int64]int64, spec map[int64]store.InstrumentSpec,
+	u, o int64, hasRef bool, ref openquote.OptionRef) {
+	us, hasU := spec[u]
+	if !hasU || !hasRef || conID[u] == 0 || conID[o] != 0 {
+		return
+	}
+	cur := p.m.Currency
+	if us.Currency != "" {
+		cur = us.Currency
+	}
+	under := broker.Contract{SecType: "STK", Symbol: us.Name, Exchange: p.m.Exchange, Currency: cur, ConID: conID[u]}
+	conID[o] = fill.conID(ctx, under, u, ref)
+}
+
+// specsOf maps an instrument id to its spec.
+func specsOf(insts []store.Instrument) map[int64]store.InstrumentSpec {
+	out := make(map[int64]store.InstrumentSpec, len(insts))
+	for _, in := range insts {
+		out[in.ID] = in.Spec
+	}
+	return out
 }

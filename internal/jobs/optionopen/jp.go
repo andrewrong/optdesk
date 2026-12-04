@@ -337,7 +337,7 @@ func (p *jpPull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, s
 	if len(ask) == 0 {
 		return final, prior.counts, nil
 	}
-	ts, err := p.targets(ctx, ask, chain)
+	ts, err := p.targets(ctx, ask, chain, nil) // the JP pull fills no con id
 	if err != nil {
 		return nil, prior.counts, asTyped(err, contracts.Retryable)
 	}

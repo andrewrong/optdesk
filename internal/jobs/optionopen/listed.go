@@ -429,11 +429,15 @@ func (r *keyRun) handle(ctx context.Context, id int64, st *resolveState, a resol
 func (r *keyRun) resolveAll(ctx context.Context, id int64, cands []candidate, cached, marked map[string]bool) contracts.TypedError {
 	j := r.j
 	var st resolveState
+	batched, perr := r.batchResolve(ctx, id, cands, cached, marked)
+	if perr != nil {
+		return perr
+	}
 	budget := time.Duration(j.m.BudgetMinutes) * time.Minute
 	width := max(j.m.Parallel, 1)
 	results := make(chan resolveAnswer, width)
 	for _, c := range cands {
-		if cached[c.key()] || marked[c.key()] {
+		if cached[c.key()] || marked[c.key()] || batched[c.key()] {
 			continue
 		}
 		for st.inflight >= width {
