@@ -23,6 +23,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 const (
@@ -53,6 +54,9 @@ type Config struct {
 	// chart reads the FRED series SP500.
 	Bars     bar.PriceBarReader
 	IndexIDs map[string]int64
+	// Vol is optional. With it set, VIX, VXN and RVX are read per day from the preferred source of the vol
+	// priority table and the card names the source used; nil reads the FRED series alone.
+	Vol vol.Reader
 }
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -160,6 +164,7 @@ type viewModel struct {
 type point struct {
 	date time.Time
 	text string
+	src  vol.Source // set for a point read through Config.Vol
 }
 
 type dataDays map[string]time.Time
@@ -193,7 +198,7 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	days := dataDays{}
 	failed := 0
 
-	volPts, err := readVolPoints(ctx, r, d)
+	volPts, err := readVolPoints(ctx, c, r, d)
 	if err != nil {
 		return nil, err
 	}
@@ -281,16 +286,45 @@ func chartPoints(ctx context.Context, c Config, r store.SeriesReader, d time.Tim
 }
 
 // readVolPoints reads the stored points of the three volatility index series once, by series id.
-func readVolPoints(ctx context.Context, r store.SeriesReader, d time.Time) (map[string][]point, error) {
+// With c.Vol set each series is read per day from the preferred source; a series the reader does not know is
+// read from FRED.
+func readVolPoints(ctx context.Context, c Config, r store.SeriesReader, d time.Time) (map[string][]point, error) {
 	out := map[string][]point{}
 	for _, s := range volSpecs {
-		pts, err := storedPoints(ctx, r, s.series, d, levelLookback)
+		pts, err := volSeriesPoints(ctx, c, r, s.series, d)
 		if err != nil {
 			return nil, err
 		}
 		out[s.series] = pts
 	}
 	return out, nil
+}
+
+func volSeriesPoints(ctx context.Context, c Config, r store.SeriesReader, id string, d time.Time) ([]point, error) {
+	if c.Vol != nil {
+		from := contracts.Day(d.AddDate(0, 0, -levelLookback).Format(dayLayout))
+		rows, err := c.Vol.VolPoints(ctx, id, from, contracts.Day(d.Format(dayLayout)))
+		if err == nil {
+			return volToPoints(rows, d), nil
+		}
+		if !errors.Is(err, vol.ErrUnknownSeries) {
+			return nil, fmt.Errorf("home_market: read %s: %w", id, err)
+		}
+	}
+	return storedPoints(ctx, r, id, d, levelLookback)
+}
+
+// volToPoints turns the priority reader's points (ascending) into points, newest first, two decimals.
+func volToPoints(rows []vol.Point, d time.Time) []point {
+	out := []point{}
+	for _, p := range slices.Backward(rows) {
+		day, err := time.Parse(dayLayout, string(p.Day))
+		if err != nil || day.After(d) {
+			continue
+		}
+		out = append(out, point{date: day, text: strconv.FormatFloat(p.Value, 'f', 2, 64), src: p.Source})
+	}
+	return out
 }
 
 // buildVols is the three volatility indices from their points; failed counts the Gap levels and days
@@ -454,9 +488,22 @@ func buildVol(s volSpec, pts []point, d time.Time) volIndex {
 		v.Level = mkGap("missing_input", s.name+levelBad)
 	default:
 		v.Day = pts[0].date.Format("01-02")
+		v.SourceText = sourceLabel(pts[0].src, s.series)
 		v.Level = indexLevel{Kind: "value", Value: json.Number(pts[0].text), Text: pts[0].text, Unit: "index_points"}
 	}
 	return v
+}
+
+// sourceLabel is the card text of the source a vol value came from; the series id alone for a FRED value read
+// without the priority reader.
+func sourceLabel(src vol.Source, series string) string {
+	switch src {
+	case vol.SourceFred:
+		return volFromFred + series
+	case vol.SourceIBKR:
+		return volFromIbkr
+	}
+	return series
 }
 
 // buildChart draws the newest chartDays closes, oldest first. No stored 200 day line or band exists,

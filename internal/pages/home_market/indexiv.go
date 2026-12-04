@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 // indexVolSeries maps an index of the table to the stored series of its volatility index.
@@ -30,5 +32,13 @@ func indexIvCell(name string, pts []point, d time.Time) any {
 	if err != nil || strings.HasPrefix(text, "-") {
 		return mkGap("missing_input", name+indexIvBad)
 	}
-	return volPoints{Kind: "value", Value: json.Number(text), Text: text, Unit: "vol_points", Source: "FRED " + series + " " + day}
+	return volPoints{Kind: "value", Value: json.Number(text), Text: text, Unit: "vol_points", Source: indexIvSource(pts[0], series) + " " + day}
+}
+
+// indexIvSource names the source of an Index IV cell: IBKR when the point was read from the index daily bar.
+func indexIvSource(p point, series string) string {
+	if p.src == vol.SourceIBKR {
+		return "IBKR " + series
+	}
+	return "FRED " + series
 }
