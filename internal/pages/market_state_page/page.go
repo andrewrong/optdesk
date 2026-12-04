@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/vol"
+
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/compute/liquidityapi"
@@ -55,6 +57,7 @@ type Config struct {
 	MarketParams          marketstateapi.Params
 	LiquidityParams       liquidityapi.Params
 	Symbols               []Symbol                      // the funds (group sector), SMH (group industry) and the global assets (group proxy), in page order
+	Vol                   vol.Reader                    // optional: the priority reader of VIX and VIX3M; nil reads FRED alone and writes no source note
 	Global                blockapi.NewGlobalFiguresFunc // nil gives the gap no_reader on the global assets rows
 }
 

@@ -2,12 +2,15 @@ package macro_page
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/macroevent"
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 // Design: docs/design/macro-page-v2.md#decisions 2, 3 and 10.
@@ -64,7 +67,7 @@ func sourceWords(stored bool) string {
 
 // buildLead returns the four lead rows in order. events are the stored events of the page window. An error of a series
 // read is an error.
-func buildLead(ctx context.Context, r store.SeriesReader, events []macroevent.Event, d time.Time, days int, stored bool) (*lead, error) {
+func buildLead(ctx context.Context, r store.SeriesReader, vr vol.Reader, events []macroevent.Event, d time.Time, days int, stored bool) (*lead, error) {
 	read := func(id string) ([]obsPoint, error) { return readObs(ctx, r, id, d, lookbackDays) }
 	tbill, err := read("DGS3MO")
 	if err != nil {
@@ -76,7 +79,7 @@ func buildLead(ctx context.Context, r store.SeriesReader, events []macroevent.Ev
 	}
 	iv := map[string][]obsPoint{}
 	for _, id := range []string{"VIXCLS", "VXNCLS", "RVXCLS"} {
-		if iv[id], err = read(id); err != nil {
+		if iv[id], err = readIV(ctx, r, vr, id, d); err != nil {
 			return nil, err
 		}
 	}
@@ -90,6 +93,31 @@ func buildLead(ctx context.Context, r store.SeriesReader, events []macroevent.Ev
 		},
 		Note: leadNote,
 	}, nil
+}
+
+// readIV reads one index through the priority reader when there is one, else from FRED. A series the reader does
+// not know is read from FRED.
+func readIV(ctx context.Context, r store.SeriesReader, vr vol.Reader, id string, d time.Time) ([]obsPoint, error) {
+	if vr == nil {
+		return readObs(ctx, r, id, d, lookbackDays)
+	}
+	from := contracts.Day(d.AddDate(0, 0, -lookbackDays).Format(dayLayout))
+	pts, err := vr.VolPoints(ctx, id, from, contracts.Day(d.Format(dayLayout)))
+	if errors.Is(err, vol.ErrUnknownSeries) {
+		return readObs(ctx, r, id, d, lookbackDays)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("macro_page: read %s: %w", id, err)
+	}
+	out := make([]obsPoint, 0, len(pts))
+	for _, p := range pts {
+		day, err := time.Parse(dayLayout, string(p.Day))
+		if err != nil {
+			return nil, fmt.Errorf("macro_page: read %s: bad day %q: %w", id, p.Day, err)
+		}
+		out = append(out, obsPoint{day: day, value: p.Value, source: p.Source})
+	}
+	return out, nil
 }
 
 func gapRow(key, label, text, hint string) leadRow {
@@ -180,6 +208,9 @@ func indexIVRow(iv map[string][]obsPoint) leadRow {
 		}
 		last := obs[len(obs)-1]
 		t := p.name + " " + valueText(last.value, unitIndex)
+		if l := sourceLabel(last.source); l != "" {
+			t += " [" + l + "]"
+		}
 		if differ {
 			t += " (" + last.day.Format(dayLayout) + ")"
 		}
@@ -196,4 +227,15 @@ func indexIVRow(iv map[string][]obsPoint) leadRow {
 // daysBetween is the whole days from a to b, both midnight of the same zone.
 func daysBetween(a, b time.Time) int {
 	return int(b.Sub(a).Hours() / 24)
+}
+
+// sourceLabel is the page label of the source of a value; "" for a value read without a source.
+func sourceLabel(s vol.Source) string {
+	switch s {
+	case vol.SourceFred:
+		return labelFred
+	case vol.SourceIBKR:
+		return labelIBKR
+	}
+	return ""
 }

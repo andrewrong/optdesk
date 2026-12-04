@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/vol"
+
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/liquidityapi"
 	"github.com/andrewrong/optdesk/internal/compute/marketstateapi"
@@ -123,8 +125,10 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 	}
 	in := marketstateapi.Input{Day: day, Figures: c.Figures, Units: c.Units, Rules: c.Rules, Indicators: c.Indicators, Params: c.MarketParams}
 	lq := liquidityapi.Input{Day: day, Params: c.LiquidityParams}
+	var volSrc volSources
 	if c.Market != nil || c.Liquidity != nil {
-		if err := readSeries(ctx, r, d, &in, &lq); err != nil {
+		var err error
+		if volSrc, err = readSeries(ctx, c.Vol, r, d, &in, &lq); err != nil {
 			return nil, err
 		}
 	}
@@ -166,7 +170,7 @@ func Build(ctx context.Context, c Config, r store.SeriesReader, day contracts.Da
 		RunID: c.RunID, BuildID: c.BuildID, Scope: c.Scope,
 		GeneratedAt: generatedAt.In(c.Zone).Format(timeLayout),
 		DataTimes:   []sourceTime{}, RunStatus: "ok",
-		Title: pageTitle, Notes: []string{}, Day: string(day),
+		Title: pageTitle, Notes: volNotes(volSrc), Day: string(day),
 		Freshness:    freshnessText(sec.EndDayText),
 		Market:       marketBlock{Title: marketTitle, Rows: rows},
 		Sectors:      sec.sectorBlock,
@@ -221,8 +225,31 @@ func validate(c Config, r store.SeriesReader) error {
 	return nil
 }
 
-// readSeries reads the four FRED series into the inputs of both figure functions.
-func readSeries(ctx context.Context, r store.SeriesReader, d time.Time, in *marketstateapi.Input, lq *liquidityapi.Input) error {
+// volSources is the source of the newest day of VIX and VIX3M; empty when they were read from FRED alone.
+type volSources struct{ vix, vxv vol.Source }
+
+// volNotes is the notes of the page: the source each of VIX and VIX3M was read from, none without a vol reader.
+func volNotes(v volSources) []string {
+	if v.vix == "" && v.vxv == "" {
+		return []string{}
+	}
+	return []string{fmt.Sprintf(volSourceNote, volLabel(v.vix), volLabel(v.vxv))}
+}
+
+func volLabel(s vol.Source) string {
+	switch s {
+	case vol.SourceFred:
+		return labelFred
+	case vol.SourceIBKR:
+		return labelIBKR
+	}
+	return labelNone
+}
+
+// readSeries reads the four series into the inputs of both figure functions. With vr, VIXCLS and VXVCLS are read
+// per day from the preferred source and the source of their newest day is returned; SP500 and the high-yield series
+// stay on FRED.
+func readSeries(ctx context.Context, vr vol.Reader, r store.SeriesReader, d time.Time, in *marketstateapi.Input, lq *liquidityapi.Input) (volSources, error) {
 	from := contracts.Day(d.AddDate(0, 0, -seriesBackDays).Format(dayLayout))
 	to := contracts.Day(d.Format(dayLayout))
 	get := func(id string, f contracts.Day) (compute.Series, error) {
@@ -232,21 +259,41 @@ func readSeries(ctx context.Context, r store.SeriesReader, d time.Time, in *mark
 		}
 		return seriesOf(rows, d), nil
 	}
-	var err error
+	getVol := func(id string) (compute.Series, vol.Source, error) {
+		if vr == nil {
+			s, err := get(id, from)
+			return s, "", err
+		}
+		pts, err := vr.VolPoints(ctx, id, from, to)
+		if err != nil {
+			return nil, "", fmt.Errorf("market_state_page: read %s: %w", id, err)
+		}
+		var out compute.Series
+		var src vol.Source
+		for _, p := range pts {
+			out = append(out, compute.Point{Day: p.Day, Value: p.Value})
+			src = p.Source
+		}
+		return out, src, nil
+	}
+	var (
+		err error
+		v   volSources
+	)
 	if in.SP500, err = get(seriesSP500, from); err != nil {
-		return err
+		return v, err
 	}
-	if in.VIXCLS, err = get(seriesVIX, from); err != nil {
-		return err
+	if in.VIXCLS, v.vix, err = getVol(seriesVIX); err != nil {
+		return v, err
 	}
-	if in.VXVCLS, err = get(seriesVXV, from); err != nil {
-		return err
+	if in.VXVCLS, v.vxv, err = getVol(seriesVXV); err != nil {
+		return v, err
 	}
 	if in.BAMLH0A0HYM2, err = get(seriesHY, highYieldFloor); err != nil {
-		return err
+		return v, err
 	}
 	lq.BAMLH0A0HYM2 = in.BAMLH0A0HYM2
-	return nil
+	return v, nil
 }
 
 // seriesOf keeps, per observation date, the row of the greatest RealtimeStart not after d, drops
