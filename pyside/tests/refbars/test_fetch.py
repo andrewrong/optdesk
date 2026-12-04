@@ -412,7 +412,8 @@ class TestFetchActions:
 
 def test_nan_close_is_logged_and_dropped(caplog: pytest.LogCaptureFixture) -> None:
     nan = float("nan")
-    frame = _Frame([(_day(16), 1.0), (_day(17), nan), (_day(18), 3.0)], COLUMNS)
+    ohlv = {name: [1.0, 2.0, 3.0] for name in ("Open", "High", "Low", "Volume")}
+    frame = _Frame([(_day(16), 1.0), (_day(17), nan), (_day(18), 3.0)], COLUMNS, ohlv)
     adjusted = _Frame([(_day(16), 1.0), (_day(17), nan), (_day(18), 3.0)], COLUMNS)
     yf = _FakeYf({"AAPL": frame})
     yf.adjusted_outcomes["AAPL"] = adjusted
@@ -422,3 +423,77 @@ def test_nan_close_is_logged_and_dropped(caplog: pytest.LogCaptureFixture) -> No
     messages = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert len(messages) == 2
     assert all("AAPL" in m and "2026-11-17" in m for m in messages)
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+
+
+def test_text_or_empty_warns_on_nan_with_field_and_symbol(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # covers: A1
+    nan = float("nan")
+    frame = _Frame(
+        [(_day(16), 5.0), (_day(17), 6.0)],
+        COLUMNS,
+        {
+            "Open": [nan, 6.5],
+            "High": [5.5, 7.0],
+            "Low": [4.5, 5.5],
+            "Volume": [100.0, nan],
+        },
+    )
+    with caplog.at_level("WARNING", logger="optdesk.refbars.fetch"):
+        make_fetcher(_FakeYf({"MSFT": frame}))(
+            _pair("MSFT"), "2026-11-16", "2026-11-17"
+        )
+    messages = _warnings(caplog)
+    assert len(messages) == 2, messages
+    assert all("MSFT" in m for m in messages), messages
+    assert sum("open" in m.lower() for m in messages) == 1, messages
+    assert sum("volume" in m.lower() for m in messages) == 1, messages
+
+
+def test_text_or_empty_return_value_unchanged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # covers: A2, A3
+    nan = float("nan")
+    frame = _Frame(
+        [(_day(16), 189.5), (_day(17), 190.25)],
+        COLUMNS,
+        {
+            "Open": [188.00005, 189.1999969482422],
+            "High": [190.0, nan],
+            "Low": [187.25, 188.0],
+            "Volume": [1234567.0, 89.0],
+        },
+    )
+    with caplog.at_level("WARNING", logger="optdesk.refbars.fetch"):
+        result = make_fetcher(_FakeYf({"AAPL": frame}))(
+            _pair(), "2026-11-16", "2026-11-17"
+        )
+    assert result["error_code"] == ""
+    assert result["bars"] == [
+        {
+            "session_day": "2026-11-16",
+            "open": "188.0001",
+            "high": "190.0000",
+            "low": "187.2500",
+            "close": "189.5000",
+            "volume": "1234567.0000",
+        },
+        {
+            "session_day": "2026-11-17",
+            "open": "189.2000",
+            "high": "",
+            "low": "188.0000",
+            "close": "190.2500",
+            "volume": "89.0000",
+        },
+    ]
+    # One NaN cell gives exactly one warning; the seven non-NaN cells give none.
+    messages = _warnings(caplog)
+    assert len(messages) == 1, messages
+    assert "high" in messages[0].lower() and "AAPL" in messages[0], messages

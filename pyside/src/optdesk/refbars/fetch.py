@@ -24,9 +24,15 @@ def close_text(value: float) -> str:
     return str(Decimal(repr(float(value))).quantize(_PLACES, rounding=ROUND_HALF_UP))
 
 
-def _text_or_empty(value: Any) -> str:
-    """Decimal text of a cell; an empty string when the cell is missing or NaN."""
-    if value is None or math.isnan(float(value)):
+def _text_or_empty(value: Any, field: str, symbol: str, day: str) -> str:
+    """Decimal text of a cell; an empty string when the cell is missing or NaN.
+
+    A NaN cell is logged as one WARNING naming the field and the symbol.
+    """
+    if value is None:
+        return ""
+    if math.isnan(float(value)):
+        logger.warning("dropped NaN %s: symbol=%s day=%s", field, symbol, day)
         return ""
     return close_text(float(value))
 
@@ -66,11 +72,11 @@ def _bars(
             bars.append(
                 {
                     "session_day": day,
-                    "open": _text_or_empty(opens.get(stamp)),
-                    "high": _text_or_empty(highs.get(stamp)),
-                    "low": _text_or_empty(lows.get(stamp)),
+                    "open": _text_or_empty(opens.get(stamp), "open", symbol, day),
+                    "high": _text_or_empty(highs.get(stamp), "high", symbol, day),
+                    "low": _text_or_empty(lows.get(stamp), "low", symbol, day),
                     "close": close_text(float(value)),
-                    "volume": _text_or_empty(volumes.get(stamp)),
+                    "volume": _text_or_empty(volumes.get(stamp), "volume", symbol, day),
                 }
             )
     bars.sort(key=lambda bar: bar["session_day"])
