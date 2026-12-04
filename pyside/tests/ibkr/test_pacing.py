@@ -440,3 +440,30 @@ def test_reset_restores_the_limit_after_a_101_shrink() -> None:
             return lowered, budget.limit, blocked
 
     assert asyncio.run(run()) == (1, DEFAULT_LINES, True)
+
+
+def test_error_100_backoff_holds_new_starts_for_the_pause() -> None:
+    # covers: A5
+    async def run() -> tuple[int, int, int]:
+        clock = FakeClock()
+        gateway, fake = await opened(clock, lines=3)
+        pacer = gateway._pacer
+        fake.errorEvent.emit(-1, 100, "Max rate of messages per second exceeded", None)
+        done: list[int] = []
+
+        async def next_start() -> None:
+            await pacer.start()
+            done.append(1)
+
+        task = asyncio.ensure_future(next_start())
+        await _spin()
+        held = len(done)
+        await clock.advance(DETAILS_PAUSE_S - 1)
+        await _spin()
+        still_held = len(done)
+        await clock.advance(1)
+        await _spin()
+        await task
+        return held, still_held, len(done)
+
+    assert asyncio.run(run()) == (0, 0, 1)

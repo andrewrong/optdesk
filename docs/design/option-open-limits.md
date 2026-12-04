@@ -44,7 +44,7 @@ Triggers (b) and (c) of `option-open-pull.md` Decision 5 are dropped. A mark end
 
 ### Decision 4 (fault 5): the resolve asks in parallel, up to IBKR's pacing
 
-The resolve jobs ask the candidates of a name with `parallel` workers (manifest key, 5; a manifest value the owner can change), each one fully specified `ResolveContract`; the broker client holds at most `ResolveInFlight` in flight (5 in the wiring, was 1, equal to the lane) and the pyside details lane stays at `DETAILS_MAX` 5 (start 2, 20 s timeout, 30 s pause). Evidence, not our guess: option-trader ran this exact setup (ADR 0003 line 55, #757, #1619, #793, #803; p90 538 ms), and a class-wide or strike-less details request overloaded the gateway twice and a timed-out details request cannot be cancelled. So the lane is the safety bound of the contract-details calls and the Go side must not throttle below it: `parallel` is 5 and `ResolveInFlight` 5. A timeout still counts toward `stopAfterTimeouts` (2 consecutive): the run stops asking and lists the rest as unsent. Marks, stores and counters are written by one goroutine, never by a worker.
+The resolve jobs ask the candidates of a name with `parallel` workers (manifest key, 5; a manifest value the owner can change), each one a `ResolveContract` that is the fallback of the per-expiry request (Decision 7); the broker client holds at most `ResolveInFlight` in flight (5 in the wiring, was 1, equal to the lane) and the pyside details lane stays at `DETAILS_MAX` 5 (start 2, 20 s timeout, 30 s pause). Evidence, not our guess: option-trader ran this exact setup (ADR 0003 line 55, #757, #1619, #793, #803; p90 538 ms), and a class-wide details request overloaded the gateway twice in option-trader (this evidence is superseded for the per-expiry request by Decision 7) and a timed-out details request cannot be cancelled. So the lane is the safety bound of the contract-details calls and the Go side must not throttle below it: `parallel` is 5 and `ResolveInFlight` 5. A timeout still counts toward `stopAfterTimeouts` (2 consecutive): the run stops asking and lists the rest as unsent. Marks, stores and counters are written by one goroutine, never by a worker.
 
 ### Decision 5 (fault 4): no plan cut, and a deferral always has its reason
 
@@ -73,13 +73,19 @@ The resolve jobs ask the candidates of a name with `parallel` workers (manifest 
 | `retry_days` 7, `spot_move` 0.05, `lookahead_days` 4 | resolve manifests | kept: staleness rules of the marks and the window, not limits of work |
 | `min_ok_share` 0.5 | job_pull.toml | kept: a check of the result, not a limit |
 
+### Decision 7 (owner decision 2026-12-05): the per-expiry request first, the single request as fallback
+
+The earlier rule rejected a strike-less per-expiry resolve. It is reversed. The evening resolve (US, JP and the gap pass) asks `ContractLister.ListContracts` once per underlying, expiry, class and side with the strike left empty, one request at a time (the pyside lister keeps its lock), and stores the answered contracts of the band through the path of the list job (`ResolveInstrument`, then `PutOption`). Only a contract of the band that the answer lacks goes to the single `ResolveContract`. The open pull and the gap band do the same for a contract of their scope that has no con id: one request per (underlying, expiry, class, side), asked once per run whatever the number of contracts missing, the answer stored, the contract pulled; NO_INSTRUMENT is recorded only when the answer lacks it. A failed request leaves its group to the single requests; a service that does not list contracts (`ErrNotServed`) ends the batch for the run. On gateway error 100 the message pacer holds new starts for 30 s (`DETAILS_PAUSE_S`) and the log line keeps the starts and cancels of the last second.
+
+Evidence: `option_list_preopen` already lists per expiry with no strike and ran 13 times with 0 timeouts. This replaces the option-trader evidence (#776, ADR 0003, 148 open requests) that was written against open requests with strike and right both left open and sent in parallel; here the request is one at a time and carries class and side.
+
 ## Modules
 
 jobs (`internal/jobs/optionopen`), ot (`cmd/ot/wire_optionopen.go`, its two job documents), pyside (`pacing.py`, `server.py` and their tests). No contracts, no migration, no `modules.md` change.
 
 ## Interface
 
-None changed. No proto, no `internal/broker/api.go`, no `api.py`: the per-expiry call is not used (`## Left out`). The values the modules agree on are manifest and environment values: `parallel` (jobs reads it), `ResolveInFlight` (ot sets it, the broker client already honours it); `ResolveDeps` gets no new field, `OT_IBKR_SNAPSHOTS` (pyside).
+None changed. No proto, no `internal/broker/api.go`, no `api.py`: the per-expiry call is the existing `ContractLister.ListContracts` (Decision 7). The values the modules agree on are manifest and environment values: `parallel` (jobs reads it), `ResolveInFlight` (ot sets it, the broker client already honours it); `ResolveDeps` gets no new field, `OT_IBKR_SNAPSHOTS` (pyside).
 
 ## Capacity
 
@@ -150,7 +156,7 @@ Acceptance:
 
 ## Left out
 
-- A per-expiry resolve (one strike-less `reqContractDetails` per name and expiry): rejected, open requests overload the gateway (option-trader #776, ADR 0003: a details request with strike or right left open burst 148 open requests). Every resolve stays fully specified; the saving comes from knowing the listed strikes per expiry first (Decision 2). The proto `ContractsService.ListContracts` that already exists is not used by the resolve jobs.
+- (Reversed, owner decision 2026-12-05: see Decision 7. The per-expiry resolve is no longer left out.)
 - A fourth early end of a mark, "a strike newly in the chain since `checked_at`": the chain of the mark's day is not stored, so it cannot be tested; a new strike of an expiry is asked anyway as a candidate of Decision 2.
 - Item 8 of the audit: `runDependent` writes no `ops.job_run` row; it is a separate registered draft.
 - Reading the per-expiry records of the list store in the resolve (a listing as the first source of the strikes of an expiry): it needs a new port in `ResolveDeps` and its wiring in `cmd/ot`, two modules; not cut, the stored contracts (`refs`) give the grid.
@@ -166,6 +172,6 @@ Self-attack by the author on six questions, no agent spawned.
 - Gap against the goal: the owner wants no silent drop; the grid rule drops candidates that are never asked. Adopted: acceptance 7 of issue 1 counts them in the summary line (`grid_skipped`). Not adopted: writing a mark for each, because a mark would claim IBKR answered.
 - Biggest unnamed risk: cancels not counted. If IBKR in fact counts every message, 40 starts and up to 40 cancels a second is 80 and three violations end the session. The owner decided "starts only"; adopted as written, with the 40 margin kept and the error 100 log of issue 4 so the first violation shows its numbers. Not adopted: a cancel counter that slows starts, since the owner said no.
 - Simpler way: ask only the strikes stored at that expiry (no grid guess). Not adopted: new real contracts (884 on 2026-11-25) would never be found. Another simpler way, one band for the list job and the resolve, is in `## Left out` for the owner.
-- Lock-in: `parallel` and `ResolveInFlight` are values, not a shape; the per-expiry call stays possible later because no interface was closed.
+- Lock-in: `parallel` and `ResolveInFlight` are values, not a shape; the per-expiry call is in use since Decision 7 and needed no interface change.
 - Claim most likely false: the grid rule of Decision 2. It rests on the one NVDA example of the audit (12-24 stored 38 calls and 38 puts, 32 and 31 not listed) and on "weeklies are coarser"; it is not checked on the other 52 names. A wrong guess costs one pass of marks.
 - Likeliest slip: issue 1 is size L in two files `listed.go` (629 lines) and `band.go`; a new file `expiry_grid.go` carries the grid so that `listed.go` does not grow past 800 lines; if it still does, the pull request reports it.

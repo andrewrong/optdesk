@@ -140,6 +140,9 @@ func (c *Core) addedTargets(ctx context.Context, ts []Target, want []openquote.O
 			Expiry: ct.Expiry, Strike: ct.Strike, Right: ct.Right}
 		t.Item.InstrumentID, t.Item.Rank, t.Item.Deferred = int(r.InstrumentID), it.Rank, false
 		setClass(&t.Item.Class, it.Class)
+		if ok && conID[r.InstrumentID] == 0 && tpl.Under.ConID != 0 {
+			conID[r.InstrumentID] = c.Fill.conID(ctx, tpl.Under, int64(tpl.Item.UnderlyingID), r)
+		}
 		switch {
 		case !ok:
 			t.Problem = "BAD_CONTRACT"

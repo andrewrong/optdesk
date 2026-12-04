@@ -47,11 +47,24 @@ class MessagePacer:
         self._limit = starts_per_second
         self._starts: deque[float] = deque()
         self._sent_cancels: deque[float] = deque()
+        self._hold_until = 0.0
+
+    def back_off(self) -> tuple[int, int]:
+        """On gateway error 100 hold new starts for DETAILS_PAUSE_S; a cancel still goes.
+
+        Returns what `last_second` says, taken before the hold, for the log line.
+        """
+        load = self.last_second()
+        self._hold_until = self._clock.monotonic() + DETAILS_PAUSE_S
+        return load
 
     async def start(self) -> None:
         """Return once a start slot is free and take it."""
         while True:
             now = self._clock.monotonic()
+            if now < self._hold_until:
+                await self._clock.sleep(self._hold_until - now)
+                continue
             self._expire(self._starts, now)
             if len(self._starts) < self._limit:
                 self._starts.append(now)
