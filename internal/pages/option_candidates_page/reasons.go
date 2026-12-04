@@ -3,13 +3,9 @@ package option_candidates_page
 import (
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strings"
-)
 
-var (
-	gatePattern = regexp.MustCompile(`^[a-z_]{1,32}$`)
-	codePattern = regexp.MustCompile(`^[a-z_]{1,48}$`)
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 var errBadGates = errors.New("option_candidates_page: unreadable gates")
@@ -22,36 +18,6 @@ type reason struct {
 	Text   string `json:"text"`
 }
 
-type gateResult struct {
-	Gate   string `json:"gate"`
-	Status string `json:"status"`
-	Reason string `json:"reason"`
-}
-
-// parseGates reads the stored JSON array text of the gate results; a text that is not one, or a
-// result the page could not show, is an error.
-func parseGates(text string) ([]gateResult, error) {
-	var gates []gateResult
-	if err := json.Unmarshal([]byte(text), &gates); err != nil || gates == nil {
-		return nil, errBadGates
-	}
-	for _, g := range gates {
-		if !gatePattern.MatchString(g.Gate) {
-			return nil, errBadGates
-		}
-		switch g.Status {
-		case "pass":
-		case "block", "unknown":
-			if !codePattern.MatchString(g.Reason) {
-				return nil, errBadGates
-			}
-		default:
-			return nil, errBadGates
-		}
-	}
-	return gates, nil
-}
-
 // reasonText is the sentence of a known code, else the code itself.
 func reasonText(code string) string {
 	if s, ok := reasonTexts[code]; ok {
@@ -61,7 +27,7 @@ func reasonText(code string) string {
 }
 
 // reasonsOf is one reason per gate that is not a pass, in the stored order.
-func reasonsOf(gates []gateResult) []reason {
+func reasonsOf(gates []shared.GateResult) []reason {
 	out := []reason{}
 	for _, g := range gates {
 		if g.Status == "pass" {

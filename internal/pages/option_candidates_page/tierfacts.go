@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/compute/optiontierapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -62,7 +64,7 @@ func tierRowOf(c store.Candidate, key string, gd contracts.Day) optiontierapi.Ro
 		Spot: deref(c.Spot), Strike: c.Strike, Bid: c.BidEod, BuyPrice: deref(c.BuyPrice),
 		IV: deref(c.Iv), Delta: deref(c.Delta), Multiplier: strconv.Itoa(c.Multiplier),
 	}
-	gates, gErr := parseGates(c.Gates)
+	gates, gErr := shared.ParseGates(c.Gates)
 	marks, mErr := parseMarks(c.Marks)
 	if gErr != nil || mErr != nil {
 		row.Marks = []string{unreadableGates}
@@ -74,7 +76,7 @@ func tierRowOf(c store.Candidate, key string, gd contracts.Day) optiontierapi.Ro
 }
 
 // firstReason is the reason code of the first gate of that name that is not a pass, "" when none.
-func firstReason(gates []gateResult, name string) string {
+func firstReason(gates []shared.GateResult, name string) string {
 	for _, g := range gates {
 		if g.Gate == name && g.Status != "pass" {
 			return g.Reason

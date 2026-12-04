@@ -3,6 +3,8 @@ package option_candidates_page
 import (
 	"strconv"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/compute/optionshortlistapi"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -19,7 +21,7 @@ func shortlistInputOf(rows []store.Candidate, tickers map[int]string) optionshor
 			Strike: c.Strike, Spot: deref(c.Spot), Delta: deref(c.Delta), Bid: c.BidEod,
 			Annualized: deref(c.AnnualizedYield), DTE: strconv.Itoa(c.DTE),
 		}
-		gates, gErr := parseGates(c.Gates)
+		gates, gErr := shared.ParseGates(c.Gates)
 		marks, mErr := parseMarks(c.Marks)
 		if gErr != nil || mErr != nil {
 			r.Marks = []string{unreadableGates}

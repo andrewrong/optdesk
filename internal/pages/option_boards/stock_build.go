@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -21,7 +23,7 @@ const (
 // stockRow is one stored row of the company with its parsed gates and end-of-day text.
 type stockRow struct {
 	C     store.Candidate
-	Gates []gateResult
+	Gates []shared.GateResult
 	Eod   eodText
 	Quote quote
 	Live  *livePrices // the prices of the open or refresh row, nil for a close archive quote
@@ -186,7 +188,7 @@ func prepareRows(ctx context.Context, c StockConfig, mine []store.Candidate, day
 	qs := quoteSource{opens: opens, eod: eod, day: dataDay, zone: c.Zone}
 	rows := make([]stockRow, len(mine))
 	for i, r := range mine {
-		gates, err := parseGates(r.Gates)
+		gates, err := shared.ParseGates(r.Gates)
 		if err != nil {
 			return nil, "", fmt.Errorf("option_boards: gates of instrument %d: %w", r.InstrumentID, err)
 		}
