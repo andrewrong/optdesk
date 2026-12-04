@@ -1,0 +1,8 @@
+# Source priority per dataset, highest first. A write from a source keeps a stored row only when the stored row's
+# source stands at the same rank or higher; a source not listed ranks below every listed one. Changing an order here
+# changes which source is written and reported, with no change to code. Source ids themselves (con_id, FRED series
+# code, ticker) live in master.instrument_identifier.
+[rank]
+price_bar = ["ibkr", "yfinance"]
+fx_rate = ["ibkr_midpoint", "fred_h10"]
+vix_series = ["fred"]

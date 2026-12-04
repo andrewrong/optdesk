@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -152,7 +153,7 @@ func (r *runState) runKey(ctx context.Context, key string) (returned, usable int
 	if deferred, terr := r.deepen(ctx, key, id, c, backfilled); terr != nil || deferred {
 		return len(bars), len(bars), terr
 	}
-	return len(bars), len(bars), r.adjusted(ctx, id, c)
+	return len(bars), len(bars), r.adjusted(ctx, key, id, c)
 }
 
 // present reports whether key has a usable bar for the run day: package presence answers when the job has a Presence.
@@ -265,7 +266,8 @@ func (r *runState) upsert(ctx context.Context, rows []contracts.PriceBar) contra
 	return nil
 }
 
-// conID is the contract id of the key: the one it carries, else the one the job kept from an earlier answer, else a new ResolveContract answer.
+// conID is the contract id of the key: the one it carries, else the one the job kept from an earlier answer, else the
+// one of master.instrument_identifier, else a ResolveContract answer that is written back there.
 func (r *runState) conID(ctx context.Context, key string, t target) (int64, contracts.TypedError) {
 	if t.contract.ConID != 0 {
 		return t.contract.ConID, nil
@@ -279,18 +281,18 @@ func (r *runState) conID(ctx context.Context, key string, t target) (int64, cont
 	if ok {
 		return id, nil
 	}
-	got, err := r.j.b.ResolveContract(ctx, t.contract)
+	conID, err := shared.ConIDFor(ctx, r.j.book, r.j.b, t.spec, t.contract)
+	if errors.Is(err, shared.ErrNotListed) {
+		return 0, newErr(contracts.Permanent, "%s is not listed", key)
+	}
 	if err != nil {
 		return 0, asTyped(err, contracts.Retryable)
 	}
-	if !got.Listed || got.Contract.ConID == 0 {
-		return 0, newErr(contracts.Permanent, "%s is not listed", key)
-	}
-	r.conIDs[key] = got.Contract.ConID
+	r.conIDs[key] = conID
 	r.j.mu.Lock()
-	r.j.conIDs[key] = got.Contract.ConID
+	r.j.conIDs[key] = conID
 	r.j.mu.Unlock()
-	return got.Contract.ConID, nil
+	return conID, nil
 }
 
 // rows maps the pulled bars to rows of basis trades, or of adjusted_last when adjusted. A day that is

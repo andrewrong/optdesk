@@ -294,7 +294,7 @@ func TestUpsertFxCountsWrittenUnchanged(t *testing.T) {
 	if len(f.calls) != 3 || len(f.events) != 2 || f.events[1] != "commit" {
 		t.Errorf("calls %d, events %v", len(f.calls), f.events)
 	}
-	if a := f.calls[0].args; a[0] != "USDJPY" || a[1] != "2026-11-02" || a[2] != "151.25" || a[3] != "ibkr_midpoint" || a[len(a)-1] != "fx_refresh:2026-11-04" {
+	if a := f.calls[0].args; a[0] != "USDJPY" || a[1] != "2026-11-02" || a[2] != "151.25" || a[3] != "ibkr_midpoint" || a[6] != "fx_refresh:2026-11-04" {
 		t.Errorf("args = %v", a)
 	}
 }
@@ -344,7 +344,7 @@ func TestUpsertBarSQLReplacesOnlyWhenDifferent(t *testing.T) {
 
 func TestUpsertBarSQLSourcePrecedence(t *testing.T) {
 	t.Parallel()
-	const want = "AND (EXCLUDED.source = 'ibkr' OR obs.price_bar.source <> 'ibkr') RETURNING instrument_id"
+	const want = "AND " + barRankWins + " RETURNING instrument_id"
 	if !strings.HasSuffix(upsertPriceBarSQL, want) {
 		t.Errorf("statement does not end with %q: %s", want, upsertPriceBarSQL)
 	}
@@ -369,7 +369,7 @@ func TestUpsertBarCountsWrittenUnchanged(t *testing.T) {
 	if len(f.calls) != 3 || len(f.events) != 2 || f.events[1] != "commit" {
 		t.Errorf("calls %d, events %v", len(f.calls), f.events)
 	}
-	if a := f.calls[0].args; a[0] != int64(7) || a[1] != "2026-11-02" || a[2] != "trades" || a[len(a)-1] != "bars_refresh:2026-11-04" {
+	if a := f.calls[0].args; a[0] != int64(7) || a[1] != "2026-11-02" || a[2] != "trades" || a[11] != "bars_refresh:2026-11-04" {
 		t.Errorf("args = %v", a)
 	}
 }
@@ -404,7 +404,7 @@ func TestReplaceYfinanceOverIbkr(t *testing.T) {
 	if strings.Contains(sql, "'ibkr'") || strings.Contains(sql, "DELETE") {
 		t.Errorf("replace statement has a source rule or deletes: %s", sql)
 	}
-	const want = "AND (EXCLUDED.source = 'ibkr' OR obs.price_bar.source <> 'ibkr') RETURNING instrument_id"
+	const want = "AND " + barRankWins + " RETURNING instrument_id"
 	if !strings.HasSuffix(upsertPriceBarSQL, want) {
 		t.Errorf("upsert statement lost its source rule: %s", upsertPriceBarSQL)
 	}
