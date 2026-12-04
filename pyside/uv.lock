@@ -1054,6 +1054,7 @@ dependencies = [
     { name = "exchange-calendars" },
     { name = "grpcio" },
     { name = "ib-async" },
+    { name = "peewee" },
     { name = "protobuf" },
     { name = "yfinance" },
 ]
@@ -1075,6 +1076,7 @@ requires-dist = [
     { name = "exchange-calendars", specifier = ">=4,<5" },
     { name = "grpcio", specifier = ">=1.85.1,<2" },
     { name = "ib-async", specifier = ">=2.1,<3" },
+    { name = "peewee", specifier = ">=4,<5" },
     { name = "protobuf", specifier = ">=7,<8" },
     { name = "yfinance", specifier = "==1.8.0" },
 ]
