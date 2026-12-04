@@ -28,5 +28,5 @@ export function discoverCards(
 }
 
 export const pages: Record<string, Page> = discoverCards(
-  import.meta.glob('../pages/*/*.tsx', { eager: true }),
+  import.meta.glob(['../pages/*/*.tsx', '!../pages/*/*.test.tsx', '!../pages/*/*.test.ts'], { eager: true }),
 )
