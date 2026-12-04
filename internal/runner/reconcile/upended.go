@@ -45,7 +45,7 @@ func (r *reconciler) upstreamEnded(
 		if err != nil {
 			return upMissing, err
 		}
-		_, start, _ := r.nextAttempt(runs, closeAt)
+		_, start, _ := r.nextAttemptDue(runs, closeAt, keyDueOf(job, d, k))
 		held := !closeAt.IsZero() && now.Before(closeAt) && now.Sub(lastEmptyFinish(runs)) < emptyRetryGap
 		switch {
 		case !start && !held:

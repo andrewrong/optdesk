@@ -76,8 +76,19 @@ func Registered(dataset string) bool {
 
 // Reader answers presence over a database reached through Rows.
 type Reader struct {
-	rows  Rows
-	close func()
+	rows    Rows
+	close   func()
+	aliases []string
+}
+
+// StatementSubject is the subject of the statement_capture key of account.capture.
+const StatementSubject = "flex"
+
+// WithStatementAliases sets the statement aliases of the book (the alias set of statement_capture) and returns r.
+// The statement key of account.capture is present on a day iff every one of them has a usable row that day.
+func (r *Reader) WithStatementAliases(aliases []string) *Reader {
+	r.aliases = append([]string(nil), aliases...)
+	return r
 }
 
 // New returns a Reader that runs its statements through rows.
@@ -154,7 +165,43 @@ func (r *Reader) Range(ctx context.Context, dataset, subject string, from, to co
 		seen[k] = true
 		out = append(out, row)
 	}
+	if dataset == "account.capture" && (subject == "" || subject == StatementSubject) {
+		out = append(out, r.statementRows(got)...)
+	}
 	return out, nil
+}
+
+// statementRows derives the rows of the statement key (subject StatementSubject) from the usable rows of
+// account.capture: one per day on which every statement alias has a usable row.
+func (r *Reader) statementRows(got []Row) []Row {
+	if len(r.aliases) == 0 {
+		return nil
+	}
+	have := map[completeness.ObservationDay]map[string]bool{}
+	var days []completeness.ObservationDay
+	for _, row := range got {
+		if have[row.Day] == nil {
+			have[row.Day] = map[string]bool{}
+			days = append(days, row.Day)
+		}
+		have[row.Day][row.Subject] = true
+	}
+	var out []Row
+	for _, day := range days {
+		if r.hasEveryAlias(have[day]) {
+			out = append(out, Row{Subject: StatementSubject, Day: day, Source: accountSource, Value: "present"})
+		}
+	}
+	return out
+}
+
+func (r *Reader) hasEveryAlias(subjects map[string]bool) bool {
+	for _, a := range r.aliases {
+		if !subjects[a] {
+			return false
+		}
+	}
+	return true
 }
 
 // Lookup says whether dataset has a usable row for subject on day, and the source of that row.

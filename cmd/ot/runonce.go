@@ -354,6 +354,9 @@ func withWiring(
 	ctx context.Context, a *app, clk clock.Clock, cfg runOnceConfig, check func(store.OpsLedger) error, use func(wiring) error,
 ) error {
 	d := a.deps
+	if d.openLedger != nil {
+		d.openLedger = a.withStatementAliases(d.openLedger)
+	}
 	sd, loader, closeDays, err := openSessionDays(ctx, d, cfg)
 	if err != nil {
 		return err

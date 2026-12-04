@@ -114,3 +114,23 @@ func (c presenceLedgerCloser) UnmarkPresent(ctx context.Context, day contracts.D
 func openOpsLedger(ctx context.Context, dsn string) (store.OpsLedger, error) {
 	return openLedgerWithPresence(ctx, dsn, ops.Open)
 }
+
+// withStatementAliases wraps a ledger opener so that the presence reader of the ledger it opens knows the statement
+// aliases of the book: presence decides the statement_capture key from them. A book that cannot be loaded leaves the
+// reader without aliases (the key is then never present, and the job is left out for the same reason).
+func (a *app) withStatementAliases(open store.OpenLedgerFunc) store.OpenLedgerFunc {
+	return func(ctx context.Context, dsn string) (store.OpsLedger, error) {
+		l, err := open(ctx, dsn)
+		if err != nil {
+			return nil, err
+		}
+		pl, ok := l.(presenceLedgerCloser)
+		if !ok {
+			return l, nil
+		}
+		if book, err := a.loadBook(); err == nil {
+			pl.pres.WithStatementAliases(statementAliases(book))
+		}
+		return l, nil
+	}
+}
