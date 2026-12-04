@@ -16,7 +16,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/optionshortlistapi"
 	"github.com/andrewrong/optdesk/internal/compute/optiontierapi"
 	"github.com/andrewrong/optdesk/internal/compute/settingsapi"
-	"github.com/andrewrong/optdesk/internal/compute/valuelinesapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -47,8 +46,6 @@ type Config struct {
 	RuleParams            settingsapi.RuleParams      // resolves the stored parameters; nil gives the default 0.3
 	// Valuation reads the current valuation of each company; nil gives no valuation block on the strips.
 	Valuation valuation.Reader
-	// ValueLines is no longer read: B_hi comes from Buy (buy-price-source.md Decision 9).
-	ValueLines valuelinesapi.Calculator
 	// Buy resolves the buy price of a company from its zones; nil gives no valuation block on the strips.
 	Buy buypriceapi.Resolver
 	// CandCur reads the yen candidate rows; nil gives no yen group and the page without one.

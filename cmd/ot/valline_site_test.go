@@ -25,20 +25,6 @@ func sampleLinesInput() valuelinesapi.Input {
 	}
 }
 
-func TestValueLinesIsRealCalculator(t *testing.T) {
-	t.Parallel()
-	c := newValueLines()
-	if c == nil {
-		t.Fatal("nil calculator")
-	}
-	in := sampleLinesInput()
-	got, err := c.Lines(in)
-	want, werr := valuelines.New().Lines(in)
-	if err != nil || werr != nil || got.BuyHigh == "" || got.BuyHigh != want.BuyHigh {
-		t.Fatalf("%q %v / %q %v", got.BuyHigh, err, want.BuyHigh, werr)
-	}
-}
-
 func TestCandidatesWiresValuation(t *testing.T) {
 	t.Parallel()
 	f := newCandidatesFixture(t, "")
@@ -52,18 +38,6 @@ func TestCandidatesWiresValuation(t *testing.T) {
 	}
 	if f.gotAll.Valuation == nil {
 		t.Fatal("Valuation not passed")
-	}
-}
-
-func TestCandidatesConfigHasValueLines(t *testing.T) {
-	t.Parallel()
-	fv := valuation.Reader(newFakeValuation())
-	cfg := candidatesConfig(time.UTC, "r", "b", "candidates", candidateReaders{Valuation: fv})
-	if cfg.ValueLines == nil || cfg.Valuation != fv {
-		t.Fatalf("config %+v", cfg)
-	}
-	if bare := candidatesConfig(time.UTC, "r", "b", "candidates", candidateReaders{}); bare.ValueLines == nil || bare.Valuation != nil {
-		t.Fatalf("bare config %+v", bare)
 	}
 }
 
@@ -89,9 +63,6 @@ func TestCandidatesNamedNoValuation(t *testing.T) {
 	if f.gotAll.Valuation != nil {
 		t.Fatalf("named path passed a Valuation")
 	}
-	if candidatesConfig(time.UTC, "r", "b", "candidates", f.gotAll).ValueLines == nil {
-		t.Fatal("no ValueLines")
-	}
 }
 
 func TestDemoProfileBuildsNoValuation(t *testing.T) {
@@ -105,9 +76,6 @@ func TestDemoProfileBuildsNoValuation(t *testing.T) {
 	}
 	if f.gotAll.Valuation != nil {
 		t.Fatal("demo profile passed a Valuation")
-	}
-	if candidatesConfig(time.UTC, "r", "b", "candidates", f.gotAll).ValueLines == nil {
-		t.Fatal("no ValueLines")
 	}
 }
 
