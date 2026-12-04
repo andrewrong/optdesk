@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/store/vol"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -59,6 +61,8 @@ var seriesSpecs = map[string]seriesSpec{
 type obsPoint struct {
 	day   time.Time
 	value float64
+	// source is where the value came from when it was read through the priority reader, else empty.
+	source vol.Source
 }
 
 // observations returns the points of rows with a value that were published by d, one per observation day, oldest first.
