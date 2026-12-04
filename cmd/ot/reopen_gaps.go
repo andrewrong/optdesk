@@ -14,7 +14,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 	"github.com/andrewrong/optdesk/internal/store/observation"
-	"github.com/andrewrong/optdesk/internal/store/observationpg"
 )
 
 // Design: docs/design/data-completeness.md Decision 7 and the migration order (FRED first).
@@ -151,7 +150,7 @@ func seedAndRequest(
 		return nil, fmt.Errorf("open series store with %s failed", store.DSNEnvSeriesFred)
 	}
 	defer func() { _ = ser.Close() }()
-	obs, err := observationpg.Open(ctx, runDSN)
+	obs, err := openObservation(ctx, runDSN)
 	if err != nil {
 		return nil, fmt.Errorf("open observation store with %s failed", store.DSNEnvRunner)
 	}

@@ -69,6 +69,7 @@ type job struct {
 	byKey map[string]target
 	src   sources.BarSource // the yfinance fallback; nil means none (WithFallback)
 	cal   clock.Calendar    // the session calendar the fallback filters by
+	pres  Presence          // decides whether a key has its bar for the day; nil falls back to the stored rows
 	log   *slog.Logger
 	pause func(ctx context.Context, d time.Duration) error // waits before a history retry; tests replace it
 

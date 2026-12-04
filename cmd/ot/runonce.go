@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/buypriceapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/sources"
@@ -276,11 +277,13 @@ type jobFactory struct {
 	d   deps
 	clk clock.Clock
 	// cal is the session calendar of the run, set by wireJobs; bars_refresh gets it for its fallback.
-	cal  clock.Calendar
-	src  sources.Source
-	ser  store.SeriesStore
-	eod  store.OptionEodStore
-	snap store.QuoteSnapshotStore
+	cal clock.Calendar
+	// presence decides for bars_refresh whether a key has its bar of the day; nil leaves the job on its stored rows.
+	presence barsrefresh.Presence
+	src      sources.Source
+	ser      store.SeriesStore
+	eod      store.OptionEodStore
+	snap     store.QuoteSnapshotStore
 	// quotes reads the stored quote snapshot with the pages role; the writer role of snap has no USAGE on schema rd.
 	quotes store.QuoteSnapshotReader
 	inst   store.InstrumentStore

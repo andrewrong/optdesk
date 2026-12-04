@@ -8,7 +8,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
 	"github.com/andrewrong/optdesk/internal/sources/nyfed"
 	"github.com/andrewrong/optdesk/internal/store/observation"
-	"github.com/andrewrong/optdesk/internal/store/observationpg"
 )
 
 // Design: docs/design/ot-wire-split.md#Decisions 2 and 7.
@@ -55,7 +54,7 @@ func openFredObservations(ctx context.Context, a *app, jc *jobCtx) observation.S
 	if a.deps.openJobRun == nil || jc.cfg.runnerDSN == "" {
 		return nil
 	}
-	st, err := observationpg.Open(ctx, jc.cfg.runnerDSN)
+	st, err := openObservation(ctx, jc.cfg.runnerDSN)
 	if err != nil {
 		a.log.Warn("observation store not opened for fred_series", "component", "ot", "status", "failed")
 		return nil

@@ -105,3 +105,40 @@ func TestIndexConIDResolvedOnce(t *testing.T) {
 		t.Fatalf("queries %+v resolved %d", h.queries, b.resolved)
 	}
 }
+
+// fakePresence answers by key: the keys in have are present for any day.
+type fakePresence map[string]bool
+
+func (f fakePresence) Present(_ context.Context, key string, _ contracts.Day) (bool, error) {
+	return f[key], nil
+}
+
+// With a Presence the key is complete when package presence says so, whatever the stored rows alone would say.
+func TestRunKeyAsksPresenceWhetherKeyIsComplete(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name        string
+		present     bool
+		wantQueries int
+	}{
+		{"present: nothing asked", true, 0},
+		{"missing: the gap is asked", false, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h := &fakeHistory{answer: fixed(mkbar("2026-11-09", "11.0"))}
+			// the stored rows end a day before runDay; only presence can make the key complete
+			st := &memBars{rows: []contracts.PriceBar{stored(101, "2026-11-08", "11.0", 1)}}
+			j, _ := build(t, h, st, entry("cik:1", "AAA", 101))
+			if _, err := WithPresence(j, fakePresence{"cik:1": c.present}); err != nil {
+				t.Fatal(err)
+			}
+			if res := j.Run(context.Background(), runDay, keysOf("cik:1")); res.Err != nil {
+				t.Fatal(res.Err)
+			}
+			if len(h.queries) != c.wantQueries {
+				t.Fatalf("queries %+v, want %d", h.queries, c.wantQueries)
+			}
+		})
+	}
+}

@@ -1,5 +1,6 @@
-// Package observationpg implements observation.Store and observation.Ledger on PostgreSQL (ops.observation_raw,
-// rd.observation_view_r1, ops.observation_attempt; migration 0077). Only cmd/ot imports it.
+// Package observationpg implements observation.Store and observation.Ledger on PostgreSQL (ops.observation_raw, kept
+// for source_absent evidence, and ops.observation_attempt; migration 0077). Presence comes from a Presence. Only
+// cmd/ot imports it.
 package observationpg
 
 import (
@@ -29,10 +30,9 @@ const (
 
 	cols = `dataset, subject, obs_day::text, source, fetched_at, status, value, revised, coalesce(ev_source, ''), ` +
 		`coalesce(ev_from::text, ''), coalesce(ev_to::text, '')`
-	// rawSQL / viewSQL arguments: dataset, subject ('' = all), from, to.
-	where   = ` WHERE dataset = $1 AND ($2 = '' OR subject = $2) AND obs_day BETWEEN $3::date AND $4::date ORDER BY subject, obs_day`
-	rawSQL  = `SELECT ` + cols + ` FROM ops.observation_raw` + where + `, source`
-	viewSQL = `SELECT ` + cols + ` FROM rd.observation_view_r1` + where
+	// rawSQL arguments: dataset, subject ('' = all), from, to.
+	where  = ` WHERE dataset = $1 AND ($2 = '' OR subject = $2) AND obs_day BETWEEN $3::date AND $4::date ORDER BY subject, obs_day`
+	rawSQL = `SELECT ` + cols + ` FROM ops.observation_raw` + where + `, source`
 
 	// attemptSQL arguments: dataset, subject, day, when, next_after, last_error, ev_source, ev_from, ev_to. Evidence
 	// is kept when the new attempt brings none.
@@ -61,7 +61,10 @@ type database interface {
 }
 
 // Store is the PostgreSQL observation store and ledger.
-type Store struct{ db database }
+type Store struct {
+	db   database
+	pres Presence
+}
 
 // Open connects to the database named by dsn; the schema is made by goose.
 func Open(ctx context.Context, dsn string) (*Store, error) {
@@ -146,13 +149,11 @@ func (s *Store) Raw(ctx context.Context, dataset, subject string, from, to compl
 	return s.read(ctx, rawSQL, dataset, subject, from, to)
 }
 
-// View implements observation.Store: the rows of rd.observation_view_r1, or, for a dataset a job writes to a table of
-// its own (tables.go), the keys that have a usable row in that table.
+// View implements observation.Store: the keys of a dataset that have a usable row in the table a job writes (the Presence
+// decides, rd.observation_view_r1 does not), and the source_absent evidence of the raw table. A dataset the Presence
+// does not register, or a store without one, has no answer.
 func (s *Store) View(ctx context.Context, dataset, subject string, from, to completeness.ObservationDay) ([]completeness.Stored, error) {
-	if _, ok := tableSQL[dataset]; ok {
-		return s.viewTable(ctx, dataset, subject, from, to)
-	}
-	return s.read(ctx, viewSQL, dataset, subject, from, to)
+	return s.viewRegistered(ctx, dataset, subject, from, to)
 }
 
 // RecordAttempt implements observation.Ledger.

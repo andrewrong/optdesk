@@ -53,7 +53,7 @@ func TestDailyComplete(t *testing.T) {
 		{"no rows", nil, false},
 	}
 	for _, c := range cases {
-		if got := dailyComplete(c.rows, day); got != c.want {
+		if got := dailyComplete(c.rows, storedHasDay(c.rows, day)); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
