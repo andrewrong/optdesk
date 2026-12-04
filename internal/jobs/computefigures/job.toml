@@ -20,6 +20,8 @@ vol_edge = "market.vol_edge"
 vol_forecast_err = "market.vol_forecast_err"
 tech = "market.tech_state"
 tech_indices = ["NDX", "SPX"]
+# Readings stored missing_input from this day on are looked up once after a start and recomputed when their inputs arrived.
+legacy_since = "2026-11-27"
 
 [[market]]
 id = "market.vix_term_ratio"

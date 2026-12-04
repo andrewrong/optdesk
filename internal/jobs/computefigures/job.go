@@ -66,6 +66,8 @@ type manifest struct {
 	Market         []marketSpec      `toml:"market"`
 	Ease           easeSpec          `toml:"ease"`
 	Schedule       scheduleTable     `toml:"schedule"`
+	// LegacySince is the first day the scan of old missing_input readings looks at; empty means defaultLegacySince.
+	LegacySince string `toml:"legacy_since"`
 }
 
 type job struct {
@@ -81,6 +83,7 @@ type job struct {
 	clk    clock.Clock
 	rule   map[string]compute.Rule
 	rv     *rvDirty
+	legacy *legacyScan
 }
 
 type typedError struct {
@@ -139,7 +142,7 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 		return nil, err
 	}
 	j := &job{m: m, sched: sched, stores: stores, figs: figs, rules: rules, units: units, ops: ops, ease: ease, clk: clk,
-		rule: map[string]compute.Rule{}, rv: &rvDirty{}}
+		rule: map[string]compute.Rule{}, rv: &rvDirty{}, legacy: &legacyScan{}}
 	if err := j.findRules(); err != nil {
 		return nil, err
 	}
@@ -283,11 +286,14 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 	if err := needUpserter(j.stores); err != nil {
 		return contracts.JobResult{Err: err}
 	}
-	return j.runKeys(ctx, day, keys)
+	// The scan comes first, so the readings this run is about to store are not among the ones it selects.
+	j.legacy.scan(ctx, j)
+	return j.runKeys(ctx, day, keys, true)
 }
 
-func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
-	r := &runState{j: j, ctx: ctx, day: day, openMissing: true}
+// runKeys runs keys of day; openMissing makes a reading stored as missing_input a retryable failure of the run.
+func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey, openMissing bool) contracts.JobResult {
+	r := &runState{j: j, ctx: ctx, day: day, openMissing: openMissing}
 	var market []target
 	var l underlyingLists
 	var rvs, ivrvs []string
