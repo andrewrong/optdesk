@@ -134,18 +134,17 @@ func (r *runState) runMarket(ts []target) {
 func (r *runState) marketDay(t target) {
 	from := shiftDay(r.day, -lookbackDays(t.rule))
 	var series []compute.Series
+	var reads []seriesRead
 	var lines []string
 	for _, id := range t.spec.Series {
-		pts, err := r.j.stores.Series.SeriesPoints(r.ctx, id, from, r.day)
+		sr, err := r.readSeries(id, from, r.day)
 		if err != nil {
-			r.failStore(fmt.Errorf("computefigures: series %s: %w", id, err))
+			r.failStore(err)
 			return
 		}
-		s := r.j.ops.FromSeriesPoints(pts)
-		series = append(series, s)
-		for _, p := range s {
-			lines = append(lines, id+"|"+string(p.Day)+"|"+fnum(p.Value))
-		}
+		series = append(series, sr.series)
+		reads = append(reads, sr)
+		lines = append(lines, sr.lines...)
 	}
 	var f compute.Figure
 	switch t.spec.Method {
@@ -156,7 +155,8 @@ func (r *runState) marketDay(t target) {
 	default:
 		f = r.j.figs.MovingAverageGap(t.rule.ID, series[0], r.day)
 	}
-	r.store(t, f, hashLines(lines), []input{{table: tableSeriesPoint, keys: t.spec.Series}}, figureParams(t.rule, false))
+	r.store(t, f, hashLines(lines), []input{{table: tableSeriesPoint, keys: t.spec.Series}},
+		withSource(figureParams(t.rule, false), sourceTag(reads)))
 }
 
 // runIvStats computes IVP and IVR from the stored IV30 readings, and the IVP of market.ivp_ibkr from the stored

@@ -47,13 +47,15 @@ const (
 	RuleEarningsCoverage = "earnings_coverage"
 	// RuleBarOHLCShape: trades bars of a day that break low <= open, close <= high.
 	RuleBarOHLCShape = "bar_ohlc_shape"
+	// RuleVolDivergence: a day on which the FRED and the IBKR value of a volatility index differ by more than 0.5%.
+	RuleVolDivergence = "vol_source_divergence"
 )
 
 // EvidenceNames is the fixed vocabulary of Count.Name, the one source: the writer rejects any other name and
 // a test holds the datacheck rules to it. A new name is added here and nowhere else.
 var EvidenceNames = []string{
 	"ok", "same", "rows", "late", "hours_behind", "keys", "missing", "expired", "cells", "age_hours",
-	"read_failed", "names", "listed", "errors", "listed_before", "bad",
+	"read_failed", "names", "listed", "errors", "listed_before", "bad", "diverged",
 }
 
 // ValidEvidenceName reports whether name is in EvidenceNames.
@@ -121,7 +123,18 @@ type Probe interface {
 	EarningsChecks(ctx context.Context, from, to contracts.Day) ([]EarningsCheck, error)
 	// BarShapes counts, per day, the trades bars and those that break low <= open, close <= high.
 	BarShapes(ctx context.Context, from, to contracts.Day) ([]BarShape, error)
+	// VolDivergences returns, per index (VIX, VXN, RVX, VIX3M) and day, the days on which both sources of the
+	// priority table have a value and the values differ by more than 0.5%, with the difference in basis points
+	// of the preferred value.
+	VolDivergences(ctx context.Context, from, to contracts.Day) ([]VolDivergence, error)
 	Close() error
+}
+
+// VolDivergence is the answer of VolDivergences for one index and day.
+type VolDivergence struct {
+	Metric      string
+	Day         contracts.Day
+	BasisPoints int
 }
 
 // ReadingRepeat is the answer of RepeatedReadings for one name and day.
