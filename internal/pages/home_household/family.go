@@ -82,14 +82,14 @@ func (c Config) assembleFamily(in blockapi.FamilyIn, res blockapi.FamilyResult, 
 	net := blockapi.MoneyLine{Amount: res.Net, Currency: res.Currency}
 	cash := blockapi.MoneyLine{Amount: res.Cash, Currency: res.Currency, Share: res.CashShare}
 	d.Card.Tiles = tiles{
-		NetWorth:    netWorthTile(net, oldest),
+		NetWorth:    netWorthTile(net, oldest, explainFamilyNetWorth),
 		Cash:        cashTile(cash, net),
 		DayChange:   moveTile(labelDayChange, explainDayChange, res.DayAmount, res.DayPct, res.Currency),
 		MonthToDate: moveTile(labelMonthToDate, explainMonthToDate, res.MonthAmount, res.MonthPct, res.Currency),
 	}
-	d.Card.Tiles.DayChange = sayFamilyGap(d.Card.Tiles.DayChange, res.DayAmount.Gap, in, res.Included, familyNeedsPrior,
+	d.Card.Tiles.DayChange = sayFamilyGap(d.Card.Tiles.DayChange, res.DayAmount.Gap, cardDayMixed, in, res.Included, familyNeedsPrior,
 		func(a blockapi.FamilyAccountIn) bool { return len(a.Prior) == 0 })
-	d.Card.Tiles.MonthToDate = sayFamilyGap(d.Card.Tiles.MonthToDate, res.MonthAmount.Gap, in, res.Included, familyNeedsMonthStart,
+	d.Card.Tiles.MonthToDate = sayFamilyGap(d.Card.Tiles.MonthToDate, res.MonthAmount.Gap, cardMonthMixed, in, res.Included, familyNeedsMonthStart,
 		func(a blockapi.FamilyAccountIn) bool { return len(a.MonthStart) == 0 })
 
 	d.RunStatus = "ok"
@@ -138,11 +138,11 @@ func (c Config) assembleFamily(in blockapi.FamilyIn, res blockapi.FamilyResult, 
 
 // sayFamilyGap words the gap of a change tile of the family: missing_input names the counted accounts that
 // lack the earlier capture, stale_input of the day tile is cardDayMixed. Any other tile is returned as it is.
-func sayFamilyGap(t tile, reason string, in blockapi.FamilyIn, included []string, format string, lacks func(blockapi.FamilyAccountIn) bool) tile {
+func sayFamilyGap(t tile, reason, mixed string, in blockapi.FamilyIn, included []string, format string, lacks func(blockapi.FamilyAccountIn) bool) tile {
 	var text string
 	switch reason {
 	case "stale_input":
-		text = cardDayMixed
+		text = mixed
 	case "missing_input":
 		var names []string
 		for _, a := range in.Accounts {
@@ -162,6 +162,21 @@ func sayFamilyGap(t tile, reason string, in blockapi.FamilyIn, included []string
 	return t
 }
 
+// daysDiffer is true when the counted accounts do not share one data day.
+func daysDiffer(res blockapi.FamilyResult) bool {
+	day := ""
+	for _, r := range res.Rows {
+		if r.Reason != "" || r.Day == "" || !slices.Contains(res.Included, r.Alias) {
+			continue
+		}
+		if day != "" && r.Day != day {
+			return true
+		}
+		day = r.Day
+	}
+	return false
+}
+
 // familyNotes is one line per left-out alias, one per counted alias from an earlier day, the rate line
 // when a rate was used and the cash line.
 func familyNotes(res blockapi.FamilyResult, newest string) []string {
@@ -179,9 +194,17 @@ func familyNotes(res blockapi.FamilyResult, newest string) []string {
 			notes = append(notes, fmt.Sprintf(familyLineNoData, who))
 		}
 	}
+	mixed := daysDiffer(res)
 	for _, r := range res.Rows {
-		if r.Reason == "" && r.Day != "" && r.Day != newest && slices.Contains(res.Included, r.Alias) {
-			notes = append(notes, fmt.Sprintf(familyLineEarlierDay, fmt.Sprintf(familyAccountLabel, r.Alias), r.Day))
+		if r.Reason != "" || r.Day == "" || !slices.Contains(res.Included, r.Alias) {
+			continue
+		}
+		who := fmt.Sprintf(familyAccountLabel, r.Alias)
+		if mixed {
+			notes = append(notes, fmt.Sprintf(familyLineAccountDay, who, r.Day))
+		}
+		if r.Day != newest {
+			notes = append(notes, fmt.Sprintf(familyLineEarlierDay, who, r.Day))
 		}
 	}
 	if res.FxRate != "" {

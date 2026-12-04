@@ -206,7 +206,7 @@ func (c Config) assemble(cp capture, res blockapi.HouseholdResult, day1, mtd blo
 	}
 	cur := net.Currency
 	d.Card.Tiles = tiles{
-		NetWorth:    netWorthTile(net, cp.day),
+		NetWorth:    netWorthTile(net, cp.day, explainNetWorth),
 		Cash:        cashTile(cash, net),
 		DayChange:   moveTile(labelDayChange, explainDayChange, day1.DayAmount, day1.DayPct, cur),
 		MonthToDate: moveTile(labelMonthToDate, explainMonthToDate, mtd.DayAmount, mtd.DayPct, cur),
@@ -306,8 +306,8 @@ func gapDoc(c Config, at time.Time, reason, text string) doc {
 }
 
 // netWorthTile is the net liquidation of the capture; only US dollars have a place in the schema.
-func netWorthTile(net blockapi.MoneyLine, day string) tile {
-	t := tile{Label: labelNetWorth, Explain: explainNetWorth, Caption: caption{Text: textDataDay + day}}
+func netWorthTile(net blockapi.MoneyLine, day, explain string) tile {
+	t := tile{Label: labelNetWorth, Explain: explain, Caption: caption{Text: textDataDay + day}}
 	if g := lineGap(net, false); g != "" {
 		t.Figure = gapOf(g)
 		return t

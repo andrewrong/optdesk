@@ -8,6 +8,7 @@
 package home_companies
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -173,6 +174,10 @@ type reading struct {
 	value  string
 	day    time.Time
 	source string
+	// lapsed is set when a later not-ok row of the same name exists: the value is the last ok one and
+	// lapsedWhy is the reason word of that row ("" when it names none).
+	lapsed    bool
+	lapsedWhy string
 }
 
 const (
@@ -319,6 +324,10 @@ func (c Config) rowOf(ctx context.Context, r Row, currency string, day time.Time
 		if rd == nil {
 			continue
 		}
+		if rd.lapsed && rd != band {
+			// The row marks its own lapse (volatilityFigure); it must not age the whole card.
+			continue
+		}
 		days = append(days, rd.day)
 		if rd.day.After(seen) {
 			seen = rd.day
@@ -353,7 +362,12 @@ func (c Config) volatilityFigure(rd *reading, reason string, day time.Time, labe
 	if c.Read != nil && rd == nil {
 		return mkGap("no_data", missingText(label, reason))
 	}
-	return c.percent(rd, day, label, "")
+	f := c.percent(rd, day, label, "")
+	if fig, ok := f.(figure); ok && rd.lapsed {
+		fig.Text += " · " + fmt.Sprintf(missingInputText, strings.ReplaceAll(rd.lapsedWhy, "_", " "))
+		return fig
+	}
+	return f
 }
 
 // percent writes a stored fraction as a percent figure (two places, half to even), or the gap of a
@@ -389,6 +403,9 @@ func (c Config) newest(ctx context.Context, name, symbol string, day time.Time, 
 		return nil, "", err
 	}
 	if rd := newestOK(rows); rd != nil {
+		if last := rows[len(rows)-1]; last.State != "ok" && last.Day.After(rd.day) {
+			rd.lapsed, rd.lapsedWhy = true, cmp.Or(reasonOf(rows), "unknown")
+		}
 		return rd, "", nil
 	}
 	if off {

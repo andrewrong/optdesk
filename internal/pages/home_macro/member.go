@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"regexp"
 	"slices"
@@ -33,7 +34,8 @@ const (
 	easeSubject = "WALCL"
 	weekDays    = 7
 	lookback    = 400 // days before the target day that readEase searches for the latest reading
-	staleDays   = 4   // the freshness rule of macro_page: data day + 4 days at 09:30
+	staleDays   = 4   // the freshness rule of macro_page for a daily input: data day + 4 days at 09:30
+	weeklyDays  = 11  // a weekly input (WALCL, WDTGAL behind net_liquidity): its week plus the publication lag and staleDays
 	bandLow     = "33.5"
 	bandHigh    = "66.5"
 	minus       = "−"
@@ -151,6 +153,8 @@ type reading struct {
 	// dataDay is the oldest input day of the reading, lastDay the newest; the card shows both.
 	dataDay time.Time
 	lastDay time.Time
+	// inputs are the data days by input name.
+	inputs map[string]time.Time
 }
 
 // Build returns the page.macro_summary.v2 JSON for day; at is generated_at, written in
@@ -186,6 +190,7 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 	}
 	base := d
 	baseText := textNoDay
+	var inputs map[string]time.Time
 	g := gap{Reason: "no_data", Text: textNoData}
 	s.Card.Say = sayNoEase
 	s.Card.DataTimesText = textNoData + ". " + noteDates
@@ -201,6 +206,7 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 			s.Card.Say = fmt.Sprintf(sayEase, bandWords[cur.band], weekSay(block))
 			span := daySpan(cur.dataDay, cur.lastDay)
 			base, baseText = cur.dataDay, "Data day "+span
+			inputs = cur.inputs
 			s.DataTimes = append(s.DataTimes, sourceTime{Source: "macro_ease", DataTime: midnight(base, c.Zone)})
 			s.Card.DataTimesText = "Ease data day " + span + ". " + noteDates
 		}
@@ -231,12 +237,57 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 		s.Card.Ease = g
 		s.Card.Gaps = append([]gap{g}, s.Card.Gaps...)
 	}
-	s.Card.Stale = stale{
-		DataTime:   midnight(base, c.Zone),
-		StaleAfter: time.Date(base.Year(), base.Month(), base.Day()+staleDays, 9, 30, 0, 0, c.Zone).Format(timeLayout),
-		Text:       baseText,
-	}
+	s.Card.Stale = staleOf(base, baseText, d, inputs, c.Zone)
 	return json.Marshal(s)
+}
+
+// staleOf is the stale label: stale_after is the earliest data day plus own limit over the inputs (base plus
+// staleDays with none), and the text names the tightest input once it is past its limit on day d.
+func staleOf(base time.Time, text string, d time.Time, inputs map[string]time.Time, zone *time.Location) stale {
+	limitDay, limitName, limitDays := base, "", staleDays
+	if name, day, days, ok := tightestInput(inputs); ok {
+		limitDay, limitName, limitDays = day, name, days
+	}
+	if limitName != "" && int(d.Sub(limitDay).Hours()/24) > limitDays {
+		text += fmt.Sprintf(" · %s is past its %s limit (data day %s)", limitName, cadenceOf(limitName), limitDay.Format("01-02"))
+	}
+	return stale{
+		DataTime:   midnight(base, zone),
+		StaleAfter: time.Date(limitDay.Year(), limitDay.Month(), limitDay.Day()+limitDays, 9, 30, 0, 0, zone).Format(timeLayout),
+		Text:       text,
+	}
+}
+
+// weeklyInputs are the inputs of macro.ease that come from a weekly series; every other input is daily.
+var weeklyInputs = map[string]bool{"net_liquidity": true, "nfci": true}
+
+// cadenceOf is the cadence word of an input.
+func cadenceOf(input string) string {
+	if weeklyInputs[input] {
+		return "weekly"
+	}
+	return "daily"
+}
+
+// limitOf is the days after its data day that an input stays fresh, by its own cadence.
+func limitOf(input string) int {
+	if weeklyInputs[input] {
+		return weeklyDays
+	}
+	return staleDays
+}
+
+// tightestInput is the input whose data day plus its own limit comes first, with its day and limit; ties go to
+// the name that sorts first. ok is false with no input.
+func tightestInput(inputs map[string]time.Time) (name string, day time.Time, limit int, ok bool) {
+	var due time.Time
+	for _, n := range slices.Sorted(maps.Keys(inputs)) {
+		t := inputs[n].AddDate(0, 0, limitOf(n))
+		if !ok || t.Before(due) {
+			name, day, limit, due, ok = n, inputs[n], limitOf(n), t, true
+		}
+	}
+	return name, day, limit, ok
 }
 
 // daySpan is "MM-DD" of the oldest day, "MM-DD to MM-DD" when the newest is later.
@@ -326,7 +377,7 @@ func readEase(ctx context.Context, read compute.ReadingFunc, day time.Time) (*re
 	}
 	out := &reading{value: v}
 	out.day = best.Day.Time
-	out.band, out.dataDay, out.lastDay = readParams(best, out.day)
+	out.band, out.dataDay, out.lastDay, out.inputs = readParams(best, out.day)
 	if _, ok := bandWords[out.band]; !ok {
 		return nil, nil
 	}
@@ -335,9 +386,10 @@ func readEase(ctx context.Context, read compute.ReadingFunc, day time.Time) (*re
 
 // readParams returns the band tag and the oldest and newest <input>.data_day of a reading; both are
 // the data day when none is stored. The card shows the oldest, never the newest, as its date.
-func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Time, time.Time) {
+func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Time, time.Time, map[string]time.Time) {
 	var tag string
 	var oldest, newest time.Time
+	inputs := map[string]time.Time{}
 	for _, p := range r.Parameters {
 		if p.ValueTag == nil {
 			continue
@@ -350,6 +402,7 @@ func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Ti
 			if err != nil {
 				continue
 			}
+			inputs[strings.TrimSuffix(p.Param, ".data_day")] = t
 			if oldest.IsZero() || t.Before(oldest) {
 				oldest = t
 			}
@@ -359,9 +412,9 @@ func readParams(r *contracts.ReadingRecord, fallback time.Time) (string, time.Ti
 		}
 	}
 	if oldest.IsZero() {
-		return tag, fallback, fallback
+		return tag, fallback, fallback, inputs
 	}
-	return tag, oldest, newest
+	return tag, oldest, newest, inputs
 }
 
 // roundHalfUp rounds r to places decimals, halves away from zero, as exact decimal text.

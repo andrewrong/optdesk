@@ -135,7 +135,7 @@ func famFigures(out *blockapi.FamilyResult, cs []famAcct) {
 		}
 	}
 	out.DayAmount, out.DayPct = famChange(cs, net, sameDay, func(c famAcct) *big.Rat { return c.prior })
-	out.MonthAmount, out.MonthPct = famChange(cs, net, true, func(c famAcct) *big.Rat { return c.monthStart })
+	out.MonthAmount, out.MonthPct = famChange(cs, net, sameDay, func(c famAcct) *big.Rat { return c.monthStart })
 }
 
 // famChange is the sum of net minus earlier(c) and its percent of the sum of the earlier nets; a gap when

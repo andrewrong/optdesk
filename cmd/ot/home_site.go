@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/pages/shared"
@@ -190,7 +191,11 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 	if err != nil {
 		return nil, err
 	}
-	mk, err := home_market.Build(ctx, home_market.Config{RunID: runID, BuildID: build, Scope: scope, Zone: zone, Readings: read}, series, day, now)
+	mc, err := homeMarketConfig(ctx, home_market.Config{RunID: runID, BuildID: build, Scope: scope, Zone: zone, Readings: read}, rd)
+	if err != nil {
+		return nil, err
+	}
+	mk, err := home_market.Build(ctx, mc, series, day, now)
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +223,41 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 		},
 		Household: hh, Companies: co, Macro: ma, Market: mk, Options: op, HoursNotices: notices,
 	}, now)
+}
+
+// homeIndexIDs maps SPX, NDX and RUT to the instrument ids of their IBKR index bars. With no index id reader
+// it answers no id and the market card keeps its FRED chart.
+func homeIndexIDs(ctx context.Context, rd siteReaders) (map[string]int64, error) {
+	idx, ok := siteReaderOf[market_state_page.IndexIDReader](rd, siteMarketStateIndexIDsKey)
+	if !ok || idx == nil {
+		return nil, nil
+	}
+	rows, err := idx.IndexIDs(ctx, []string{"SPX", "NDX", "RUT"})
+	if err != nil {
+		return nil, fmt.Errorf("read index ids: %w", err)
+	}
+	out := map[string]int64{}
+	for _, r := range rows {
+		if _, dup := out[r.Name]; dup {
+			out[r.Name] = 0 // two instruments of one name: no unique id, the FRED chart stays
+			continue
+		}
+		out[r.Name] = r.InstrumentID
+	}
+	return out, nil
+}
+
+// homeMarketConfig adds the IBKR index bars of obs.price_bar to the market card config when the site has them.
+func homeMarketConfig(ctx context.Context, mc home_market.Config, rd siteReaders) (home_market.Config, error) {
+	if rd.bars == nil {
+		return mc, nil
+	}
+	ids, err := homeIndexIDs(ctx, rd)
+	if err != nil {
+		return mc, err
+	}
+	mc.Bars, mc.IndexIDs = rd.bars, ids
+	return mc, nil
 }
 
 // buildHome builds home_page per request for the day of dayFlag or today.

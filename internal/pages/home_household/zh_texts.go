@@ -17,7 +17,12 @@ const (
 	familyNeedsMonthStart = "没有上月末的采集：%s"
 	familyListSeparator   = "、"
 
-	cardDayMixed = "各账户数据日不同，不显示单日变化"
+	cardDayMixed   = "各账户数据日不同，不显示单日变化"
+	cardMonthMixed = "各账户数据日不同，不显示月变化"
+
+	familyLineAccountDay = "%s数据日 %s"
+
+	explainFamilyNetWorth = "全部账户净清算值（券商 NetLiquidation，美元）之和，不是主账户的净清算值；各账户取自自己最近一次采集。"
 )
 
 // The Chinese words of the member card.

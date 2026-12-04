@@ -143,10 +143,26 @@ func TestFamilyDayGapWhenDaysDiffer(t *testing.T) {
 	g := compute.FigureValue{Gap: "stale_input"}
 	famEq(t, "DayAmount", r.DayAmount, g)
 	famEq(t, "DayPct", r.DayPct, g)
-	famEq(t, "MonthAmount", r.MonthAmount, famFV("40.00"))
 	if r.OldestDay != "2026-11-17" {
 		t.Errorf("OldestDay = %q", r.OldestDay)
 	}
+}
+
+// covers: A2
+func TestFamilyChangeSkipsMismatchedDays(t *testing.T) {
+	t.Parallel()
+	r := NewFamily().Family(blockapi.FamilyIn{Accounts: []blockapi.FamilyAccountIn{
+		famAcctIn("a", "2026-11-18", famNL("USD", "100"), famNL("USD", "90"), famNL("USD", "80")),
+		famAcctIn("b", "2026-11-17", famNL("USD", "200"), famNL("USD", "190"), famNL("USD", "180")),
+	}})
+	g := compute.FigureValue{Gap: "stale_input"}
+	famEq(t, "MonthAmount", r.MonthAmount, g)
+	famEq(t, "MonthPct", r.MonthPct, g)
+	same := NewFamily().Family(blockapi.FamilyIn{Accounts: []blockapi.FamilyAccountIn{
+		famAcctIn("a", "2026-11-18", famNL("USD", "100"), famNL("USD", "90"), famNL("USD", "80")),
+		famAcctIn("b", "2026-11-18", famNL("USD", "200"), famNL("USD", "190"), famNL("USD", "180")),
+	}})
+	famEq(t, "same-day MonthAmount", same.MonthAmount, famFV("40.00"))
 }
 
 func TestFamilyOnceForRepeatedAlias(t *testing.T) {
