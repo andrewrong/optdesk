@@ -3,10 +3,13 @@ package sched
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/jonboulle/clockwork"
 )
@@ -35,6 +38,21 @@ type gapSyncer struct {
 	ops   store.OpsLedger
 	sched store.SchedulerLedger
 	clk   clockwork.Clock
+	// reader, when set, tells from the store which keys hold a valid value (WithGapReader).
+	reader shared.GapReader
+}
+
+// gapNotBackfillable is the reason of a gap of a today-only dataset on a past day: it is recorded, never requested,
+// and the syncer closes it when the store holds a valid value of the day, whichever source wrote it.
+const gapNotBackfillable = "not_backfillable"
+
+// WithGapReader makes a gap syncer built by this package read the store: a key with a valid value counts as present
+// (a value another source brought fills a key the run did not), and a not_backfillable gap stays open until every key
+// of its dataset and day is filled. Any other value, and a nil reader, leave it unchanged.
+func WithGapReader(s any, r shared.GapReader) {
+	if g, ok := s.(*gapSyncer); ok && r != nil {
+		g.reader = r
+	}
 }
 
 // NewGapSyncer returns the writing side of Decision 9. Sync reads the runs and present marks of a day
@@ -60,7 +78,7 @@ func (g *gapSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[st
 	if err != nil {
 		return err
 	}
-	want, err := g.keyGaps(ctx, day, runs, present)
+	want, err := g.wantedGaps(ctx, day, runs, present, status.Gaps)
 	if err != nil {
 		return err
 	}
@@ -90,11 +108,56 @@ func (g *gapSyncer) SyncKeys(ctx context.Context, day contracts.Day) error {
 	if err != nil {
 		return err
 	}
-	want, err := g.keyGaps(ctx, day, runs, present)
+	want, err := g.wantedGaps(ctx, day, runs, present, status.Gaps)
 	if err != nil {
 		return err
 	}
 	return g.applyKeys(ctx, day, want, status.Gaps)
+}
+
+// wantedGaps is keyGaps over the marks the store corrects, plus the not_backfillable gaps of day that still hold.
+func (g *gapSyncer) wantedGaps(
+	ctx context.Context, day contracts.Day, runs []store.Run, present map[contracts.ExpectedKey]store.PresentStatus, open []store.Gap,
+) (map[string]string, error) {
+	if g.reader == nil {
+		return g.keyGaps(ctx, day, runs, present)
+	}
+	states, err := g.reader.KeyStates(ctx, day)
+	if err != nil {
+		return nil, fmt.Errorf("read gaps of %s: %w", day, err)
+	}
+	marks := maps.Clone(present)
+	if marks == nil {
+		marks = map[contracts.ExpectedKey]store.PresentStatus{}
+	}
+	for k, st := range states {
+		if st == shared.KeyFilled {
+			marks[k] = store.StatusPresent
+		}
+	}
+	want, err := g.keyGaps(ctx, day, runs, marks)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range open {
+		if o.Day != day || o.JobID != "" || o.Reason != gapNotBackfillable {
+			continue
+		}
+		if _, ok := want[o.DatasetID]; !ok && datasetUnfilled(states, o.DatasetID) {
+			want[o.DatasetID] = gapNotBackfillable
+		}
+	}
+	return want, nil
+}
+
+// datasetUnfilled reports whether the store still lacks a key of the dataset on the day.
+func datasetUnfilled(states map[contracts.ExpectedKey]shared.KeyState, dataset string) bool {
+	for k, st := range states {
+		if k.DatasetID == dataset && st != shared.KeyFilled {
+			return true
+		}
+	}
+	return false
 }
 
 // keyGaps returns the kind of the gap of each dataset that needs one.

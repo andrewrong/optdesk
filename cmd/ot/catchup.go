@@ -86,6 +86,13 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	}
 	now := h.clk.Now().UTC()
 	st := ctxPoster{h.post}
+	cp := h.contractPassOf()
+	var rows []jobrequest.Row
+	if cp != nil {
+		if rows, err = h.post.Recent(ctx, catchUpRecent); err != nil {
+			return n, err
+		}
+	}
 	seen := map[string]bool{}
 	for _, j := range dataHealthJobs() {
 		for _, ds := range j.Datasets {
@@ -93,6 +100,14 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 				continue
 			}
 			seen[ds] = true
+			if cp.hasContract(ds) {
+				q, err := h.catchUpContract(ctx, cp, ds, rows, today, catchUpCap-n.requested, &n)
+				n.requested += q
+				if err != nil {
+					return n, err
+				}
+				continue
+			}
 			jobs := repairJobsOf(ds)
 			for i := range jobs {
 				left := catchUpCap - n.requested

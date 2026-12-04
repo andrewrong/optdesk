@@ -326,6 +326,29 @@ type Calendar interface {
 	Shift(day ObservationDay, n int) ObservationDay
 }
 
+// FuncCalendar is a Calendar made of two functions, for a caller that owns the session data (cmd/ot adapts the
+// session calendar of the clock with it). A nil function gives no session and an unchanged day.
+type FuncCalendar struct {
+	SessionsFn func(from, to ObservationDay) []ObservationDay
+	ShiftFn    func(day ObservationDay, n int) ObservationDay
+}
+
+// Sessions implements Calendar.
+func (c FuncCalendar) Sessions(from, to ObservationDay) []ObservationDay {
+	if c.SessionsFn == nil {
+		return nil
+	}
+	return c.SessionsFn(from, to)
+}
+
+// Shift implements Calendar.
+func (c FuncCalendar) Shift(day ObservationDay, n int) ObservationDay {
+	if c.ShiftFn == nil {
+		return day
+	}
+	return c.ShiftFn(day, n)
+}
+
 // WeekdayCalendar is the calendar of Monday to Friday, used by series that publish on every business day.
 type WeekdayCalendar struct{}
 

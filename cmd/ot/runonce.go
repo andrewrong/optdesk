@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/accounts"
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -40,6 +41,9 @@ const maxSocketPath = 104
 
 // runOnceConfig is what run-once needs from $OT_HOME/.env and the home; its values are never printed.
 type runOnceConfig struct {
+	// catchUpPermanentEvery is how long the catch-up pass waits after a request that ended with a permanent error
+	// (OT_CATCH_UP_PERMANENT_EVERY, default 72h, never below 1h).
+	catchUpPermanentEvery                                                    time.Duration
 	runnerDSN, seriesDSN, optionEodDSN, quoteSnapshotDSN, masterDSN, fredKey string
 	pagesDSN, readingsDSN, loaderDSN, calendarSocket                         string
 	// eventsDSN and alphaKey belong to earnings_refresh alone: an empty one leaves that job out, never the run.
@@ -74,6 +78,29 @@ func loadRunOnceConfig(a *app) (runOnceConfig, error) { return loadConfig(a, fal
 
 // loadConfig reads the lines of run-once from $OT_HOME/.env. With allowNoFredKey an empty FRED_API_KEY is not
 // an error: ot scheduler then leaves fred_series out (Decision 8). A missing DSN is always an error.
+// The catch-up setting of .env and its bounds.
+const (
+	envCatchUpPermanent      = "OT_CATCH_UP_PERMANENT_EVERY"
+	defaultCatchUpPermanent  = 72 * time.Hour
+	minCatchUpPermanentEvery = time.Hour
+)
+
+// catchUpPermanentOf parses catch_up_permanent_every: empty is the default, anything below one hour or not a
+// duration is refused.
+func catchUpPermanentOf(v string) (time.Duration, error) {
+	if v == "" {
+		return defaultCatchUpPermanent, nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return 0, fmt.Errorf("catch_up_permanent_every (%s) is not a duration", envCatchUpPermanent)
+	}
+	if d < minCatchUpPermanentEvery {
+		return 0, fmt.Errorf("catch_up_permanent_every (%s) must be at least %s", envCatchUpPermanent, minCatchUpPermanentEvery)
+	}
+	return d, nil
+}
+
 func loadConfig(a *app, allowNoFredKey bool) (runOnceConfig, error) {
 	env, err := a.envFile()
 	if err != nil {
@@ -117,6 +144,9 @@ func loadConfig(a *app, allowNoFredKey bool) (runOnceConfig, error) {
 	}
 	// watch.toml is still checked here until issue 10 of docs/design/underlyings.md; no job follows it.
 	if _, err = loadWatch(a); err != nil {
+		return runOnceConfig{}, err
+	}
+	if c.catchUpPermanentEvery, err = catchUpPermanentOf(env[envCatchUpPermanent]); err != nil {
 		return runOnceConfig{}, err
 	}
 	c.socketPath = filepath.Join(a.getenv("OT_HOME"), "run", "ibkr.sock")

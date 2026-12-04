@@ -213,7 +213,8 @@ func runScheduler(
 	defer closeRuns()
 	obs, closeObs := startGapSource(ctx, a, cfg.runnerDSN) // the store the gaps are read from, beside the ledger of runs
 	defer closeObs()
-	withRuns, giveGaps := withJobLocksAndRuns(runs), withGaps(obs, datasetContracts(), kr)
+	cs := append(datasetContracts(), startContractPass(a, host, obs, sl, w.cal, cfg.catchUpPermanentEvery)...)
+	withRuns, giveGaps := withJobLocksAndRuns(runs), withGaps(obs, cs, kr)
 	build := newBuild(d.newReconciler, func(r runner.Reconciler, bf runner.Backfiller, l runner.JobLocks) {
 		withRuns(r, bf, l)
 		giveGaps(r, bf)
@@ -250,7 +251,9 @@ func runScheduler(
 	}
 	defer closeMorning()
 	slow := newSlowNotifier(a, runs, sender, fw, true)
-	gaps := notifyingGaps{inner: d.newGapSyncer(w.ledger, sl, fw), n: nf, alerts: an, morn: mn, slow: slow, log: a.log}
+	syn := d.newGapSyncer(w.ledger, sl, fw)
+	sched.WithGapReader(syn, gapReaderOf(obs, cs))
+	gaps := notifyingGaps{inner: syn, n: nf, alerts: an, morn: mn, slow: slow, log: a.log}
 	gw, err := openGatewayWriter(ctx, cfg.runnerDSN)
 	if err != nil {
 		a.log.Warn("gateway state writer not opened", "component", "ot", "status", "failed", "class", errorClass(err))

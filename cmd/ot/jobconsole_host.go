@@ -49,6 +49,7 @@ type consoleHost struct {
 	lastWarn time.Time
 	jobs     []contracts.Job
 	bf       runner.ForceBackfiller
+	cp       *contractPass   // the store-driven pass of the datasets with a contract; nil leaves them on the cells
 	locks    runner.JobLocks // the set of the scheduler that builds the jobs; nil leaves requests unwaiting
 }
 

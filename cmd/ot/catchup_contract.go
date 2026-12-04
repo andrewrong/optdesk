@@ -1,0 +1,240 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/andrewrong/optdesk/internal/clock"
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
+	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/completeness"
+	"github.com/andrewrong/optdesk/internal/store/jobrequest"
+	"github.com/andrewrong/optdesk/internal/store/observation"
+)
+
+// Design: docs/design/auto-catch-up.md (R-optdesk-88): the store decides which keys are missing.
+
+// The retry timing of a gap that stays open after a finished request.
+const (
+	catchUpBackoffFirst = 30 * time.Minute
+	catchUpBackoffCap   = 6 * time.Hour
+	// gapNotBackfillable is the reason of the job gap of a today-only key on a past day.
+	gapNotBackfillable = "not_backfillable"
+	// sessionLookback bounds the walk back to the last session that has ended.
+	sessionLookback = 14
+)
+
+// contractPass is what the catch-up pass reads for the datasets that have a contract: the contracts, the store the
+// stored rows come from, the ledger the not_backfillable gaps are written to and the session calendar.
+type contractPass struct {
+	contracts      []completeness.Contract
+	obs            observation.Store
+	gaps           store.SchedulerLedger
+	sessions       clock.Calendar
+	permanentEvery time.Duration
+}
+
+// setContractPass turns on the store-driven pass for the datasets of the contracts.
+func (h *consoleHost) setContractPass(p contractPass) {
+	h.mu.Lock()
+	h.cp = &p
+	h.mu.Unlock()
+}
+
+func (h *consoleHost) contractPassOf() *contractPass {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.cp
+}
+
+// hasContract reports whether the pass reads the dataset from the store.
+func (p *contractPass) hasContract(dataset string) bool {
+	if p == nil {
+		return false
+	}
+	return slices.ContainsFunc(p.contracts, func(c completeness.Contract) bool { return c.Dataset == dataset })
+}
+
+// catchUpContract requests the missing keys of one contract dataset: for each job of the dataset, the days whose
+// key has no valid value, minus those still waiting out their backoff; a today-only key of a past day is recorded
+// as a not_backfillable gap instead. It returns what it requested, and stops at limit.
+func (h *consoleHost) catchUpContract(ctx context.Context, p *contractPass, ds string, rows []jobrequest.Row, today contracts.Day,
+	limit int, n *catchUpCounts) (int, error) {
+	now := h.clk.Now().UTC()
+	asOf, err := p.lastEnded(ctx, now, today)
+	if err != nil || asOf == "" {
+		return 0, err
+	}
+	gaps, err := p.gapsOf(ctx, ds, completeness.ObservationDay(asOf))
+	if err != nil {
+		return 0, err
+	}
+	only := p.presentOnly(ds)
+	if only {
+		if err := p.recordNotBackfillable(ctx, pastGaps(gaps, today)); err != nil {
+			return 0, err
+		}
+	}
+	requested := 0
+	for _, job := range repairJobsOf(ds) {
+		days := gapDaysOf(&job, gaps, only, today)
+		if slices.Contains(windowEndingJobs, job.ID) && len(days) > 1 {
+			n.skippedWindow += len(days) - 1
+			days = days[len(days)-1:]
+		}
+		for _, day := range days {
+			if limit-requested <= 0 {
+				return requested, nil
+			}
+			if !p.due(rows, job.ID, day, now) {
+				n.skippedToday++
+				continue
+			}
+			res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day})
+			if err != nil {
+				return requested, err
+			}
+			switch res.Outcome {
+			case jobrequest.EnqueueCreated:
+				requested++
+			case jobrequest.EnqueueExisting, jobrequest.EnqueueWithdrawing:
+			case jobrequest.EnqueueBusy:
+				return requested, errRepairUnavailable
+			default:
+				return requested, errRepairUnavailable
+			}
+		}
+	}
+	return requested, nil
+}
+
+// lastEnded is the newest day whose session has ended at now: today when its session is over, else the session
+// before. It is "" when the calendar has no session in the lookback.
+func (p *contractPass) lastEnded(ctx context.Context, now time.Time, today contracts.Day) (contracts.Day, error) {
+	t, err := time.Parse(time.DateOnly, string(today))
+	if err != nil {
+		return "", err
+	}
+	for i := range sessionLookback {
+		day := contracts.Day(t.AddDate(0, 0, -i).Format(time.DateOnly))
+		s, err := p.sessions.Session(ctx, calUS, day)
+		if err != nil {
+			return "", fmt.Errorf("session of %s: %w", day, err)
+		}
+		if s.IsSession && !now.Before(s.CloseAt) {
+			return day, nil
+		}
+	}
+	return "", nil
+}
+
+// gapsOf is the gaps of every contract of the dataset up to asOf, as the store has them.
+func (p *contractPass) gapsOf(ctx context.Context, ds string, asOf completeness.ObservationDay) ([]completeness.Gap, error) {
+	var out []completeness.Gap
+	for _, c := range p.contracts {
+		if c.Dataset != ds {
+			continue
+		}
+		stored, err := p.obs.View(ctx, ds, "", c.Expected.Start, asOf)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", ds, err)
+		}
+		out = append(out, completeness.Gaps(c, asOf, stored)...)
+	}
+	return out, nil
+}
+
+// presentOnly reports whether a contract of the dataset gives only the present: a past key of it cannot be fetched.
+func (p *contractPass) presentOnly(ds string) bool {
+	return slices.ContainsFunc(p.contracts, func(c completeness.Contract) bool { return c.Dataset == ds && !c.Fetch.Backfillable })
+}
+
+// pastGaps are the requestable gaps of a day before today.
+func pastGaps(gaps []completeness.Gap, today contracts.Day) []completeness.Gap {
+	return slices.DeleteFunc(slices.Clone(gaps), func(g completeness.Gap) bool {
+		return !g.Requestable() || g.Key.Day >= completeness.ObservationDay(today)
+	})
+}
+
+// gapDaysOf is the days, oldest first, to request of job: the days of the requestable gaps. For a dataset that
+// gives only the present it is today's alone, and only for a job that runs today alone.
+func gapDaysOf(job *data_health_page.Job, gaps []completeness.Gap, presentOnly bool, today contracts.Day) []string {
+	var days []string
+	for _, g := range gaps {
+		d := string(g.Key.Day)
+		if !g.Requestable() || slices.Contains(days, d) {
+			continue
+		}
+		if presentOnly && (d != string(today) || job.Kind != data_health_page.KindTodayOnly) {
+			continue
+		}
+		days = append(days, d)
+	}
+	slices.Sort(days)
+	return days
+}
+
+// recordNotBackfillable writes one not_backfillable job gap per dataset and day of the past keys. PutGap is
+// idempotent for an open record of the same dataset and day, so a repeated pass leaves one record.
+func (p *contractPass) recordNotBackfillable(ctx context.Context, past []completeness.Gap) error {
+	if p.gaps == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, g := range past {
+		id := g.Key.Dataset + "|" + string(g.Key.Day)
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if err := p.gaps.PutGap(ctx, store.Gap{DatasetID: g.Key.Dataset, Day: contracts.Day(g.Key.Day), Reason: gapNotBackfillable}); err != nil {
+			return fmt.Errorf("record gap of %s: %w", g.Key.Dataset, err)
+		}
+	}
+	return nil
+}
+
+// due says whether a request of (job, day) may be made now: none is open, and the wait after the last finished one
+// has passed. The wait is 30 minutes doubling per earlier request up to six hours, or permanentEvery when the last
+// request ended with a permanent error. rows are the recent requests, newest first.
+func (p *contractPass) due(rows []jobrequest.Row, job, day string, now time.Time) bool {
+	var last *jobrequest.Row
+	count := 0
+	for i := range rows {
+		r := &rows[i]
+		if r.Request.JobID != job || r.Request.Day != day || r.Request.Force {
+			continue
+		}
+		if r.State == jobrequest.StateQueued || r.State == jobrequest.StateRunning {
+			return false
+		}
+		if last == nil {
+			last = r
+		}
+		count++
+	}
+	if last == nil {
+		return true
+	}
+	at := last.FinishedAt
+	if at.IsZero() {
+		at = last.RequestedAt
+	}
+	return !now.Before(at.Add(p.waitAfter(last, count)))
+}
+
+func (p *contractPass) waitAfter(last *jobrequest.Row, count int) time.Duration {
+	for _, l := range last.Lines {
+		if l.ErrorCode == string(contracts.Permanent) {
+			return p.permanentEvery
+		}
+	}
+	w := catchUpBackoffFirst
+	for i := 1; i < count && w < catchUpBackoffCap; i++ {
+		w *= 2
+	}
+	return min(w, catchUpBackoffCap)
+}
