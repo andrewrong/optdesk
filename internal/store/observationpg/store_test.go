@@ -7,6 +7,7 @@ import (
 	"time"
 
 	c "github.com/andrewrong/optdesk/internal/store/completeness"
+	"github.com/andrewrong/optdesk/internal/store/presence"
 )
 
 type fakeDB struct {
@@ -69,9 +70,10 @@ type tableDB struct {
 type pairScanner [2]string
 
 func (p pairScanner) Scan(dest ...any) error {
+	vals := []string{p[0], p[1], "test", "present"}
 	for i, d := range dest {
-		if s, ok := d.(*string); ok && i < 2 {
-			*s = p[i]
+		if s, ok := d.(*string); ok && i < len(vals) {
+			*s = vals[i]
 		}
 	}
 	return nil
@@ -110,7 +112,7 @@ func TestCatchupPresenceFromPriceBarTable(t *testing.T) {
 	db := &tableDB{tables: map[string][][2]string{
 		"rd.price_bar_r1": {{"INTU", "2026-12-02"}, {"stock:INTU", "2026-12-02"}, {"sym:INTU", "2026-12-02"}},
 	}}
-	s := &Store{db: db}
+	s := (&Store{db: db}).WithPresence(fakePresence{db})
 	stored, err := s.View(context.Background(), "obs.price_bar", "", "2026-12-02", "2026-12-03")
 	if err != nil {
 		t.Fatal(err)
@@ -122,4 +124,26 @@ func TestCatchupPresenceFromPriceBarTable(t *testing.T) {
 	if got := c.Gaps(barsContract("TSLA"), "2026-12-03", stored); len(got) != 2 {
 		t.Fatalf("gaps %+v, want both days of TSLA, which has no row", got)
 	}
+}
+
+// fakePresence answers View from the rows of tableDB, as package presence does from the real tables.
+type fakePresence struct{ db *tableDB }
+
+func (fakePresence) Registered(string) bool { return true }
+
+func (f fakePresence) View(ctx context.Context, dataset, subject string, from, to c.ObservationDay) ([]c.Stored, error) {
+	return presence.New(func(ctx context.Context, sql, _, _ string) ([]presence.Row, error) {
+		var out []presence.Row
+		err := f.db.Select(ctx, sql, nil, func(sc scanner) error {
+			var r presence.Row
+			var day string
+			if err := sc.Scan(&r.Subject, &day, &r.Source, &r.Value); err != nil {
+				return err
+			}
+			r.Day = c.ObservationDay(day)
+			out = append(out, r)
+			return nil
+		})
+		return out, err
+	}).View(ctx, dataset, subject, from, to)
 }

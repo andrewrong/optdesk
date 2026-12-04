@@ -120,7 +120,11 @@ func (r *runState) runKey(ctx context.Context, key string) (returned, usable int
 	from := r.dayTime.AddDate(0, 0, -r.j.m.BackfillDays).Format(dayLayout)
 	var days int
 	backfilled := hasDayFrom(stored, from)
-	complete := backfilled && dailyComplete(stored, r.dayTime) // nothing to ask: deepen and adjusted below keep their own gates
+	present, err := r.present(ctx, key, stored)
+	if err != nil {
+		return 0, 0, asTyped(err, contracts.Retryable)
+	}
+	complete := backfilled && dailyComplete(stored, present) // nothing to ask: deepen and adjusted below keep their own gates
 	if !backfilled {
 		if !r.j.claimFirstPull(r.day, key) {
 			return 0, 0, newErr(contracts.Retryable, "first-pull cap reached") // no request, no row: the ledger closes it expired
@@ -147,6 +151,14 @@ func (r *runState) runKey(ctx context.Context, key string) (returned, usable int
 		return len(bars), len(bars), terr
 	}
 	return len(bars), len(bars), r.adjusted(ctx, id, c)
+}
+
+// present reports whether key has a usable bar for the run day: package presence answers when the job has a Presence.
+func (r *runState) present(ctx context.Context, key string, stored []contracts.PriceBar) (bool, error) {
+	if r.j.pres == nil {
+		return storedHasDay(stored, r.dayTime), nil
+	}
+	return r.j.pres.Present(ctx, key, r.day)
 }
 
 // collect pulls the window of `days` days and maps it to rows. When a pulled day restates a stored

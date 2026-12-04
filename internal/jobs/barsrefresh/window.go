@@ -45,17 +45,19 @@ func calendarDays(from, to time.Time) int {
 	return int(t.Sub(f).Hours() / 24)
 }
 
-// dailyComplete reports whether the daily step has nothing to ask for a key: the newest stored session day
-// is day itself and no stored row has source yfinance (such a row is replaced by a request). No rows is false.
-func dailyComplete(stored []contracts.PriceBar, day time.Time) bool {
-	if len(stored) == 0 || hasSource(stored, sourceYfinance) {
-		return false
-	}
-	newest := stored[0].SessionDay.Time
+// dailyComplete reports whether the daily step has nothing to ask for a key: the key has a usable bar for the run
+// day (present, decided by package presence through Presence, or by the stored rows when the job has none) and no
+// stored row has source yfinance (such a row is replaced by a request). No rows is false.
+func dailyComplete(stored []contracts.PriceBar, present bool) bool {
+	return len(stored) > 0 && present && !hasSource(stored, sourceYfinance)
+}
+
+// storedHasDay is the fallback of a job without a Presence: the newest stored session day is day itself.
+func storedHasDay(stored []contracts.PriceBar, day time.Time) bool {
 	for _, r := range stored {
-		if r.SessionDay.After(newest) {
-			newest = r.SessionDay.Time
+		if calendarDays(r.SessionDay.Time, day) == 0 {
+			return true
 		}
 	}
-	return calendarDays(newest, day) == 0
+	return false
 }

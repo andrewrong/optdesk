@@ -283,7 +283,7 @@ func newBaseDeps() deps {
 		newCalendarRefresh:   calendarrefresh.New,
 		openSessionDay:       sessionday.Open,
 		openSeries:           series.Open,
-		openLedger:           ops.Open,
+		openLedger:           openOpsLedger,
 		setup:                setup.Setup,
 		newFRED:              fred.New,
 		newFredSeries:        fredseries.New,
@@ -494,7 +494,7 @@ func (f jobFactory) barsRefresh(b broker.Broker, h broker.HistoryClient) (contra
 		if err != nil {
 			return nil, fmt.Errorf("build bars_refresh job failed: %w", err)
 		}
-		return f.withBarsFallback(j), nil
+		return f.withBarsPresence(f.withBarsFallback(j)), nil
 	})
 }
 
@@ -559,6 +559,7 @@ func (a *app) barJobs(
 	} else {
 		a.log.Warn("HV step left out", "component", "ot", "step", "market.hv30_own, market.rv20", "status", reason)
 	}
+	f.presence = openBarsPresence(ctx, a, cfg, extra)
 	bj, err := f.barsRefresh(brk, f.hist)
 	if err != nil {
 		return nil, "", err

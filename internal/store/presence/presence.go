@@ -1,0 +1,188 @@
+// Package presence is the one place that decides whether a dataset has a usable row for a key and a day, and which
+// source supplied it. It reads the tables the jobs write (through their rd views) and nothing else: the run ledger
+// (ops.capture_run, ops.capture_present), the observation raw table and the job gap records say what was attempted
+// and why it failed, never what is present. A key with a usable row is present even when the run that wrote it
+// failed; a run marked done without a usable row leaves the key missing.
+//
+// Each dataset is registered once below with its table statement and its usable-row rule. Catch-up, the weekly scan,
+// job_gap, the reconcile markers and the data health page reach it through observationpg.Store.View, which is given
+// a Reader; no other
+// package queries these tables to answer present or missing.
+package presence
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/andrewrong/optdesk/internal/store/completeness"
+)
+
+// Row is one usable row of a real table: the subject the contract names, the day, the source that supplied it and the
+// value the contract's Valid rule reads ("present" for a dataset whose row has no single value).
+type Row struct {
+	Subject string
+	Day     completeness.ObservationDay
+	Source  string
+	Value   string
+}
+
+// Rows runs a registered statement for the days from to to (YYYY-MM-DD) and returns its rows. The statement of a
+// dataset takes two arguments, the first and the last day, and selects subject, day (text), source and value.
+type Rows func(ctx context.Context, sql, from, to string) ([]Row, error)
+
+// Result answers a lookup: whether the key has a usable row and the source of the row that provides it.
+type Result struct {
+	Present bool
+	Source  string
+}
+
+// accountSource is the source of the household rows, which carry no source column of their own.
+const accountSource = "account"
+
+// tableSQL registers, for a dataset, the statement that selects its usable rows. Rows of one key from several sources
+// are returned ordered by source, so the first of them is the one a lookup reports.
+//
+//   - obs.price_bar: rd.price_bar_r1 holds the rows with status ok; the subject is the name of the instrument, as a
+//     bare key, as "<type>:<name>" (index:SPX, stock:X) and as "sym:<name>", the forms the contracts of bars_refresh use.
+//   - obs.fx_rate: rd.fx_rate_r1 (status ok), subject the pair (USDJPY).
+//   - account.capture and account.value: the rows of the household, subject "daily" and the alias.
+//   - obs.series_point: rd.series_point_r1 without void rows; a usable row has status present and a value, the
+//     subject is the series id.
+var tableSQL = map[string]string{
+	"obs.price_bar": `SELECT s, p.session_day::text, p.source, 'present' FROM rd.price_bar_r1 p ` +
+		`JOIN master.instrument i ON i.instrument_id = p.instrument_id ` +
+		`CROSS JOIN LATERAL unnest(ARRAY[i.name, i.instrument_type || ':' || i.name, 'sym:' || i.name]) AS s ` +
+		`WHERE p.basis = 'trades' AND p.session_day BETWEEN $1::date AND $2::date ORDER BY s, p.session_day, p.source`,
+	"obs.fx_rate": `SELECT pair, rate_day::text, source, 'present' FROM rd.fx_rate_r1 ` +
+		`WHERE rate_day BETWEEN $1::date AND $2::date ORDER BY pair, rate_day, source`,
+	"account.capture": `SELECT s, c.session_day::text, '` + accountSource + `', 'present' FROM rd.account_capture_r1 c ` +
+		`CROSS JOIN LATERAL unnest(ARRAY['daily', c.alias]) AS s ` +
+		`WHERE c.status = 'ok' AND c.session_day BETWEEN $1::date AND $2::date ORDER BY s, c.session_day`,
+	"account.value": `SELECT s, v.session_day::text, '` + accountSource + `', 'present' FROM rd.account_value_r1 v ` +
+		`CROSS JOIN LATERAL unnest(ARRAY['daily', v.alias]) AS s ` +
+		`WHERE v.session_day BETWEEN $1::date AND $2::date ORDER BY s, v.session_day`,
+	"obs.series_point": `SELECT series_id, observation_date::text, source, value::text FROM rd.series_point_r1 ` +
+		`WHERE status = 'present' AND value IS NOT NULL AND observation_date BETWEEN $1::date AND $2::date ` +
+		`ORDER BY series_id, observation_date, source`,
+}
+
+// Registered reports whether the dataset has a table and a usable-row rule here.
+func Registered(dataset string) bool {
+	_, ok := tableSQL[dataset]
+	return ok
+}
+
+// Reader answers presence over a database reached through Rows.
+type Reader struct {
+	rows  Rows
+	close func()
+}
+
+// New returns a Reader that runs its statements through rows.
+func New(rows Rows) *Reader { return &Reader{rows: rows} }
+
+// Open connects to the database named by dsn and returns a Reader over it; it reads only the rd views of the
+// registered tables and master.instrument. Close releases the connections.
+func Open(ctx context.Context, dsn string) (*Reader, error) {
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("presence: open: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("presence: ping: %w", err)
+	}
+	return &Reader{rows: poolRows(pool), close: pool.Close}, nil
+}
+
+func poolRows(pool *pgxpool.Pool) Rows {
+	return func(ctx context.Context, sql, from, to string) ([]Row, error) {
+		rs, err := pool.Query(ctx, sql, from, to)
+		if err != nil {
+			return nil, err
+		}
+		defer rs.Close()
+		var out []Row
+		for rs.Next() {
+			var r Row
+			var day string
+			if err := rs.Scan(&r.Subject, &day, &r.Source, &r.Value); err != nil {
+				return nil, err
+			}
+			r.Day = completeness.ObservationDay(day)
+			out = append(out, r)
+		}
+		return out, rs.Err()
+	}
+}
+
+// Close releases what Open acquired; a Reader made by New has nothing to release.
+func (r *Reader) Close() error {
+	if r.close != nil {
+		r.close()
+	}
+	return nil
+}
+
+// Registered reports whether the dataset has a table and a usable-row rule here.
+func (r *Reader) Registered(dataset string) bool { return Registered(dataset) }
+
+// Range returns the usable rows of dataset in [from, to], one per (subject, day): the one of the first source by name.
+// An empty subject means every subject. The dataset must be registered.
+func (r *Reader) Range(ctx context.Context, dataset, subject string, from, to completeness.ObservationDay) ([]Row, error) {
+	sql, ok := tableSQL[dataset]
+	if !ok {
+		return nil, fmt.Errorf("presence: %s has no table", dataset)
+	}
+	got, err := r.rows(ctx, sql, string(from), string(to))
+	if err != nil {
+		return nil, fmt.Errorf("presence: read table of %s: %w", dataset, err)
+	}
+	type key struct {
+		subject string
+		day     completeness.ObservationDay
+	}
+	seen := map[key]bool{}
+	out := []Row{}
+	for _, row := range got {
+		k := key{row.Subject, row.Day}
+		if (subject != "" && row.Subject != subject) || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// Lookup says whether dataset has a usable row for subject on day, and the source of that row.
+func (r *Reader) Lookup(ctx context.Context, dataset, subject string, day completeness.ObservationDay) (Result, error) {
+	rows, err := r.Range(ctx, dataset, subject, day, day)
+	if err != nil {
+		return Result{}, err
+	}
+	for _, row := range rows {
+		if row.Subject == subject && row.Day == day {
+			return Result{Present: true, Source: row.Source}, nil
+		}
+	}
+	return Result{}, nil
+}
+
+// View returns the usable rows of Range as stored observations with status ok, for the completeness rules.
+func (r *Reader) View(ctx context.Context, dataset, subject string, from, to completeness.ObservationDay) ([]completeness.Stored, error) {
+	rows, err := r.Range(ctx, dataset, subject, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]completeness.Stored, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, completeness.Stored{
+			Key:    completeness.Key{Dataset: dataset, Subject: row.Subject, Day: row.Day},
+			Source: completeness.Source(row.Source), Status: completeness.StatusOK, Value: row.Value,
+		})
+	}
+	return out, nil
+}

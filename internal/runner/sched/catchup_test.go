@@ -9,7 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
-	"github.com/andrewrong/optdesk/internal/store/observationpg"
+	"github.com/andrewrong/optdesk/internal/store/presence"
 )
 
 // tableView is an observation.Store whose View is the real SQL of observationpg over a database that holds only the
@@ -19,18 +19,23 @@ type tableView struct {
 	asked  []string
 }
 
-func (v *tableView) rows(_ context.Context, sql, _, _ string) ([][2]string, error) {
+func (v *tableView) rows(_ context.Context, sql, _, _ string) ([]presence.Row, error) {
 	v.asked = append(v.asked, sql)
 	for table, rows := range v.tables {
-		if strings.Contains(sql, table) {
-			return rows, nil
+		if !strings.Contains(sql, table) {
+			continue
 		}
+		out := make([]presence.Row, len(rows))
+		for i, r := range rows {
+			out[i] = presence.Row{Subject: r[0], Day: completeness.ObservationDay(r[1]), Source: "test", Value: "present"}
+		}
+		return out, nil
 	}
 	return nil, nil
 }
 
 func (v *tableView) View(ctx context.Context, dataset, subject string, from, to completeness.ObservationDay) ([]completeness.Stored, error) {
-	return observationpg.ViewFromTables(ctx, v.rows, dataset, subject, from, to)
+	return presence.New(v.rows).View(ctx, dataset, subject, from, to)
 }
 
 func (v *tableView) Raw(context.Context, string, string, completeness.ObservationDay, completeness.ObservationDay) ([]completeness.Stored, error) {

@@ -71,3 +71,20 @@ func hasSource(rows []contracts.PriceBar, source string) bool {
 	}
 	return false
 }
+
+// Presence says whether a key (as the contract names it) has a usable bar for a day. It is package presence, handed
+// in by cmd/ot, so that the job does not decide on its own what is present.
+type Presence interface {
+	Present(ctx context.Context, key string, day contracts.Day) (bool, error)
+}
+
+// WithPresence sets the Presence of a job built by New and returns it. A nil p, or a job of another package, is an
+// error.
+func WithPresence(j contracts.Job, p Presence) (contracts.Job, error) {
+	jb, ok := j.(*job)
+	if !ok || p == nil {
+		return nil, errors.New("barsrefresh: presence needs a job built by New and a presence source")
+	}
+	jb.pres = p
+	return jb, nil
+}

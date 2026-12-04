@@ -15,7 +15,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/gapview"
 	"github.com/andrewrong/optdesk/internal/store/gapviewstore"
 	"github.com/andrewrong/optdesk/internal/store/observation"
-	"github.com/andrewrong/optdesk/internal/store/observationpg"
 )
 
 // datasetContracts are the dataset contracts the runner reads gaps for. A key of a dataset with no contract keeps the
@@ -59,7 +58,7 @@ func startGapSource(ctx context.Context, a *app, dsn string) (observationSource,
 	if a.deps.openJobRun == nil {
 		return nil, func() {}
 	}
-	st, err := observationpg.Open(ctx, dsn)
+	st, err := openObservation(ctx, dsn)
 	if err != nil {
 		a.log.Warn("observation store not opened", "component", "ot", "status", "failed")
 		return nil, func() {}
@@ -112,7 +111,7 @@ func openPageGaps(ctx context.Context, a *app, dsn string, cal clock.Calendar, t
 	if a.deps.openJobRun == nil || len(cs) == 0 {
 		return nil
 	}
-	st, err := observationpg.Open(ctx, dsn)
+	st, err := openObservation(ctx, dsn)
 	if !track(st, err) {
 		a.log.Warn("observation store not opened for pages", "component", "ot", "status", "failed")
 		return nil
