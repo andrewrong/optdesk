@@ -44,6 +44,69 @@ exchange = "OSE.JPN"
 currency = "JPY"
 con_id = 0
 
+[[index]]
+symbol = "VIX"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "VXN"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "RVX"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "VIX3M"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "VIX9D"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "VVIX"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "SKEW"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "OVX"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
+symbol = "GVZ"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
 # The stocks and funds of the report block (global_assets); the report reads this list too.
 [[stock]]
 symbol = "SPY"
