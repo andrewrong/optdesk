@@ -7,29 +7,25 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/observation"
 )
 
-// KeyState is what the store says about one key of a day under a dataset contract.
-type KeyState string
+// KeyState is what the store says about one key of a day under a dataset contract (shared.KeyState).
+type KeyState = shared.KeyState
 
 // The states of a key under a contract.
 const (
-	// KeyFilled: the store holds a valid value; nothing is requested.
-	KeyFilled KeyState = "filled"
-	// KeyOpen: a gap that may be requested now (pending or overdue).
-	KeyOpen KeyState = "open"
-	// KeyAbandoned: a gap past its maximum publish lag with source_absent evidence; it is not requested.
-	KeyAbandoned KeyState = "abandoned"
+	KeyFilled    = shared.KeyFilled
+	KeyOpen      = shared.KeyOpen
+	KeyAbandoned = shared.KeyAbandoned
 )
 
 // GapReader answers from the store, never from the ledger's present marks, which keys of a day are filled or open
 // (completeness.Gaps). A key that is not in the answer has no contract yet and keeps the ledger's answer.
-type GapReader interface {
-	KeyStates(ctx context.Context, day contracts.Day) (map[contracts.ExpectedKey]KeyState, error)
-}
+type GapReader = shared.GapReader
 
 // gapReaders and attemptLedgers are side tables (the struct of the reconciler is at its line limit), like runLedgers.
 var (
