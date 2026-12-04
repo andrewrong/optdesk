@@ -80,7 +80,7 @@ func catchUpContracts(cal clock.Calendar) ([]completeness.Contract, error) {
 // startContractPass turns on the store-driven pass of the console host and returns the contracts it reads; a nil
 // host or source, or contracts that do not build, leave the cell-based pass and return nil.
 func startContractPass(a *app, host *consoleHost, src observationSource, sl store.SchedulerLedger, cal clock.Calendar,
-	every time.Duration) []completeness.Contract {
+	every time.Duration, parallel int) []completeness.Contract {
 	if host == nil || src == nil || cal == nil {
 		return nil
 	}
@@ -89,6 +89,11 @@ func startContractPass(a *app, host *consoleHost, src observationSource, sl stor
 		a.log.Warn("catch-up contracts not built", "component", "ot", "status", "failed")
 		return nil
 	}
-	host.setContractPass(contractPass{contracts: cs, obs: src, gaps: sl, sessions: cal, permanentEvery: every})
+	p := contractPass{contracts: cs, obs: src, gaps: sl, sessions: cal, permanentEvery: every,
+		scanParallel: parallel}
+	if led, ok := sl.(scanLedger); ok {
+		p.scanLedger = led
+	}
+	host.setContractPass(p)
 	return cs
 }

@@ -40,6 +40,9 @@ const (
 	deleteJobStatesSQL = `DELETE FROM ops.scheduler_job`
 	insertJobStateSQL  = `INSERT INTO ops.scheduler_job (job_id, next_start, window_end, restart_sensitive, disabled_reason) ` +
 		`VALUES ($1, $2, $3, $4, $5)`
+	setLastScanSQL = `INSERT INTO ops.scheduler_state (id, build, last_scan_at, updated_at) VALUES (true, '', $1, now()) ` +
+		`ON CONFLICT (id) DO UPDATE SET last_scan_at = EXCLUDED.last_scan_at`
+	selectLastScanSQL  = `SELECT last_scan_at FROM ops.scheduler_state WHERE id`
 	selectStateSQL     = `SELECT build FROM ops.scheduler_state WHERE id`
 	selectJobStatesSQL = `SELECT job_id, next_start, window_end, restart_sensitive, disabled_reason ` +
 		`FROM ops.scheduler_job ORDER BY job_id`
@@ -198,6 +201,28 @@ func (s *schedLedger) MarkGapReported(ctx context.Context, g store.Gap) error {
 
 func (s *schedLedger) SetState(ctx context.Context, build string) error {
 	return wrap("set state", s.db.Exec(ctx, setStateSQL, build))
+}
+
+// LastScan is the time the last weekly full scan finished; the zero time when none has.
+func (s *schedLedger) LastScan(ctx context.Context) (time.Time, error) {
+	var at time.Time
+	err := s.db.Select(ctx, selectLastScanSQL, nil, func(sc scanner) error {
+		var v *time.Time
+		if err := sc.Scan(&v); err != nil {
+			return err
+		}
+		at = fromNullable(v)
+		return nil
+	})
+	if err != nil {
+		return time.Time{}, wrap("last scan", err)
+	}
+	return at, nil
+}
+
+// SetLastScan records the time a weekly full scan finished.
+func (s *schedLedger) SetLastScan(ctx context.Context, at time.Time) error {
+	return wrap("set last scan", s.db.Exec(ctx, setLastScanSQL, at.UTC()))
 }
 
 // PutJobStates deletes every row and inserts states in one transaction.

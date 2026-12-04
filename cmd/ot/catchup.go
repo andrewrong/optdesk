@@ -65,6 +65,9 @@ func (h *consoleHost) catchUpPass(ctx context.Context) {
 	ctx, cancel := clockTimeout(ctx, h.clk, catchUpTimeout)
 	defer cancel()
 	n, err := h.catchUp(ctx)
+	if serr := h.weeklyScan(ctx); serr != nil && h.log != nil {
+		h.log.Warn("weekly scan stopped", "component", "ot", "class", errorClass(serr))
+	}
 	if h.log == nil {
 		return
 	}

@@ -45,6 +45,7 @@ type consoleHost struct {
 
 	mu       sync.Mutex
 	lastPass time.Time
+	scan     *scanRun // the weekly scan in progress; nil between scans
 	started  bool
 	lastWarn time.Time
 	jobs     []contracts.Job

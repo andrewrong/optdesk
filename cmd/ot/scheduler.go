@@ -213,7 +213,7 @@ func runScheduler(
 	defer closeRuns()
 	obs, closeObs := startGapSource(ctx, a, cfg.runnerDSN) // the store the gaps are read from, beside the ledger of runs
 	defer closeObs()
-	cs := append(datasetContracts(), startContractPass(a, host, obs, sl, w.cal, cfg.catchUpPermanentEvery)...)
+	cs := append(datasetContracts(), startContractPass(a, host, obs, sl, w.cal, cfg.catchUpPermanentEvery, cfg.scanParallel)...)
 	withRuns, giveGaps := withJobLocksAndRuns(runs), withGaps(obs, cs, kr)
 	build := newBuild(d.newReconciler, func(r runner.Reconciler, bf runner.Backfiller, l runner.JobLocks) {
 		withRuns(r, bf, l)
@@ -262,6 +262,9 @@ func runScheduler(
 		defer func() { _ = gw.Close() }()
 	}
 	gaps.gateways = newGatewayPass(a, sent, sender, fw, gw)
+	if gp, ok := gaps.gateways.(*gatewayPass); ok && host != nil {
+		gp.onReconnect = host.recaptureAccountToday
+	}
 	if host != nil {
 		sctx, cancel := clockTimeout(ctx, fw, startPhase)
 		if err := host.Start(sctx); err != nil {
