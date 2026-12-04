@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -43,7 +44,9 @@ const maxSocketPath = 104
 type runOnceConfig struct {
 	// catchUpPermanentEvery is how long the catch-up pass waits after a request that ended with a permanent error
 	// (OT_CATCH_UP_PERMANENT_EVERY, default 72h, never below 1h).
-	catchUpPermanentEvery                                                    time.Duration
+	catchUpPermanentEvery time.Duration
+	// scanParallel is the workers of the weekly full scan (OT_SCAN_PARALLEL, default 1, 1 to 4).
+	scanParallel                                                             int
 	runnerDSN, seriesDSN, optionEodDSN, quoteSnapshotDSN, masterDSN, fredKey string
 	pagesDSN, readingsDSN, loaderDSN, calendarSocket                         string
 	// eventsDSN and alphaKey belong to earnings_refresh alone: an empty one leaves that job out, never the run.
@@ -101,6 +104,28 @@ func catchUpPermanentOf(v string) (time.Duration, error) {
 	return d, nil
 }
 
+// The weekly scan setting of .env and its bounds.
+const (
+	envScanParallel     = "OT_SCAN_PARALLEL"
+	defaultScanParallel = 1
+	maxScanParallel     = 4
+)
+
+// scanParallelOf parses scan_parallel: empty is the default, anything outside 1 to 4 or not a number is refused.
+func scanParallelOf(v string) (int, error) {
+	if v == "" {
+		return defaultScanParallel, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return 0, fmt.Errorf("scan_parallel (%s) is not a number", envScanParallel)
+	}
+	if n < 1 || n > maxScanParallel {
+		return 0, fmt.Errorf("scan_parallel (%s) must be from 1 to %d", envScanParallel, maxScanParallel)
+	}
+	return n, nil
+}
+
 func loadConfig(a *app, allowNoFredKey bool) (runOnceConfig, error) {
 	env, err := a.envFile()
 	if err != nil {
@@ -147,6 +172,9 @@ func loadConfig(a *app, allowNoFredKey bool) (runOnceConfig, error) {
 		return runOnceConfig{}, err
 	}
 	if c.catchUpPermanentEvery, err = catchUpPermanentOf(env[envCatchUpPermanent]); err != nil {
+		return runOnceConfig{}, err
+	}
+	if c.scanParallel, err = scanParallelOf(env[envScanParallel]); err != nil {
 		return runOnceConfig{}, err
 	}
 	c.socketPath = filepath.Join(a.getenv("OT_HOME"), "run", "ibkr.sock")

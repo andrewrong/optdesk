@@ -35,6 +35,12 @@ type contractPass struct {
 	gaps           store.SchedulerLedger
 	sessions       clock.Calendar
 	permanentEvery time.Duration
+	// scanLedger keeps the time of the last finished weekly scan; nil leaves the weekly scan off.
+	scanLedger scanLedger
+	// scanParallel is the number of workers of the weekly scan (1 to 4; below 1 is read as 1).
+	scanParallel int
+	// scanLimit is the most requests one round of the weekly scan makes; 0 is catchUpCap.
+	scanLimit int
 }
 
 // setContractPass turns on the store-driven pass for the datasets of the contracts.
@@ -63,22 +69,39 @@ func (p *contractPass) hasContract(dataset string) bool {
 // as a not_backfillable gap instead. It returns what it requested, and stops at limit.
 func (h *consoleHost) catchUpContract(ctx context.Context, p *contractPass, ds string, rows []jobrequest.Row, today contracts.Day,
 	limit int, n *catchUpCounts) (int, error) {
-	now := h.clk.Now().UTC()
-	asOf, err := p.lastEnded(ctx, now, today)
-	if err != nil || asOf == "" {
+	gaps, ok, err := h.contractGaps(ctx, p, ds, today)
+	if err != nil || !ok {
 		return 0, err
+	}
+	requested, _, err := h.requestGaps(ctx, p, ds, gaps, rows, today, limit, n)
+	return requested, err
+}
+
+// contractGaps reads the gaps of the dataset as the store has them at the last ended session, and records the
+// not_backfillable gaps of a present-only dataset. ok is false when no session has ended.
+func (h *consoleHost) contractGaps(ctx context.Context, p *contractPass, ds string, today contracts.Day) ([]completeness.Gap, bool, error) {
+	asOf, err := p.lastEnded(ctx, h.clk.Now().UTC(), today)
+	if err != nil || asOf == "" {
+		return nil, false, err
 	}
 	gaps, err := p.gapsOf(ctx, ds, completeness.ObservationDay(asOf))
 	if err != nil {
-		return 0, err
+		return nil, false, err
 	}
-	only := p.presentOnly(ds)
-	if only {
+	if p.presentOnly(ds) {
 		if err := p.recordNotBackfillable(ctx, pastGaps(gaps, today)); err != nil {
-			return 0, err
+			return nil, false, err
 		}
 	}
-	requested := 0
+	return gaps, true, nil
+}
+
+// requestGaps requests the days of gaps for each job of the dataset. cut is true when it stopped at limit with a
+// day left to request.
+func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds string, gaps []completeness.Gap, rows []jobrequest.Row,
+	today contracts.Day, limit int, n *catchUpCounts) (requested int, cut bool, err error) {
+	now := h.clk.Now().UTC()
+	only := p.presentOnly(ds)
 	for _, job := range repairJobsOf(ds) {
 		days := gapDaysOf(&job, gaps, only, today)
 		if slices.Contains(windowEndingJobs, job.ID) && len(days) > 1 {
@@ -87,7 +110,7 @@ func (h *consoleHost) catchUpContract(ctx context.Context, p *contractPass, ds s
 		}
 		for _, day := range days {
 			if limit-requested <= 0 {
-				return requested, nil
+				return requested, true, nil
 			}
 			if !p.due(rows, job.ID, day, now) {
 				n.skippedToday++
@@ -95,20 +118,20 @@ func (h *consoleHost) catchUpContract(ctx context.Context, p *contractPass, ds s
 			}
 			res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day})
 			if err != nil {
-				return requested, err
+				return requested, false, err
 			}
 			switch res.Outcome {
 			case jobrequest.EnqueueCreated:
 				requested++
 			case jobrequest.EnqueueExisting, jobrequest.EnqueueWithdrawing:
 			case jobrequest.EnqueueBusy:
-				return requested, errRepairUnavailable
+				return requested, false, errRepairUnavailable
 			default:
-				return requested, errRepairUnavailable
+				return requested, false, errRepairUnavailable
 			}
 		}
 	}
-	return requested, nil
+	return requested, false, nil
 }
 
 // lastEnded is the newest day whose session has ended at now: today when its session is over, else the session
