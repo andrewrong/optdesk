@@ -45,7 +45,8 @@ func TestMacroAndMarketStateReadPriorityFromDb(t *testing.T) {
 	}
 
 	mc := macro_page.Config{RunID: "r1", BuildID: "b1", Scope: "s1", Zone: testZone, Vol: vr,
-		Window: func(context.Context, time.Time) (int, bool) { return 45, false }}
+		Indicators: []macro_page.Indicator{{SeriesID: "DGS10", Name: "10Y", SourceText: "FRED"}},
+		Window:     func(context.Context, time.Time) (int, bool) { return 45, false }}
 	mb, err := macro_page.Build(ctx, fakeSeries{}, mc, "2026-11-13", time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
