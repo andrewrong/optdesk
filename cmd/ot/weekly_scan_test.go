@@ -103,7 +103,7 @@ func scanRig(t *testing.T, now time.Time, o scanOpts, gaps map[string][]string) 
 	const start = "2026-10-05"
 	cs := []completeness.Contract{barsContract(start, "AAPL"), fxContract(start), accountCaptureContract(start)}
 	r := newCGRig(t, now, cs...)
-	subjects := map[string]string{"obs.price_bar": "AAPL", "obs.fx_rate": "USD.JPY", "account.capture": "daily"}
+	subjects := map[string]string{"obs.price_bar": "AAPL", "obs.fx_rate": "USDJPY", "account.capture": "daily"}
 	for ds, subject := range subjects {
 		days := slices.DeleteFunc(cgDays(start, "2026-11-20"), func(d string) bool { return slices.Contains(gaps[ds], d) })
 		r.valid(t, ds, subject, days...)
@@ -281,7 +281,7 @@ func TestWeeklyScanResumesAfterCap(t *testing.T) {
 		"obs.price_bar": {"2026-11-05"},
 		"obs.fx_rate":   {"2026-11-05"},
 	})
-	fill := map[string][2]string{"bars_refresh": {"obs.price_bar", "AAPL"}, "fx_refresh": {"obs.fx_rate", "USD.JPY"}}
+	fill := map[string][2]string{"bars_refresh": {"obs.price_bar", "AAPL"}, "fx_refresh": {"obs.fx_rate", "USDJPY"}}
 	var all []jobrequest.Request
 	for round := 1; round <= 2; round++ {
 		got := scan(t, r)

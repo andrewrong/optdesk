@@ -29,6 +29,12 @@ type snapBroker struct {
 	err      error
 }
 
+// ResolveContract answers a listed contract with a con id of its own per symbol, as the gateway does.
+func (s *snapBroker) ResolveContract(_ context.Context, c broker.Contract) (broker.Resolved, error) {
+	c.ConID = 1000 + int64(len(c.Symbol)) + int64(len(c.Currency))
+	return broker.Resolved{Contract: c, Listed: true}, nil
+}
+
 func (s *snapBroker) Snapshot(_ context.Context, kind broker.Kind, cs []broker.Contract) ([]broker.Quote, error) {
 	if kind != broker.KindSnapshot {
 		return nil, errors.New("kind")
@@ -381,5 +387,26 @@ func TestIntradayBadQuotes(t *testing.T) {
 				t.Fatalf("res %+v rows %d", res, len(st.rows))
 			}
 		})
+	}
+}
+
+// covers: A4
+func TestIntradaySnapshotCarriesConID(t *testing.T) {
+	t.Parallel()
+	br := &snapBroker{bid: new(153.40), ask: new(153.44)}
+	clk := &stepClock{t: time.Date(2026, 11, 9, 16, 0, 0, 0, time.UTC)}
+	j := newIntraday(t, br, newSlotStore(), clk)
+	if res := runIntraday(t, j); res.Err != nil {
+		t.Fatalf("run: %v", res.Err)
+	}
+	if len(br.asked) == 0 {
+		t.Fatal("no snapshot was requested")
+	}
+	for _, call := range br.asked {
+		for _, c := range call {
+			if c.ConID == 0 {
+				t.Errorf("snapshot asked for %s/%s with con_id 0; the contract must be resolved first", c.Symbol, c.Currency)
+			}
+		}
 	}
 }

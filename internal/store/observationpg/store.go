@@ -146,8 +146,12 @@ func (s *Store) Raw(ctx context.Context, dataset, subject string, from, to compl
 	return s.read(ctx, rawSQL, dataset, subject, from, to)
 }
 
-// View implements observation.Store: the rows of rd.observation_view_r1.
+// View implements observation.Store: the rows of rd.observation_view_r1, or, for a dataset a job writes to a table of
+// its own (tables.go), the keys that have a usable row in that table.
 func (s *Store) View(ctx context.Context, dataset, subject string, from, to completeness.ObservationDay) ([]completeness.Stored, error) {
+	if _, ok := tableSQL[dataset]; ok {
+		return s.viewTable(ctx, dataset, subject, from, to)
+	}
 	return s.read(ctx, viewSQL, dataset, subject, from, to)
 }
 

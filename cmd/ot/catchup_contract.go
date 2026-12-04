@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
+	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
@@ -102,20 +103,21 @@ func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds strin
 	today contracts.Day, limit int, n *catchUpCounts) (requested int, cut bool, err error) {
 	now := h.clk.Now().UTC()
 	only := p.presentOnly(ds)
+	missing := 0
+	defer func() { sched.LogCatchup(h.log, ds, missing, requested, max(missing-requested, 0)) }()
 	for _, job := range repairJobsOf(ds) {
 		days := gapDaysOf(&job, gaps, only, today)
-		if slices.Contains(windowEndingJobs, job.ID) && len(days) > 1 {
-			n.skippedWindow += len(days) - 1
-			days = days[len(days)-1:]
-		}
-		for _, day := range days {
-			if limit-requested <= 0 {
-				return requested, true, nil
+		missing += len(days)
+		skipped, budget := 0, limit-requested
+		send, _ := sched.CatchupPlan(days, func(day string) bool {
+			if p.due(rows, job.ID, day, now) {
+				return true
 			}
-			if !p.due(rows, job.ID, day, now) {
-				n.skippedToday++
-				continue
-			}
+			n.skippedToday++
+			skipped++
+			return false
+		}, budget)
+		for _, day := range send {
 			res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day})
 			if err != nil {
 				return requested, false, err
@@ -129,6 +131,9 @@ func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds strin
 			default:
 				return requested, false, errRepairUnavailable
 			}
+		}
+		if len(send) >= budget && len(send)+skipped < len(days) {
+			return requested, true, nil
 		}
 	}
 	return requested, false, nil

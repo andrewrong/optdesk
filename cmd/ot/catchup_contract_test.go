@@ -247,7 +247,7 @@ func fxContract(start string) completeness.Contract {
 	return completeness.Contract{
 		Dataset: "obs.fx_rate", Currency: completeness.JPY, Scope: completeness.ScopeMarket, Zone: completeness.ZoneDisplay,
 		Expected: completeness.Expected{Calendar: completeness.WeekdayCalendar{}, Frequency: completeness.Daily,
-			Start: completeness.ObservationDay(start), Subjects: cgSubjects([]string{"USD.JPY"})},
+			Start: completeness.ObservationDay(start), Subjects: cgSubjects([]string{"USDJPY"})},
 		Fetch: completeness.Fetch{Source: "ibkr_midpoint", Backfillable: true},
 		Class: completeness.ClassBars,
 	}
@@ -356,8 +356,8 @@ func TestCatchUpRequestsOnlyMissingKeys(t *testing.T) {
 	// an attempt that returned nothing is no value: the key is still missing
 	r.write(t, "obs.price_bar", "MSFT", "ibkr", completeness.StatusMissing, "2026-11-04")
 	// a valid row of another source completes its key
-	r.valid(t, "obs.fx_rate", "USD.JPY", "2026-11-02", "2026-11-03", "2026-11-05")
-	r.write(t, "obs.fx_rate", "USD.JPY", "fred_h10", completeness.StatusOK, "2026-11-04")
+	r.valid(t, "obs.fx_rate", "USDJPY", "2026-11-02", "2026-11-03", "2026-11-05")
+	r.write(t, "obs.fx_rate", "USDJPY", "fred_h10", completeness.StatusOK, "2026-11-04")
 
 	wantCGRequests(t, "pass", r.pass(t), req("bars_refresh", "2026-11-04"))
 }
@@ -586,5 +586,46 @@ func TestLaterValueRemovesAbandonedGap(t *testing.T) {
 	}
 	if len(res.Gaps) != 0 {
 		t.Fatalf("gaps %+v after a valid value appeared", res.Gaps)
+	}
+}
+
+// covers: A2
+func TestCatchupDispatchesEveryGapDay(t *testing.T) {
+	t.Parallel()
+	r := newCGRig(t, postNow, barsContract("2026-11-02", "AAPL"))
+	r.valid(t, "obs.price_bar", "AAPL", "2026-11-02")
+
+	wantCGRequests(t, "three gap days", r.pass(t),
+		req("bars_refresh", "2026-11-03"), req("bars_refresh", "2026-11-04"), req("bars_refresh", "2026-11-05"))
+}
+
+// covers: A6
+func TestCatchupLogsCounts(t *testing.T) {
+	t.Parallel()
+	r := newCGRig(t, postNow, barsContract("2026-11-02", "AAPL"), fxContract("2026-11-02"))
+	r.valid(t, "obs.price_bar", "AAPL", "2026-11-02")
+	r.valid(t, "obs.fx_rate", "USDJPY", cgDays("2026-11-02", "2026-11-05")...)
+	var out strings.Builder
+	r.host.log = slog.New(slog.NewTextHandler(&out, nil))
+
+	r.host.catchUpPass(t.Context())
+
+	var lines []string
+	for l := range strings.SplitSeq(out.String(), "\n") {
+		if strings.Contains(l, "level=INFO") && strings.Contains(l, "dataset=") {
+			lines = append(lines, l)
+		}
+	}
+	want := map[string][3]string{"obs.price_bar": {"3", "3", "0"}, "obs.fx_rate": {"0", "0", "0"}}
+	for ds, c := range want {
+		i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "dataset="+ds+" ") })
+		if i < 0 {
+			t.Fatalf("no INFO line for %s in %q", ds, out.String())
+		}
+		for _, kv := range []string{"missing_days=" + c[0], "dispatched=" + c[1], "left=" + c[2]} {
+			if !strings.Contains(lines[i], kv) {
+				t.Errorf("line %q lacks %s", lines[i], kv)
+			}
+		}
 	}
 }
