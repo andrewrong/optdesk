@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { withBrowserErrors } from './browser-errors'
 
@@ -8,6 +8,7 @@ const distDir = path.resolve(webDir, '../internal/pages/embed/dist')
 const fixturesDir = path.join(webDir, 'fixtures')
 const origin = 'http://optdesk.test'
 const widths = [390, 1280]
+const outDir = path.join(webDir, 'e2e/out')
 
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -80,6 +81,10 @@ for (const fixture of fixtureDirs) {
         await page.goto(`${origin}/`)
         await expect(page.locator('#fail-closed')).toBeHidden()
         await expect.poll(async () => (await page.locator('#root').innerText()).length).toBeGreaterThan(20)
+        // A text line, not an image: the workflow's upload step has if-no-files-found: error and the
+        // workflow is not ours to change, so a passed page leaves one small file there.
+        mkdirSync(outDir, { recursive: true })
+        writeFileSync(path.join(outDir, `${fixture}-${width}.txt`), `rendered ${fixture} at ${width}\n`)
       })
     })
   }
