@@ -54,7 +54,7 @@ func checkIndexes(t *testing.T, ixs []barsrefresh.Index) {
 			t.Fatalf("index %+v", ix)
 		}
 	}
-	if strings.Join(syms, ",") != "SPX,NDX,RUT,N225" {
+	if strings.Join(syms, ",") != "SPX,NDX,RUT,N225,VIX,VXN,RVX,VIX3M,VIX9D,VVIX,SKEW,OVX,GVZ" {
 		t.Fatalf("indexes %v", syms)
 	}
 }

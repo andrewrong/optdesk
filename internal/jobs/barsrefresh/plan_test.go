@@ -15,7 +15,8 @@ func TestPlanOneKeyPerEntryAndIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"cik:0000000001", "edinet:E1", "index:SPX", "index:NDX", "index:RUT", "index:N225"}
+	want := []string{"cik:0000000001", "edinet:E1", "index:SPX", "index:NDX", "index:RUT", "index:N225",
+		"index:VIX", "index:VXN", "index:RVX", "index:VIX3M", "index:VIX9D", "index:VVIX", "index:SKEW", "index:OVX", "index:GVZ"}
 	want = append(want, stockKeys()...)
 	if len(keys) != len(want) {
 		t.Fatalf("keys %+v", keys)
@@ -39,7 +40,8 @@ func TestPlanIssuerlessEntryKeyedBySymbol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"sym:SPY", "cik:0000000001", "index:SPX", "index:NDX", "index:RUT", "index:N225"}
+	want := []string{"sym:SPY", "cik:0000000001", "index:SPX", "index:NDX", "index:RUT", "index:N225",
+		"index:VIX", "index:VXN", "index:RVX", "index:VIX3M", "index:VIX9D", "index:VVIX", "index:SKEW", "index:OVX", "index:GVZ"}
 	want = append(want, stockKeys()...)
 	if len(keys) != len(want) {
 		t.Fatalf("keys %+v", keys)
