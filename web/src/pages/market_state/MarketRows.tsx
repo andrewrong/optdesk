@@ -14,8 +14,8 @@ type Range = NonNullable<RowV2['range']>
 
 const TONE = {
   normal: 'bg-muted text-foreground',
-  caution: 'bg-amber-100 text-amber-900',
-  alarm: 'bg-red-100 text-red-900',
+  caution: 'bg-unknown text-unknown-foreground',
+  alarm: 'bg-hold text-hold-foreground',
 } as const
 
 function RowRange({ range }: { range: Range }) {
