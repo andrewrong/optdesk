@@ -46,8 +46,9 @@ func builtPages() map[string]builtPage {
 			if events != nil {
 				owner, closeOwner := openMacroOwner(ctx, a)
 				gaps, closeGaps := openMacroGaps(ctx, a)
-				return newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, events, owner, gaps),
-					func() { closeGaps(); closeOwner(); closeEvents(); closeRead() }, nil
+				vr, closeVol := openMacroVol(ctx, a)
+				return newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, events, owner, gaps, vr),
+					func() { closeVol(); closeGaps(); closeOwner(); closeEvents(); closeRead() }, nil
 			}
 			return a.deps.macroPage(a.profile.Zone, buildIDOf(version), read), closeRead, nil
 		}},

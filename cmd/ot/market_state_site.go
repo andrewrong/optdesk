@@ -15,6 +15,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/vol"
+	"github.com/andrewrong/optdesk/internal/store/volpg"
 )
 
 // Design: docs/design/market-state.md#Decisions (Decisions 1, 7 and 13).
@@ -34,7 +36,37 @@ const siteMarketStateIndexIDsKey = "market_state_index_ids"
 func init() {
 	registerPage(pageFamily{name: marketStateName, route: siteMarketStateRoute, order: 120, build: buildMarketState, named: marketStatePageNamed})
 	siteOpeners[siteMarketStateIDsKey] = openMarketStateIDs
+	siteOpeners[siteVolKey] = openSiteVol
 	siteOpeners[siteMarketStateIndexIDsKey] = openMarketStateIndexIDs
+}
+
+// siteVolKey is the key of the vol priority reader that the site opener puts in siteReaders.ext.
+const siteVolKey = "vol_reader"
+
+// openVolReader opens the vol priority reader with dsn and registers it with track. It gives a nil interface when
+// the DSN is empty or the open fails (the pages then read FRED alone); never an interface holding a nil pointer.
+func openVolReader(ctx context.Context, dsn string, track func(io.Closer, error) bool) vol.Reader {
+	if dsn == "" {
+		return nil
+	}
+	r, err := volpg.Open(ctx, dsn)
+	if !track(r, err) {
+		return nil
+	}
+	return r
+}
+
+// openSiteVol is the site opener of the vol reader; a missing reader never stops the site opening.
+func openSiteVol(ctx context.Context, a *app, track func(io.Closer, error) bool) (any, bool) {
+	env, err := a.envFile()
+	if err != nil {
+		return nil, true
+	}
+	r := openVolReader(ctx, env[pagesDSNName], track)
+	if r == nil {
+		return nil, true
+	}
+	return r, true
 }
 
 // openMarketStateIDs opens the stock id reader with the pages line, through the opener of the report. Without an
@@ -116,6 +148,9 @@ func marketStateConfig(a *app, rd siteReaders) market_state_page.Config {
 	}
 	if rd.bars != nil {
 		c.Bars = rd.bars
+	}
+	if vr, ok := siteReaderOf[vol.Reader](rd, siteVolKey); ok {
+		c.Vol = vr
 	}
 	return c
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/gapview"
 	"github.com/andrewrong/optdesk/internal/store/macroevent"
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
+	"github.com/andrewrong/optdesk/internal/store/vol"
 )
 
 // Design: docs/design/macro-events.md#Decisions 11.
@@ -30,18 +31,28 @@ func newMacroPageEvents(zone *time.Location, buildID string, read compute.Readin
 // newMacroPageOwner is newMacroPageEvents with the owner's settings reader, which gives the option window; a nil
 // owner gives the registry default.
 func newMacroPageOwner(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader, owner ownerset.Reader) pages.Page {
-	return newMacroPageGaps(zone, buildID, read, events, owner, nil)
+	return newMacroPageGaps(zone, buildID, read, events, owner, nil, nil)
 }
 
 // newMacroPageGaps is newMacroPageOwner with the store's gap reader, which decides what the page calls stale
 // (docs/design/macro-page-v2.md, Stale from the gap definition); a nil reader judges nothing stale.
 func newMacroPageGaps(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader,
-	owner ownerset.Reader, gaps gapview.Reader) pages.Page {
+	owner ownerset.Reader, gaps gapview.Reader, vr vol.Reader) pages.Page {
+	return macro_page.NewPage(macroGapsConfig(zone, buildID, read, events, owner, gaps, vr))
+}
+
+// macroGapsConfig is the config newMacroPageGaps builds the page from. A nil vr leaves Config.Vol a nil interface,
+// so the page reads FRED alone.
+func macroGapsConfig(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader,
+	owner ownerset.Reader, gaps gapview.Reader, vr vol.Reader) macro_page.Config {
 	cfg := macroPageConfig(zone, buildID, read)
 	cfg.Events = events
 	cfg.Window = ownerWindow(owner)
 	cfg.Gaps = gaps
-	return macro_page.NewPage(cfg)
+	if vr != nil {
+		cfg.Vol = vr
+	}
+	return cfg
 }
 
 // openMacroGaps opens the gap reader of the macro page on store.DSNEnvPages; the reader is nil, with a no-op close,
@@ -64,6 +75,32 @@ func openMacroGaps(ctx context.Context, a *app) (gapview.Reader, func()) {
 	}
 	g := openPageGaps(ctx, a, env[store.DSNEnvPages], nil, track)
 	return g, func() {
+		for _, c := range closers {
+			_ = c.Close()
+		}
+	}
+}
+
+// openMacroVol opens the vol reader of the macro page on the pages line; nil, with a no-op close, for the demo
+// profile, an empty line or a failed open.
+func openMacroVol(ctx context.Context, a *app) (vol.Reader, func()) {
+	if a.profile.Name == "demo" {
+		return nil, func() {}
+	}
+	env, err := a.envFile()
+	if err != nil {
+		return nil, func() {}
+	}
+	var closers []io.Closer
+	track := func(c io.Closer, err error) bool {
+		if err != nil {
+			return false
+		}
+		closers = append(closers, c)
+		return true
+	}
+	r := openVolReader(ctx, env[pagesDSNName], track)
+	return r, func() {
 		for _, c := range closers {
 			_ = c.Close()
 		}
