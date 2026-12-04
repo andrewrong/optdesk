@@ -101,7 +101,7 @@ func TestVolIndexRv20Once(t *testing.T) {
 		t.Fatalf("SPX keys %v, want one market.rv20, one market.iv_rv20 and twelve ids", n)
 	}
 	res := j.Run(t.Context(), dayD, keys)
-	if res.Err != nil || res.Returned != res.Usable {
+	if hardErr(res) != nil || res.Returned != res.Usable {
 		t.Fatalf("result %+v", res)
 	}
 	count := map[string]int{}
