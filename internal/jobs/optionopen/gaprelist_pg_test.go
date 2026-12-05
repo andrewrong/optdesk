@@ -61,7 +61,8 @@ func gapPGDatabase(t *testing.T) string {
 	for _, f := range []string{"0001_master_session_day.sql", "0002_series.sql", "0003_ops_ledger.sql", "0004_session_day_grant.sql",
 		"0005_session_day_loader.sql", "0006_option_eod.sql", "0007_quote_snapshot.sql", "0008_master_instrument.sql",
 		"0009_master_option_terms.sql", "0010_instrument_names_view.sql", "0011_option_terms_writer.sql",
-		"0032_option_contract.sql", "0033_underlying.sql", "0044_instrument_company.sql", "0082_identifier_conid_recheck.sql"} {
+		"0032_option_contract.sql", "0033_underlying.sql", "0044_instrument_company.sql", "0082_identifier_conid_recheck.sql",
+		"0084_option_listing_reconcile.sql"} {
 		raw, rerr := os.ReadFile("../../../migrations/" + f)
 		require.NoError(t, rerr)
 		up, _, _ := strings.Cut(string(raw), "-- +goose Down")
