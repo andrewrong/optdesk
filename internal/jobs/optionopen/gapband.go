@@ -46,6 +46,7 @@ type liveBand struct {
 	keep  map[int64]bool // the instrument ids of the plan items to ask
 	added []Target       // stored contracts of the live band that the plan did not hold: asked
 	over  []Target       // added contracts over the cap of the stock: deferred, not outside the band
+	holes []bandHole     // strikes of the band with no stored contract
 }
 
 // liveBand runs the plan function at the open spot. With no Contracts port it is the band over the plan items.
@@ -74,6 +75,7 @@ func (c *Core) liveBand(ctx context.Context, st *runState, day time.Time, spot f
 			lb.keep[int64(t.Item.InstrumentID)] = true
 		}
 	}
+	lb.holes = c.bandHoles(day, spot, ts, refs)
 	live := c.bandItems(day, spot, ts, chain)
 	items := make(map[int64]Item, len(live))
 	byID := map[int64]openquote.OptionRef{}

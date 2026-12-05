@@ -299,16 +299,18 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		if mins := p.d.Clock.Now().In(p.loc); mins.Hour()*60+mins.Minute() >= p.stop && p.d.Log != nil {
 			p.d.Log.Warn(fmt.Sprintf("key %s started after stop_after %s", k.SubjectKey, p.m.StopAfter))
 		}
-		rows, prior, osi, terr := p.runKeyOsi(ctx, b)
+		rows, prior, osi, holes, terr := p.runKeyOsi(ctx, b)
 		res.Returned += len(rows)
 		if terr != nil {
 			return withErr(res, terr)
 		}
 		unchanged = unchanged && prior == countOKPartial(rows)
+		addedMiss := addedWithoutQuote(b.items, rows)
+		warnBand(p.d.Log, holes, addedMiss)
 		rows, extra := splitAdded(b.items, rows)
 		added += extra
 		outside += outsideBand(rows)
-		sc := p.settleKey(ctx, day, k, scopeOf(b.items, rows, osi))
+		sc := p.settleKey(ctx, day, k, scopeOf(b.items, rows, osi).withBand(holes, addedMiss, osi))
 		expected += sc.expected
 		collected += sc.collected
 		for _, r := range rows {
@@ -380,20 +382,20 @@ func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 // runKeyOsi quotes the items of one batch that have no final stored row; Core writes the rows as they are built. The
 // stored final rows are returned with the new ones, so the postcondition counts the whole batch. On a cancel the rows
 // in hand are returned with the error. It also returns the osi of each contract it built, by instrument id.
-func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, map[int]string, contracts.TypedError) {
+func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, map[int]string, []bandHole, contracts.TypedError) {
 	started := p.d.Clock.Now()
 	chain := newChainCache(p.d.Contracts)
 	final, ask, prior, err := p.resume(ctx, b.items, chain)
 	if err != nil {
-		return nil, prior.counts, nil, asTyped(err, contracts.Retryable)
+		return nil, prior.counts, nil, nil, asTyped(err, contracts.Retryable)
 	}
 	if len(ask) == 0 {
-		return final, prior.counts, nil, nil
+		return final, prior.counts, nil, nil, nil
 	}
 	fill := newConidFiller(p.d.Broker, p.d.Resolver, p.d.Options)
 	ts, err := p.targets(ctx, ask, chain, fill)
 	if err != nil {
-		return nil, prior.counts, nil, asTyped(err, contracts.Retryable)
+		return nil, prior.counts, nil, nil, asTyped(err, contracts.Retryable)
 	}
 	osi := osiByInstrument(ts)
 	done, storedAdded := finalIDs(b.items, final)
@@ -408,12 +410,12 @@ func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, 
 	logKeyTiming(c.logger(), b.subject, p.d.Clock.Now().Sub(started), r)
 	rows := slices.Concat(final, r.Rows)
 	if r.Err != nil {
-		return nil, prior.counts, osi, asTyped(r.Err, contracts.Retryable)
+		return nil, prior.counts, osi, nil, asTyped(r.Err, contracts.Retryable)
 	}
 	if ctx.Err() != nil {
-		return rows, prior.counts, osi, newErr(contracts.Retryable, "the run was cut: %v", context.Cause(ctx))
+		return rows, prior.counts, osi, r.Holes, newErr(contracts.Retryable, "the run was cut: %v", context.Cause(ctx))
 	}
-	return rows, prior.counts, osi, nil
+	return rows, prior.counts, osi, r.Holes, nil
 }
 
 // targets builds the contracts of the items from the stored option contracts and instruments. An item whose
