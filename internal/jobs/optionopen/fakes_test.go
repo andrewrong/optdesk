@@ -56,6 +56,14 @@ type fakeInstruments struct {
 	refuse func(key store.Identifier, extra []store.Identifier) error
 }
 
+// idOf is the instrument bound to a key "scheme:value".
+func (f *fakeInstruments) idOf(key string) (int64, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	id, ok := f.ids[key]
+	return id, ok
+}
+
 func (f *fakeInstruments) ResolveInstrument(_ context.Context, key store.Identifier, _ store.InstrumentSpec, extra []store.Identifier) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

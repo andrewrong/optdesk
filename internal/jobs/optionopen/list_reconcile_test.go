@@ -3,6 +3,7 @@ package optionopen
 import (
 	"context"
 	"math/big"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,8 @@ type termsBook struct {
 	cur       map[int64]store.OptionTerms
 	versions  []store.OptionTerms // closed versions, oldest first
 	revisions []openquote.OptionTermsRevision
+	groups    int                       // ReviseGroupTerms calls
+	conids    func(int64) (int64, bool) // the instrument bound to a conid
 }
 
 func (b *termsBook) OptionTerms(_ context.Context, ids []int64) ([]store.OptionTerms, error) {
@@ -92,6 +95,7 @@ func newRecRig(t *testing.T) *recRig {
 	t.Helper()
 	g := &recRig{lrig: newLRig(t, "AAA"), book: &termsBook{cur: map[int64]store.OptionTerms{}}, listing: &fakeListing{}}
 	g.offs["AAA"] = []int{22}
+	g.book.conids = func(c int64) (int64, bool) { return g.ins.idOf("ibkr_conid:" + strconv.FormatInt(c, 10)) }
 	g.tweak = func(d *ListDeps) {
 		d.Listing, d.Terms, d.Reviser, d.Retire = g.listing, g.book, g.book, retirements{g.opts}
 	}
@@ -122,7 +126,7 @@ func both(base int64, strikes ...string) []conTerm {
 func (g *recRig) runDay(day contracts.Day, offset int) contracts.JobResult {
 	g.setDay(day)
 	g.offs["AAA"] = []int{offset}
-	return g.run(g.job(replaceKey(g.t, "list_ttl_days = 7", "list_ttl_days = 1")))
+	return g.run(g.job(nil))
 }
 
 // seedTerms gives every stored contract the terms its key says, as the resolve of a new option does.
@@ -181,7 +185,7 @@ func TestReconcileTermsChangeExcludesCaptureAndLogs(t *testing.T) { // covers: A
 
 	var lines []string
 	for _, l := range g.logs {
-		if strings.Contains(l, "terms changed") {
+		if strings.Contains(l, "terms changed") && !strings.Contains(l, "summary") {
 			lines = append(lines, l)
 		}
 	}
@@ -303,6 +307,7 @@ func TestReconcileSameOsiNewConidRebinds(t *testing.T) { // covers: A5
 	t.Parallel()
 	g := newRecRig(t)
 	ins := &osiInstruments{fakeInstruments: &fakeInstruments{}}
+	g.book.conids = func(c int64) (int64, bool) { return ins.idOf("ibkr_conid:" + strconv.FormatInt(c, 10)) }
 	g.tweak = func(d *ListDeps) {
 		d.Listing, d.Terms, d.Reviser, d.Retire, d.Instruments = g.listing, g.book, g.book, retirements{g.opts}, ins
 	}
@@ -324,4 +329,41 @@ func TestReconcileSameOsiNewConidRebinds(t *testing.T) { // covers: A5
 		require.NotContains(t, l, "instrument refused", "a rebound osi is not a refused contract")
 	}
 	require.Empty(t, retiredStrikes(g))
+}
+
+func (b *termsBook) InstrumentsByConID(_ context.Context, conIDs []int64) (map[int64]int64, error) {
+	out := map[int64]int64{}
+	for _, c := range conIDs {
+		if id, ok := b.conids(c); ok {
+			out[c] = id
+		}
+	}
+	return out, nil
+}
+
+// ReviseGroupTerms revises each changed terms version of the group as the store does.
+func (b *termsBook) ReviseGroupTerms(_ context.Context, revs []openquote.OptionTermsRevision) ([]int64, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.groups++
+	var changed []int64
+	for _, r := range revs {
+		t, ok := b.cur[r.InstrumentID]
+		if !ok || (sameNumber(t.Strike, r.Strike) && sameNumber(t.Multiplier, r.Multiplier) &&
+			(r.Right == "" || t.Right == r.Right) && (r.Expiry == "" || t.ExpirationDate == r.Expiry)) {
+			continue
+		}
+		b.versions = append(b.versions, t)
+		t.Strike, t.Multiplier = r.Strike, r.Multiplier
+		if r.Right != "" {
+			t.Right = r.Right
+		}
+		if r.Expiry != "" {
+			t.ExpirationDate = r.Expiry
+		}
+		b.cur[r.InstrumentID] = t
+		b.revisions = append(b.revisions, r)
+		changed = append(changed, r.InstrumentID)
+	}
+	return changed, nil
 }

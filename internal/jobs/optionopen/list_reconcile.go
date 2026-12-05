@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -15,12 +17,9 @@ import (
 // maxTermsBatch is the most instrument ids one OptionTerms call takes.
 const maxTermsBatch = 500
 
-// reconcile compares a fully listed group with the contract cache. IBKR is authoritative: a contract whose terms
-// differ from the stored current version gets a new version.
+// reconcile compares a fully listed group with the contract cache after the terms were revised (reviseTerms runs
+// before the contracts are written, so a shifted ladder is rebound before any osi is asked for again).
 func (r *listRun) reconcile(ctx context.Context, n *listName, g listGroup, listed []broker.Contract) contracts.TypedError {
-	if terr := r.reviseTerms(ctx, n, g, listed); terr != nil {
-		return terr
-	}
 	return r.retire(ctx, n, g, listed)
 }
 
@@ -67,62 +66,131 @@ func (r *listRun) retire(ctx context.Context, n *listName, g listGroup, listed [
 	return nil
 }
 
-// listedTerms is a listed contract and the instrument the cache holds for it.
-type listedTerms struct {
-	c  broker.Contract
-	id int64
-}
-
-// reviseTerms gives a new terms version to each listed contract of the cache whose strike or multiplier is not the
-// stored one.
+// reviseTerms gives a new terms version to each listed contract whose conid is bound to an instrument and whose
+// strike, multiplier, right or expiry is not the stored one, whatever the strike band: the band limits only new
+// contracts. All changes of the group go to the store in one call, which rebinds the osi identifiers in one
+// transaction. Unchanged terms write and log nothing.
 func (r *listRun) reviseTerms(ctx context.Context, n *listName, g listGroup, listed []broker.Contract) contracts.TypedError {
 	d := r.j.d
 	if d.Terms == nil || d.Reviser == nil {
 		return nil
 	}
-	var known []listedTerms
-	var ids []int64
+	conids := make([]int64, 0, len(listed))
 	for _, c := range listed {
-		if id, ok := n.refID[refKey(g.expiry, c.Strike, c.Right, g.class)]; ok {
-			known = append(known, listedTerms{c, id})
-			ids = append(ids, id)
+		if c.ConID != 0 {
+			conids = append(conids, c.ConID)
 		}
 	}
+	ids, err := d.Reviser.InstrumentsByConID(ctx, conids)
+	if err != nil {
+		return asTyped(err, contracts.Retryable)
+	}
+	cur, terr := r.currentTerms(ctx, ids)
+	if terr != nil {
+		return terr
+	}
+	var revs []openquote.OptionTermsRevision
+	old := map[int64]listedTerms{}
+	for _, c := range listed {
+		id, ok := ids[c.ConID]
+		t, has := cur[id]
+		if !ok || !has || !termsDiffer(t, c, g.expiry) {
+			continue
+		}
+		rev, terr := r.revision(ctx, n, g, c, id, t)
+		if terr != nil {
+			return terr
+		}
+		revs = append(revs, rev)
+		old[id] = listedTerms{c: c, old: t}
+	}
+	if len(revs) == 0 {
+		return nil
+	}
+	changed, err := d.Reviser.ReviseGroupTerms(ctx, revs)
+	if err != nil {
+		return asTyped(err, contracts.Retryable)
+	}
+	for _, id := range changed {
+		r.logTermsChange(n, g, old[id].c, old[id].old)
+		r.termsChanged++
+	}
+	return nil
+}
+
+// listedTerms is a changed contract of the listing with the stored terms it replaces.
+type listedTerms struct {
+	c   broker.Contract
+	old store.OptionTerms
+}
+
+// currentTerms reads the current terms of the instruments, in batches.
+func (r *listRun) currentTerms(ctx context.Context, ids map[int64]int64) (map[int64]store.OptionTerms, contracts.TypedError) {
+	all := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		all = append(all, id)
+	}
+	slices.Sort(all)
 	cur := map[int64]store.OptionTerms{}
-	for len(ids) > 0 {
-		batch := ids[:min(len(ids), maxTermsBatch)]
-		ids = ids[len(batch):]
-		got, err := d.Terms.OptionTerms(ctx, batch)
+	for len(all) > 0 {
+		batch := all[:min(len(all), maxTermsBatch)]
+		all = all[len(batch):]
+		got, err := r.j.d.Terms.OptionTerms(ctx, batch)
 		if err != nil {
-			return asTyped(err, contracts.Retryable)
+			return nil, asTyped(err, contracts.Retryable)
 		}
 		for _, t := range got {
 			cur[t.InstrumentID] = t
 		}
 	}
-	for _, k := range known {
-		t, ok := cur[k.id]
-		if !ok || (sameDecimal(t.Strike, k.c.Strike) && sameDecimal(t.Multiplier, k.c.Multiplier)) {
-			continue
-		}
-		rev := openquote.OptionTermsRevision{InstrumentID: k.id, Strike: k.c.Strike, Multiplier: k.c.Multiplier, Day: r.day,
-			Reason: "terms changed by the pre-open listing"}
-		changed, err := d.Reviser.ReviseOptionTerms(ctx, rev)
-		if err != nil {
-			return asTyped(err, contracts.Retryable)
-		}
-		if changed {
-			r.logTermsChange(n, g, k.c, t)
-		}
-	}
-	return nil
+	return cur, nil
 }
 
-// logTermsChange writes the one info line of a terms change: the osi, the conid, the old and the new terms.
+// termsDiffer says whether the listed contract has other terms than the stored current version.
+func termsDiffer(t store.OptionTerms, c broker.Contract, expiry contracts.Day) bool {
+	return !sameDecimal(t.Strike, c.Strike) || !sameDecimal(t.Multiplier, c.Multiplier) || t.Right != c.Right ||
+		(t.ExpirationDate != "" && t.ExpirationDate != expiry)
+}
+
+// revision builds the revision of one changed contract. The capture exclusion starts on the session day after the last
+// session (master.option_listing) on which the old strike was listed for the conid, never after the day of this run; with
+// no history the store falls back to the day the old terms became valid.
+func (r *listRun) revision(ctx context.Context, n *listName, g listGroup, c broker.Contract, id int64,
+	old store.OptionTerms) (openquote.OptionTermsRevision, contracts.TypedError) {
+	osi, _ := osiOf(broker.Contract{Symbol: n.st.Symbol, Expiry: strings.ReplaceAll(string(g.expiry), "-", ""), Right: c.Right, Strike: c.Strike})
+	rev := openquote.OptionTermsRevision{InstrumentID: id, Strike: c.Strike, Multiplier: c.Multiplier, Right: c.Right, Expiry: g.expiry,
+		OSI: osi, Day: r.day, Reason: "terms changed by the pre-open listing"}
+	if r.j.d.Listing == nil {
+		return rev, nil
+	}
+	last, ok, err := r.j.d.Listing.LastListedDay(ctx, c.ConID, old.Strike)
+	if err != nil {
+		return rev, asTyped(err, contracts.Retryable)
+	}
+	if !ok {
+		return rev, nil
+	}
+	t, err := dayTime(last)
+	if err != nil {
+		return rev, nil
+	}
+	rev.ExclusionFrom = min(contracts.Day(t.AddDate(0, 0, 1).Format(time.DateOnly)), r.day)
+	return rev, nil
+}
+
+// logTermsChange writes the one WARN line of a terms change; the exclusion start comes from master.option_listing.
 func (r *listRun) logTermsChange(n *listName, g listGroup, c broker.Contract, old store.OptionTerms) {
 	osi, _ := osiOf(broker.Contract{Symbol: n.st.Symbol, Expiry: strings.ReplaceAll(string(g.expiry), "-", ""), Right: c.Right, Strike: c.Strike})
-	r.log(fmt.Sprintf("info: option terms changed stage=%s symbol=%s osi=%s conid=%d old_strike=%s old_multiplier=%s new_strike=%s new_multiplier=%s day=%s",
-		r.j.m.ID, n.st.Symbol, osi, c.ConID, old.Strike, old.Multiplier, c.Strike, c.Multiplier, r.day))
+	r.log(fmt.Sprintf("warn: option terms changed stage=%s symbol=%s osi=%s conid=%d old_strike=%s new_strike=%s right=%s expiry=%s "+
+		"old_multiplier=%s new_multiplier=%s class=%s day=%s source=master.option_listing",
+		r.j.m.ID, n.st.Symbol, osi, c.ConID, old.Strike, c.Strike, c.Right, g.expiry, old.Multiplier, c.Multiplier, g.class, r.day))
+}
+
+// logTermsSummary writes the one line of the run with the number of terms changes; nothing when there is none.
+func (r *listRun) logTermsSummary() {
+	if r.termsChanged > 0 {
+		r.log(fmt.Sprintf("warn: option terms changed summary stage=%s changed=%d day=%s", r.j.m.ID, r.termsChanged, r.day))
+	}
 }
 
 // sameDecimal says whether two decimal texts are the same number; a text that is no number is never the same.

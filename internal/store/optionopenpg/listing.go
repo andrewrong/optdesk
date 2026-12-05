@@ -2,7 +2,9 @@ package optionopenpg
 
 import (
 	"context"
+	"time"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
 
@@ -75,4 +77,19 @@ func (s *store) SetRetired(ctx context.Context, refs []openquote.OptionRef, reti
 		}
 		return nil
 	})
+}
+
+// lastListedSQL arguments: conid, strike. max() over no row is one NULL row.
+const lastListedSQL = `SELECT max(session_day) FROM master.option_listing WHERE conid = $1 AND strike = $2::numeric`
+
+// LastListedDay returns the latest session day the conid was listed with the strike; see openquote.OptionListingStore.
+func (s *store) LastListedDay(ctx context.Context, conID int64, strike string) (contracts.Day, bool, error) {
+	var day *time.Time
+	err := s.selectRows(ctx, "last listed day", lastListedSQL, []any{conID, strike}, func(sc scanner) error {
+		return sc.Scan(&day)
+	})
+	if err != nil || day == nil {
+		return "", false, err
+	}
+	return dayOf(*day), true, nil
 }
