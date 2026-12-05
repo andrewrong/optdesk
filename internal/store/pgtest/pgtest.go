@@ -4,6 +4,9 @@
 // The embedded Postgres used when PGHOST is unset is pinned to major version 15 (production runs 15.x, CI uses
 // timescaledb pg15). OPTDESK_PG_BINARIES, when set, must hold 15.x binaries: a directory of another major is
 // rejected with an error naming the expected and the found major. PGHOST selects an external server instead.
+//
+// The embedded server is TCP-only: it listens on 127.0.0.1 with unix_socket_directories empty, so it writes nothing
+// under /tmp (foreman's sandbox only lets the runtime directory and TMPDIR be written).
 package pgtest
 
 import (

@@ -30,22 +30,6 @@ func TestPgtestConfigEmbeddedWhenPGHOSTUnset(t *testing.T) {
 	}
 }
 
-// covers: A2
-func TestPgtestSocketPathUnder104Bytes(t *testing.T) {
-	t.Parallel()
-	dir, err := NewSocketDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	if p := SocketPath(dir, 65535); len(p) > 104 {
-		t.Fatalf("socket path %q is %d bytes, limit 104", p, len(p))
-	}
-	if got, want := filepath.Base(SocketPath(dir, 5432)), ".s.PGSQL.5432"; got != want {
-		t.Fatalf("socket file = %q, want %q", got, want)
-	}
-}
-
 // covers: A3
 func TestPgtestCacheDirFromEnv(t *testing.T) {
 	t.Parallel()
@@ -168,5 +152,22 @@ func TestPgtestRequireTimescaleRunsOnExternal(t *testing.T) {
 	requireTimescale(rec, Config{})
 	if rec.skipped {
 		t.Fatal("external server must not skip")
+	}
+}
+
+// covers: A1
+func TestEmbeddedPgDisablesUnixSocket(t *testing.T) {
+	t.Parallel()
+	got, ok := startParameters()["unix_socket_directories"]
+	if !ok || got != "" {
+		t.Fatalf("unix_socket_directories = %q (set=%v), want empty string set", got, ok)
+	}
+}
+
+func TestEmbeddedPgDsnUsesTcp(t *testing.T) {
+	t.Parallel()
+	env := embeddedEnv(54321)
+	if env["PGHOST"] != "127.0.0.1" || env["PGPORT"] != "54321" {
+		t.Fatalf("PGHOST/PGPORT = %q/%q, want 127.0.0.1/54321", env["PGHOST"], env["PGPORT"])
 	}
 }
