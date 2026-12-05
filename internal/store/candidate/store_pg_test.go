@@ -94,6 +94,8 @@ func newDatabase(t *testing.T) string {
 		`CREATE SCHEMA IF NOT EXISTS master`,
 		`CREATE TABLE master.instrument (instrument_id bigint PRIMARY KEY, instrument_type text, name text, currency text)`,
 		`INSERT INTO master.instrument SELECT g, 'option', 'o' || g, 'USD' FROM generate_series(40, 49) g`,
+		`GRANT USAGE ON SCHEMA master TO ot_owner`,
+		`GRANT SELECT ON master.instrument TO ot_owner`, // the view runs with the rights of its owner
 		strings.Replace(up, "-- +goose Up", "", 1),
 		grantUp(t),
 	} {
