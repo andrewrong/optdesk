@@ -2,7 +2,6 @@ package pgtest
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -51,29 +50,6 @@ func CacheDir(getenv func(string) string, userCacheDir func() (string, error)) (
 		return "", fmt.Errorf("user cache dir: %w", err)
 	}
 	return filepath.Join(base, "optdesk-pgtest"), nil
-}
-
-// maxSocketPath is the macOS limit of a Unix socket path (sun_path), the smaller one of the platforms we run on.
-const maxSocketPath = 104
-
-// NewSocketDir makes a short temporary directory for the Unix socket of the embedded server. The caller removes it.
-func NewSocketDir() (string, error) {
-	for _, base := range []string{"/tmp", os.TempDir()} {
-		dir, err := os.MkdirTemp(base, "pg")
-		if err != nil {
-			continue
-		}
-		if len(SocketPath(dir, 65535)) <= maxSocketPath {
-			return dir, nil
-		}
-		_ = os.RemoveAll(dir)
-	}
-	return "", errors.New("no temporary directory short enough for a Unix socket")
-}
-
-// SocketPath is the full path of the socket the server with port listens on in dir.
-func SocketPath(dir string, port int) string {
-	return filepath.Join(dir, ".s.PGSQL."+strconv.Itoa(port))
 }
 
 // EmbeddedSettings are the postgresql.conf values of the embedded server; max_connections is what CI sets in test-pg.
@@ -256,28 +232,35 @@ func startEmbedded(ctx context.Context) error {
 	if err := CopyDataDir(ctx, tmpl, plan.DataDir); err != nil {
 		return fmt.Errorf("copy template: %w", err)
 	}
-	sock, err := NewSocketDir()
-	if err != nil {
-		return err
-	}
-	params := EmbeddedSettings()
-	params["unix_socket_directories"] = sock
-	cfg := baseConfig(cache).Port(uint32(plan.Port)).DataPath(plan.DataDir).RuntimePath(plan.RuntimeDir).StartParameters(params)
+	cfg := baseConfig(cache).Port(uint32(plan.Port)).DataPath(plan.DataDir).RuntimePath(plan.RuntimeDir).
+		StartParameters(startParameters())
 	srv := embeddedpostgres.NewDatabase(cfg)
 	if err := srv.Start(); err != nil {
-		_ = os.RemoveAll(sock)
 		return fmt.Errorf("start: %w", err)
 	}
 	server, serverDir = srv, filepath.Dir(plan.DataDir)
-	for k, v := range map[string]string{
-		"PGHOST": "127.0.0.1", "PGPORT": strconv.Itoa(plan.Port), "PGUSER": embeddedUser,
-		"PGPASSWORD": embeddedPass, "PGDATABASE": embeddedDB, "PGSSLMODE": "disable",
-	} {
+	for k, v := range embeddedEnv(plan.Port) {
 		if err := os.Setenv(k, v); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// startParameters are the postgresql.conf values every embedded start passes, the initdb template start included.
+// unix_socket_directories is empty so the server listens on TCP only and writes no socket or lock file under /tmp.
+func startParameters() map[string]string {
+	params := EmbeddedSettings()
+	params["unix_socket_directories"] = ""
+	return params
+}
+
+// embeddedEnv is the libpq environment that points the tests at the embedded server on port.
+func embeddedEnv(port int) map[string]string {
+	return map[string]string{
+		"PGHOST": "127.0.0.1", "PGPORT": strconv.Itoa(port), "PGUSER": embeddedUser,
+		"PGPASSWORD": embeddedPass, "PGDATABASE": embeddedDB, "PGSSLMODE": "disable",
+	}
 }
 
 func checkPrebuilt(ctx context.Context) error {
@@ -327,7 +310,7 @@ func ensureTemplate(ctx context.Context, cache string) (string, error) {
 		return "", err
 	}
 	rt := filepath.Join(cache, "template-runtime")
-	cfg := baseConfig(cache).Port(uint32(port)).DataPath(tmpl).RuntimePath(rt)
+	cfg := baseConfig(cache).Port(uint32(port)).DataPath(tmpl).RuntimePath(rt).StartParameters(startParameters())
 	srv := embeddedpostgres.NewDatabase(cfg)
 	if err := srv.Start(); err != nil {
 		_ = os.RemoveAll(tmpl)
