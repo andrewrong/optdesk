@@ -81,23 +81,24 @@ type listGroup struct {
 func (g listGroup) key() string { return string(g.expiry) + "|" + g.class }
 
 type listRun struct {
-	j           *listJob
-	day         contracts.Day
-	t           time.Time
-	start       time.Time
-	stopAt      time.Time
-	names       []*listName
-	stop        string
-	abort       contracts.TypedError
-	touts       int
-	written     int
-	refused     int
-	groups      int
-	chainMax    string // latest expiry any chain of the run showed
-	windowNames int    // names whose chain holds an expiry in the window
-	zone        bool
-	noSpot      bool
-	relist      map[string]bool // zone mode: "id|expiry|class" listed again in this run
+	j            *listJob
+	day          contracts.Day
+	t            time.Time
+	start        time.Time
+	stopAt       time.Time
+	names        []*listName
+	stop         string
+	abort        contracts.TypedError
+	touts        int
+	written      int
+	refused      int
+	groups       int
+	chainMax     string // latest expiry any chain of the run showed
+	windowNames  int    // names whose chain holds an expiry in the window
+	zone         bool
+	termsChanged int // terms versions written by this run
+	noSpot       bool
+	relist       map[string]bool // zone mode: "id|expiry|class" listed again in this run
 }
 
 // Run lists the stocks of the rules of the job. The one key of the job is the only key it runs.
@@ -137,6 +138,7 @@ func (j *listJob) Run(ctx context.Context, day contracts.Day, keys []contracts.E
 			res.Err = asTyped(werr, contracts.Retryable)
 		}
 	}
+	r.logTermsSummary()
 	r.summary(res.Err)
 	return res
 }
@@ -520,6 +522,7 @@ func (r *listRun) callsPhase(ctx context.Context) contracts.TypedError {
 		g.n.pending++
 	}
 	sortGroups(calls)
+	r.carryOverFirst(calls)
 	for _, g := range calls {
 		if r.stop = r.halt(); r.stop != "" {
 			return nil
@@ -533,6 +536,39 @@ func (r *listRun) callsPhase(ctx context.Context) contracts.TypedError {
 		}
 	}
 	return nil
+}
+
+// carryOverFirst moves the groups a stopped run left behind to the front of calls, the group listed longest ago
+// first; the order of the rest stays. A group is left behind when its last listing is older than the newest listing of
+// any group before today (a group never listed is the oldest), so what a stopped run did not ask is asked the next
+// trading day before the rest and is never skipped silently.
+func (r *listRun) carryOverFirst(calls []listGroup) {
+	prev := contracts.Day("")
+	for _, n := range r.names {
+		for _, rec := range n.recs {
+			if rec.ListedSession < r.day {
+				prev = max(prev, rec.ListedSession)
+			}
+		}
+	}
+	if prev == "" {
+		return
+	}
+	at := func(g listGroup) (contracts.Day, time.Time) {
+		rec := g.n.recs[g.key()]
+		return rec.ListedSession, rec.ListedAt
+	}
+	left := func(g listGroup) bool { s, _ := at(g); return s < prev }
+	sort.SliceStable(calls, func(a, b int) bool {
+		x, y := calls[a], calls[b]
+		if left(x) != left(y) {
+			return left(x)
+		}
+		if !left(x) {
+			return false
+		}
+		return x.n.recs[x.key()].ListedAt.Before(y.n.recs[y.key()].ListedAt)
+	})
 }
 
 // finish gives a name whose groups were all asked its reason.
@@ -592,14 +628,8 @@ func (r *listRun) ask(ctx context.Context, g listGroup) contracts.TypedError {
 	}
 	rec := openquote.ListRecord{UnderlyingID: n.id, Expiry: g.expiry, Class: g.class, TriedAt: now, Outcome: outcome}
 	if outcome == "listed" {
-		var inBand []broker.Contract
 		lo, hi := r.band(g, spot, sigma, accepted)
-		for _, c := range accepted {
-			if v := strikeValue(c.Strike); v >= lo && v <= hi {
-				inBand = append(inBand, c)
-			}
-		}
-		capped, terr := r.write(ctx, n, g, inBand)
+		inBand, capped, terr := r.revisedAndWritten(ctx, n, g, accepted, lo, hi)
 		if terr != nil {
 			return terr
 		}
@@ -621,6 +651,23 @@ func (r *listRun) ask(ctx context.Context, g listGroup) contracts.TypedError {
 		}
 	}
 	return r.asked(ctx, n)
+}
+
+// revisedAndWritten revises the terms of every listed contract, whatever its strike, and then writes the contracts of
+// the band. The revision comes first so that a ladder shifted onto the osi of another conid is rebound before any
+// contract is resolved again.
+func (r *listRun) revisedAndWritten(ctx context.Context, n *listName, g listGroup, accepted []broker.Contract,
+	lo, hi float64) (inBand []broker.Contract, capped bool, terr contracts.TypedError) {
+	for _, c := range accepted {
+		if v := strikeValue(c.Strike); v >= lo && v <= hi {
+			inBand = append(inBand, c)
+		}
+	}
+	if terr := r.reviseTerms(ctx, n, g, accepted); terr != nil {
+		return nil, false, terr
+	}
+	capped, terr = r.write(ctx, n, g, inBand)
+	return inBand, capped, terr
 }
 
 // band is the stored range of a listed group of the contracts.

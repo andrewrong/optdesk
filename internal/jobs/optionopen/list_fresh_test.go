@@ -41,7 +41,7 @@ func TestFreshGroupIsNotAsked(t *testing.T) {
 	g := newLRig(t, "AAA")
 	g.seedGroup("AAA", 22, 3, "80", "125")
 	g.seedGroup("AAA", 29, 0, "80", "125")
-	j := g.job(nil)
+	j := g.job(ttl7(t))
 	res := g.run(j)
 	require.NoError(t, errOf(res))
 	require.Empty(t, g.lst.only("list:"), "a group listed in the last seven days costs no ListContracts")
@@ -55,7 +55,7 @@ func TestStaleGroupAfterSevenDaysIsListed(t *testing.T) {
 	g := newLRig(t, "AAA")
 	g.seedGroup("AAA", 22, 6, "80", "125") // D-6 is the oldest fresh day
 	g.seedGroup("AAA", 29, 7, "80", "125")
-	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.NoError(t, errOf(g.run(g.job(ttl7(t)))))
 	require.Equal(t, []string{"list:AAA@" + string(g.exp(29))}, g.lst.only("list:"))
 	require.Equal(t, g.day, g.group("AAA", 29).ListedSession)
 }
@@ -65,7 +65,7 @@ func TestTtlOneIsSessionOnly(t *testing.T) {
 	g := newLRig(t, "AAA")
 	g.seedGroup("AAA", 22, 1, "80", "125")
 	g.seedGroup("AAA", 29, 0, "80", "125")
-	require.NoError(t, errOf(g.run(g.job(replaceKey(t, "list_ttl_days = 7", "list_ttl_days = 1")))))
+	require.NoError(t, errOf(g.run(g.job(nil))))
 	require.Equal(t, []string{"list:AAA@" + string(g.exp(22))}, g.lst.only("list:"))
 }
 
@@ -75,7 +75,7 @@ func TestSpotOutsideBandRelistsFreshGroup(t *testing.T) {
 	g.closes = map[string]string{string(g.exp(-1)): "120"}
 	g.seedGroup("AAA", 22, 2, "90", "110")
 	g.seedGroup("AAA", 29, 2, "90", "150")
-	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.NoError(t, errOf(g.run(g.job(ttl7(t)))))
 	require.Equal(t, []string{"list:AAA@" + string(g.exp(22))}, g.lst.only("list:"), "only the group whose zone left its range")
 	rec := g.group("AAA", 22)
 	require.Equal(t, g.day, rec.ListedSession)
@@ -90,7 +90,7 @@ func TestSpotInsideBandKeepsFreshGroup(t *testing.T) {
 	g.closes = map[string]string{string(g.exp(-1)): "101"}
 	g.seedGroup("AAA", 22, 2, "90", "115")
 	g.seedGroup("AAA", 29, 2, "90", "115")
-	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.NoError(t, errOf(g.run(g.job(ttl7(t)))))
 	require.Empty(t, g.lst.only("list:"))
 }
 
@@ -99,7 +99,7 @@ func TestNoRangeRelistsGroup(t *testing.T) {
 	g := newLRig(t, "AAA")
 	g.seedGroup("AAA", 22, 2, "", "")
 	g.seedGroup("AAA", 29, 2, "80", "125")
-	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.NoError(t, errOf(g.run(g.job(ttl7(t)))))
 	require.Equal(t, []string{"list:AAA@" + string(g.exp(22))}, g.lst.only("list:"))
 	require.NotEmpty(t, g.group("AAA", 22).BandLo)
 }
@@ -252,14 +252,14 @@ func TestHeldStaleGroupMakesPartialRunRetryable(t *testing.T) {
 	t.Parallel()
 	g := heldRig(t)
 	failing(g, "AAA", errDeadline)
-	res := g.run(g.job(nil))
+	res := g.run(g.job(ttl7(t)))
 	require.NotNil(t, res.Err, "BBB listed, but the held name has a stale group")
 	require.Equal(t, contracts.Retryable, res.Err.Kind())
-	require.True(t, g.present(g.job(nil)))
+	require.True(t, g.present(g.job(ttl7(t))))
 	require.Equal(t, 1, res.Usable)
 	g.lst.list = nil
 	g.lst.reset()
-	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.NoError(t, errOf(g.run(g.job(ttl7(t)))))
 	require.Equal(t, []string{"list:AAA@" + string(g.exp(22))}, g.lst.only("list:"), "the retry asks the held group only")
 }
 
@@ -267,7 +267,7 @@ func TestOtherStaleGroupDoesNotMakeRunRetryable(t *testing.T) {
 	t.Parallel()
 	g := heldRig(t)
 	failing(g, "BBB", errDeadline)
-	res := g.run(g.job(nil))
+	res := g.run(g.job(ttl7(t)))
 	require.NoError(t, errOf(res))
 	require.Equal(t, 1, res.Usable)
 }
@@ -276,7 +276,7 @@ func TestNotServedIsNotRetryableUnderTtl(t *testing.T) {
 	t.Parallel()
 	g := heldRig(t)
 	failing(g, "AAA", &notServed{})
-	res := g.run(g.job(nil))
+	res := g.run(g.job(ttl7(t)))
 	require.NoError(t, errOf(res))
 	require.Equal(t, reasonUnserved, g.row("AAA").Reason)
 }
@@ -287,14 +287,14 @@ func TestStaleHeldWritesHeldStaleReason(t *testing.T) {
 	rs := &fakeReasons{}
 	g.tweak = func(d *ListDeps) { d.ReasonWriter = rs }
 	failing(g, "AAA", errDeadline)
-	g.run(g.job(nil))
+	g.run(g.job(ttl7(t)))
 	got := rs.of(g.day, ListDatasetID, ListSubject)
 	require.Len(t, got, 1)
 	require.Equal(t, "held_stale", got[0].Code)
 	require.Contains(t, got[0].Detail, "AAA "+string(g.exp(22)))
 	require.NotContains(t, got[0].Detail, "BBB")
 	g.lst.list = nil
-	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.NoError(t, errOf(g.run(g.job(ttl7(t)))))
 	require.Empty(t, rs.of(g.day, ListDatasetID, ListSubject), "a clean run clears it")
 }
 
@@ -424,3 +424,18 @@ func TestListRunReasonsAreStorable(t *testing.T) {
 		require.True(t, allowed[r.Reason], "reason %q is not storable", r.Reason)
 	}
 }
+
+func TestPreopenRelistsFreshGroupsEveryDay(t *testing.T) { // covers: A1
+	t.Parallel()
+	g := newLRig(t, "AAA")
+	g.seedGroup("AAA", 22, 3, "80", "125")
+	g.seedGroup("AAA", 29, 1, "80", "125")
+	require.NoError(t, errOf(g.run(g.job(nil))))
+	require.ElementsMatch(t, []string{"list:AAA@" + string(g.exp(22)), "list:AAA@" + string(g.exp(29))}, g.lst.only("list:"),
+		"a group listed on an earlier day is asked again on every trading day")
+	require.Equal(t, g.day, g.group("AAA", 22).ListedSession)
+	require.Equal(t, g.day, g.group("AAA", 29).ListedSession)
+}
+
+// ttl7 is the US list manifest with the seven-day freshness the JP job and the zone job still use.
+func ttl7(t *testing.T) []byte { return replaceKey(t, "list_ttl_days = 1", "list_ttl_days = 7") }

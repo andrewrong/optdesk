@@ -7,8 +7,8 @@ list_budget_minutes = 45
 # The key of the job.
 dataset = "master.option_list"
 subject = "preopen"
-# A group listed in the last 7 calendar days (D-6 to D) is fresh; a band of the default sigma is fresh for its day.
-list_ttl_days = 7
+# Every group is asked on every trading day; a group listed earlier the same day is not asked again (a retry).
+list_ttl_days = 1
 # The band of an expiry: spot*exp(-+band_k*s), at least band_floor_pct of spot each side and min_strikes_side
 # listed strikes each side. The target zone of the early re-check runs from zone_near to zone_far of s.
 band_k = 1.5

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
+
 	"github.com/stretchr/testify/require"
 
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -72,4 +74,17 @@ func TestPreopenAsksEachRightOnceAndStoresListing(t *testing.T) { // covers: A1
 		rights[r.Right]++
 	}
 	require.Equal(t, map[string]int{"C": 3, "P": 3}, rights)
+}
+
+// LastListedDay is the latest stored session day of the conid with the strike.
+func (f *fakeListing) LastListedDay(_ context.Context, conID int64, strike string) (contracts.Day, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var day contracts.Day
+	for _, r := range f.byID {
+		if r.ConID == conID && sameNumber(r.Strike, strike) && r.SessionDay > day {
+			day = r.SessionDay
+		}
+	}
+	return day, day != "", nil
 }

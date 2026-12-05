@@ -142,10 +142,18 @@ type ListingRecord struct {
 
 // OptionTermsRevision asks for a new version of the terms of one option: the strike and multiplier of the listing,
 // from Day on (the session day of the listing that showed them).
+//
+// Right and Expiry are the listed right and expiry (empty: keep the stored ones); OSI is the osi identifier the new
+// terms have (empty: the identifier is not rebound); ExclusionFrom is the session day the capture is marked wrong from
+// (empty: the day the current version became valid).
 type OptionTermsRevision struct {
 	InstrumentID       int64
 	Strike, Multiplier string
+	Right              string
+	Expiry             contracts.Day
+	OSI                string
 	Day                contracts.Day
+	ExclusionFrom      contracts.Day
 	Reason             string
 }
 
@@ -157,6 +165,16 @@ type OptionTermsReviser interface {
 	// when they are equal, or the instrument has no current version, nothing is written. The same revision twice
 	// changes the terms once.
 	ReviseOptionTerms(ctx context.Context, r OptionTermsRevision) (changed bool, err error)
+
+	// ReviseGroupTerms revises the terms of every revision whose strike, multiplier, right or expiry differs from the
+	// current version, all in one transaction: every changed version is closed, then every old osi identifier of a
+	// changed instrument whose OSI differs is closed, and only then the new osi identifiers, the new versions and the
+	// exclusions are inserted, so a ladder shifted onto the osi of another instrument hits no unique constraint. The
+	// ibkr_conid binding is untouched and nothing is deleted. It returns the instrument ids that changed.
+	ReviseGroupTerms(ctx context.Context, revs []OptionTermsRevision) (changed []int64, err error)
+
+	// InstrumentsByConID returns the instrument id bound to each ibkr_conid valid now; a conid with none is absent.
+	InstrumentsByConID(ctx context.Context, conIDs []int64) (map[int64]int64, error)
 }
 
 // OptionListingStore writes master.option_listing. It is separate from Stores.
@@ -164,6 +182,9 @@ type OptionListingStore interface {
 	// PutListing writes the rows in one transaction; a row whose key (session day, underlying, expiry, class, right,
 	// conid) exists is replaced, so the same answer written twice leaves one row. No rows make no database call.
 	PutListing(ctx context.Context, rows []ListingRecord) error
+	// LastListedDay returns the latest session day on which the conid was listed with the strike (a decimal text,
+	// compared as a number); ok is false when there is none.
+	LastListedDay(ctx context.Context, conID int64, strike string) (day contracts.Day, ok bool, err error)
 }
 
 // ListRecord is one row of master.option_list: one (underlying, expiry, class) group asked of the broker.
