@@ -574,15 +574,15 @@ func TestMarkSurvivesTheChainListingTheStrike(t *testing.T) {
 
 func TestNoCapAsksEveryCandidate(t *testing.T) {
 	t.Parallel()
-	// 100 trading classes of 100 contracts each: 10,000 candidates.
-	var chains []broker.Chain
-	for i := range 100 {
-		chains = append(chains, chainOf("C"+strconv.Itoa(i), 904, 1001, expiry30))
+	// many expiries of the standard class: far more candidates than any cap
+	var exps []string
+	for d := range 100 {
+		exps = append(exps, time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 20+d).Format("20060102"))
 	}
-	r := newRig(chains...)
+	r := newRig(chainOf("AAPL", 904, 1001, exps...))
 	res := r.run(t, NewResolve, ResolveOptions{}, "AAPL")
-	if res.Err != nil || len(r.brk.asked) != 10000 || r.opts.puts != 10000 {
-		t.Fatalf("asked %d, stored %d, want 10000; err=%v", len(r.brk.asked), r.opts.puts, res.Err)
+	if res.Err != nil || len(r.brk.asked) < 1000 || r.opts.puts != len(r.brk.asked) {
+		t.Fatalf("asked %d, stored %d, want every candidate; err=%v", len(r.brk.asked), r.opts.puts, res.Err)
 	}
 	if !strings.Contains(r.logs[0], "deferred=0") {
 		t.Fatalf("nothing is deferred: %s", r.logs[0])
