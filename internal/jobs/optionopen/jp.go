@@ -228,7 +228,12 @@ func NewResolveJP(d ResolveDeps, o ResolveOptions) (contracts.Job, error) {
 	if d.Broker != nil {
 		d.Broker = jpBroker{d.Broker, r}
 	}
-	return newListed(resolveManifestJP, ResolveDatasetIDJP, d, o)
+	j, err := newListed(resolveManifestJP, ResolveDatasetIDJP, d, o)
+	if err != nil {
+		return nil, err
+	}
+	j.(*resolveJob).class = r.tradingClass
+	return j, nil
 }
 
 var _ NewPullFunc = NewPullJP

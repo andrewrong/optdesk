@@ -151,3 +151,32 @@ func aroundSpot(strikes []strikeText, spot float64) (below, above float64) {
 func containsString(ss []string, s string) bool {
 	return slices.Contains(ss, s)
 }
+
+// standardChains keeps the chains of the standard class of the stock (the class equals the symbol, as the pre-open
+// listing does) and logs each skipped class once with its expiries: a non-standard class (COST1) shares expiry,
+// strike and right with the standard contract and must never be resolved, bound or captured.
+func (r *keyRun) standardChains(chains []broker.Chain) []broker.Chain {
+	class := r.st.Symbol
+	if r.j.class != nil {
+		class = r.j.class(r.st.Symbol)
+	}
+	var out []broker.Chain
+	skipped := map[string][]string{}
+	var order []string
+	for _, ch := range chains {
+		if ch.TradingClass == class {
+			out = append(out, ch)
+			continue
+		}
+		if _, ok := skipped[ch.TradingClass]; !ok {
+			order = append(order, ch.TradingClass)
+		}
+		skipped[ch.TradingClass] = append(skipped[ch.TradingClass], ch.Expirations...)
+	}
+	for _, c := range order {
+		exp := skipped[c]
+		slices.Sort(exp)
+		r.j.logf("info: non-standard class skipped stage=%s symbol=%s class=%s expiry=%s", r.j.m.ID, r.st.Symbol, c, strings.Join(slices.Compact(exp), ","))
+	}
+	return out
+}
