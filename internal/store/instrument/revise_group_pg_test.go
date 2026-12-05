@@ -17,6 +17,7 @@ import (
 func groupDatabase(t *testing.T) (string, *pgx.Conn) {
 	t.Helper()
 	name := newTermsDatabase(t)
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0082_identifier_conid_recheck.sql")
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0084_option_listing_reconcile.sql")
 	owner := connectAs(t, name, "")
 	ctx := context.Background()
