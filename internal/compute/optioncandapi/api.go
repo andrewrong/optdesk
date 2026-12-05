@@ -5,14 +5,14 @@ package optioncandapi
 import "github.com/andrewrong/optdesk/internal/compute"
 
 // CurrencyInput is the candidate input of one run and the currency of its chain.
-// An empty Currency is USD.
+// An empty Currency blocks every row (no_currency).
 type CurrencyInput struct {
 	compute.CandidateInput
 	Currency string
 }
 
 // CurrencyRule evaluates the candidate rows in the currency of the input. With an empty
-// or USD currency it returns the rows of compute.OptionCandidates.Evaluate.
+// currency the rows are blocked; with USD it returns the rows of compute.OptionCandidates.Evaluate.
 type CurrencyRule interface {
 	EvaluateIn(in CurrencyInput, p compute.CandidateParams) []compute.Candidate
 }

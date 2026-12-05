@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/atombender/go-jsonschema/pkg/types"
 
@@ -99,9 +100,16 @@ func (e *srcEnv) InsertCandidates(_ context.Context, rows []store.Candidate) (in
 func (e *srcEnv) SessionDays(context.Context, string, contracts.Day, contracts.Day) ([]contracts.SessionDay, error) {
 	var out []contracts.SessionDay
 	for _, d := range []string{"2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09"} {
-		out = append(out, contracts.SessionDay{CalendarID: "XNYS", SessionDay: sd(d), IsSession: true})
+		out = append(out, contracts.SessionDay{CalendarID: "XNYS", SessionDay: sd(d), IsSession: true,
+			OpenAt: regular(d, 14, 30), CloseAt: regular(d, 21, 0)})
 	}
 	return out, nil
+}
+
+// regular is the instant of an hour and minute UTC on a day: the regular session of XNYS in November is 14:30 to 21:00 UTC.
+func regular(d string, h, m int) time.Time {
+	t, _ := time.Parse(time.DateOnly, d)
+	return t.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute)
 }
 
 // Evaluate records the input and runs the real rule.
@@ -133,7 +141,7 @@ func (e *srcEnv) call(id int64, strike string) {
 func openRowOf(ul, id, status int, bid, ask float64) contracts.OptionOpen {
 	r := contracts.OptionOpen{
 		UnderlyingID: ul, InstrumentID: id, Currency: "USD", Status: status, BidSize: new(float64(5)),
-		UnderlyingPrice: new(float64(100)), MarketDataType: 1, CaptureID: "o1",
+		UnderlyingPrice: new(float64(100)), UnderlyingEventTs: utc("2026-11-09", 15, 0), MarketDataType: 1, CaptureID: "o1",
 	}
 	if bid > 0 {
 		r.Bid = new(bid)
@@ -147,7 +155,7 @@ func openRowOf(ul, id, status int, bid, ask float64) contracts.OptionOpen {
 func eodRowOf(ul, id int, d string, bid, ask, oi float64) contracts.OptionEod {
 	return contracts.OptionEod{
 		UnderlyingID: ul, InstrumentID: id, SessionDay: sd(d), Bid: new(bid), Ask: new(ask), BidSize: new(float64(5)),
-		OpenInterest: new(oi), UnderlyingPrice: new(float64(99)), Status: 1, MarketDataType: 1, CaptureID: "e1",
+		OpenInterest: new(oi), UnderlyingPrice: new(float64(99)), UnderlyingEventTs: utc(d, 15, 0), Status: 1, MarketDataType: 1, CaptureID: "e1",
 	}
 }
 

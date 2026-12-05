@@ -328,6 +328,8 @@ type jobFactory struct {
 	candAliases []string
 	// candOpen reads the option_open snapshot for option_candidates; nil reads option_eod only.
 	candOpen openquote.OptionOpenReader
+	// candExcl reads the captures marked wrong for option_candidates; nil excludes nothing.
+	candExcl openquote.CaptureExclusionReader
 	// putDelta reads the owner's put_delta_max for the strategy screen of option_candidates; nil keeps the default.
 	putDelta optioncandidates.PutDeltaMaxFunc
 	earnRd   store.EarningsDateReader

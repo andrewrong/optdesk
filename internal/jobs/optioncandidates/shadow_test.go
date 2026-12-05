@@ -34,7 +34,8 @@ func (t threeChains) OptionEod(ctx context.Context, id int64, from, to contracts
 		return t.fakes.OptionEod(ctx, id, from, to)
 	}
 	return []contracts.OptionEod{{InstrumentID: int(id) * 10, UnderlyingID: int(id), Bid: new(1.5), Ask: new(1.6),
-		BidSize: new(float64(5)), OpenInterest: new(float64(40)), UnderlyingPrice: new(100 + float64(id)), Status: 1, MarketDataType: 1, CaptureID: "c"}}, nil
+		BidSize: new(float64(5)), OpenInterest: new(float64(40)), UnderlyingPrice: new(100 + float64(id)),
+		UnderlyingEventTs: utc("2026-11-09", 15, 0), Status: 1, MarketDataType: 1, CaptureID: "c"}}, nil
 }
 
 func (t threeChains) OptionEodLatest(context.Context, contracts.Day) ([]store.OptionEodLatest, error) {

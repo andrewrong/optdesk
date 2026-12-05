@@ -365,7 +365,7 @@ func TestJPOpenInterestPrior(t *testing.T) {
 	if oi["101"] != 120 {
 		t.Fatalf("open interest of 101 is %d, want the newest eod row 120", oi["101"])
 	}
-	if oi["104"] != 0 {
+	if oi["104"] != missingOI {
 		t.Fatalf("open interest of 104 is %d, a row older than 3 sessions is not read", oi["104"])
 	}
 	r101, _ := e.rowOf(101)

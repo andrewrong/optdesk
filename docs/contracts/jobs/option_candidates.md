@@ -47,5 +47,5 @@
 
 ## option_candidates rule version
 
-- `rule_version` of every row is `optioncandidates.RuleVersion` (`version.go`, now `put_v4`), an exported constant. The data check compares it with the stored `rule_version` of the newest run of each kind (design `docs/design/data-check-2.md`, Decisions 1 and 2). A change of what the rule's gates or tiers write bumps it and adds a row `version: digest` to `ruleDigests` in `version_test.go`; the old rows stay.
+- `rule_version` of every row is `optioncandidates.RuleVersion` (`version.go`, now `put_v5`), an exported constant. The data check compares it with the stored `rule_version` of the newest run of each kind (design `docs/design/data-check-2.md`, Decisions 1 and 2). A change of what the rule's gates or tiers write bumps it and adds a row `version: digest` to `ruleDigests` in `version_test.go`; the old rows stay.
 - Contract test: `internal/jobs/optioncandidates/version_test.go` `TestRuleVersionDigest` converts the fixed rows of `testdata/rule_digest_input.json` and fails with "bump RuleVersion and add the new digest" when the version has no digest row or the digest differs.

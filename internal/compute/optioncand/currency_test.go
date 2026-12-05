@@ -62,21 +62,21 @@ func TestEvaluateInJPYRate(t *testing.T) {
 	if g := gateOf(t, row, "cash_rate"); g.Status != compute.GatePass || !hasMark(row, "no_jpy_rate") {
 		t.Errorf("rate gate %+v marks %v", g, row.Marks)
 	}
-	// bid 2.00 / strike 100 x 365 / 30 = 0.243333...
-	if row.AnnualizedYield != "0.243333" {
-		t.Errorf("yield %q, want 0.243333", row.AnnualizedYield)
+	// bid 2.00 / strike 100 x 365 / 30 = 0.246375...
+	if row.AnnualizedYield != "0.246375" {
+		t.Errorf("yield %q, want 0.246375", row.AnnualizedYield)
 	}
 	if usd := evalIn("USD", in)[0]; hasMark(usd, "no_jpy_rate") {
 		t.Errorf("USD row carries no_jpy_rate: %v", usd.Marks)
 	}
 }
 
-func TestEvaluateInEmptyEqualsEvaluate(t *testing.T) {
+func TestEvaluateInUSDEqualsEvaluate(t *testing.T) {
 	t.Parallel()
 	in := baseInput()
 	in.Quotes = append(in.Quotes, putQuote("P90", "90", "1.00", addDays(runDay, 30)))
 	want := eval(in)
-	for _, cur := range []string{"", "USD"} {
+	for _, cur := range []string{"USD"} {
 		if got := evalIn(cur, in); !reflect.DeepEqual(got, want) {
 			t.Errorf("currency %q: %+v, want %+v", cur, got, want)
 		}

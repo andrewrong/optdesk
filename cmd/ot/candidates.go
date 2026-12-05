@@ -15,7 +15,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/pages/candidate_text"
 	"github.com/andrewrong/optdesk/internal/store"
-	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -73,17 +72,10 @@ func (c runOnceConfig) candidatesOff() string {
 
 // optionCandidates builds option_candidates over the stores of the factory.
 func (f jobFactory) optionCandidates() (contracts.Job, error) {
-	// bars is the stored close the job reads when a name has no stock quote (Decision 8); nil without a bar store.
-	var bars bar.PriceBarReader
-	if f.bars != nil {
-		bars = f.bars
-	}
 	st := optioncandidates.CandidateStores{
 		OptionEod: f.compute.OptionEod, Catalog: f.compute.Catalog, Terms: f.compute.Terms, Names: f.compute.Names,
 		Series: f.compute.Series, Earnings: f.earnRd, Accounts: f.accounts, Aliases: f.candAliases, Candidates: f.candidates,
-		SessionDays: f.compute.SessionDays, Open: f.candOpen,
-		Quotes:   f.quotes,
-		Bars:     bars,
+		SessionDays: f.compute.SessionDays, Open: f.candOpen, Exclusions: f.candExcl,
 		Strategy: f.shadow.strategy, Results: f.shadow.results, PutDeltaMax: f.putDelta,
 	}
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
@@ -129,8 +121,25 @@ func (a *app) candidateJob(ctx context.Context, cfg runOnceConfig, f *jobFactory
 		}
 	}
 	a.candidateOpen(ctx, cfg, f, extra)
+	a.candidateExclusion(ctx, cfg, f, extra)
 	a.candidateDelta(ctx, f, extra)
 	return f.optionCandidates()
+}
+
+// candidateExclusion sets f.candExcl from the exclusion reader on the pages line (OT_PG_DSN_PAGES). No line, no opener
+// or a store that cannot be opened leaves it nil (no capture is excluded); the last logs one warning without the DSN.
+func (a *app) candidateExclusion(ctx context.Context, cfg runOnceConfig, f *jobFactory, extra *closerSet) {
+	if cfg.pagesDSN == "" || f.d.openCaptureExclusion == nil {
+		return
+	}
+	s, err := f.d.openCaptureExclusion(ctx, cfg.pagesDSN)
+	if err != nil || s == nil {
+		a.log.Warn("capture exclusion reader off", "component", "ot", "job", jobOptionCandidates, "status",
+			"degraded: open the capture exclusion reader with "+store.DSNEnvPages+" failed")
+		return
+	}
+	extra.addCloser(s)
+	f.candExcl = s
 }
 
 // candidateOpen sets f.candOpen from the option open store (OT_PG_DSN_OPTION_OPEN). No line, no opener or a store

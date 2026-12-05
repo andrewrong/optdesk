@@ -229,3 +229,26 @@ type Stores interface {
 // OpenFunc opens the stores from a DSN (internal/store/optionopenpg.Open). The line DSNEnvOptionOpen holds the
 // DSN of the writer; `ot serve` opens it with the pages line and calls only the readers.
 type OpenFunc func(ctx context.Context, dsn string) (Stores, error)
+
+// CaptureExclusion marks the capture of one option instrument wrong from a session day on (a row of
+// master.option_capture_exclusion, written by ReviseOptionTerms).
+type CaptureExclusion struct {
+	InstrumentID   int64
+	FromSessionDay contracts.Day
+	Reason         string
+}
+
+// CaptureExclusionReader reads master.option_capture_exclusion.
+type CaptureExclusionReader interface {
+	// CaptureExclusions returns every row, ordered by instrument and from_session_day.
+	CaptureExclusions(ctx context.Context) ([]CaptureExclusion, error)
+}
+
+// CaptureExclusionStore is a CaptureExclusionReader opened from a DSN that must be closed.
+type CaptureExclusionStore interface {
+	CaptureExclusionReader
+	Close() error
+}
+
+// OpenCaptureExclusionFunc opens the reader on the DSN of the pages role (internal/store/instrument.OpenCaptureExclusion).
+type OpenCaptureExclusionFunc func(ctx context.Context, dsn string) (CaptureExclusionStore, error)

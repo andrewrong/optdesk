@@ -20,6 +20,7 @@ var ruleDigests = map[string]string{
 	"put_v2": "19918056fc6c163d12e735edcfd40d674479065580fa0bba07a0e380836b0eef",
 	"put_v3": "d548b5f11a45c60d" + "9cc32195c27da39b" + "971d3cbf520dcf74" + "8b5f14650a959d9d",
 	"put_v4": "da308df781e785f7" + "40207a6a48c31b1a" + "3cb6558e3e7b57e0" + "0e417cecd880e48a",
+	"put_v5": "25b6ca539829e1daf7037828241bcbe91746991a03708ca085b153df68ca9e98",
 }
 
 type digestInput struct {

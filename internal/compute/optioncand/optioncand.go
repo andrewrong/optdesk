@@ -48,7 +48,7 @@ func evaluate(in compute.CandidateInput, p compute.CandidateParams, cur string) 
 			}
 		case "C":
 			if wantCall && inWindow {
-				calls = append(calls, evaluateCall(in, p, q, dte, strike, spot, spotOK)...)
+				calls = append(calls, evaluateCall(in, p, q, dte, strike, spot, spotOK, cur)...)
 			}
 			if held[q.InstrumentID] {
 				guards = append(guards, evaluateHeldGuard(in, p, q, dte, strike)...)
@@ -80,14 +80,16 @@ func evaluatePutIn(in compute.CandidateInput, p compute.CandidateParams, q compu
 	if !hasBid {
 		premium = new(big.Rat)
 	}
-	yield := annualized(premium, strike, dte)
+	yield := annualized(midOf(bid, ask, hasBid, hasAsk), strike, dte)
 	events, mark := eventsGate(in, p, q.Expiry)
-	funding, fits := fundingGate(in, strike, q.Multiplier, cur)
+	funding, fits := fundingGate(in, strike, q.Multiplier, cashCurrency(cur))
 	rate := cashRateGate(in, p, yield)
 	funding, rate, curMarks := currencyGates(cur, in, funding, rate)
+	quote := quoteGate(q, p, in.RunAt, bid, ask, hasBid, hasAsk, sanityIn{put: true, strike: strike, spot: spot, spotOK: spotOK})
+	quote, curMark := currencyBlock(cur, quote)
 	gates := []compute.GateResult{
 		buyPriceGate(),
-		quoteGate(q, p, bid, ask, hasBid, hasAsk),
+		quote,
 		events,
 		funding,
 		rate,
@@ -109,13 +111,16 @@ func evaluatePutIn(in compute.CandidateInput, p compute.CandidateParams, q compu
 	case aboveBuyPrice(in, strike, premium):
 		marks = append(marks, "above_buy_price")
 	}
-	if q.OpenInterest == 0 {
+	if q.OpenInterest < 0 {
 		marks = append(marks, "no_open_interest")
 	}
 	if len(in.Accounts) == 0 {
 		marks = append(marks, "no_account")
 	}
 	marks = append(marks, curMarks...)
+	if curMark != "" {
+		marks = append(marks, curMark)
+	}
 	row := compute.Candidate{
 		Kind: compute.KindShortPut, Underlying: in.Underlying, InstrumentID: q.InstrumentID,
 		Expiry: q.Expiry, DTE: dte, Right: "P", Strike: q.Strike, Multiplier: q.Multiplier,

@@ -225,11 +225,11 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 		j.skipped = skipped
 		j.mu.Unlock()
 	}()
-	days, err := sessionDays(ctx, j.st.SessionDays, j.slot.calendar, day)
+	days, windows, err := sessionDays(ctx, j.st.SessionDays, j.slot.calendar, day)
 	if err != nil {
 		return fail("read_session_days_failed", err)
 	}
-	src.begin(ctx, days)
+	src.begin(ctx, days, windows)
 	if src.openErr != nil {
 		return fail("read_open_failed", src.openErr)
 	}
@@ -274,7 +274,7 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 			inputs = append(inputs, a.CaptureDay)
 		}
 		in := optioncandapi.CurrencyInput{
-			RunDay: day, ChainDay: ul.chainDay, SessionDays: trimSessionDays(days, inputs...), Underlying: ul.symbol,
+			RunDay: day, RunAt: now, ChainDay: ul.chainDay, SessionDays: trimSessionDays(days, inputs...), Underlying: ul.symbol,
 			Spot: ch.spot, Quotes: ch.quotes, BuyPrice: entry.BuyPrice, SalePrice: entry.SalePrice, Earnings: info,
 			Accounts: accts, Kinds: []compute.CandidateKind{compute.KindShortPut}, Currency: currency}
 		cands := j.rule.EvaluateIn(in, params)

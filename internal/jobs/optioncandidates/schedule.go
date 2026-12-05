@@ -31,6 +31,8 @@ type manifest struct {
 		MaxRateAgeDays      int    `toml:"max_rate_age_days"`
 		MaxEventAgeSessions int    `toml:"max_event_age_sessions"`
 		MinReportGapDays    int    `toml:"min_report_gap_days"`
+		MaxQuoteAgeMinutes  int    `toml:"max_quote_age_minutes"`
+		SanityTolerancePct  string `toml:"sanity_tolerance_pct"`
 	} `toml:"params"`
 	Source sourceParams `toml:"source"`
 	Need   []needRow    `toml:"need"`
@@ -74,6 +76,7 @@ func parseManifest(b []byte) (manifest, slot, compute.CandidateParams, error) {
 		MinDTE: p.MinDTE, MaxDTE: p.MaxDTE, MinBidSize: p.MinBidSize, MaxSpread: p.MaxSpread,
 		MinOpenInterest: p.MinOpenInterest, DivGuardFactor: p.DivGuardFactor, MaxRateAgeDays: p.MaxRateAgeDays,
 		MaxEventAgeSessions: p.MaxEventAgeSessions, MinReportGapDays: p.MinReportGapDays,
+		MaxQuoteAgeMinutes: p.MaxQuoteAgeMinutes, SanityTolerancePct: p.SanityTolerancePct,
 	}, nil
 }
 

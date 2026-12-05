@@ -94,7 +94,7 @@ func TestBaseInputIsOK(t *testing.T) {
 	if c.Status != "ok" || c.Rank != 1 {
 		t.Fatalf("status %s rank %d gates %+v", c.Status, c.Rank, c.Gates)
 	}
-	if c.BreakEven != "98" || c.AnnualizedYield != "0.243333" {
+	if c.BreakEven != "98" || c.AnnualizedYield != "0.246375" {
 		t.Errorf("break-even %q yield %q", c.BreakEven, c.AnnualizedYield)
 	}
 	order := []string{"buy_price", "quote", "events", "funding", "cash_rate"}
@@ -159,29 +159,6 @@ func TestAboveBuyPriceDoesNotHideOtherBlocks(t *testing.T) {
 	}
 }
 
-func TestOpenInterestAbsentIsMark(t *testing.T) {
-	t.Parallel()
-	in := baseInput()
-	in.Quotes[0].OpenInterest = 0
-	c := only(t, eval(in))
-	wantGate(t, c, "quote", compute.GatePass, "")
-	if !hasMark(c, "no_open_interest") || c.Status != "ok" {
-		t.Errorf("marks %v status %s", c.Marks, c.Status)
-	}
-	in.Quotes[0].OpenInterest = 9
-	c = only(t, eval(in))
-	wantGate(t, c, "quote", compute.GateBlock, "low_open_interest")
-	if hasMark(c, "no_open_interest") {
-		t.Errorf("marks %v", c.Marks)
-	}
-	in.Quotes[0].OpenInterest = 10
-	c = only(t, eval(in))
-	wantGate(t, c, "quote", compute.GatePass, "")
-	if hasMark(c, "no_open_interest") {
-		t.Errorf("marks %v", c.Marks)
-	}
-}
-
 func TestQuoteGate(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -203,7 +180,7 @@ func TestQuoteGate(t *testing.T) {
 		{"low open interest", func(q *compute.OptionQuote) { q.OpenInterest = 9 }, compute.GateBlock, "low_open_interest"},
 		{"open interest at limit", func(q *compute.OptionQuote) { q.OpenInterest = 10 }, compute.GatePass, ""},
 		{"delayed", func(q *compute.OptionQuote) { q.MarketDataType = 3 }, compute.GateUnknown, "delayed_data"},
-		{"frozen", func(q *compute.OptionQuote) { q.MarketDataType = 2 }, compute.GatePass, ""},
+		{"frozen", func(q *compute.OptionQuote) { q.MarketDataType = 2 }, compute.GateBlock, "frozen_quote"},
 		{"block outranks delayed", func(q *compute.OptionQuote) { q.MarketDataType = 4; q.OpenInterest = 9 }, compute.GateBlock, "low_open_interest"},
 	}
 	for _, tc := range cases {

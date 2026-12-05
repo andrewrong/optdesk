@@ -21,6 +21,10 @@ div_guard_factor = "1.0"
 max_rate_age_days = 7
 max_event_age_sessions = 2
 min_report_gap_days = 60
+# An open quote received more than this many minutes before the run is blocked stale_quote (eod rows have no age).
+max_quote_age_minutes = 30
+# A put mid may sit below its intrinsic value by this share of the strike (bad_quote beyond it).
+sanity_tolerance_pct = "0.01"
 
 # Where the chain of an underlying comes from (design candidates-at-open, Decision 1): the option_open rows of the
 # day when at least open_min_ratio of the day's expected puts of the name (the put rows of the open with their contract

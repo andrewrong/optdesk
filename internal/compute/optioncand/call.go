@@ -9,22 +9,20 @@ import (
 
 // evaluateCall returns one covered-call row for every alias that holds shares, gates in the
 // order shares, strike_floor, quote, events, guard (Decision 11).
-func evaluateCall(in compute.CandidateInput, p compute.CandidateParams, q compute.OptionQuote, dte int, strike, spot *big.Rat, spotOK bool) []scored {
+func evaluateCall(in compute.CandidateInput, p compute.CandidateParams, q compute.OptionQuote, dte int,
+	strike, spot *big.Rat, spotOK bool, cur string) []scored {
 	accounts := append([]compute.AliasFunds(nil), in.Accounts...)
 	sort.SliceStable(accounts, func(i, j int) bool { return accounts[i].Alias < accounts[j].Alias })
 	bid, hasBid := parseDec(q.Bid)
 	ask, hasAsk := parseDec(q.Ask)
-	premium := bid
-	if !hasBid {
-		premium = new(big.Rat)
-	}
 	var yield *big.Rat
 	if spotOK && spot.Sign() > 0 {
-		yield = annualized(premium, spot, dte)
+		yield = annualized(midOf(bid, ask, hasBid, hasAsk), spot, dte)
 	} else {
 		yield = new(big.Rat)
 	}
-	quote := quoteGate(q, p, bid, ask, hasBid, hasAsk)
+	quote := quoteGate(q, p, in.RunAt, bid, ask, hasBid, hasAsk, sanityIn{})
+	quote, curMark := currencyBlock(cur, quote)
 	events, eventMark := eventsGate(in, p, q.Expiry)
 	var guardIn *big.Rat
 	if hasBid {
@@ -45,12 +43,12 @@ func evaluateCall(in compute.CandidateInput, p compute.CandidateParams, q comput
 		if spotOK && spot.Cmp(strike) > 0 {
 			marks = append(marks, "itm")
 		}
-		for _, m := range []string{eventMark, guardMark} {
+		for _, m := range []string{eventMark, guardMark, curMark} {
 			if m != "" {
 				marks = append(marks, m)
 			}
 		}
-		if q.OpenInterest == 0 {
+		if q.OpenInterest < 0 {
 			marks = append(marks, "no_open_interest")
 		}
 		row := compute.Candidate{

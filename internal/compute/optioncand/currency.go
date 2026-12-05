@@ -9,6 +9,10 @@ const (
 	currencyUSD = "USD"
 	currencyJPY = "JPY"
 
+	// noCurrency is the cash currency of a run whose input names none; evaluate blocks its rows.
+	noCurrency     = ""
+	markNoCurrency = "no_currency"
+
 	markNoJPYFunds = "no_jpy_funds"
 	markNoJPYRate  = "no_jpy_rate"
 )
@@ -20,11 +24,14 @@ func NewCurrency() optioncandapi.CurrencyRule { return currencyRule{} }
 
 var _ optioncandapi.NewCurrencyRuleFunc = NewCurrency
 
-// EvaluateIn is Evaluate for the currency of the input; an empty currency is USD, and
-// any currency other than JPY follows the USD rule (the only yen logic is below).
+// EvaluateIn is Evaluate for the currency of the input; an empty currency blocks every row (no_currency) and
+// any other currency than JPY follows the USD rule (the only yen logic is below).
 func (currencyRule) EvaluateIn(in optioncandapi.CurrencyInput, p compute.CandidateParams) []compute.Candidate {
 	cur := currencyUSD
-	if in.Currency == currencyJPY {
+	switch in.Currency {
+	case "":
+		cur = noCurrency
+	case currencyJPY:
 		cur = currencyJPY
 	}
 	return evaluate(in.CandidateInput, p, cur)
@@ -55,4 +62,22 @@ func hasCurrency(accounts []compute.AliasFunds, cur string) bool {
 		}
 	}
 	return false
+}
+
+// currencyBlock replaces the quote gate of a row of an input with no currency by a block and names the mark; any
+// other currency leaves the gate as it is.
+func currencyBlock(cur string, quote compute.GateResult) (compute.GateResult, string) {
+	if cur != noCurrency {
+		return quote, ""
+	}
+	return gate("quote", compute.GateBlock, "no_currency"), markNoCurrency
+}
+
+// cashCurrency is the currency the funding gate compares account funds in; a run with no currency is blocked
+// anyway and compares in USD.
+func cashCurrency(cur string) string {
+	if cur == noCurrency {
+		return currencyUSD
+	}
+	return cur
 }

@@ -83,7 +83,7 @@ func TestBuySourceOnCoveredCalls(t *testing.T) {
 		t.Fatalf("%d rows", len(rows))
 	}
 	for _, r := range rows {
-		if r.Marks != `["buy_from_valuation"]` {
+		if r.Marks != `["spot_chain","buy_from_valuation"]` {
 			t.Fatalf("kind %s marks %s", r.Kind, r.Marks)
 		}
 	}

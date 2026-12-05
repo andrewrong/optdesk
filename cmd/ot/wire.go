@@ -129,6 +129,7 @@ type deps struct {
 	openQuoteSnapshot     store.OpenQuoteSnapshotFunc
 	openOptionCatalog     store.OpenOptionEodCatalogFunc
 	openOptionTerms       store.OpenOptionTermsFunc
+	openCaptureExclusion  openquote.OpenCaptureExclusionFunc // nil: option_candidates ignores the wrong-capture marks
 	openInstrumentName    store.OpenInstrumentNameFunc
 	openIndexIDs          computefigures.OpenIndexIDsFunc
 	newOptionEod          optioneod.NewOptionEodSymbolsFunc
@@ -268,6 +269,7 @@ func newDeps() deps {
 	d.newFxIntraday = fxrefresh.NewIntraday
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
+	d.openCaptureExclusion = instrument.OpenCaptureExclusion
 	return d
 }
 
