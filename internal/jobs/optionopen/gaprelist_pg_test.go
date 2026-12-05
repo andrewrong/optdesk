@@ -25,8 +25,9 @@ import (
 // contract, underlying) the open gap relist writes, and returns its name.
 func gapPGDatabase(t *testing.T) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, "postgres", ""))
 	require.NoError(t, err)
 	_, err = admin.Exec(ctx, `SELECT pg_advisory_lock(54)`)
 	require.NoError(t, err)
