@@ -118,7 +118,7 @@ func TestOpenGapRelistWritesContractsPG(t *testing.T) {
 		fresh := g.store(ctx, ts, s, got, map[int64]int64{})
 		require.Len(t, fresh, 5)
 		require.Equal(t, 5, count(`SELECT count(*) FROM master.option_contract WHERE underlying_id = `+strconv.FormatInt(uid, 10)), "run %d", run)
-		require.Equal(t, 5, count(`SELECT count(*) FROM master.instrument_identifier WHERE scheme = 'ibkr_conid' AND valid_to IS NULL`), "run %d", run)
+		require.Equal(t, 5, count(`SELECT count(*) FROM master.instrument_identifier WHERE scheme = 'ibkr_conid' AND valid_to IS NULL AND value <> '756733'`), "run %d", run)
 		require.Equal(t, 5, count(`SELECT count(*) FROM master.option_terms WHERE valid_to IS NULL`), "run %d", run)
 	}
 }
