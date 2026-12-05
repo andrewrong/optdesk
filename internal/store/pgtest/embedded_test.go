@@ -171,3 +171,25 @@ func TestEmbeddedPgDsnUsesTcp(t *testing.T) {
 		t.Fatalf("PGHOST/PGPORT = %q/%q, want 127.0.0.1/54321", env["PGHOST"], env["PGPORT"])
 	}
 }
+
+// covers: A1
+func TestRequireTimescaleSkipsAfterEmbeddedStart(t *testing.T) {
+	t.Parallel()
+	cfg := timescaleConfig(envOf(map[string]string{"PGHOST": "127.0.0.1"}), true)
+	rec := &skipRecorder{TB: t}
+	requireTimescale(rec, cfg)
+	if !rec.skipped {
+		t.Fatal("pgtest started the embedded server (PGHOST set by it): want skip")
+	}
+}
+
+// covers: A2
+func TestRequireTimescaleRunsWhenExternalPGHOST(t *testing.T) {
+	t.Parallel()
+	cfg := timescaleConfig(envOf(map[string]string{"PGHOST": "db.example"}), false)
+	rec := &skipRecorder{TB: t}
+	requireTimescale(rec, cfg)
+	if rec.skipped {
+		t.Fatal("external PGHOST, no embedded start: must not skip")
+	}
+}

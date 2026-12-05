@@ -5,6 +5,11 @@
 // timescaledb pg15). OPTDESK_PG_BINARIES, when set, must hold 15.x binaries: a directory of another major is
 // rejected with an error naming the expected and the found major. PGHOST selects an external server instead.
 //
+// pgtest records that it started the embedded server itself (set after a successful start, cleared by StopEmbedded).
+// StartEmbedded sets PGHOST for the libpq clients, so PGHOST alone cannot tell the embedded server from an external
+// one: RequireTimescale (and so the timescaledb migration path of NewDatabase) treats the server as embedded, and skips,
+// when PGHOST is unset or when pgtest started the server. An external PGHOST with no embedded start still runs.
+//
 // The embedded server is TCP-only: it listens on 127.0.0.1 with unix_socket_directories empty, so it writes nothing
 // under /tmp (foreman's sandbox only lets the runtime directory and TMPDIR be written).
 package pgtest

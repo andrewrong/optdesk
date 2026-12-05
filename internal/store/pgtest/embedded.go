@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 
@@ -135,11 +136,19 @@ func copyFile(src, dst string, perm os.FileMode) (err error) {
 	return err
 }
 
-// RequireTimescale skips the test on the embedded server, which has no timescaledb extension; with PGHOST set it does
-// nothing.
+// RequireTimescale skips the test on the embedded server, which has no timescaledb extension, also after pgtest
+// started it and set PGHOST; with an external PGHOST and no embedded start it does nothing.
 func RequireTimescale(t testing.TB) {
 	t.Helper()
-	requireTimescale(t, SelectConfig(os.Getenv))
+	requireTimescale(t, timescaleConfig(os.Getenv, embeddedStarted.Load()))
+}
+
+// timescaleConfig is the server config RequireTimescale decides on: SelectConfig from the environment plus the record
+// of whether pgtest started the embedded server.
+func timescaleConfig(getenv func(string) string, started bool) Config {
+	cfg := SelectConfig(getenv)
+	cfg.Embedded = cfg.Embedded || started
+	return cfg
 }
 
 func requireTimescale(t testing.TB, cfg Config) {
@@ -162,6 +171,9 @@ var (
 	serverDir string
 	serverErr error
 	serverSet bool
+	// embeddedStarted records that pgtest started the embedded server itself (StartEmbedded sets PGHOST then, so PGHOST
+	// alone cannot tell it from an external server).
+	embeddedStarted atomic.Bool
 )
 
 // StartEmbedded starts this test package's embedded server (once) and sets the libpq variables of the test binary
@@ -186,6 +198,7 @@ func StopEmbedded() error {
 	}
 	err := server.Stop()
 	server = nil
+	embeddedStarted.Store(false)
 	_ = os.RemoveAll(serverDir)
 	serverSet = false
 	return err
@@ -244,6 +257,7 @@ func startEmbedded(ctx context.Context) error {
 			return err
 		}
 	}
+	embeddedStarted.Store(true)
 	return nil
 }
 
