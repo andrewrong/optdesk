@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -33,7 +35,7 @@ func NewDatabase(t testing.TB, roles []string, files ...string) string {
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
-	ensureRoles(ctx, t, admin, roles)
+	ensureRoles(ctx, t, admin, mergeRoles(roles, RolesForMigrations(t, files...)))
 	suffix := make([]byte, 6)
 	if _, err := rand.Read(suffix); err != nil {
 		t.Fatal(err)
@@ -67,6 +69,17 @@ func NewDatabase(t testing.TB, roles []string, files ...string) string {
 		}
 	}
 	return name
+}
+
+// mergeRoles returns the union of the two lists, in first-seen order.
+func mergeRoles(a, b []string) []string {
+	out := append([]string(nil), a...)
+	for _, r := range b {
+		if !slices.Contains(out, r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // ensureRoles creates the roles when missing, under an advisory lock: roles are shared by every database of the server
@@ -127,4 +140,71 @@ func MigrationsDir() (string, error) {
 		}
 		dir = parent
 	}
+}
+
+var (
+	sqlNoise     = regexp.MustCompile(`(?s)--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'`)
+	ownerClause  = regexp.MustCompile(`(?i)\bOWNER\s+TO\s+([a-z_][a-z0-9_$]*)`)
+	grantClause  = regexp.MustCompile(`(?is)^\s*GRANT\b.*?\sTO\s+(.*)$`)
+	revokeClause = regexp.MustCompile(`(?is)^\s*REVOKE\b.*?\sFROM\s+(.*)$`)
+	roleName     = regexp.MustCompile(`(?i)^[a-z_][a-z0-9_$]*$`)
+)
+
+// RolesForMigrations returns the sorted, de-duplicated roles the Up section of each migration file names in OWNER TO,
+// GRANT ... TO and REVOKE ... FROM clauses; comments and string literals are ignored. It needs no Postgres.
+func RolesForMigrations(t testing.TB, files ...string) []string {
+	t.Helper()
+	dir, err := MigrationsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := map[string]bool{}
+	for _, f := range files {
+		raw, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		up, _, _ := strings.Cut(string(raw), "-- +goose Down")
+		for _, r := range rolesInSQL(up) {
+			set[r] = true
+		}
+	}
+	roles := make([]string, 0, len(set))
+	for r := range set {
+		roles = append(roles, r)
+	}
+	sort.Strings(roles)
+	return roles
+}
+
+func rolesInSQL(sql string) []string {
+	var out []string
+	for stmt := range strings.SplitSeq(sqlNoise.ReplaceAllString(sql, " "), ";") {
+		for _, m := range ownerClause.FindAllStringSubmatch(stmt, -1) {
+			out = append(out, m[1])
+		}
+		for _, re := range []*regexp.Regexp{grantClause, revokeClause} {
+			if m := re.FindStringSubmatch(stmt); m != nil {
+				out = append(out, roleList(m[1])...)
+			}
+		}
+	}
+	return out
+}
+
+// roleList reads the comma-separated role names at the head of a TO / FROM list, dropping the pseudo-roles.
+func roleList(list string) []string {
+	var out []string
+	for w := range strings.SplitSeq(list, ",") {
+		f := strings.Fields(w)
+		if len(f) == 0 || !roleName.MatchString(f[0]) {
+			continue
+		}
+		switch strings.ToUpper(f[0]) {
+		case "PUBLIC", "CURRENT_USER", "CURRENT_ROLE", "SESSION_USER", "GROUP":
+			continue
+		}
+		out = append(out, f[0])
+	}
+	return out
 }
