@@ -25,6 +25,7 @@ import (
 // connectAs and mustFail with optioneod_pg_test.go.
 func newQuoteDatabase(t *testing.T) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {

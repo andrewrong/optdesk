@@ -25,6 +25,7 @@ const testPassword = pgtest.RolePassword
 
 func adminDSN(t *testing.T, dbname string) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	for _, v := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
 		if os.Getenv(v) == "" {
 			t.Fatalf("missing environment variable %s", v)

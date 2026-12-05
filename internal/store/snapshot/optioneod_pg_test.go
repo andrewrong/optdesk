@@ -61,6 +61,7 @@ func newDatabase(t *testing.T) string {
 // newDatabaseAt is newDatabase; captures false leaves out 0029, 0047 and 0049, so the database holds the earlier migrations only.
 func newDatabaseAt(t *testing.T, captures bool) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {

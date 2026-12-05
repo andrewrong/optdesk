@@ -70,6 +70,7 @@ func newDatabase(t *testing.T) string {
 // shared by the server; advisory lock 54 is held until the admin connection closes, as the other pg tests do.
 func newDatabaseBefore0044(t *testing.T) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {

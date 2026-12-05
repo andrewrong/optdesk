@@ -23,6 +23,7 @@ var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 func NewDatabase(t testing.TB, roles []string, files ...string) string {
 	t.Helper()
 	ctx := context.Background()
+	ensureServer(t)
 	cfg, err := pgx.ParseConfig("")
 	if err != nil || cfg.Database == "" {
 		t.Fatalf("PGDATABASE names no database: %v", err)
@@ -97,6 +98,9 @@ func applyUp(ctx context.Context, t testing.TB, c *pgx.Conn, file string) {
 		t.Fatal(err)
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
+	if strings.Contains(up, "timescaledb") {
+		RequireTimescale(t)
+	}
 	if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
 		t.Fatalf("apply %s: %v", file, err)
 	}

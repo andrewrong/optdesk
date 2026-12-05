@@ -37,6 +37,7 @@ func newDatabase(t *testing.T) string {
 // 0029 to 0032 only and the writer has no UPDATE.
 func newDatabaseAt(t *testing.T, captures bool) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	cfg, err := pgx.ParseConfig("")
 	if err != nil || cfg.Database == "" {
