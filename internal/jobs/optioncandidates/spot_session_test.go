@@ -53,7 +53,7 @@ func TestSpotFromSameCaptureRegularSessionOnly(t *testing.T) {
 		}, nil, want{"", "no_spot"}},
 		{"eod chain in its session", nil, []contracts.OptionEod{eodSpotRow("2026-11-06", utc("2026-11-06", 20, 59))},
 			want{"99", "spot_chain"}},
-		{"eod chain after its close", nil, []contracts.OptionEod{eodSpotRow("2026-11-06", utc("2026-11-06", 21, 30))},
+		{"eod chain after the close grace", nil, []contracts.OptionEod{eodSpotRow("2026-11-06", utc("2026-11-07", 1, 30))},
 			want{"", "no_spot"}},
 		{"eod chain with the event time of another day", nil, []contracts.OptionEod{eodSpotRow("2026-11-06", utc("2026-11-05", 20, 0))},
 			want{"", "no_spot"}},

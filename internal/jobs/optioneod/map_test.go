@@ -88,11 +88,14 @@ func TestMapRow(t *testing.T) {
 	if !reflect.DeepEqual(gotN, wantN) {
 		t.Fatalf("numbers %v, want %v", gotN, wantN)
 	}
-	nils := []any{r.IvBidDecimal, r.IvMidDecimal, r.IvAskDecimal, r.TermsVersionID, r.OiAsofDate, r.UnderlyingEventTs}
+	nils := []any{r.IvBidDecimal, r.IvMidDecimal, r.IvAskDecimal, r.TermsVersionID, r.OiAsofDate}
 	for i, v := range nils {
 		if !reflect.ValueOf(v).IsNil() {
 			t.Fatalf("unfilled column %d must stay nil", i)
 		}
+	}
+	if r.UnderlyingEventTs == nil || !r.UnderlyingEventTs.Equal(ev) {
+		t.Fatalf("underlying_event_ts %v, want the quote's event time %v (its UndPrice is kept)", r.UnderlyingEventTs, ev)
 	}
 	if got := mapRow(broker.Quote{}, 1, 1, time.Time{}, cid, "USD"); got.EventTs != nil {
 		t.Fatal("nil event_ts stays nil")
@@ -120,7 +123,7 @@ func TestWithUnderlyingPrice(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			row := mapRow(broker.Quote{UndPrice: tc.und}, 1, 2, time.Time{}, uuid.New(), "USD")
-			got := withUnderlyingPrice(row, tc.price, tc.own).UnderlyingPrice
+			got := withUnderlyingPrice(row, tc.price, tc.own, nil).UnderlyingPrice
 			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
