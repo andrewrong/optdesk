@@ -61,6 +61,7 @@ type resolveJob struct {
 	m       manifest
 	d       ResolveDeps
 	maxNew  int
+	class   func(symbol string) string // the standard trading class of a name; nil is the symbol itself
 	mu      sync.Mutex
 	day     contracts.Day // the day the counter below belongs to
 	used    int           // new resolves of that day, over every key of the job
@@ -364,6 +365,7 @@ func (r *keyRun) run(ctx context.Context) contracts.TypedError {
 		return asTyped(err, contracts.Retryable)
 	}
 	sigma, _ := ResolveSigma(prior, last)
+	chains = r.standardChains(chains)
 	cands, skipped := r.candidates(chains, refs, spot, sigma, hasPosition(r.pos, r.st.Symbol))
 	r.cnt.gridSkipped += skipped
 	cached := map[string]bool{}

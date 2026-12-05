@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -625,6 +626,10 @@ func (r *listRun) ask(ctx context.Context, g listGroup) contracts.TypedError {
 		r.touts = 0
 		n.answered[g.key()] = true
 		outcome, accepted = r.classify(n, g, got)
+		if outcome == "short" && len(got) == 0 && r.groupAbsent(ctx, n, g) {
+			// the class has no contracts left and the chain no longer lists the group: it is gone, not a short run
+			outcome, accepted = "listed", nil
+		}
 	}
 	rec := openquote.ListRecord{UnderlyingID: n.id, Expiry: g.expiry, Class: g.class, TriedAt: now, Outcome: outcome}
 	if outcome == "listed" {
@@ -755,4 +760,22 @@ func daysTo(t time.Time, expiry contracts.Day) int {
 		return 0
 	}
 	return int(math.Round(e.Sub(t).Hours() / 24))
+}
+
+// groupAbsent asks the chains of the name again and says whether they answered and no longer list the expiry of the
+// group for its class. A failed or empty answer confirms nothing.
+func (r *listRun) groupAbsent(ctx context.Context, n *listName, g listGroup) bool {
+	chains, err := r.j.chains.ListChains(ctx, r.underlying(n))
+	if err != nil {
+		return false
+	}
+	answered := false
+	want := strings.ReplaceAll(string(g.expiry), "-", "")
+	for _, ch := range chains {
+		answered = answered || len(ch.Expirations) > 0
+		if ch.TradingClass == g.class && slices.Contains(ch.Expirations, want) {
+			return false
+		}
+	}
+	return answered
 }
