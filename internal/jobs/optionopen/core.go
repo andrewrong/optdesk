@@ -98,6 +98,8 @@ type Result struct {
 	Err     error // the error of a Flush: the run asked no more after it
 	// QuoteTime is the clock time spent inside broker snapshot calls, WriteTime the time spent in Flush.
 	QuoteTime, WriteTime time.Duration
+	// Holes are the strikes the live band needs that have no stored contract.
+	Holes []bandHole
 }
 
 type runState struct {
@@ -107,6 +109,7 @@ type runState struct {
 	progress map[int64]*StockProgress
 	order    []int64
 	lastBeat time.Time
+	holes    []bandHole    // strikes of the band with no stored contract, of the stocks met
 	flushed  int           // the rows already passed to Flush
 	err      error         // the error of a Flush
 	added    int           // the added contracts of the live band met in this run
@@ -142,7 +145,7 @@ func (c *Core) Pull(ctx context.Context, targets []Target) Result {
 		c.flush(ctx, st, false)
 	}
 	c.flush(ctx, st, true)
-	return Result{Rows: st.rows, Summary: c.summary(st), Err: st.err, QuoteTime: st.quote, WriteTime: st.write}
+	return Result{Rows: st.rows, Summary: c.summary(st), Err: st.err, QuoteTime: st.quote, WriteTime: st.write, Holes: st.holes}
 }
 
 // logNotOk says which asked row ended partial or no_data and which of its fields are absent.
@@ -270,6 +273,7 @@ func (c *Core) stock(ctx context.Context, st *runState, all []Target) {
 		st.err = err // the stored chain could not be read: retryable, as every store read of the pull
 		return
 	}
+	st.holes = append(st.holes, lb.holes...)
 	groups, exps := c.sort(st, lb, ts, spot, spotTs)
 	c.askGroups(ctx, st, groups, exps, spot, spotTs)
 }

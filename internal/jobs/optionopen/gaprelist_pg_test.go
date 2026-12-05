@@ -122,3 +122,46 @@ func TestOpenGapRelistWritesContractsPG(t *testing.T) {
 		require.Equal(t, 5, count(`SELECT count(*) FROM master.option_terms WHERE valid_to IS NULL`), "run %d", run)
 	}
 }
+
+func TestMissingCountIncludesNoContractStrikesPG(t *testing.T) {
+	// covers: A6
+	name := gapPGDatabase(t)
+	ctx := context.Background()
+	inst, err := instrument.Open(ctx, pgtest.ConnURL(t, name, "ot_w_master"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = inst.Close() })
+	opts, err := optionopenpg.Open(ctx, pgtest.ConnURL(t, name, "ot_w_option_open"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = opts.Close() })
+	uid, err := inst.ResolveInstrument(ctx, store.Identifier{Scheme: "ibkr_conid", Value: "756733"},
+		store.InstrumentSpec{Type: "stock", Name: "S1", Currency: "USD", MIC: "XNYS", CalendarID: "XNYS", Status: "active",
+			PriceIncrement: "0.01", LotSize: "1"}, nil)
+	require.NoError(t, err)
+
+	g := newGapRelister(newConidFiller(&gapListBroker{fakeBroker: newFake(90)}, inst, opts), nil, nil)
+	require.NotNil(t, g)
+	ts := []Target{{Symbol: "S1", Currency: "USD", Under: broker.Contract{SecType: "STK", Symbol: "S1"}}}
+	ts[0].Item.UnderlyingID = int(uid)
+	ts[0].Item.Sigma, ts[0].Item.SigmaSource = 0.3, "prior_close"
+	listed := func(right string, strikes ...int) []broker.Contract {
+		var out []broker.Contract
+		for _, k := range strikes {
+			out = append(out, broker.Contract{SecType: "OPT", Symbol: "S1", Expiry: "2026-12-18", Right: right, Strike: strconv.Itoa(k),
+				Multiplier: "100", TradingClass: "S1", Exchange: "SMART", Currency: "USD", ConID: int64(900000 + k*10 + len(right) + int(right[0]))})
+		}
+		return out
+	}
+	// The puts of 80, 81, 83 and 84 are stored; the call of 82 lists the strike 82 for the expiry, the put of 82 is not stored.
+	g.store(ctx, ts, gapSide{expiry: "2026-12-18", class: "S1", right: "P", lo: 80, hi: 85}, listed("P", 80, 81, 83, 84), map[int64]int64{})
+	g.store(ctx, ts, gapSide{expiry: "2026-12-18", class: "S1", right: "C", lo: 80, hi: 85}, listed("C", 82), map[int64]int64{})
+
+	refs, err := opts.ListOptions(ctx, uid)
+	require.NoError(t, err)
+	c := &Core{Params: DefaultPlanParams()}
+	holes := c.bandHoles(sessDay, 90, ts, refs)
+	require.Len(t, holes, 1, "the put of strike 82 is in the band and has no stored contract")
+	require.Contains(t, holes[0].Scope, "P82")
+	sc := keyScope{expected: 4, collected: 4}.withBand(holes, nil, nil)
+	require.Equal(t, 5, sc.expected)
+	require.Len(t, sc.missing, 1)
+}
