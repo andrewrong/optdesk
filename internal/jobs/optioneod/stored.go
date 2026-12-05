@@ -15,6 +15,8 @@ import (
 // storedContracts answers the con_id of a pair from the contracts the evening resolve stored for one stock.
 type storedContracts struct {
 	conIDs map[string]int64
+	// live holds the con_id of every stored contract that is not retired: the contracts a round expects.
+	live map[int64]struct{}
 }
 
 // loadStored lists the stored options of the stock undID once and reads the ibkr_conid of their instruments.
@@ -26,7 +28,7 @@ func loadStored(ctx context.Context, c ContractReader, in store.InstrumentReader
 	if err != nil {
 		return nil, err
 	}
-	s := &storedContracts{conIDs: map[string]int64{}}
+	s := &storedContracts{conIDs: map[string]int64{}, live: map[int64]struct{}{}}
 	if len(refs) == 0 {
 		return s, nil
 	}
@@ -49,6 +51,9 @@ func loadStored(ctx context.Context, c ContractReader, in store.InstrumentReader
 	for _, r := range refs {
 		if n, ok := conID[r.InstrumentID]; ok {
 			s.conIDs[storedKey(r.TradingClass, strings.ReplaceAll(string(r.Expiry), "-", ""), r.Strike, r.Right, r.Multiplier)] = n
+			if !r.Retired {
+				s.live[n] = struct{}{}
+			}
 		}
 	}
 	return s, nil
@@ -69,6 +74,7 @@ func (s *storedContracts) conID(p broker.Contract) (int64, bool) {
 // stored is not asked: it becomes a contract with the stored con_id and the multiplier of the pair, and is not
 // checked for listing. A read error falls back to resolving every pair. The order of the pairs is kept.
 func (r *runState) listed(ctx context.Context, u underlying, undID int64, pairs []broker.Contract) ([]broker.Contract, contracts.TypedError) {
+	r.expected, r.runtime = nil, nil
 	if r.j.stored == nil {
 		return resolvePairs(ctx, r.j.b.ResolveContract, pairs, r.checkBudget)
 	}
@@ -77,6 +83,7 @@ func (r *runState) listed(ctx context.Context, u underlying, undID int64, pairs 
 		r.j.log().Warn("optioneod: stored contracts not read", "job", r.j.m.ID, "symbol", u.Symbol, "err", err.Error())
 		st = &storedContracts{}
 	}
+	r.expected = st.live
 	start := r.j.clk.Now()
 	var missing []broker.Contract
 	have := make([]int64, len(pairs))
@@ -105,6 +112,10 @@ func (r *runState) listed(ctx context.Context, u underlying, undID int64, pairs 
 		m := missing[mi]
 		mi++
 		if next < len(resolved) && sameContract(resolved[next], m) {
+			if r.runtime == nil {
+				r.runtime = map[int64]struct{}{}
+			}
+			r.runtime[resolved[next].ConID] = struct{}{}
 			out = append(out, resolved[next])
 			next++
 		}

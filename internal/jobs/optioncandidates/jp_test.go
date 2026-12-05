@@ -283,7 +283,7 @@ func TestJPSkippedNoChain(t *testing.T) {
 	e := loadJP(t)
 	j := e.build(t, jpEntry("7203", "jp:7203"), jpEntry("8306", "jp:8306"))
 	res := j.Run(context.Background(), e.day, nil)
-	if res.Err != nil || res.Returned != 2 {
+	if res.Err != nil || res.Returned != 8 { // the rows of 7203 that pass the rule
 		t.Fatalf("res %+v", res)
 	}
 	if !skippedHas(j, "jp:8306", "no option chain") {

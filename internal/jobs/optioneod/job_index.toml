@@ -10,6 +10,8 @@ max_dte = 60            # trial
 max_expiries = 2        # trial
 chunk = 50              # trial
 budget_minutes = 8      # trial
+# Largest share of the expected contracts (stored, not retired, inside the scope) that may be missing for the key to be present.
+missing_rate_max = 0.01
 freeze_after = "1615"
 option_price_increment = "0.01"
 sigma_days = 20         # trial: log returns of the stored closes

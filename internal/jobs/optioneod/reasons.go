@@ -17,6 +17,7 @@ const (
 	codeFieldMissing   = "field_missing"
 	codeFieldsComplete = "fields_complete"
 	codeNoConID        = "no_con_id"
+	codeMissing        = "missing_contract"
 	codeNoBracket      = "no_bracket_expiry"
 	scopeBracket       = "expiry_bracket"
 	scopeQuotes        = "quotes"
@@ -46,12 +47,57 @@ var talliedFields = []tallied{
 
 // tally counts, for one key, the stored quotes: the nil fields of the usable ones by cause and the others once.
 type tally struct {
-	total   int                       // every quote added
-	usable  int                       // row status 1
-	fields  map[string]map[string]int // column name -> cause -> count
-	noQuote map[string]int            // cause -> count of quotes of row status 2 or 5
-	skipped []skippedContract         // contracts left out because the instrument store refused them
-	gaps    []string                  // sides of 30 days without a listed expiry (bracketGaps)
+	total     int                       // every quote added
+	usable    int                       // row status 1
+	fields    map[string]map[string]int // column name -> cause -> count
+	noQuote   map[string]int            // cause -> count of quotes of row status 2 or 5
+	skipped   []skippedContract         // contracts left out because the instrument store refused them
+	expected  map[int64]string          // con_id -> osi of the stored, not retired contracts inside the scope
+	collected map[int64]struct{}        // con_ids of the expected contracts that have a usable row
+	gaps      []string                  // sides of 30 days without a listed expiry (bracketGaps)
+}
+
+// expect sets the expected contracts: the contracts of listed (the collection scope) whose con_id is in live (the
+// stored, not retired list).
+func (t *tally) expect(j *job, live map[int64]struct{}, listed []broker.Contract) {
+	t.expected, t.collected = nil, nil
+	for _, c := range listed {
+		if _, ok := live[c.ConID]; !ok {
+			continue
+		}
+		osi, err := osiSymbolWith(c, osiRootOf(c.TradingClass, j.root(c.Symbol)))
+		if err != nil {
+			continue
+		}
+		if t.expected == nil {
+			t.expected, t.collected = map[int64]string{}, map[int64]struct{}{}
+		}
+		t.expected[c.ConID] = osi
+	}
+}
+
+// collect records that the contract with conID has a usable row.
+func (t *tally) collect(conID int64) {
+	if _, ok := t.expected[conID]; ok {
+		t.collected[conID] = struct{}{}
+	}
+}
+
+// missing lists the osi of the expected contracts without a usable row, sorted, but not those the instrument store
+// refused: their no_con_id row names them.
+func (t *tally) missing() []string {
+	refused := map[string]bool{}
+	for _, s := range t.skipped {
+		refused[s.osi] = true
+	}
+	var out []string
+	for id, osi := range t.expected {
+		if _, ok := t.collected[id]; !ok && !refused[osi] {
+			out = append(out, osi)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // skippedContract is a contract left out of the chain: its osi and the text of the refusal.
@@ -169,6 +215,9 @@ func (t *tally) reasons(day contracts.Day, dataset, subject string, at time.Time
 	}
 	if len(t.gaps) > 0 {
 		row(scopeBracket, codeNoBracket, strings.Join(t.gaps, "; "))
+	}
+	for _, osi := range t.missing() {
+		row("contract:"+osi, codeMissing, osi+": no usable quote stored")
 	}
 	if t.total > 0 {
 		for _, s := range t.skipped {

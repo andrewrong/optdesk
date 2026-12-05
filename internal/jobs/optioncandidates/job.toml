@@ -23,12 +23,13 @@ max_event_age_sessions = 2
 min_report_gap_days = 60
 
 # Where the chain of an underlying comes from (design candidates-at-open, Decision 1): the option_open rows of the
-# day when at least open_min_rows put rows were captured as quotes with their contract terms (the DTE window and
+# day when at least open_min_ratio of the day's expected puts of the name (the put rows of the open with their contract
+# terms, not counting the contracts not asked or answered with no quote) were captured as quotes (the DTE window and
 # the buy price do not decide it); else option_eod. need_high is only the high of the capture need (the short_put
 # [[need]] row below). oi_lookback_sessions is the session
 # days searched back in option_eod for the open interest of an open row.
 [source]
-open_min_rows = 1
+open_min_ratio = 0.9
 need_high = "1.05"
 oi_lookback_sessions = 3
 # Currency of the open rows this job reads, and whether a name with no usable open chain takes the previous

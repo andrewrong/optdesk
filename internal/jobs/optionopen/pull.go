@@ -20,6 +20,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
+	"github.com/andrewrong/optdesk/internal/store/runview"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -52,8 +53,11 @@ type PullDeps struct {
 	// that has no con id is filled by one batch request per (underlying, expiry, class, side).
 	Resolver store.InstrumentResolver
 	Options  openquote.OptionContractStore
-	Clock    clock.Clock
-	Log      *slog.Logger
+	// Reasons is optional: with it, each round writes a missing_contract row for every expected contract it did not
+	// collect, under the scope contract:<osi>.
+	Reasons runview.ReasonWriter
+	Clock   clock.Clock
+	Log     *slog.Logger
 }
 
 // NewPullFunc is the constructor of the option_open job (NewPull).
@@ -74,6 +78,7 @@ type pullTable struct {
 	StopAfter        string   `toml:"stop_after"`
 	HeartbeatSeconds int      `toml:"heartbeat_seconds"`
 	MinOKShare       float64  `toml:"min_ok_share"`
+	MissingRateMax   float64  `toml:"missing_rate_max"`
 	RetryClasses     []string `toml:"retry_classes"`
 	Schedule         struct {
 		Calendar         string `toml:"calendar"`
@@ -278,6 +283,7 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 	var res contracts.JobResult
 	planned, ok, unread, partial, outside, noQuote, added := 0, 0, 0, 0, 0, 0, 0
 	unchanged := true
+	expected, collected := 0, 0
 	for _, k := range keys {
 		b, found := byKey[k.SubjectKey]
 		if !found {
@@ -291,7 +297,7 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		if mins := p.d.Clock.Now().In(p.loc); mins.Hour()*60+mins.Minute() >= p.stop && p.d.Log != nil {
 			p.d.Log.Warn(fmt.Sprintf("key %s started after stop_after %s", k.SubjectKey, p.m.StopAfter))
 		}
-		rows, prior, terr := p.runKey(ctx, b)
+		rows, prior, osi, terr := p.runKeyOsi(ctx, b)
 		res.Returned += len(rows)
 		if terr != nil {
 			return withErr(res, terr)
@@ -300,6 +306,9 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		rows, extra := splitAdded(b.items, rows)
 		added += extra
 		outside += outsideBand(rows)
+		sc := p.settleKey(ctx, day, k, scopeOf(b.items, rows, osi))
+		expected += sc.expected
+		collected += sc.collected
 		for _, r := range rows {
 			switch {
 			case r.Status == stOK:
@@ -314,8 +323,22 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		}
 		res.Usable = ok
 	}
-	return postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, unchanged)
+	res = postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, unchanged)
+	return p.withScope(res, expected, collected)
 }
+
+// withScope makes the counts of a run that ended without an error the expected and the collected contracts, when the
+// manifest sets a missing rate: the reconciler judges the missing share from them.
+func (p *pull) withScope(res contracts.JobResult, expected, collected int) contracts.JobResult {
+	if res.Err == nil && expected > 0 && p.m.MissingRateMax > 0 {
+		res.Returned, res.Usable = expected, collected
+	}
+	return res
+}
+
+// MissingRateMax is the largest share of the expected contracts that may be missing for a key to be present
+// (manifest missing_rate_max); 0 leaves the rule off.
+func (p *pull) MissingRateMax() float64 { return p.m.MissingRateMax }
 
 // underShare is the result of a batch that ended under the ok share: Retryable when rows were not asked (the broker
 // answered nothing at the moment) or are partial and differ from the rows stored before the attempt (the same captureID
@@ -352,24 +375,25 @@ func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 	return &typedError{kind: kind, err: err}
 }
 
-// runKey quotes the items of one batch that have no final stored row; Core writes the rows as they are built. The
+// runKeyOsi quotes the items of one batch that have no final stored row; Core writes the rows as they are built. The
 // stored final rows are returned with the new ones, so the postcondition counts the whole batch. On a cancel the rows
-// in hand are returned with the error.
-func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, contracts.TypedError) {
+// in hand are returned with the error. It also returns the osi of each contract it built, by instrument id.
+func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, map[int]string, contracts.TypedError) {
 	started := p.d.Clock.Now()
 	chain := newChainCache(p.d.Contracts)
 	final, ask, prior, err := p.resume(ctx, b.items, chain)
 	if err != nil {
-		return nil, prior.counts, asTyped(err, contracts.Retryable)
+		return nil, prior.counts, nil, asTyped(err, contracts.Retryable)
 	}
 	if len(ask) == 0 {
-		return final, prior.counts, nil
+		return final, prior.counts, nil, nil
 	}
 	fill := newConidFiller(p.d.Broker, p.d.Resolver, p.d.Options)
 	ts, err := p.targets(ctx, ask, chain, fill)
 	if err != nil {
-		return nil, prior.counts, asTyped(err, contracts.Retryable)
+		return nil, prior.counts, nil, asTyped(err, contracts.Retryable)
 	}
+	osi := osiByInstrument(ts)
 	done, storedAdded := finalIDs(b.items, final)
 	c := &Core{
 		B: p.d.Broker, Clk: p.d.Clock, Params: DefaultPlanParams(), Slot: p.m.Slot, Chunk: p.m.Chunk, Retry: p.retry,
@@ -382,12 +406,12 @@ func (p *pull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, sto
 	logKeyTiming(c.logger(), b.subject, p.d.Clock.Now().Sub(started), r)
 	rows := slices.Concat(final, r.Rows)
 	if r.Err != nil {
-		return nil, prior.counts, asTyped(r.Err, contracts.Retryable)
+		return nil, prior.counts, osi, asTyped(r.Err, contracts.Retryable)
 	}
 	if ctx.Err() != nil {
-		return rows, prior.counts, newErr(contracts.Retryable, "the run was cut: %v", context.Cause(ctx))
+		return rows, prior.counts, osi, newErr(contracts.Retryable, "the run was cut: %v", context.Cause(ctx))
 	}
-	return rows, prior.counts, nil
+	return rows, prior.counts, osi, nil
 }
 
 // targets builds the contracts of the items from the stored option contracts and instruments. An item whose
@@ -455,7 +479,8 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 
 // inRange is whether the numbers of the manifest are usable.
 func (m pullTable) inRange() bool {
-	return m.ID != "" && len(m.Slot) == 4 && m.Chunk >= 1 && m.MaxPerKey >= 1 && m.BudgetMinutes >= 1 && m.MinOKShare >= 0 && m.MinOKShare <= 1
+	return m.ID != "" && len(m.Slot) == 4 && m.Chunk >= 1 && m.MaxPerKey >= 1 && m.BudgetMinutes >= 1 && m.MinOKShare >= 0 && m.MinOKShare <= 1 &&
+		m.MissingRateMax >= 0 && m.MissingRateMax <= 1
 }
 
 // logKeyTiming writes the one structured line of a finished key: where its time went. quote_ms is the time inside

@@ -483,3 +483,21 @@ func TestLedgerReasonWriterReachesPlanAndListJobs(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenPullGetsReasonWriter(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{jobOptionOpen, jobOptionOpenJP} {
+		h := newOpenHarness(t, deadEnv, true, nil)
+		var got []runview.ReasonWriter
+		capture := func(d optionopen.PullDeps) (contracts.Job, error) {
+			got = append(got, d.Reasons)
+			return optionopen.NewPull(optionopen.PullDeps{})
+		}
+		if _, _, err := buildOpenPull(t.Context(), h.a, h.jc, id, capture); err != nil {
+			t.Logf("buildOpenPull %s: %v", id, err)
+		}
+		if len(got) != 1 || got[0] != runview.ReasonWriter(h.reasons) {
+			t.Fatalf("%s: PullDeps.Reasons = %v, want the ledger reason writer", id, got)
+		}
+	}
+}
