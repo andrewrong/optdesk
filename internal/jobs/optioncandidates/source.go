@@ -223,6 +223,33 @@ func (s *sourceRun) chainOf(ctx context.Context, ul underlyingRef, entry jobs.Wa
 	return res, nil
 }
 
+// eodCloseGrace is how long after the close of the chain day an eod capture still counts: the job runs after the close.
+const eodCloseGrace = 4 * time.Hour
+
+// eodWindow is the regular session of the chain day extended by the grace after its close; a zero window stays zero.
+func eodWindow(w sessionWindow) sessionWindow {
+	if w.open.IsZero() {
+		return w
+	}
+	w.close = w.close.Add(eodCloseGrace)
+	return w
+}
+
+// eodCapture is the price capture of a stored eod row. A row stored before underlying_event_ts was written has none:
+// its received_at, the time of the capture, stands in when the price is positive. A row with no positive price has no
+// spot.
+func eodCapture(r contracts.OptionEod) capture {
+	if r.UnderlyingPrice == nil || *r.UnderlyingPrice <= 0 {
+		return capture{nil, nil, r.ReceivedAt}
+	}
+	ts := r.UnderlyingEventTs
+	if ts == nil && !r.ReceivedAt.IsZero() {
+		t := r.ReceivedAt
+		ts = &t
+	}
+	return capture{r.UnderlyingPrice, ts, r.ReceivedAt}
+}
+
 // eodQuotes reads the rows of the chain day of option_eod, the terms of their contracts (in chunks of 500 ids)
 // and joins them; calls false keeps the puts only. spot is the underlying price of the chain, empty when no row
 // carries one.
@@ -245,9 +272,9 @@ func (j *job) eodQuotes(
 	}
 	caps := make([]capture, 0, len(best))
 	for _, r := range best {
-		caps = append(caps, capture{r.UnderlyingPrice, r.UnderlyingEventTs, r.ReceivedAt})
+		caps = append(caps, eodCapture(r))
 	}
-	spot, _ = spotOf(caps, win)
+	spot, _ = spotOf(caps, eodWindow(win))
 	ids := make([]int64, 0, len(best))
 	for id := range best {
 		ids = append(ids, int64(id))
