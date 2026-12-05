@@ -26,7 +26,7 @@ func TestChunkSkipsRefusedContract(t *testing.T) {
 	}
 	var res contracts.JobResult
 	var tl tally
-	terr := rs.chunk(context.Background(), u, 1, 100, false, jobs.CaptureID{},
+	terr := rs.chunk(context.Background(), u, 1, 100, false, nil, jobs.CaptureID{},
 		[]broker.Contract{mk("95", 950), mk("96", 951), mk("97", 952)}, &res, &tl)
 	if terr != nil {
 		t.Fatal(terr)
@@ -51,7 +51,7 @@ func TestChunkRetryableResolverErrorStillFails(t *testing.T) {
 	u, _ := r.job.underlyingOf("TEST")
 	c := broker.Contract{Symbol: "TEST", Expiry: "20261106", Right: "C", Strike: "95", Multiplier: "100", TradingClass: "TEST", ConID: 950}
 	var res contracts.JobResult
-	terr := rs.chunk(context.Background(), u, 1, 100, false, jobs.CaptureID{}, []broker.Contract{c}, &res, &tally{})
+	terr := rs.chunk(context.Background(), u, 1, 100, false, nil, jobs.CaptureID{}, []broker.Contract{c}, &res, &tally{})
 	if terr == nil || terr.Kind() != contracts.Retryable || len(r.w.all()) != 0 {
 		t.Fatalf("terr %v", terr)
 	}
@@ -94,7 +94,7 @@ func TestChunkRebindStoresRowAndLogsInfo(t *testing.T) { // covers: A4
 	c := broker.Contract{Symbol: "TEST", Expiry: "20261106", Right: "C", Strike: "96", Multiplier: "100", TradingClass: "TEST", ConID: 951}
 	var res contracts.JobResult
 	var tl tally
-	if terr := rs.chunk(context.Background(), u, 1, 100, false, jobs.CaptureID{}, []broker.Contract{c}, &res, &tl); terr != nil {
+	if terr := rs.chunk(context.Background(), u, 1, 100, false, nil, jobs.CaptureID{}, []broker.Contract{c}, &res, &tl); terr != nil {
 		t.Fatal(terr)
 	}
 	if len(r.w.all()) != 1 || res.Returned != 1 || len(tl.skipped) != 0 {

@@ -772,7 +772,7 @@ func TestChunkResolvesTwoSeriesOfOneStrike(t *testing.T) {
 	weekly := std
 	weekly.TradingClass, weekly.ConID = "TESTW", 951
 	var res contracts.JobResult
-	terr := rs.chunk(context.Background(), u, 1, 100, false, jobs.CaptureID{}, []broker.Contract{std, weekly}, &res, &tally{})
+	terr := rs.chunk(context.Background(), u, 1, 100, false, nil, jobs.CaptureID{}, []broker.Contract{std, weekly}, &res, &tally{})
 	if terr != nil {
 		t.Fatal(terr)
 	}

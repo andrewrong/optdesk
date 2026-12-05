@@ -222,7 +222,7 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 			return r.j.noValue("no currency in watch entry", u)
 		}
 	}
-	price, own, terr := r.price(ctx, u)
+	price, own, priceTs, terr := r.price(ctx, u)
 	if terr != nil {
 		return terr
 	}
@@ -260,7 +260,7 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 	var chunkErr contracts.TypedError
 	for i := 0; i < len(listed); i += r.j.m.Chunk {
 		end := min(i+r.j.m.Chunk, len(listed))
-		if chunkErr = r.chunk(ctx, u, undID, price, own, capture, listed[i:end], res, &tl); chunkErr != nil {
+		if chunkErr = r.chunk(ctx, u, undID, price, own, priceTs, capture, listed[i:end], res, &tl); chunkErr != nil {
 			break
 		}
 	}
@@ -344,34 +344,35 @@ func (r *runState) writeReasons(ctx context.Context, k contracts.ExpectedKey, tl
 // price is Last of the underlying's snapshot, else Close, else UndPrice, else the stored spot of an index row, else the
 // mid of a positive Bid and Ask; none is Retryable and its text names the quote status and the absent fields. own is
 // true when the price is the stock's own (Last or Close of the snapshot): only such a price overrides the option quote's
-// UndPrice on a row.
-func (r *runState) price(ctx context.Context, u underlying) (price float64, own bool, terr contracts.TypedError) {
+// UndPrice on a row. ts is the snapshot's EventTs when the price is its Last, Close or UndPrice, nil for a stored index
+// spot or a mid (no time exists).
+func (r *runState) price(ctx context.Context, u underlying) (price float64, own bool, ts *time.Time, terr contracts.TypedError) {
 	if terr := r.checkBudget(); terr != nil {
-		return 0, false, terr
+		return 0, false, nil, terr
 	}
 	qs, err := r.j.b.Snapshot(ctx, broker.KindSnapshot, []broker.Contract{u.contract()})
 	if err != nil {
-		return 0, false, asTyped(err, contracts.Permanent)
+		return 0, false, nil, asTyped(err, contracts.Permanent)
 	}
 	var q *broker.Quote
 	if len(qs) > 0 {
 		q = &qs[0]
 		for i, p := range []*float64{q.Last, q.Close, q.UndPrice} {
 			if positive(p) {
-				return *p, i < 2, nil
+				return *p, i < 2, q.EventTs, nil
 			}
 		}
 	}
 	if row, ok := r.j.m.indexOf(u.Symbol); ok {
 		if v, ok := r.storedSpot(ctx, row); ok {
-			return v, false, nil
+			return v, false, nil, nil
 		}
 	}
 	if q != nil && positive(q.Bid) && positive(q.Ask) {
-		return (*q.Bid + *q.Ask) / 2, false, nil
+		return (*q.Bid + *q.Ask) / 2, false, nil, nil
 	}
 	if q == nil {
-		return 0, false, newErr(contracts.Retryable, "no price of %s: no quote returned", u.Symbol)
+		return 0, false, nil, newErr(contracts.Retryable, "no price of %s: no quote returned", u.Symbol)
 	}
 	var absent []string
 	for _, f := range []struct {
@@ -382,7 +383,7 @@ func (r *runState) price(ctx context.Context, u underlying) (price float64, own 
 			absent = append(absent, f.name)
 		}
 	}
-	return 0, false, newErr(contracts.Retryable, "no price of %s: quote status %d, absent %s", u.Symbol, q.Status,
+	return 0, false, nil, newErr(contracts.Retryable, "no price of %s: quote status %d, absent %s", u.Symbol, q.Status,
 		strings.Join(absent, ","))
 }
 
@@ -492,7 +493,8 @@ func (r *runState) underlyingID(ctx context.Context, u underlying) (int64, contr
 
 // chunk resolves the instruments of cs, asks their quotes and writes the rows; price is the row's underlying_price
 // (see withUnderlyingPrice for own).
-func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price float64, own bool, capture jobs.CaptureID, cs []broker.Contract,
+func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price float64, own bool, priceTs *time.Time,
+	capture jobs.CaptureID, cs []broker.Contract,
 	res *contracts.JobResult, tl *tally) contracts.TypedError {
 	ids := make([]int64, 0, len(cs))
 	kept := make([]broker.Contract, 0, len(cs))
@@ -541,7 +543,7 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 	rows := make([]contracts.OptionEod, len(qs))
 	usable := 0
 	for i, q := range qs {
-		rows[i] = withUnderlyingPrice(mapRow(q, ids[i], undID, r.dayTime, capture, u.Currency), price, own)
+		rows[i] = withUnderlyingPrice(mapRow(q, ids[i], undID, r.dayTime, capture, u.Currency), price, own, priceTs)
 		if rows[i].Status == statusOK {
 			usable++
 		}

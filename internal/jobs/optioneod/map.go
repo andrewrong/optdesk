@@ -76,6 +76,10 @@ func mapRow(q broker.Quote, instrumentID, underlyingID int64, day time.Time, cap
 		t := q.EventTs.UTC()
 		eventTs = &t
 	}
+	var undTs *time.Time
+	if q.UndPrice != nil {
+		undTs = eventTs // the option quote's own UndPrice carries the quote's time
+	}
 	return contracts.OptionEod{
 		SessionDay:          types.SerializableDate{Time: day},
 		CaptureID:           capture.String(),
@@ -98,6 +102,7 @@ func mapRow(q broker.Quote, instrumentID, underlyingID int64, day time.Time, cap
 		Volume:              q.Volume,
 		OpenInterest:        q.OpenInterest,
 		UnderlyingPrice:     q.UndPrice,
+		UnderlyingEventTs:   undTs,
 		IvDecimal:           q.ImpliedVol,
 		Delta:               q.Delta,
 		Gamma:               q.Gamma,
@@ -108,9 +113,15 @@ func mapRow(q broker.Quote, instrumentID, underlyingID int64, day time.Time, cap
 
 // withUnderlyingPrice sets underlying_price to price when price is positive and either own (the stock's own Last or
 // Close) or the row has none: the stock's price beats the option quote's UndPrice, which stays only as the fallback.
-func withUnderlyingPrice(row contracts.OptionEod, price float64, own bool) contracts.OptionEod {
+// ts, the time of price (nil when it has none), is set in the same condition; a price never gets another price's time.
+func withUnderlyingPrice(row contracts.OptionEod, price float64, own bool, ts *time.Time) contracts.OptionEod {
 	if price > 0 && (own || row.UnderlyingPrice == nil) {
 		row.UnderlyingPrice = &price
+		row.UnderlyingEventTs = nil
+		if ts != nil {
+			u := ts.UTC()
+			row.UnderlyingEventTs = &u
+		}
 	}
 	return row
 }
