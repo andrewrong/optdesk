@@ -49,7 +49,7 @@ type liveBand struct {
 }
 
 // liveBand runs the plan function at the open spot. With no Contracts port it is the band over the plan items.
-func (c *Core) liveBand(ctx context.Context, day time.Time, spot float64, ts []Target) (liveBand, error) {
+func (c *Core) liveBand(ctx context.Context, st *runState, day time.Time, spot float64, ts []Target) (liveBand, error) {
 	if c.Contracts == nil {
 		return liveBand{keep: c.band(day, spot, ts)}, nil
 	}
@@ -58,6 +58,8 @@ func (c *Core) liveBand(ctx context.Context, day time.Time, spot float64, ts []T
 		return liveBand{}, err
 	}
 	refs = liveRefs(refs)
+	newRefs, known := c.Gap.relist(ctx, c, st, day, spot, ts, refs)
+	refs = append(refs, newRefs...)
 	var chain []Contract
 	for _, r := range refs {
 		if ct, ok := refContract(r); ok {
@@ -92,7 +94,7 @@ func (c *Core) liveBand(ctx context.Context, day time.Time, spot float64, ts []T
 			want = append(want, byID[id])
 		}
 	}
-	added, err := c.addedTargets(ctx, ts, want, items)
+	added, err := c.addedTargets(ctx, ts, want, items, known)
 	if err != nil {
 		return liveBand{}, err
 	}
@@ -118,7 +120,7 @@ func refContract(r openquote.OptionRef) (Contract, bool) {
 
 // addedTargets builds the targets of the stored contracts the live band added: the stock and the item come from the
 // first target of the stock, the con_ids from the Instruments reader as pull.targets reads them. Nothing is resolved.
-func (c *Core) addedTargets(ctx context.Context, ts []Target, want []openquote.OptionRef, items map[int64]Item) ([]Target, error) {
+func (c *Core) addedTargets(ctx context.Context, ts []Target, want []openquote.OptionRef, items map[int64]Item, known map[int64]int64) ([]Target, error) {
 	if len(want) == 0 || c.Instruments == nil {
 		return nil, nil
 	}
@@ -132,6 +134,11 @@ func (c *Core) addedTargets(ctx context.Context, ts []Target, want []openquote.O
 		return nil, err
 	}
 	conID := conIDs(insts)
+	for id, n := range known { // the con ids of the contracts the open gap relist wrote
+		if conID[id] == 0 {
+			conID[id] = n
+		}
+	}
 	var out []Target
 	for _, r := range want {
 		ct, ok := refContract(r)
