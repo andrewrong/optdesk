@@ -22,12 +22,22 @@ import (
 type Config struct {
 	// Embedded is true when PGHOST is unset: pgtest then starts its own Postgres and sets the libpq variables.
 	Embedded bool
+	// BinariesPath is OPTDESK_PG_BINARIES: an extracted Postgres tree used as it is, never downloaded or written to.
+	BinariesPath string
 }
 
 // SelectConfig picks the external server when PGHOST is set (the libpq variables are used as they are) and the embedded
 // one otherwise.
 func SelectConfig(getenv func(string) string) Config {
-	return Config{Embedded: getenv("PGHOST") == ""}
+	return Config{Embedded: getenv("PGHOST") == "", BinariesPath: getenv("OPTDESK_PG_BINARIES")}
+}
+
+// CheckBinaries reports an error naming OPTDESK_PG_BINARIES and the path when dir has no bin/pg_ctl.
+func CheckBinaries(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "bin", "pg_ctl")); err != nil {
+		return fmt.Errorf("OPTDESK_PG_BINARIES=%s: bin/pg_ctl not found: %w", dir, err)
+	}
+	return nil
 }
 
 // CacheDir is the directory that keeps the extracted Postgres binaries and the initdb template: FOREMAN_PG_CACHE when
@@ -228,6 +238,9 @@ func startEmbedded(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := checkPrebuilt(); err != nil {
+		return err
+	}
 	tmpl, err := ensureTemplate(ctx, cache)
 	if err != nil {
 		return err
@@ -267,9 +280,20 @@ func startEmbedded(ctx context.Context) error {
 	return nil
 }
 
+func checkPrebuilt() error {
+	if dir := SelectConfig(os.Getenv).BinariesPath; dir != "" {
+		return CheckBinaries(dir)
+	}
+	return nil
+}
+
 func baseConfig(cache string) embeddedpostgres.Config {
+	bin := filepath.Join(cache, "bin-"+string(pgVersion))
+	if dir := SelectConfig(os.Getenv).BinariesPath; dir != "" {
+		bin = dir
+	}
 	return embeddedpostgres.DefaultConfig().Version(pgVersion).Username(embeddedUser).Password(embeddedPass).
-		Database(embeddedDB).BinariesPath(filepath.Join(cache, "bin-"+string(pgVersion))).
+		Database(embeddedDB).BinariesPath(bin).
 		CachePath(filepath.Join(cache, "download")).Logger(io.Discard)
 }
 

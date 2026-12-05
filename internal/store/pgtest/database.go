@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -92,8 +93,11 @@ func ensureRoles(ctx context.Context, t testing.TB, admin *pgx.Conn, roles []str
 
 func applyUp(ctx context.Context, t testing.TB, c *pgx.Conn, file string) {
 	t.Helper()
-	_, here, _, _ := runtime.Caller(0)
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "..", "..", "migrations", file))
+	dir, err := MigrationsDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,5 +107,24 @@ func applyUp(ctx context.Context, t testing.TB, c *pgx.Conn, file string) {
 	}
 	if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
 		t.Fatalf("apply %s: %v", file, err)
+	}
+}
+
+// MigrationsDir finds migrations/ by walking up from the working directory to the directory holding go.mod; it does
+// not depend on source paths, so it works under -trimpath.
+func MigrationsDir() (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("working directory: %w", err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return filepath.Join(dir, "migrations"), nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", errors.New("go.mod not found above the working directory")
+		}
+		dir = parent
 	}
 }
