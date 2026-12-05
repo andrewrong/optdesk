@@ -4,6 +4,7 @@ go 1.27.1
 
 require (
 	github.com/atombender/go-jsonschema v0.16.0
+	github.com/fergusstrange/embedded-postgres v1.34.0
 	github.com/go-telegram/bot v1.27.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.6
@@ -121,7 +122,6 @@ require (
 	github.com/fe3dback/go-arch-lint v1.19.1 // indirect
 	github.com/fe3dback/go-yaml v1.14.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
-	github.com/fergusstrange/embedded-postgres v1.34.0 // indirect
 	github.com/firefart/nonamedreturns v1.0.8 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/fzipp/gocyclo v0.6.0 // indirect
