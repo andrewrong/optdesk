@@ -21,7 +21,8 @@ func TestRepairUndoesNoValueMarkBehindCursorPg(t *testing.T) {
 	t.Parallel()
 	// covers: A6
 	ctx := context.Background()
-	name := pgtest.NewDatabase(t, []string{"ot_runner"}, "0002_series.sql", "0003_ops_ledger.sql")
+	migrations := []string{"0002_series.sql", "0003_ops_ledger.sql"}
+	name := pgtest.NewDatabase(t, pgtest.RolesForMigrations(t, migrations...), migrations...)
 	led, err := ops.Open(ctx, pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)

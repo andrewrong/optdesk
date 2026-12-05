@@ -24,7 +24,12 @@ import (
 // pgtest.RolePassword is the password of the roles in the throwaway database of the tests.
 var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
-// ensureRoles creates the four roles of week 1 when missing, under an advisory lock because roles are shared
+// opsMigrations are the migrations the ops tests apply; the roles to create come from them.
+var opsMigrations = []string{"0002_series.sql", "0003_ops_ledger.sql", "0018_candidates.sql", "0019_account.sql",
+	"0022_optionledger.sql", "0024_flex_section.sql", "0026_position_mark.sql", "0027_candidate_settings_version.sql",
+	"0037_account_alias_rename.sql"}
+
+// ensureRoles creates the roles the migrations of opsMigrations name, when missing, under an advisory lock because roles are shared
 // by every database of the server and the tests run in parallel.
 func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 	t.Helper()
@@ -32,7 +37,7 @@ func ensureRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 		t.Fatal(err)
 	}
 	defer func() { _, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock(54)`) }()
-	for _, r := range []string{"ot_owner", "ot_runner", "ot_w_series_fred", "ot_ro_pages"} {
+	for _, r := range pgtest.RolesForMigrations(t, opsMigrations...) {
 		var have bool
 		if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, r).Scan(&have); err != nil {
 			t.Fatal(err)
