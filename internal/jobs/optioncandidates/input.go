@@ -45,19 +45,22 @@ func addDays(d contracts.Day, n int) contracts.Day {
 
 // sessionDays lists the session days of the calendar cal (the schedule calendar of the manifest) in the lookback
 // window, ascending.
-func sessionDays(ctx context.Context, rd store.SessionDayReader, cal string, day contracts.Day) ([]contracts.Day, error) {
+func sessionDays(ctx context.Context, rd store.SessionDayReader, cal string, day contracts.Day) ([]contracts.Day, map[contracts.Day]sessionWindow, error) {
 	rows, err := rd.SessionDays(ctx, cal, addDays(day, -lookbackDays), day)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []contracts.Day
+	win := map[contracts.Day]sessionWindow{}
 	for _, r := range rows {
 		if r.IsSession {
-			out = append(out, contracts.Day(r.SessionDay.Format(time.DateOnly)))
+			d := contracts.Day(r.SessionDay.Format(time.DateOnly))
+			out = append(out, d)
+			win[d] = sessionWindow{open: r.OpenAt, close: r.CloseAt}
 		}
 	}
 	slices.Sort(out)
-	return out, nil
+	return out, win, nil
 }
 
 // trimSessionDays keeps the days from the oldest of the input dates on; an input older than the list keeps it whole.

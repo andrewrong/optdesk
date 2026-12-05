@@ -31,7 +31,7 @@ func TestCallBaseInputIsOK(t *testing.T) {
 	if c.Kind != compute.KindCoveredCall || c.Alias != "A" || c.Status != "ok" || c.Rank != 1 {
 		t.Fatalf("row %+v", c)
 	}
-	if c.BreakEven != "112" || c.AnnualizedYield != "0.231746" {
+	if c.BreakEven != "112" || c.AnnualizedYield != "0.234643" {
 		t.Errorf("break-even %q yield %q", c.BreakEven, c.AnnualizedYield)
 	}
 	order := []string{"shares", "strike_floor", "quote", "events", "guard"}
@@ -161,16 +161,5 @@ func TestCallKindsAreSeparate(t *testing.T) {
 	rows := eval(in)
 	if len(rows) != 2 || rows[0].Kind != compute.KindShortPut || rows[1].Kind != compute.KindCoveredCall {
 		t.Fatalf("rows %+v", rows)
-	}
-}
-
-func TestCoveredCallZeroOpenInterestMark(t *testing.T) {
-	t.Parallel()
-	in := callInput()
-	in.Quotes[0].OpenInterest = 0
-	c := only(t, eval(in))
-	wantGate(t, c, "quote", compute.GatePass, "")
-	if c.Status != "ok" || !hasMark(c, "no_open_interest") {
-		t.Errorf("status %s marks %v", c.Status, c.Marks)
 	}
 }

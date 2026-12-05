@@ -4,6 +4,7 @@ package compute
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
@@ -348,9 +349,8 @@ type GateResult struct {
 	Reason string
 }
 
-// OptionQuote is one captured option contract of the chain day. Decimals are text:
-// the caller converts each float with strconv.FormatFloat(v, 'f', -1, 64) and rounds
-// half-even to 4 places; an empty text means the value is absent.
+// OptionQuote is one captured option contract of the chain day. Decimals are text (floats through
+// strconv.FormatFloat(v, 'f', -1, 64), rounded half-even to 4 places); an empty text means absent.
 type OptionQuote struct {
 	InstrumentID string
 	Expiry       contracts.Day
@@ -360,9 +360,10 @@ type OptionQuote struct {
 	Bid          string
 	Ask          string
 	BidSize      int
-	OpenInterest int
+	OpenInterest int // negative: none was captured (a captured 0 is 0)
 	Delta        string
 	IV           string
+	ReceivedAt   time.Time // when the open row was received; zero for an eod row, which has no age check
 	// MarketDataType is the IBKR market data type: 1 live, 2 frozen, 3 delayed, 4 delayed frozen.
 	MarketDataType int
 	// QuoteOK is the row status of the capture: true when the row is "ok".
@@ -405,19 +406,16 @@ type AliasFunds struct {
 	CaptureDay     contracts.Day
 }
 
-// CandidateInput is everything Evaluate needs for one underlying; the rule has no calendar,
-// no clock and no store. Days are YYYY-MM-DD texts; money, rates and prices are decimal
-// text. RunDay is the day of the run, ChainDay the day of the quotes (gate events and
-// every row: a ChainDay that is neither the latest session day on or before RunDay nor
-// the session before it gives unknown stale_chain). SessionDays are the XNYS session days in ascending order, from
-// the oldest input date (earnings row, account capture, chain day) to RunDay, supplied by
-// the caller; every age in sessions is a difference of positions in this list. Rate is
-// DGS3MO in percent (4.20 means 4.2 percent) with RateDay its day; empty when absent.
-// BuyPrice and SalePrice are the owner's prices, empty when unset. Spot is the underlying
-// price on ChainDay. Nil Dividend or empty Accounts make their gates unknown.
+// CandidateInput is everything Evaluate needs for one underlying (no calendar, clock or store). Days are YYYY-MM-DD
+// texts; money, rates and prices are decimal text. RunDay is the run's day, ChainDay the day of the quotes (neither the
+// latest session day on or before RunDay nor the one before gives unknown stale_chain). SessionDays are the session
+// days ascending, from the oldest input date to RunDay; ages in sessions are differences of positions in it. Rate is
+// DGS3MO in percent with RateDay its day. BuyPrice and SalePrice are the owner's, Spot the price on ChainDay; empty
+// is absent. Nil Dividend or empty Accounts make their gates unknown.
 type CandidateInput struct {
 	RunDay       contracts.Day
 	ChainDay     contracts.Day
+	RunAt        time.Time // instant of the run; the age of a quote is RunAt - ReceivedAt; zero: no age check
 	SessionDays  []contracts.Day
 	Underlying   string
 	Spot         string
@@ -482,6 +480,8 @@ type CandidateParams struct {
 	MaxEventAgeSessions int
 	MinReportGapDays    int
 	PutDeltaMax         string
+	MaxQuoteAgeMinutes  int    // oldest an open quote may be at the run (stale_quote); 0 turns the check off
+	SanityTolerancePct  string // share of the strike a put mid may sit below intrinsic value; empty is "0.01"
 }
 
 // OptionCandidates evaluates the contracts of one underlying, purely: no I/O and no

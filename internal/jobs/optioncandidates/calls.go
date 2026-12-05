@@ -53,7 +53,7 @@ func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 		j.skipped = skipped
 		j.mu.Unlock()
 	}()
-	days, err := sessionDays(ctx, j.st.SessionDays, j.slot.calendar, day)
+	days, windows, err := sessionDays(ctx, j.st.SessionDays, j.slot.calendar, day)
 	if err != nil {
 		return fail("read_session_days_failed", err)
 	}
@@ -65,7 +65,7 @@ func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 		skipped = append(skipped, "US entry "+s+": no chain day of option_eod, no row")
 	}
 	src.nNone = len(missing)
-	src.begin(ctx, days)
+	src.begin(ctx, days, windows)
 	rate, rateDay, err := j.rate(ctx, day)
 	if err != nil {
 		return fail("read_rate_failed", err)
@@ -163,7 +163,7 @@ func (j *callsJob) underlying(
 		inputs = append(inputs, a.CaptureDay)
 	}
 	in := compute.CandidateInput{
-		RunDay: rc.day, ChainDay: ul.chainDay, SessionDays: trimSessionDays(rc.days, inputs...), Underlying: ul.symbol,
+		RunDay: rc.day, RunAt: rc.now, ChainDay: ul.chainDay, SessionDays: trimSessionDays(rc.days, inputs...), Underlying: ul.symbol,
 		Spot: spot, Quotes: quotes, BuyPrice: entry.BuyPrice, SalePrice: entry.SalePrice, Earnings: info,
 		Dividend: div, Rate: rc.rate, RateDay: rc.rateDay, Accounts: accts, OpenShortIDs: held,
 		Kinds: []compute.CandidateKind{compute.KindShortPut, compute.KindCoveredCall, compute.KindHeldCallGuard},

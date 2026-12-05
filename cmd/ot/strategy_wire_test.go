@@ -177,8 +177,9 @@ func (s *shadowStoresFake) OptionEod(_ context.Context, id int64, from, to contr
 		return []contracts.OptionEod{{SessionDay: types.SerializableDate{Time: d}}}, nil
 	}
 	f := func(v float64) *float64 { return &v }
+	evTs := time.Date(2026, 11, 9, 15, 0, 0, 0, time.UTC)
 	return []contracts.OptionEod{{InstrumentID: int(id) * 10, UnderlyingID: int(id), Bid: f(1.5), Ask: f(1.6),
-		BidSize: f(5), OpenInterest: f(40), UnderlyingPrice: f(100 + float64(id)), Status: 1, MarketDataType: 1, CaptureID: "c"}}, nil
+		BidSize: f(5), OpenInterest: f(40), UnderlyingPrice: f(100 + float64(id)), UnderlyingEventTs: &evTs, Status: 1, MarketDataType: 1, CaptureID: "c"}}, nil
 }
 
 func (s *shadowStoresFake) OptionEodLatest(context.Context, contracts.Day) ([]store.OptionEodLatest, error) {
@@ -209,7 +210,8 @@ func (s *shadowStoresFake) SessionDays(_ context.Context, cal string, _, _ contr
 	var out []contracts.SessionDay
 	for _, d := range []string{"2026-11-05", "2026-11-06", "2026-11-09"} {
 		t, _ := time.Parse(time.DateOnly, d)
-		out = append(out, contracts.SessionDay{CalendarID: cal, SessionDay: types.SerializableDate{Time: t}, IsSession: true})
+		out = append(out, contracts.SessionDay{CalendarID: cal, SessionDay: types.SerializableDate{Time: t}, IsSession: true,
+			OpenAt: t.Add(14*time.Hour + 30*time.Minute), CloseAt: t.Add(21 * time.Hour)})
 	}
 	return out, nil
 }

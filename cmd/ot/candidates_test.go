@@ -431,29 +431,3 @@ func TestCandidatesOpenStoreErrorKeepsJob(t *testing.T) {
 		t.Fatalf("log %q", log)
 	}
 }
-
-// quoteStoreStub is a quote store the job factory holds; no method is called.
-type quoteStoreStub struct{ store.QuoteSnapshotStore }
-
-// quoteReaderStub is the reader of the pages role, a different value from the writer.
-type quoteReaderStub struct{ store.QuoteSnapshotReader }
-
-func TestOptionCandidatesQuotes(t *testing.T) {
-	t.Parallel()
-	var got optioncandidates.CandidateStores
-	d := deps{}
-	d.newCandidateRule = func() compute.OptionCandidates { return fakeRule{} }
-	d.newOptionCandidates = func(st optioncandidates.CandidateStores, _ compute.OptionCandidates, _ []jobs.WatchEntry, _ clock.Clock) (contracts.Job, error) {
-		got = st
-		return candJobStub{id: jobOptionCandidates}, nil
-	}
-	writer := quoteStoreStub{}
-	reader := &quoteReaderStub{}
-	f := jobFactory{d: d, snap: writer, quotes: reader}.withList(listRowsOf(jobs.WatchEntry{Market: "US", Contract: broker.Contract{Symbol: "AAA"}})...)
-	if _, err := f.optionCandidates(); err != nil {
-		t.Fatal(err)
-	}
-	if got.Quotes == nil || got.Quotes != store.QuoteSnapshotReader(reader) {
-		t.Fatalf("Quotes %v", got.Quotes)
-	}
-}

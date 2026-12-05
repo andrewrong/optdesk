@@ -30,6 +30,10 @@ div_guard_factor = "1.0"
 max_rate_age_days = 7
 max_event_age_sessions = 2
 min_report_gap_days = 60
+# An open quote received more than this many minutes before the run is blocked stale_quote (eod rows have no age).
+max_quote_age_minutes = 30
+# A put mid may sit below its intrinsic value by this share of the strike (bad_quote beyond it).
+sanity_tolerance_pct = "0.01"
 
 # The chain of a name is the option_open_jp rows of the day in JPY; there is no eod fallback (Decision 5).
 # oi_lookback_sessions is the XTKS session days searched back in option_eod for the open interest of an open row.

@@ -86,7 +86,7 @@ func TestShortPutEvaluateMapsEveryColumn(t *testing.T) {
 	okFacts := func() map[string]string {
 		return map[string]string{
 			"issuer": "ISS", "underlying_id": "7", "dte": "30", "bid": "2.00", "ask": "2.05", "spot": "110",
-			"buy_price": "98", "break_even": "98", "annualized_yield": "0.243333", "delta": "-0.25", "iv": "0.31",
+			"buy_price": "98", "break_even": "98", "annualized_yield": "0.246375", "delta": "-0.25", "iv": "0.31",
 			"marks": `["earnings_unconfirmed"]`, "fits": `{"A":"fit"}`,
 			"earnings_state": "listed", "next_earnings": "2027-02-01",
 		}
@@ -115,7 +115,7 @@ func TestShortPutEvaluateMapsEveryColumn(t *testing.T) {
 		{"ok", func(*strategy.Snapshot) {}, wantRow{"ok", 1, allPass, okFacts()}},
 		{"above buy price is a mark", func(s *strategy.Snapshot) { s.Quotes[0].Bid = "1.99"; s.Quotes[0].Ask = "2.04" },
 			wantRow{"ok", 1, allPass,
-				with(okFacts(), "bid", "1.99", "ask", "2.04", "break_even", "98.01", "annualized_yield", "0.242117",
+				with(okFacts(), "bid", "1.99", "ask", "2.04", "break_even", "98.01", "annualized_yield", "0.245158",
 					"marks", `["earnings_unconfirmed","above_buy_price"]`)}},
 		{"quote blocked", func(s *strategy.Snapshot) { s.Quotes[0].BidSize = 0 },
 			wantRow{"blocked", 0, replace(1, strategy.Check{Name: "quote", Status: "block", Reason: "small_bid_size"}), okFacts()}},
@@ -133,8 +133,8 @@ func TestShortPutEvaluateMapsEveryColumn(t *testing.T) {
 			wantRow{"ok", 1, allPass, with(okFacts(), "buy_price", "", "marks", `["earnings_unconfirmed","no_buy_price"]`)}},
 		{"no account", func(s *strategy.Snapshot) { s.Accounts = nil },
 			wantRow{"ok", 1, allPass, with(okFacts(), "fits", `{}`, "marks", `["earnings_unconfirmed","no_account"]`)}},
-		{"in the money", func(s *strategy.Snapshot) { s.Spot = "95" },
-			wantRow{"ok", 1, allPass, with(okFacts(), "spot", "95", "marks", `["itm","earnings_unconfirmed","not_in_strategy","otm_low:-5.263158:5-15"]`)}},
+		{"in the money", func(s *strategy.Snapshot) { s.Spot = "99.5" },
+			wantRow{"ok", 1, allPass, with(okFacts(), "spot", "99.5", "marks", `["itm","earnings_unconfirmed","not_in_strategy","otm_low:-0.502513:5-15"]`)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

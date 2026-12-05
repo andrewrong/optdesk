@@ -9,11 +9,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
 
 // Statuses of an obs.option_open row that the source reads (docs/design/candidates-at-open.md Decision 1).
@@ -51,7 +53,8 @@ type chainResult struct {
 	oiPrior  map[string]bool // instrument ids whose open interest came from an earlier eod session
 	unusable bool            // a job without eod fallback found no usable open chain; quotes are what the open held
 	earlier  bool            // the chain is from an earlier session than the run day
-	spotMark string          // "spot_quote:<day>" or "spot_chain"; empty when the job holds no quote reader
+	fromOpen bool            // the chain is the open rows
+	spotMark string          // "spot_open:<day>", "spot_chain" or "no_spot"
 }
 
 // addMarks appends the marks the source owes to the row.
@@ -65,8 +68,21 @@ func (r chainResult) addMarks(c *compute.Candidate) {
 	if r.spotMark != "" {
 		c.Marks = append(c.Marks, r.spotMark)
 	}
+	if r.spotMark == markNoSpot {
+		blockNoSpot(c)
+	}
 	if c.Right == "P" && r.oiPrior[c.InstrumentID] {
 		c.Marks = append(c.Marks, markOIPriorSession)
+	}
+}
+
+// blockNoSpot blocks a row that has no spot: status blocked, its quote gate blocked no_spot, no rank.
+func blockNoSpot(c *compute.Candidate) {
+	c.Status, c.Rank, c.RankInUnderlying = "blocked", 0, 0
+	for i := range c.Gates {
+		if c.Gates[i].Gate == "quote" && c.Gates[i].Status != compute.GateBlock {
+			c.Gates[i] = compute.GateResult{Gate: "quote", Status: compute.GateBlock, Reason: markNoSpot}
+		}
 	}
 }
 
@@ -79,11 +95,15 @@ type sourceRun struct {
 	openErr error // the error of the open read, kept for a job that has no fallback to run on
 	quiet   bool  // the read succeeded and the day has no open row: the job of today, no mark and no line
 	open    map[int][]openRow
+	windows map[contracts.Day]sessionWindow
+	excl    exclusionSet
+	exclErr error // the read of the exclusions failed: no chain is read, so no wrong capture slips in
 	nOpen   int
 	nEod    int
 	nNone   int
 	noTerm  int
 	noQuote int
+	noCcy   int      // open rows with an empty currency: never read as the currency of the job
 	puts    []string // "SYMBOL=n": usable puts at or below need_high times the buy price, per underlying on the open
 	lines   []string // Skipped lines of the underlyings that fell back
 }
@@ -101,8 +121,9 @@ func (j *job) logger() *slog.Logger {
 
 // begin reads the open rows of the day once. A nil reader reads nothing; a read error is one warning and leaves
 // every underlying on the eod path.
-func (s *sourceRun) begin(ctx context.Context, days []contracts.Day) {
-	s.days, s.begun = days, true
+func (s *sourceRun) begin(ctx context.Context, days []contracts.Day, windows map[contracts.Day]sessionWindow) {
+	s.days, s.begun, s.windows = days, true, windows
+	s.excl, s.exclErr = readExclusions(ctx, s.j.st.Exclusions)
 	if s.j.st.Open == nil {
 		return
 	}
@@ -116,6 +137,13 @@ func (s *sourceRun) begin(ctx context.Context, days []contracts.Day) {
 	s.quiet = len(rows) == 0
 	s.open = map[int][]openRow{}
 	for _, r := range rows {
+		if s.excl.has(r.InstrumentID, openDay(r, s.day)) {
+			continue
+		}
+		if r.Currency == "" {
+			s.noCcy++
+			continue
+		}
 		if r.Currency == s.j.m.Source.Currency {
 			s.open[r.UnderlyingID] = append(s.open[r.UnderlyingID], r)
 		}
@@ -128,17 +156,19 @@ func (s *sourceRun) finish() []string {
 		return nil
 	}
 	s.j.logger().Info("option_candidates source", "component", "jobs", "job", s.j.m.ID, "open", s.nOpen,
-		"eod_fallback", s.nEod, "none", s.nNone, "open_rows_without_terms", s.noTerm, "no_quote", s.noQuote,
+		"eod_fallback", s.nEod, "none", s.nNone, "open_rows_without_terms", s.noTerm, "no_quote", s.noQuote, "open_rows_empty_currency", s.noCcy,
 		"puts_at_need_high", strings.Join(s.puts, ","))
 	return s.lines
 }
 
-// chain is the one function that gives the chain of an underlying, for puts only or for both rights. With a quote
-// reader its spot is the newer of the newest stored stock quote (spot_quote mark) and the price of today's open
-// rows (spot_open mark) or, with neither, the stored daily close (spot_quote mark, Decision 8) or the
-// chain price (spot_chain). Without a reader the open price of today
-// is the spot when there is one.
+// chain is the one function that gives the chain of an underlying, for puts only or for both rights. Its spot is the
+// underlying_price of a capture of the chain itself (the open rows, or the eod rows of the chain day) whose
+// underlying_event_ts is in the regular session of that day: spot_open mark for the open, spot_chain for the eod
+// chain, no_spot (the rows are then blocked) when none qualifies.
 func (s *sourceRun) chain(ctx context.Context, ul underlyingRef, entry jobs.WatchEntry, calls bool) (chainResult, error) {
+	if s.exclErr != nil {
+		return chainResult{}, fmt.Errorf("read capture exclusions: %w", s.exclErr)
+	}
 	res, err := s.chainOf(ctx, ul, entry, calls)
 	if err != nil {
 		return res, err
@@ -146,41 +176,12 @@ func (s *sourceRun) chain(ctx context.Context, ul underlyingRef, entry jobs.Watc
 	if res.unusable {
 		return res, nil
 	}
-	openPrice, openAt, openFound := openSpot(s.open[int(ul.id)], s.day)
-	openMark := markSpotOpenPrefix + string(s.day)
-	if s.j.st.Quotes == nil {
-		// no quote reader: the open price of today when there is one, else the chain price with no new mark
-		if openFound {
-			res.spot, res.spotMark = openPrice, openMark
-		}
-		return res, nil
-	}
 	res.earlier = res.chainDay < s.day
-	price, d, quoteAt, found, qerr := spotFromQuote(ctx, s.j.st.Quotes, ul.id, s.day, s.j.clk.Now().UTC())
-	if qerr != nil {
-		s.j.logger().Warn("quote_snapshot read failed, the spot is the chain price",
-			"component", "jobs", "status", "degraded", "job", s.j.m.ID, "err", qerr)
-	}
-	quoteFound := qerr == nil && found
-	var barPrice string
-	var barDay contracts.Day
-	barFound := false
-	if !quoteFound && s.j.st.Bars != nil {
-		var berr error
-		barPrice, barDay, barFound, berr = spotFromBar(ctx, s.j.st.Bars, ul.id, barFrom(s.days, res.chainDay), s.day)
-		if berr != nil {
-			barFound = false
-			s.j.logger().Warn("price_bar read failed, the spot is the chain price",
-				"component", "jobs", "status", "degraded", "job", s.j.m.ID, "err", berr)
-		}
-	}
 	switch {
-	case openFound && (!quoteFound || openAt.After(quoteAt)):
-		res.spot, res.spotMark = openPrice, openMark
-	case quoteFound:
-		res.spot, res.spotMark = price, markSpotQuotePrefix+string(d)
-	case barFound:
-		res.spot, res.spotMark = barPrice, markSpotQuotePrefix+string(barDay)
+	case res.spot == "":
+		res.spotMark = markNoSpot
+	case res.fromOpen:
+		res.spotMark = markSpotOpenPrefix + string(s.day)
 	default:
 		res.spotMark = markSpotChain
 	}
@@ -196,6 +197,7 @@ func (s *sourceRun) chainOf(ctx context.Context, ul underlyingRef, entry jobs.Wa
 		}
 		if usable {
 			s.nOpen++
+			res.fromOpen = true
 			return res, nil
 		}
 		if !s.j.m.Source.EodFallback {
@@ -206,7 +208,7 @@ func (s *sourceRun) chainOf(ctx context.Context, ul underlyingRef, entry jobs.Wa
 	if !s.j.m.Source.EodFallback {
 		return chainResult{chainDay: s.day, unusable: true}, nil
 	}
-	spot, q, err := s.j.eodQuotes(ctx, ul, calls)
+	spot, q, err := s.j.eodQuotes(ctx, ul, calls, s.windows[ul.chainDay], s.excl)
 	if err != nil {
 		return chainResult{}, err
 	}
@@ -224,22 +226,28 @@ func (s *sourceRun) chainOf(ctx context.Context, ul underlyingRef, entry jobs.Wa
 // eodQuotes reads the rows of the chain day of option_eod, the terms of their contracts (in chunks of 500 ids)
 // and joins them; calls false keeps the puts only. spot is the underlying price of the chain, empty when no row
 // carries one.
-func (j *job) eodQuotes(ctx context.Context, ul underlyingRef, calls bool) (spot string, out []compute.OptionQuote, err error) {
+func (j *job) eodQuotes(
+	ctx context.Context, ul underlyingRef, calls bool, win sessionWindow, excl exclusionSet,
+) (spot string, out []compute.OptionQuote, err error) {
 	rows, err := j.st.OptionEod.OptionEod(ctx, ul.id, ul.chainDay, ul.chainDay)
 	if err != nil {
 		return "", nil, err
 	}
-	// The last row of an instrument (by generation, then capture) is its newest capture of the day.
+	// The row of an instrument received last is its newest capture of the day.
 	best := map[int]contracts.OptionEod{}
 	for _, r := range rows {
-		if old, ok := best[r.InstrumentID]; !ok || r.Generation > old.Generation ||
-			(r.Generation == old.Generation && r.CaptureID >= old.CaptureID) {
+		if excl.has(r.InstrumentID, contracts.Day(r.SessionDay.Format(time.DateOnly))) {
+			continue
+		}
+		if old, ok := best[r.InstrumentID]; !ok || eodCaptureNewer(r, old) {
 			best[r.InstrumentID] = r
 		}
-		if spot == "" {
-			spot = optText(r.UnderlyingPrice)
-		}
 	}
+	caps := make([]capture, 0, len(best))
+	for _, r := range best {
+		caps = append(caps, capture{r.UnderlyingPrice, r.UnderlyingEventTs, r.ReceivedAt})
+	}
+	spot, _ = spotOf(caps, win)
 	ids := make([]int64, 0, len(best))
 	for id := range best {
 		ids = append(ids, int64(id))
@@ -256,7 +264,7 @@ func (j *job) eodQuotes(ctx context.Context, ul underlyingRef, calls bool) (spot
 		out = append(out, compute.OptionQuote{
 			InstrumentID: strconv.FormatInt(t.InstrumentID, 10), Expiry: t.ExpirationDate, Right: t.Right,
 			Strike: t.Strike, Multiplier: t.Multiplier, Bid: optText(r.Bid), Ask: optText(r.Ask),
-			BidSize: intOf(r.BidSize), OpenInterest: intOf(r.OpenInterest), Delta: optText(r.Delta),
+			BidSize: intOf(r.BidSize), OpenInterest: oiOf(r.OpenInterest), Delta: optText(r.Delta),
 			IV: optText(r.IvDecimal), MarketDataType: r.MarketDataType, QuoteOK: r.Status == 1,
 		})
 	}
@@ -285,9 +293,6 @@ func (s *sourceRun) fromOpen(
 	res := chainResult{chainDay: s.day}
 	byID := map[int]openRow{}
 	for _, r := range rows {
-		if res.spot == "" {
-			res.spot = optText(r.UnderlyingPrice)
-		}
 		if r.Status == openStatusDeferred || r.Status == openStatusNotListed {
 			continue
 		}
@@ -295,12 +300,18 @@ func (s *sourceRun) fromOpen(
 			s.noQuote++
 			continue
 		}
+		if old, ok := byID[r.InstrumentID]; ok && !r.ReceivedAt.After(old.ReceivedAt) {
+			continue
+		}
 		byID[r.InstrumentID] = r
 	}
 	ids := make([]int64, 0, len(byID))
-	for id := range byID {
+	caps := make([]capture, 0, len(byID))
+	for id, r := range byID {
 		ids = append(ids, int64(id))
+		caps = append(caps, capture{r.UnderlyingPrice, r.UnderlyingEventTs, r.ReceivedAt})
 	}
+	res.spot, _ = spotOf(caps, s.windows[s.day])
 	terms, err := s.j.termsOf(ctx, ids)
 	if err != nil {
 		return res, false, err
@@ -343,7 +354,9 @@ func openQuote(t store.OptionTerms, r openRow) compute.OptionQuote {
 	q := compute.OptionQuote{
 		InstrumentID: strconv.FormatInt(t.InstrumentID, 10), Expiry: t.ExpirationDate, Right: t.Right,
 		Strike: t.Strike, Multiplier: t.Multiplier, Bid: optText(r.Bid), Ask: optText(r.Ask),
-		BidSize: intOf(r.BidSize), Delta: optText(r.Delta), IV: optText(r.IvDecimal), MarketDataType: r.MarketDataType,
+		BidSize: intOf(r.BidSize), OpenInterest: missingOI, Delta: optText(r.Delta), IV: optText(r.IvDecimal),
+		MarketDataType: r.MarketDataType,
+		ReceivedAt:     r.ReceivedAt,
 	}
 	switch r.Status {
 	case openStatusOK:
@@ -359,8 +372,20 @@ func openQuote(t store.OptionTerms, r openRow) compute.OptionQuote {
 // has terms. The DTE window and the buy price are screening of the strategy, not of the capture.
 func countsAsUsable(q compute.OptionQuote) bool { return q.QuoteOK }
 
-// joinOpenInterest sets the open interest of each put of the open from the newest option_eod row of the same
-// instrument within the last oi_lookback_sessions session days; a put with none keeps 0.
+// missingOI is the open interest of a quote that has none; the rule blocks it as no_open_interest (a captured 0 is 0).
+const missingOI = -1
+
+// oiOf is the open interest of a row as the rule reads it: missingOI when the row has no value.
+func oiOf(v *float64) int {
+	if v == nil {
+		return missingOI
+	}
+	return intOf(v)
+}
+
+// joinOpenInterest sets the open interest of each contract of the open from the newest option_eod row of the same
+// instrument within the last oi_lookback_sessions session days that has a value (0 is a value); a contract with
+// none keeps missingOI.
 func (s *sourceRun) joinOpenInterest(ctx context.Context, ul underlyingRef, res *chainResult) error {
 	from := s.day
 	if n := len(s.days); n > 0 {
@@ -372,7 +397,7 @@ func (s *sourceRun) joinOpenInterest(ctx context.Context, ul underlyingRef, res 
 	}
 	best := map[int]contracts.OptionEod{}
 	for _, r := range rows {
-		if r.OpenInterest == nil || intOf(r.OpenInterest) == 0 {
+		if r.OpenInterest == nil {
 			continue
 		}
 		old, ok := best[r.InstrumentID]
@@ -382,9 +407,6 @@ func (s *sourceRun) joinOpenInterest(ctx context.Context, ul underlyingRef, res 
 	}
 	for i := range res.quotes {
 		q := &res.quotes[i]
-		if q.Right != "P" {
-			continue
-		}
 		id, _ := strconv.Atoi(q.InstrumentID)
 		if r, ok := best[id]; ok {
 			q.OpenInterest = intOf(r.OpenInterest)
@@ -401,6 +423,15 @@ func eodNewer(a, b contracts.OptionEod) bool {
 	if !a.SessionDay.Equal(b.SessionDay.Time) {
 		return a.SessionDay.After(b.SessionDay.Time)
 	}
+	return eodCaptureNewer(a, b)
+}
+
+// eodCaptureNewer is whether capture a of a contract was received after b. The time decides, never the capture id (a
+// hashed uuid); equal times fall back to the generation and the id only so the choice is the same on every read.
+func eodCaptureNewer(a, b contracts.OptionEod) bool {
+	if !a.ReceivedAt.Equal(b.ReceivedAt) {
+		return a.ReceivedAt.After(b.ReceivedAt)
+	}
 	if a.Generation != b.Generation {
 		return a.Generation > b.Generation
 	}
@@ -413,4 +444,40 @@ func checkCurrency(c string) error {
 		return errors.New("optioncandidates: manifest: source.currency is invalid")
 	}
 	return nil
+}
+
+// exclusionSet maps an instrument id to the first session day of its wrong captures.
+type exclusionSet map[int64]contracts.Day
+
+// has is whether the capture of the instrument on the day is marked wrong.
+func (e exclusionSet) has(instrument int, day contracts.Day) bool {
+	from, ok := e[int64(instrument)]
+	return ok && day >= from
+}
+
+// readExclusions reads the exclusions once per run; a nil reader excludes nothing. Several rows of one instrument
+// keep the earliest day.
+func readExclusions(ctx context.Context, rd openquote.CaptureExclusionReader) (exclusionSet, error) {
+	if rd == nil {
+		return nil, nil
+	}
+	rows, err := rd.CaptureExclusions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := exclusionSet{}
+	for _, r := range rows {
+		if from, ok := out[r.InstrumentID]; !ok || r.FromSessionDay < from {
+			out[r.InstrumentID] = r.FromSessionDay
+		}
+	}
+	return out, nil
+}
+
+// openDay is the session day of an open row; a row without one is of the run day.
+func openDay(r openRow, run contracts.Day) contracts.Day {
+	if r.SessionDay.IsZero() {
+		return run
+	}
+	return contracts.Day(r.SessionDay.Format(time.DateOnly))
 }

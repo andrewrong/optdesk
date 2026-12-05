@@ -57,6 +57,7 @@ func TestRankTieOrder(t *testing.T) {
 		return q
 	}
 	in.Accounts[0].Funds = "100000"
+	in.Spot = "400" // every strike out of the money, so no mid is below its intrinsic value
 	// every row yields exactly 365/3000; ties go to the lower DTE, then the lower strike,
 	// then the instrument id
 	in.Quotes = []compute.OptionQuote{

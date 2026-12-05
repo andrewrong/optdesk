@@ -132,7 +132,8 @@ func (c callTerms) OptionTerms(_ context.Context, ids []int64) ([]store.OptionTe
 func heldFakes(bid float64) (*fakes, CandidateStores) {
 	f := newFakes()
 	f.eodRows = append(f.eodRows, contracts.OptionEod{InstrumentID: 21, UnderlyingID: 7, Bid: new(bid), Ask: new(bid + 0.05),
-		BidSize: new(float64(5)), OpenInterest: new(float64(40)), UnderlyingPrice: new(float64(110)), Status: 1, MarketDataType: 1, CaptureID: "c1"})
+		BidSize: new(float64(5)), OpenInterest: new(float64(40)), UnderlyingPrice: new(float64(110)),
+		UnderlyingEventTs: utc("2026-11-09", 15, 0), Status: 1, MarketDataType: 1, CaptureID: "c1"})
 	f.eodRows[0].UnderlyingPrice = new(float64(110))
 	pos := []store.Position{
 		{Symbol: "ABC", SecType: "option", Right: "call", ConID: 21, Quantity: "-1"},
@@ -174,11 +175,11 @@ func TestHeldCallGuardRows(t *testing.T) {
 		exAmount string
 	}{
 		{"block", 10.40, dividendRow("present", "2026-11-19", "0.50"), "blocked",
-			`{"gate":"guard","status":"block","reason":"early_assignment_risk"}`, `["buy_from_hand"]`, "0.50"},
+			`{"gate":"guard","status":"block","reason":"early_assignment_risk"}`, `["spot_chain","buy_from_hand"]`, "0.50"},
 		{"ok", 10.60, dividendRow("present", "2026-11-19", "0.50"), "ok",
-			`{"gate":"guard","status":"pass","reason":""}`, `["buy_from_hand"]`, "0.50"},
+			`{"gate":"guard","status":"pass","reason":""}`, `["spot_chain","buy_from_hand"]`, "0.50"},
 		{"no_value", 10.40, dividendRow("no_value", "", ""), "ok",
-			`{"gate":"guard","status":"pass","reason":""}`, `["no_dividend","buy_from_hand"]`, ""},
+			`{"gate":"guard","status":"pass","reason":""}`, `["no_dividend","spot_chain","buy_from_hand"]`, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

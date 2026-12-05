@@ -3,6 +3,7 @@ package optioncand
 import (
 	"math/big"
 	"sort"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 )
@@ -25,7 +26,7 @@ func aboveBuyPrice(in compute.CandidateInput, strike, premium *big.Rat) bool {
 }
 
 // quoteGate: the first blocking reason wins; delayed data is unknown only when nothing blocks.
-func quoteGate(q compute.OptionQuote, p compute.CandidateParams, bid, ask *big.Rat, hasBid, hasAsk bool) compute.GateResult {
+func quoteGate(q compute.OptionQuote, p compute.CandidateParams, runAt time.Time, bid, ask *big.Rat, hasBid, hasAsk bool, sp sanityIn) compute.GateResult {
 	block := func(reason string) compute.GateResult { return gate("quote", compute.GateBlock, reason) }
 	switch {
 	case !q.QuoteOK:
@@ -34,6 +35,8 @@ func quoteGate(q compute.OptionQuote, p compute.CandidateParams, bid, ask *big.R
 		return block("no_bid")
 	case !hasAsk:
 		return block("no_ask")
+	case !sane(bid, ask, p, sp):
+		return block("bad_quote")
 	case q.BidSize < p.MinBidSize:
 		return block("small_bid_size")
 	}
@@ -47,14 +50,67 @@ func quoteGate(q compute.OptionQuote, p compute.CandidateParams, bid, ask *big.R
 	if spread.Cmp(new(big.Rat).Mul(maxSpread, mid)) > 0 {
 		return block("wide_spread")
 	}
-	// 0 is an open interest that was not captured (marked no_open_interest), not a block
-	if q.OpenInterest > 0 && q.OpenInterest < p.MinOpenInterest {
+	// a negative open interest was not captured; a captured 0 is a number like any other
+	if q.OpenInterest < 0 {
+		return block("no_open_interest")
+	}
+	if q.OpenInterest < p.MinOpenInterest {
 		return block("low_open_interest")
 	}
-	if q.MarketDataType != 1 && q.MarketDataType != 2 {
+	if stale(q, p, runAt) {
+		return block("stale_quote")
+	}
+	switch q.MarketDataType {
+	case 1:
+	case 2:
+		return block("frozen_quote")
+	default:
 		return gate("quote", compute.GateUnknown, "delayed_data")
 	}
 	return gate("quote", compute.GatePass, "")
+}
+
+// sanityIn is what the sanity check of a quote needs besides the quote: for a put, its strike and the spot.
+type sanityIn struct {
+	put          bool
+	strike, spot *big.Rat
+	spotOK       bool
+}
+
+const defaultSanityTolerance = "0.01"
+
+// sane is whether the quote is possible: bid <= ask, mid > 0 and, for a put with a known spot, mid not below
+// max(0, strike - spot) by more than SanityTolerancePct of the strike.
+func sane(bid, ask *big.Rat, p compute.CandidateParams, sp sanityIn) bool {
+	if bid.Cmp(ask) > 0 {
+		return false
+	}
+	mid := midOf(bid, ask, true, true)
+	if mid.Sign() <= 0 {
+		return false
+	}
+	if !sp.put || !sp.spotOK {
+		return true
+	}
+	tol, ok := parseDec(p.SanityTolerancePct)
+	if !ok {
+		tol, _ = parseDec(defaultSanityTolerance)
+	}
+	floor := new(big.Rat).Sub(sp.strike, sp.spot)
+	if floor.Sign() < 0 {
+		floor = new(big.Rat)
+	}
+	floor.Sub(floor, new(big.Rat).Mul(tol, sp.strike))
+	return mid.Cmp(floor) >= 0
+}
+
+// stale is whether an open quote was received more than MaxQuoteAgeMinutes before the run. An eod row carries no
+// received_at, and a zero run time or limit turns the check off.
+func stale(q compute.OptionQuote, p compute.CandidateParams, runAt time.Time) bool {
+	if p.MaxQuoteAgeMinutes <= 0 || runAt.IsZero() || q.ReceivedAt.IsZero() {
+		return false
+	}
+	return runAt.Sub(q.ReceivedAt) > time.Duration(p.MaxQuoteAgeMinutes)*time.Minute
 }
 
 // fundingGate checks strike x multiplier against each alias's available funds.
@@ -114,7 +170,16 @@ func cashRateGate(in compute.CandidateInput, p compute.CandidateParams, yield *b
 	return gate("cash_rate", compute.GatePass, "")
 }
 
-// annualized is (bid / strike) x (365 / dte).
+// midOf is (bid + ask) / 2, the premium of the yield; 0 when the bid or the ask is missing.
+func midOf(bid, ask *big.Rat, hasBid, hasAsk bool) *big.Rat {
+	if !hasBid || !hasAsk {
+		return new(big.Rat)
+	}
+	mid := new(big.Rat).Add(bid, ask)
+	return mid.Quo(mid, big.NewRat(2, 1))
+}
+
+// annualized is (premium / strike) x (365 / dte), with the premium the mid of the quote.
 func annualized(bid, strike *big.Rat, dte int) *big.Rat {
 	y := new(big.Rat).Quo(bid, strike)
 	return y.Mul(y, big.NewRat(daysPerYear, int64(dte)))
