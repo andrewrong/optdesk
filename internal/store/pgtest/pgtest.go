@@ -21,6 +21,7 @@ const RolePassword = "pg-test-only"
 // PGSSLMODE is passed on as it is; without it the mode is prefer when pgx found TLS settings and disable otherwise.
 func ConnURL(t testing.TB, dbname, user string) string {
 	t.Helper()
+	ensureServer(t)
 	cfg, err := pgx.ParseConfig("")
 	if err != nil {
 		t.Fatalf("read libpq environment: %v", err)

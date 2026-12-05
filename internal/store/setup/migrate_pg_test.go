@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"github.com/andrewrong/optdesk/internal/store/pgtest"
 	"io/fs"
 	"log/slog"
 	"net/url"
@@ -74,6 +75,7 @@ func ensureOwnerRoles(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 // migrations of the writer tables need it and ot_owner is not a superuser.
 func createTimescale(ctx context.Context, t *testing.T, db string) {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	c, err := pgx.Connect(ctx, adminDSN(t, db))
 	if err != nil {
 		t.Fatalf("connect admin to %s: %v", db, err)
@@ -104,6 +106,7 @@ type scratch struct {
 // ot_owner when member is true.
 func newScratch(t *testing.T, member bool) scratch {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, adminDSN(t, os.Getenv("PGDATABASE")))
 	if err != nil {

@@ -30,6 +30,7 @@ func newDatabase(t *testing.T) string { return newDatabaseWith(t, keysMigrations
 // altered.
 func newDatabaseWith(t *testing.T, files []string) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {

@@ -20,6 +20,7 @@ import (
 // bracketDatabase makes a throwaway database with the option_eod tables and a master.instrument stub holding ids.
 func bracketDatabase(t *testing.T, ids []int64) string {
 	t.Helper()
+	pgtest.RequireTimescale(t)
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	if err != nil {
