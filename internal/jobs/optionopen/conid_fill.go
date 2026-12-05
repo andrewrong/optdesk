@@ -57,15 +57,15 @@ func (f *conidFiller) conID(ctx context.Context, under broker.Contract, underlyi
 	if !ok || got.ConID <= 0 {
 		return 0
 	}
-	if err := f.store(ctx, under, underlyingID, ref, got); err != nil {
+	if _, err := f.store(ctx, under, underlyingID, ref, got); err != nil {
 		return 0
 	}
 	return got.ConID
 }
 
 // store writes the listed contract: the instrument by its con id (the store rebinds an osi it knew, R-optdesk-120)
-// and the contract row.
-func (f *conidFiller) store(ctx context.Context, under broker.Contract, underlyingID int64, ref openquote.OptionRef, got broker.Contract) error {
+// and the contract row; it returns the instrument id.
+func (f *conidFiller) store(ctx context.Context, under broker.Contract, underlyingID int64, ref openquote.OptionRef, got broker.Contract) (int64, error) {
 	req := broker.Contract{Symbol: under.Symbol, Expiry: strings.ReplaceAll(string(ref.Expiry), "-", ""), Right: ref.Right, Strike: ref.Strike}
 	spec := store.InstrumentSpec{Type: "option", Name: strings.Join([]string{req.Symbol, req.Expiry, req.Right, req.Strike}, " "),
 		Currency: ref.Currency, CalendarID: "XNYS", Status: "active", PriceIncrement: "0.01", LotSize: ref.Multiplier}
@@ -75,8 +75,8 @@ func (f *conidFiller) store(ctx context.Context, under broker.Contract, underlyi
 	}
 	iid, err := f.inst.ResolveInstrument(ctx, store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(got.ConID, 10)}, spec, extra)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	ref.InstrumentID, ref.UnderlyingID = iid, underlyingID
-	return f.opts.PutOption(ctx, ref)
+	return iid, f.opts.PutOption(ctx, ref)
 }
