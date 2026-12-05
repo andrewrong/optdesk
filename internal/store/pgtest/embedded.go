@@ -177,7 +177,7 @@ const (
 	embeddedUser = "postgres"
 	embeddedPass = "postgres"
 	embeddedDB   = "postgres"
-	pgVersion    = embeddedpostgres.V16
+	pgVersion    = embeddedpostgres.V15
 )
 
 var (
@@ -238,7 +238,7 @@ func startEmbedded(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := checkPrebuilt(); err != nil {
+	if err := checkPrebuilt(ctx); err != nil {
 		return err
 	}
 	tmpl, err := ensureTemplate(ctx, cache)
@@ -280,9 +280,12 @@ func startEmbedded(ctx context.Context) error {
 	return nil
 }
 
-func checkPrebuilt() error {
+func checkPrebuilt(ctx context.Context) error {
 	if dir := SelectConfig(os.Getenv).BinariesPath; dir != "" {
-		return CheckBinaries(dir)
+		if err := CheckBinaries(dir); err != nil {
+			return err
+		}
+		return checkBinariesVersion(ctx, dir)
 	}
 	return nil
 }
