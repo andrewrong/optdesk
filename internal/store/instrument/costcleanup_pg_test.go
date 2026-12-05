@@ -107,7 +107,7 @@ func seedDay(t *testing.T, c *pgx.Conn, under, id int64, day string) {
 		`INSERT INTO obs.option_day (instrument_id, session_day, underlying_id, source, received_at, status, currency, underlying_ccy)
   VALUES ($2, $1::date, $3, 'option_eod', now(), 1, 'USD', 'USD')`,
 		`INSERT INTO obs.quote_snapshot (session_day, capture_id, slot, instrument_id, received_at, generation, market_data_type, status, currency)
-  VALUES ($1::date, gen_random_uuid(), '0930', $2, now(), 1, 1, 1, 'USD')`,
+  SELECT $1::date, gen_random_uuid(), '0930', $2, now(), 1, 1, 1, 'USD' WHERE $3::bigint IS NOT NULL`,
 		`INSERT INTO plan.option_open_item (session_day, slot, plan_id, instrument_id, underlying_id, planned_at, class, deferred, rank,
   planned_spot, sigma, sigma_source) VALUES ($1::date, '0930', gen_random_uuid(), $2, $3, now(), 'puts', false, 0, 1, 1, 'default')`,
 		`INSERT INTO candidates.option_candidate (session_day, run_id, kind, instrument_id, alias, rule_version, issuer, underlying_id, expiry,
