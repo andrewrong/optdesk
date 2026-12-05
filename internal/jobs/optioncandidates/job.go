@@ -21,6 +21,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 )
 
 //go:embed job.toml
@@ -254,7 +255,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 		return fail("rank_candidates_failed", err)
 	}
 	setRunID(day, rows)
-	if _, err := j.st.Candidates.InsertCandidates(ctx, rows); err != nil {
+	if _, err := j.insertRows(ctx, rows); err != nil {
 		return fail("write_candidates_failed", err)
 	}
 	shadow.write(ctx, rows)
@@ -354,6 +355,20 @@ func (c settingsClock) Now() time.Time {
 	return c.r.clk.Now()
 }
 
+// insertRows writes the rows of a US run with the currency of the job source, so a new row is never null. A store
+// without the per-currency writer keeps the plain write.
+func (j *job) insertRows(ctx context.Context, rows []store.Candidate) (int, error) {
+	w, ok := j.st.Candidates.(candidatecur.Writer)
+	if !ok {
+		return j.st.Candidates.InsertCandidates(ctx, rows)
+	}
+	out := make([]candidatecur.Row, len(rows))
+	for i, r := range rows {
+		out[i] = candidatecur.Row{Candidate: r, Currency: j.m.Source.Currency}
+	}
+	return w.InsertCandidatesIn(ctx, out)
+}
+
 // settingsRows stamps the version of the run on every row it writes.
 type settingsRows struct {
 	inner store.CandidateWriter
@@ -370,4 +385,26 @@ func (w settingsRows) InsertCandidates(ctx context.Context, rows []store.Candida
 		stamped[i].SettingsVersion = v
 	}
 	return w.inner.InsertCandidates(ctx, stamped)
+}
+
+// InsertCandidatesIn stamps the version as InsertCandidates does and passes the currency on; an inner store
+// without the per-currency writer gets the plain write.
+func (w settingsRows) InsertCandidatesIn(ctx context.Context, rows []candidatecur.Row) (int, error) {
+	inner, ok := w.inner.(candidatecur.Writer)
+	if !ok {
+		plain := make([]store.Candidate, len(rows))
+		for i, r := range rows {
+			plain[i] = r.Candidate
+		}
+		return w.InsertCandidates(ctx, plain)
+	}
+	w.r.mu.Lock()
+	v := w.r.v
+	w.r.mu.Unlock()
+	stamped := make([]candidatecur.Row, len(rows))
+	copy(stamped, rows)
+	for i := range stamped {
+		stamped[i].SettingsVersion = v
+	}
+	return inner.InsertCandidatesIn(ctx, stamped)
 }

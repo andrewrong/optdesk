@@ -1,6 +1,7 @@
 // Package candidatecur declares the per-currency read and write of the candidate rows
 // (docs/design/candidates-jp.md Decisions 19 to 21). It holds declarations only; the implementation is
-// internal/store/candidate. A row whose currency is null reads as USD.
+// internal/store/candidate. A row whose currency is null reads in the currency of its option instrument in
+// master.instrument; a row whose currency cannot be derived is left out and logged, never read as USD.
 package candidatecur
 
 import (
@@ -20,7 +21,8 @@ type Row struct {
 type Reader interface {
 	// CandidatesIn returns the rows of one kind of one day written by the newest run of that currency (the latest
 	// ComputedAt among the rows of the currency), ranked rows first, so the rank sequences of two currencies never
-	// mix in one result; none gives an empty slice, never nil. Currency USD includes the rows with a null currency.
+	// mix in one result; none gives an empty slice, never nil. A row with a null currency belongs to the currency of
+	// its option instrument in master; a row with no derivable currency is in no result.
 	// A zero day, an unknown kind or a currency that is not three upper-case letters is an error.
 	CandidatesIn(ctx context.Context, day contracts.Day, kind, currency string) ([]Row, error)
 }

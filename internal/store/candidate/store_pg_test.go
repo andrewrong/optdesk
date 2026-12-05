@@ -6,10 +6,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"log/slog"
 	"os"
 	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -79,6 +81,24 @@ func newDatabase(t *testing.T) string {
 		up, _, _ := strings.Cut(string(raw), "-- +goose Down")
 		if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
 			t.Fatalf("apply %s: %v", file, err)
+		}
+	}
+	// master.instrument as the read-time currency derivation sees it, with the page view of 0010 over it; the
+	// instruments 40 to 49 are USD so the rows of the older tests keep their currency.
+	raw, err := os.ReadFile("../../../migrations/0010_instrument_names_view.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
+	for _, q := range []string{
+		`CREATE SCHEMA IF NOT EXISTS master`,
+		`CREATE TABLE master.instrument (instrument_id bigint PRIMARY KEY, instrument_type text, name text, currency text)`,
+		`INSERT INTO master.instrument SELECT g, 'option', 'o' || g, 'USD' FROM generate_series(40, 49) g`,
+		strings.Replace(up, "-- +goose Up", "", 1),
+		grantUp(t),
+	} {
+		if _, err := c.Exec(ctx, q); err != nil {
+			t.Fatalf("instrument fixture: %v", err)
 		}
 	}
 	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_w_candidate`); err != nil {
@@ -274,4 +294,146 @@ func TestCandidatesInPerCurrencyRoundTrip(t *testing.T) {
 	if err != nil || len(usIn) != 1 || usIn[0].RunID != "us" {
 		t.Fatalf("CandidatesIn USD = %+v, %v", usIn, err)
 	}
+}
+
+// seedInstrument adds an option instrument to master.instrument of the test database; a nil currency is null.
+func seedInstrument(t *testing.T, name string, id int, currency *string) {
+	t.Helper()
+	ctx := context.Background()
+	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close(ctx) }()
+	if _, err := c.Exec(ctx, `INSERT INTO master.instrument VALUES ($1, 'option', 'o', $2)`, id, currency); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type pgLogBuf struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *pgLogBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *pgLogBuf) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+func openWriter(t *testing.T, name string) *Store {
+	t.Helper()
+	st, err := Open(context.Background(), pgtest.ConnURL(t, name, "ot_w_candidate"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return st
+}
+
+// covers: A1
+func TestNullCurrencyDerivedFromInstrument(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	seedInstrument(t, name, 60, ptr("EUR"))
+	st := openWriter(t, name)
+	t0 := time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)
+	if _, err := st.InsertCandidates(ctx, []store.Candidate{pgSample("r1", t0, 60, ptr(1))}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.CandidatesIn(ctx, "2026-11-06", "short_put", "EUR")
+	if err != nil || len(got) != 1 || got[0].Currency != "EUR" {
+		t.Fatalf("CandidatesIn EUR = %+v, %v; want the row in EUR", got, err)
+	}
+	if usd, err := st.CandidatesIn(ctx, "2026-11-06", "short_put", "USD"); err != nil || len(usd) != 0 {
+		t.Errorf("CandidatesIn USD = %+v, %v; want none", usd, err)
+	}
+}
+
+// covers: A2
+func TestNullCurrencyJpyInstrumentNotReadAsUsd(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	seedInstrument(t, name, 61, ptr("JPY"))
+	st := openWriter(t, name)
+	t0 := time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)
+	if _, err := st.InsertCandidates(ctx, []store.Candidate{pgSample("r1", t0, 61, ptr(1))}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.Candidates(ctx, "2026-11-06", "short_put"); err != nil || len(got) != 0 {
+		t.Errorf("Candidates = %+v, %v; want none", got, err)
+	}
+	if got, err := st.CandidatesIn(ctx, "2026-11-06", "short_put", "USD"); err != nil || len(got) != 0 {
+		t.Errorf("CandidatesIn USD = %+v, %v; want none", got, err)
+	}
+	got, err := st.CandidatesIn(ctx, "2026-11-06", "short_put", "JPY")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("CandidatesIn JPY = %+v, %v; want the row", got, err)
+	}
+}
+
+// covers: A3
+func TestUndeterminableCurrencyExcludedAndLogged(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	seedInstrument(t, name, 62, nil)
+	buf := &pgLogBuf{}
+	st := openWriter(t, name)
+	st.log = slog.New(slog.NewTextHandler(buf, nil))
+	t0 := time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)
+	rows := []store.Candidate{pgSample("r1", t0, 62, ptr(1)), pgSample("r1", t0, 63, ptr(2)), pgSample("r1", t0, 42, ptr(3))}
+	if _, err := st.InsertCandidates(ctx, rows); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Candidates(ctx, "2026-11-06", "short_put")
+	if err != nil || len(got) != 1 || got[0].InstrumentID != 42 {
+		t.Fatalf("Candidates = %+v, %v; want only instrument 42", got, err)
+	}
+	if log := buf.String(); !strings.Contains(log, "level=WARN") || !strings.Contains(log, "excluded=2") {
+		t.Errorf("log = %q; want a WARN with excluded=2", log)
+	}
+}
+
+// covers: A5
+func TestExplicitCurrencyKeptAndNewestRunPicked(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	seedInstrument(t, name, 64, ptr("USD")) // master says USD, the row says JPY: the row wins
+	st := openWriter(t, name)
+	t0 := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
+	old := candidatecur.Row{Candidate: pgSample("old", t0, 64, ptr(1)), Currency: "JPY"}
+	cur := candidatecur.Row{Candidate: pgSample("new", t0.Add(time.Hour), 64, ptr(2)), Currency: "JPY"}
+	other := candidatecur.Row{Candidate: pgSample("new", t0.Add(time.Hour), 65, ptr(1)), Currency: "JPY"}
+	seedInstrument(t, name, 65, nil)
+	if _, err := st.InsertCandidatesIn(ctx, []candidatecur.Row{old, cur, other}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.CandidatesIn(ctx, "2026-11-06", "short_put", "JPY")
+	if err != nil || len(got) != 2 || got[0].InstrumentID != 65 || got[1].InstrumentID != 64 || got[0].RunID != "new" {
+		t.Fatalf("CandidatesIn JPY = %+v, %v; want the new run, rank order 65 then 64", got, err)
+	}
+	if usd, err := st.CandidatesIn(ctx, "2026-11-06", "short_put", "USD"); err != nil || len(usd) != 0 {
+		t.Errorf("CandidatesIn USD = %+v, %v; want none", usd, err)
+	}
+}
+
+// grantUp is the Up part of migration 0087, the read right of the candidate role on rd.instrument_r1.
+func grantUp(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("../../../migrations/0087_candidate_reader_instrument_grant.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
+	return strings.Replace(up, "-- +goose Up", "", 1)
 }

@@ -73,7 +73,7 @@ func (f *fakeDB) Select(_ context.Context, sql string, args []any, scan func(sca
 		return *ri < *rj
 	})
 	for _, r := range got {
-		if err := scan(argScanner(r)); err != nil {
+		if err := scan(argScanner(append(append([]any{}, r...), "USD"))); err != nil {
 			return err
 		}
 	}

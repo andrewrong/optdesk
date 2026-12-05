@@ -129,7 +129,19 @@ func (s *chainStore) InsertCandidates(_ context.Context, rows []store.Candidate)
 	return len(rows), nil
 }
 
-func (s *chainStore) InsertCandidatesIn(_ context.Context, rows []candidatecur.Row) (int, error) {
+// InsertCandidatesIn records the USD rows, which are the writes of the US job; the JP job writes JPY.
+func (s *chainStore) InsertCandidatesIn(ctx context.Context, rows []candidatecur.Row) (int, error) {
+	var us []store.Candidate
+	for _, r := range rows {
+		if r.Currency == "USD" {
+			us = append(us, r.Candidate)
+		}
+	}
+	if len(us) > 0 {
+		if _, err := s.InsertCandidates(ctx, us); err != nil {
+			return 0, err
+		}
+	}
 	return len(rows), nil
 }
 

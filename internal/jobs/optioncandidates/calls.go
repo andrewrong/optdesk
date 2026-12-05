@@ -98,7 +98,7 @@ func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 	}
 	rows := append(append(puts, calls...), guards...)
 	setRunID(day, rows)
-	if _, err := j.st.Candidates.InsertCandidates(ctx, rows); err != nil {
+	if _, err := j.insertRows(ctx, rows); err != nil {
 		return fail("write_candidates_failed", err)
 	}
 	shadow.write(ctx, rows)
