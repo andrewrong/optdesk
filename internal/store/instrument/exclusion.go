@@ -10,9 +10,9 @@ import (
 
 var _ openquote.OpenCaptureExclusionFunc = OpenCaptureExclusion
 
-// exclusionsSQL reads every row of master.option_capture_exclusion; ot_ro_pages holds SELECT on it (0086).
+// exclusionsSQL reads every row of master.option_capture_exclusion; ot_ro_pages reads it through rd.option_capture_exclusion_r1 (0086).
 const exclusionsSQL = `SELECT instrument_id, to_char(from_session_day, 'YYYY-MM-DD'), reason
-FROM master.option_capture_exclusion
+FROM rd.option_capture_exclusion_r1
 ORDER BY instrument_id, from_session_day`
 
 type exclusionStore struct{ db database }
