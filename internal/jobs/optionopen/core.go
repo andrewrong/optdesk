@@ -79,6 +79,8 @@ type Core struct {
 	Instruments store.InstrumentReader
 	// Fill gives an added contract with no con id the one a batch request lists for it. Nil: it ends NO_INSTRUMENT.
 	Fill *conidFiller
+	// Gap lists the side of the open band the stored contracts do not cover. Nil: no relist.
+	Gap *gapRelister
 	// Done is the set of instrument ids whose final row is stored already (plan items and added contracts): the live
 	// band does not add them again. StoredAdded is how many of them are added contracts, for the summary.
 	Done        map[int64]bool
@@ -263,7 +265,7 @@ func (c *Core) stock(ctx context.Context, st *runState, all []Target) {
 		return
 	}
 	day := ts[0].Item.SessionDay.Time
-	lb, err := c.liveBand(ctx, day, spot, ts)
+	lb, err := c.liveBand(ctx, st, day, spot, ts)
 	if err != nil {
 		st.err = err // the stored chain could not be read: retryable, as every store read of the pull
 		return

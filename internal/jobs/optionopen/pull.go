@@ -58,6 +58,8 @@ type PullDeps struct {
 	Reasons runview.ReasonWriter
 	Clock   clock.Clock
 	Log     *slog.Logger
+	// Pause waits d after a timeout of an open gap relist (the pace of the pre-open listing); nil waits on a timer.
+	Pause func(ctx context.Context, d time.Duration) error
 }
 
 // NewPullFunc is the constructor of the option_open job (NewPull).
@@ -399,7 +401,7 @@ func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, 
 		B: p.d.Broker, Clk: p.d.Clock, Params: DefaultPlanParams(), Slot: p.m.Slot, Chunk: p.m.Chunk, Retry: p.retry,
 		Budget: time.Duration(p.m.BudgetMinutes) * time.Minute, Beat: time.Duration(p.m.HeartbeatSeconds) * time.Second,
 		Log: p.d.Log, Flush: keepStoredPartial(prior.partial, p.d.Writer.InsertOptionOpen),
-		Contracts: chain, Instruments: p.d.Instruments, Fill: fill, Done: done, StoredAdded: storedAdded,
+		Contracts: chain, Instruments: p.d.Instruments, Fill: fill, Gap: newGapRelister(fill, p.d.Pause, p.d.Log), Done: done, StoredAdded: storedAdded,
 	}
 	r := c.Pull(ctx, ts)
 	c.logger().Info(r.Summary.String(), "key", b.subject)
