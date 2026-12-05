@@ -6,7 +6,6 @@ import (
 	"regexp"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 )
 
@@ -19,44 +18,17 @@ var (
 var insertInSQL = "INSERT INTO candidates.option_candidate (" + columns + ", currency) VALUES (" +
 	placeholders(columnCount+1) + ") ON CONFLICT DO NOTHING"
 
-const (
-	selectInSQL = `SELECT ` + columns + ` FROM rd.option_candidate_r1 WHERE session_day = $1 AND kind = $2 AND ` +
-		`currency = $3 ORDER BY rank ASC NULLS LAST, instrument_id, alias, run_id`
-	// selectUSDInSQL also keeps the rows with a null currency, which read as USD.
-	selectUSDInSQL = `SELECT ` + columns + ` FROM rd.option_candidate_r1 WHERE session_day = $1 AND kind = $2 AND ` +
-		`(currency IS NULL OR currency = $3) ORDER BY rank ASC NULLS LAST, instrument_id, alias, run_id`
-)
-
 var currencyRE = regexp.MustCompile(`^[A-Z]{3}$`)
 
 // CandidatesIn returns the rows of one kind of one day written by the newest run of that currency; see
 // candidatecur.Reader. The query keeps one currency, so the newest run is picked among the rows of that currency.
 func (s *Store) CandidatesIn(ctx context.Context, day contracts.Day, kind, currency string) ([]candidatecur.Row, error) {
-	d, err := parseDay(day)
-	if err != nil {
-		return nil, err
-	}
-	if !validKind(kind) {
-		return nil, permanent(fmt.Errorf("candidate: unknown kind %q", kind))
-	}
 	if !currencyRE.MatchString(currency) {
 		return nil, permanent(fmt.Errorf("candidate: bad currency %q", currency))
 	}
-	q := selectInSQL
-	if currency == "USD" {
-		q = selectUSDInSQL
-	}
-	var all []store.Candidate
-	err = s.db.Select(ctx, q, []any{d, kind, currency}, func(sc scanner) error {
-		c, err := scanRow(sc)
-		if err != nil {
-			return err
-		}
-		all = append(all, c)
-		return nil
-	})
+	all, err := s.readCurrency(ctx, day, kind, currency)
 	if err != nil {
-		return nil, retryable(fmt.Errorf("candidate: select: %w", err))
+		return nil, err
 	}
 	newest := newestRun(all)
 	out := make([]candidatecur.Row, 0, len(newest))

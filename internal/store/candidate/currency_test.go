@@ -34,22 +34,11 @@ func (f *curDB) Select(_ context.Context, sql string, args []any, scan func(scan
 		if !r[0].(time.Time).Equal(args[0].(time.Time)) || r[2].(string) != args[1].(string) {
 			continue
 		}
-		cur := r[columnCount].(*string)
-		want := "USD" // Candidates names USD in the text and passes no argument
-		if len(args) > 2 {
-			want = args[2].(string)
+		derived := "USD" // a null currency stands for an option instrument that master has in USD
+		if cur := r[columnCount].(*string); cur != nil {
+			derived = *cur
 		}
-		switch {
-		case strings.Contains(sql, "currency IS NULL"):
-			if cur != nil && *cur != want {
-				continue
-			}
-		case strings.Contains(sql, "currency = $3"):
-			if cur == nil || *cur != want {
-				continue
-			}
-		}
-		if err := scan(argScanner(r[:columnCount])); err != nil {
+		if err := scan(argScanner(append(append([]any{}, r[:columnCount]...), derived))); err != nil {
 			return err
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -56,7 +57,17 @@ type database interface {
 }
 
 // Store is the candidate store: a store.CandidateWriter and a store.CandidateReader.
-type Store struct{ db database }
+type Store struct {
+	db  database
+	log *slog.Logger // nil logs to slog.Default
+}
+
+func (s *Store) logger() *slog.Logger {
+	if s.log == nil {
+		return slog.Default()
+	}
+	return s.log
+}
 
 // Open connects to the database named by dsn (the line store.DSNEnvCandidate, passed in by the caller) and
 // returns the store. It applies no migration: the schema is made by goose with the role ot_owner.
