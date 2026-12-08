@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/symbol"
@@ -90,7 +91,7 @@ func watchUnderlyings(watch []jobs.WatchEntry) ([]underlying, map[string]string,
 	buy := map[string]string{}
 	seen := map[string]bool{}
 	for _, e := range watch {
-		if e.Market != "US" || e.Contract.SecType != "STK" {
+		if e.Market != "US" || kindOfSec(e.Contract.SecType) != instrumentclass.KindStock {
 			continue
 		}
 		c := e.Contract
@@ -99,7 +100,7 @@ func watchUnderlyings(watch []jobs.WatchEntry) ([]underlying, map[string]string,
 		}
 		seen[c.Symbol] = true
 		out = append(out, underlying{Symbol: c.Symbol, SecType: c.SecType, Exchange: c.Exchange, Currency: c.Currency,
-			ConID: c.ConID, CalendarID: "XNYS", PriceIncrement: "0.01", LotSize: "1"})
+			ConID: c.ConID, CalendarID: calendarOf(c), PriceIncrement: "0.01", LotSize: "1"})
 		if e.BuyPrice != "" {
 			if _, ok := new(big.Rat).SetString(e.BuyPrice); !ok {
 				return nil, nil, fmt.Errorf("optioneod: buy price of %s is not a number", c.Symbol)
@@ -191,7 +192,7 @@ func jpWatchUnderlyings(watch []jobs.WatchEntry, st stockTable) ([]underlying, m
 	buy := map[string]string{}
 	seen := map[string]bool{}
 	for _, e := range watch {
-		if e.Market != "JP" || e.Contract.SecType != "STK" {
+		if e.Market != "JP" || kindOfSec(e.Contract.SecType) != instrumentclass.KindStock {
 			continue
 		}
 		c := e.Contract

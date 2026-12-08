@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
@@ -156,7 +157,7 @@ func (j *job) split() (us []jobs.WatchEntry, jp []string) {
 			jp = append(jp, "entry "+e.Contract.Symbol+": no issuer, no candidates")
 		case e.Market == "JP":
 			jp = append(jp, "JP entry "+e.Issuer+": no option chain yet, no row")
-		case e.Market == "US" && e.Contract.SecType == "STK":
+		case e.Market == "US" && kindOfSec(e.Contract.SecType) == instrumentclass.KindStock:
 			us = append(us, e)
 		}
 	}

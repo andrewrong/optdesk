@@ -12,6 +12,7 @@ import (
 	// The zone database is embedded so that a zone name loads on every machine.
 	_ "time/tzdata"
 
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/pelletier/go-toml/v2"
 )
@@ -442,7 +443,7 @@ func (m manifest) canonical() string {
 
 // isStock tells a JP stock underlying from the index: the manifest holds a [stock] table and u is a stock.
 func (m manifest) isStock(u underlying) bool {
-	return m.Stock.ChainExchange != "" && u.SecType == "STK"
+	return m.Stock.ChainExchange != "" && kindOfSec(u.SecType) == instrumentclass.KindStock
 }
 
 // forStock is m with the selection values of the [stock] table in place of the manifest-wide ones.

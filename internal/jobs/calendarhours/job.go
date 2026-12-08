@@ -21,6 +21,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/hoursnotice"
 	"github.com/pelletier/go-toml/v2"
 )
@@ -45,9 +46,20 @@ type market struct {
 	ref      broker.Contract
 }
 
-var markets = map[string]market{
-	"XNYS": {manifestUS, broker.Contract{SecType: "STK", Symbol: "SPY", Exchange: "SMART", Currency: "USD"}},
-	"XTKS": {manifestJP, broker.Contract{SecType: "STK", Symbol: "7203", Exchange: "TSEJ", Currency: "JPY"}},
+// markets maps a session calendar to its job: the calendar and the reference contract come from instrumentclass.
+func markets() map[string]market {
+	out := map[string]market{}
+	for _, m := range []struct {
+		manifest         []byte
+		symbol, currency string
+	}{{manifestUS, "SPY", "USD"}, {manifestJP, "7203", "JPY"}} {
+		c, err := instrumentclass.Classify(instrumentclass.Input{Kind: string(instrumentclass.KindStock), Currency: m.currency, Symbol: m.symbol})
+		if err != nil {
+			continue
+		}
+		out[c.Calendar] = market{m.manifest, broker.Contract{SecType: c.SecType, Symbol: m.symbol, Exchange: c.Exchange, Currency: m.currency}}
+	}
+	return out
 }
 
 type scheduleTable struct {
@@ -99,7 +111,7 @@ func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 // New builds the job of market (XNYS or XTKS) from its embedded manifest. A nil logger is slog.Default().
 func New(mkt string, b broker.Broker, src clock.SessionSource, hours clock.IBKRHours, st hoursnotice.Store,
 	clk clock.Clock, log *slog.Logger) (contracts.Job, error) {
-	mk, ok := markets[mkt]
+	mk, ok := markets()[mkt]
 	if !ok {
 		return nil, errors.New("calendarhours: market must be XNYS or XTKS")
 	}

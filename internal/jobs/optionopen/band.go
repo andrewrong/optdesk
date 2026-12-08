@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
 
@@ -28,7 +29,7 @@ func (r *keyRun) candidates(chains []broker.Chain, refs []openquote.OptionRef, s
 		}
 	}
 	mk := func(ch broker.Chain, exp, strike, right string, isHeld bool) candidate {
-		req := broker.Contract{SecType: "OPT", Symbol: r.st.Symbol, Exchange: ch.Exchange, Currency: r.st.Currency, Expiry: exp,
+		req := broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: r.st.Symbol, Exchange: ch.Exchange, Currency: r.st.Currency, Expiry: exp,
 			Strike: strike, Right: right, Multiplier: ch.Multiplier, TradingClass: ch.TradingClass}
 		d, _ := time.Parse("20060102", exp)
 		return candidate{req: req, expiry: contracts.Day(d.Format(time.DateOnly)), dist: math.Abs(strikeValue(strike) - spot), held: isHeld}

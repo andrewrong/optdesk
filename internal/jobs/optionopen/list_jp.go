@@ -8,6 +8,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -42,7 +43,7 @@ type jpLister struct {
 
 func (l jpLister) index(u broker.Contract) broker.Contract {
 	if l.r.isIndex(u.Symbol) {
-		u.SecType, u.Exchange = "IND", l.r.Chain.Exchange
+		u.SecType, u.Exchange = secOf(instrumentclass.KindIndex), l.r.Chain.Exchange
 	}
 	return u
 }

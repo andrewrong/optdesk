@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 )
@@ -22,8 +24,11 @@ func Contracts(entries []jobs.WatchEntry, cal func(calendarID string) completene
 		return nil, err
 	}
 	byCal := map[string][]string{}
-	add := func(key, currency string) {
-		id := calendarOf(currency)
+	add := func(key string, c broker.Contract) {
+		id, ok := calendarOf(c)
+		if !ok {
+			return
+		}
 		if !slices.Contains(byCal[id], key) {
 			byCal[id] = append(byCal[id], key)
 		}
@@ -33,22 +38,26 @@ func Contracts(entries []jobs.WatchEntry, cal func(calendarID string) completene
 		if key == "" {
 			key = "sym:" + e.Contract.Symbol
 		}
-		add(key, e.Contract.Currency)
+		add(key, e.Contract)
 	}
 	for _, ix := range m.Indexes {
-		add(indexPrefix+ix.Symbol, ix.Currency)
+		add(indexPrefix+ix.Symbol, broker.Contract{SecType: ix.SecType, Exchange: ix.Exchange, Currency: ix.Currency, Symbol: ix.Symbol})
 	}
 	for _, s := range m.Stocks {
-		add(stockPrefix+s.Symbol, s.Currency)
+		add(stockPrefix+s.Symbol, broker.Contract{SecType: s.SecType, Exchange: s.Exchange, Currency: s.Currency, Symbol: s.Symbol})
 	}
 	var out []completeness.Contract
-	for _, id := range []string{"XNYS", "XTKS"} {
+	for _, mk := range []struct {
+		market   instrumentclass.Market
+		currency completeness.Currency
+	}{{instrumentclass.MarketUS, completeness.USD}, {instrumentclass.MarketJP, completeness.JPY}} {
+		id := stockCalendar(mk.market)
 		keys := byCal[id]
 		if len(keys) == 0 {
 			continue
 		}
 		slices.Sort(keys)
-		c := barContract(id, cal(id), keys)
+		c := barContract(cal(id), mk.currency, keys)
 		if err := c.Validate(); err != nil {
 			return nil, fmt.Errorf("barsrefresh: %w", err)
 		}
@@ -57,14 +66,17 @@ func Contracts(entries []jobs.WatchEntry, cal func(calendarID string) completene
 	return out, nil
 }
 
-func barContract(id string, cal completeness.Calendar, keys []string) completeness.Contract {
+// stockCalendar is the calendar instrumentclass gives a stock of the market.
+func stockCalendar(m instrumentclass.Market) string {
+	cur, _ := instrumentclass.CurrencyOfMarket(m)
+	c, _ := instrumentclass.Classify(instrumentclass.Input{Kind: string(instrumentclass.KindStock), Currency: cur})
+	return c.Calendar
+}
+
+func barContract(cal completeness.Calendar, currency completeness.Currency, keys []string) completeness.Contract {
 	subjects := make([]completeness.Subject, 0, len(keys))
 	for _, k := range keys {
 		subjects = append(subjects, completeness.Subject{ID: k})
-	}
-	currency := completeness.USD
-	if id == "XTKS" {
-		currency = completeness.JPY
 	}
 	return completeness.Contract{
 		Dataset:  datasetID,

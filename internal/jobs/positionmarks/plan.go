@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -52,30 +53,27 @@ func contractOf(p store.Position) (c broker.Contract, ok bool) {
 		Symbol: p.Symbol, Currency: p.Currency, Strike: p.Strike, Multiplier: p.Multiplier,
 		Expiry: strings.ReplaceAll(p.Expiry, "-", ""), ConID: p.ConID,
 	}
-	switch p.SecType {
-	case "stock":
-		c.SecType = "STK"
-	case "index":
-		c.SecType = "IND"
-	case "option":
-		c.SecType = "OPT"
-	default:
+	kind, err := instrumentclass.ParseKind(p.SecType)
+	if err != nil || kind == instrumentclass.KindFX {
 		return c, false
 	}
+	c.SecType, _ = instrumentclass.SecTypeOfKind(string(kind))
 	switch p.Right {
 	case "put":
 		c.Right = "P"
 	case "call":
 		c.Right = "C"
 	}
-	if p.Currency == "USD" {
-		c.Exchange = "SMART"
+	if cl, err := classOf(p); err == nil && cl.Market == instrumentclass.MarketUS {
+		c.Exchange = cl.Exchange
 	}
 	return c, true
 }
 
-// exchangeTSEJ is the Tokyo exchange a JPY stock or index is quoted on when ResolveContract fails.
-const exchangeTSEJ = "TSEJ"
+// classOf is the class instrumentclass gives a position, from its stored category.
+func classOf(p store.Position) (instrumentclass.Class, error) {
+	return instrumentclass.Classify(instrumentclass.Input{Kind: p.SecType, Currency: p.Currency, Symbol: p.Symbol})
+}
 
 // planTarget maps one position; a contract outside USD (JPY in practice) is first looked up with
 // ResolveContract and takes the exchange of the answer. A failed lookup of a stock or index falls back to TSEJ
@@ -90,8 +88,8 @@ func planTarget(ctx context.Context, market broker.Broker, p store.Position) tar
 	}
 	r, err := market.ResolveContract(ctx, c)
 	if err != nil {
-		if c.SecType == "STK" || c.SecType == "IND" {
-			c.Exchange = exchangeTSEJ
+		if cl, cerr := classOf(p); cerr == nil && cl.Market == instrumentclass.MarketJP && cl.Kind != instrumentclass.KindOption {
+			c.Exchange = cl.Exchange
 			return target{pos: p, contract: c}
 		}
 		return target{pos: p, status: statusError}

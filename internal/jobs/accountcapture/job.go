@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -280,15 +281,11 @@ func (j *job) writeAccount(ctx context.Context, alias string, day contracts.Day,
 
 // storeSecType maps the broker sec type word (STK, IND, OPT) to the store word; false for any other word, the empty one included.
 func storeSecType(s string) (string, bool) {
-	switch s {
-	case "STK":
-		return "stock", true
-	case "IND":
-		return "index", true
-	case "OPT":
-		return "option", true
+	k, err := instrumentclass.KindOfSecType(s)
+	if err != nil || k == instrumentclass.KindFX {
+		return "", false
 	}
-	return "", false
+	return string(k), true
 }
 
 // storeRight maps the broker right word (P, C) to put or call; any other word gives the empty string.

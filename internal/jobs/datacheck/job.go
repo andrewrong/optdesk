@@ -177,7 +177,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 // windows returns, per calendar of Expected and XNYS and XTKS, the last CheckWindowSessions session days before
 // checkDay, ascending.
 func (j *job) windows(ctx context.Context, checkDay time.Time) (map[string][]contracts.Day, error) {
-	cals := map[string]bool{"XNYS": true, "XTKS": true}
+	cals := map[string]bool{calUS: true, calJP: true}
 	for _, e := range j.st.Expected {
 		cals[e.Calendar] = true
 	}

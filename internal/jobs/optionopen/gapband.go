@@ -8,6 +8,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -158,7 +159,7 @@ func (c *Core) addedTargets(ctx context.Context, ts []Target, want []openquote.O
 		case conID[r.InstrumentID] == 0:
 			t.Problem = "NO_INSTRUMENT"
 		default:
-			t.Option = broker.Contract{SecType: "OPT", Symbol: tpl.Symbol, Exchange: r.Exchange, Currency: r.Currency,
+			t.Option = broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: tpl.Symbol, Exchange: r.Exchange, Currency: r.Currency,
 				Expiry: strings.ReplaceAll(string(r.Expiry), "-", ""), Strike: r.Strike, Right: r.Right,
 				Multiplier: r.Multiplier, TradingClass: r.TradingClass, ConID: conID[r.InstrumentID]}
 		}
