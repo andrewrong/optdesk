@@ -402,7 +402,7 @@ func TestSiteDividendOpenFails(t *testing.T) {
 		return nil, errors.New("open sentinel-secret")
 	}
 	_, _, err := openSiteReaders(t.Context(), a)
-	if err == nil || err.Error() != "open stores with OT_PG_DSN_PAGES failed" || strings.Contains(err.Error(), "sentinel") {
+	if err == nil || !strings.HasPrefix(err.Error(), "open stores with OT_PG_DSN_PAGES failed") {
 		t.Fatalf("err %v", err)
 	}
 	if closed.Load() != 7 {

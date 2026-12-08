@@ -248,15 +248,18 @@ func openSiteReaders(ctx context.Context, a *app) (siteReaders, func(), error) {
 			_ = closer()
 		}
 	}
+	var cause error // the last open error, kept for the returned error (redacted there)
 	fail := func() (siteReaders, func(), error) {
 		closeAll()
-		return siteReaders{}, nil, fmt.Errorf("open stores with %s failed", pagesDSNName)
+		return siteReaders{}, nil, openStoresError(cause, dsn)
 	}
 	track := func(c io.Closer, err error) bool {
 		if err == nil {
 			closers = append(closers, c.Close)
+			return true
 		}
-		return err == nil
+		cause = err
+		return false
 	}
 	ser, err := a.deps.openSeries(ctx, dsn)
 	if !track(ser, err) {
@@ -319,6 +322,7 @@ func openSiteReaders(ctx context.Context, a *app) (siteReaders, func(), error) {
 	}
 	events, closeEvents, err := openMacroEvents(ctx, a)
 	if err != nil {
+		cause = err
 		return fail()
 	}
 	closers = append(closers, func() error { closeEvents(); return nil })
@@ -589,7 +593,7 @@ const siteHealthRoute = "health"
 const siteHealthTimeout = 2 * time.Second
 
 // serveHealth answers GET and HEAD /health: 200 {"status":"ok"} when the series reader answers one range
-// of DGS10 on today's market day, else 503 {"status":"unavailable"}. The error text is never printed.
+// of DGS10 on today's market day, else 503 {"status":"unavailable"}. The error text is logged redacted, never sent.
 func serveHealth(a *app, clk clock.Clock, rd siteReaders, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -607,7 +611,7 @@ func serveHealth(a *app, clk clock.Clock, rd siteReaders, w http.ResponseWriter,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
-		a.log.Error("serve health failed", "component", "ot", "status", "failed")
+		a.log.Error("serve health failed", "component", "ot", "status", "failed", "err", redactErrText(err.Error()))
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = io.WriteString(w, `{"status":"unavailable"}`)
 		return
