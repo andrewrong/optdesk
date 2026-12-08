@@ -29,7 +29,7 @@ func openBarsPresence(ctx context.Context, a *app, cfg runOnceConfig, extra *clo
 	}
 	r, err := presence.Open(ctx, cfg.runnerDSN)
 	if err != nil {
-		a.log.Warn("presence not opened for bars_refresh", "component", "ot", "status", "failed")
+		a.log.Warn("presence not opened for bars_refresh", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	extra.addCloser(r)

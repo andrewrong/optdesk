@@ -210,13 +210,13 @@ func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 		at := p.clk.Now()
 		for _, r := range rs {
 			if err := p.w.Observe(ctx, r.alias, data_health_page.ConnectionLost(r.answered, r.health.State), at); err != nil {
-				p.log.Warn("gateway state not written", "component", "ot", "status", "failed", "class", errorClass(err))
+				p.log.Warn("gateway state not written", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
 			}
 		}
 	}
 	if p.reconnected(rs) && p.onReconnect != nil {
 		if err := p.onReconnect(ctx); err != nil {
-			p.log.Warn("account re-capture after reconnect failed", "component", "ot", "status", "failed", "class", errorClass(err))
+			p.log.Warn("account re-capture after reconnect failed", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
 		}
 	}
 	return p.n.NotifyGateways(ctx, gatewayFacts(rs))

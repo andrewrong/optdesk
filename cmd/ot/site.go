@@ -97,7 +97,7 @@ func openFamilyReaders(ctx context.Context, a *app, track func(io.Closer, error)
 func openOpenStoresOrNil(ctx context.Context, a *app, dsn string, track func(io.Closer, error) bool) openquote.Stores {
 	oos, err := openOptionOpenStores(ctx, dsn)
 	if err != nil {
-		a.log.Warn("option open store not opened", "component", "ot", "status", "failed")
+		a.log.Warn("option open store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	track(oos, nil)
@@ -570,7 +570,7 @@ func writeBuildError(a *app, w http.ResponseWriter, err error) {
 	case errors.Is(err, errSiteNoReader):
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	default:
-		a.log.Error("serve build failed", "component", "ot", "status", "failed", "err", redactErrText(err.Error()))
+		a.log.Error("serve build failed", "component", "ot", "status", "failed", "err", causeText(err))
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }
@@ -611,7 +611,7 @@ func serveHealth(a *app, clk clock.Clock, rd siteReaders, w http.ResponseWriter,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
-		a.log.Error("serve health failed", "component", "ot", "status", "failed", "err", redactErrText(err.Error()))
+		a.log.Error("serve health failed", "component", "ot", "status", "failed", "err", causeText(err))
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = io.WriteString(w, `{"status":"unavailable"}`)
 		return

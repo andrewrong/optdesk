@@ -60,7 +60,7 @@ func startGapSource(ctx context.Context, a *app, dsn string) (observationSource,
 	}
 	st, err := openObservation(ctx, dsn)
 	if err != nil {
-		a.log.Warn("observation store not opened", "component", "ot", "status", "failed")
+		a.log.Warn("observation store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil, func() {}
 	}
 	return st, func() { _ = st.Close() }
@@ -113,7 +113,7 @@ func openPageGaps(ctx context.Context, a *app, dsn string, cal clock.Calendar, t
 	}
 	st, err := openObservation(ctx, dsn)
 	if !track(st, err) {
-		a.log.Warn("observation store not opened for pages", "component", "ot", "status", "failed")
+		a.log.Warn("observation store not opened for pages", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	return pageGapReader(st, cs)

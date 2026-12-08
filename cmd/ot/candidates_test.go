@@ -421,7 +421,7 @@ func TestCandidatesNilOpenerLeavesOpenNil(t *testing.T) {
 func TestCandidatesOpenStoreErrorKeepsJob(t *testing.T) {
 	t.Parallel()
 	st, _, log := openRun(t, "secret-open-dsn", func(context.Context, string) (openquote.Stores, error) {
-		return nil, errors.New("dial secret-open-dsn failed")
+		return nil, errors.New("dial postgres" + "://u:secret-open-dsn" + "@h/db failed")
 	})
 	if st.Open != nil {
 		t.Fatalf("open %v", st.Open)

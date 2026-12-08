@@ -135,7 +135,7 @@ func (a *app) candidateExclusion(ctx context.Context, cfg runOnceConfig, f *jobF
 	s, err := f.d.openCaptureExclusion(ctx, cfg.pagesDSN)
 	if err != nil || s == nil {
 		a.log.Warn("capture exclusion reader off", "component", "ot", "job", jobOptionCandidates, "status",
-			"degraded: open the capture exclusion reader with "+store.DSNEnvPages+" failed")
+			"degraded: open the capture exclusion reader with "+store.DSNEnvPages+" failed", "err", causeText(err))
 		return
 	}
 	extra.addCloser(s)
@@ -151,7 +151,7 @@ func (a *app) candidateOpen(ctx context.Context, cfg runOnceConfig, f *jobFactor
 	s, err := f.d.openOptionOpen(ctx, cfg.openDSN)
 	if err != nil || s == nil {
 		a.log.Warn("option open reader off", "component", "ot", "job", jobOptionCandidates, "status",
-			"degraded: open the option open store with "+openquote.DSNEnvOptionOpen+" failed")
+			"degraded: open the option open store with "+openquote.DSNEnvOptionOpen+" failed", "err", causeText(err))
 		return
 	}
 	extra.addCloser(s)

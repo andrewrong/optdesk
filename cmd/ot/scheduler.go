@@ -224,7 +224,7 @@ func runScheduler(
 		}
 		fb, _ := bf.(runner.ForceBackfiller)
 		if fb == nil {
-			consoleOff(a, "the backfiller cannot force")
+			consoleOff(a, "the backfiller cannot force", nil)
 		}
 		host.set(jobs, fb)
 	})
@@ -256,7 +256,7 @@ func runScheduler(
 	gaps := notifyingGaps{inner: syn, n: nf, alerts: an, morn: mn, slow: slow, log: a.log}
 	gw, err := openGatewayWriter(ctx, cfg.runnerDSN)
 	if err != nil {
-		a.log.Warn("gateway state writer not opened", "component", "ot", "status", "failed", "class", errorClass(err))
+		a.log.Warn("gateway state writer not opened", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
 		gw = nil
 	} else {
 		defer func() { _ = gw.Close() }()
@@ -266,7 +266,7 @@ func runScheduler(
 	if host != nil {
 		sctx, cancel := clockTimeout(ctx, fw, startPhase)
 		if err := host.Start(sctx); err != nil {
-			consoleOff(a, "start failed")
+			consoleOff(a, "start failed", err)
 		}
 		cancel()
 	}
@@ -314,7 +314,7 @@ func startJobRuns(ctx context.Context, a *app, dsn string, clk clockwork.Clock) 
 	}
 	st, err := a.deps.openJobRun(ctx, dsn)
 	if err != nil {
-		a.log.Warn("job run ledger not opened", "component", "ot", "status", "failed")
+		a.log.Warn("job run ledger not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil, func() {}
 	}
 	release := func() { _ = st.Release() }
@@ -364,10 +364,14 @@ func newBuild(
 	}
 }
 
-// consoleOff turns the job console down with one warn line; the scheduler goes on. The line holds no error
-// text, which may hold a DSN.
-func consoleOff(a *app, why string) {
-	a.log.Warn("job console unavailable: "+why, "component", "ot", "status", "console off")
+// consoleOff turns the job console down with one warn line; the scheduler goes on. The line carries the
+// redacted text of cause (nil: none), since the raw text may hold a DSN.
+func consoleOff(a *app, why string, cause error) {
+	args := []any{"component", "ot", "status", "console off"}
+	if cause != nil {
+		args = append(args, "err", causeText(cause))
+	}
+	a.log.Warn("job console unavailable: "+why, args...)
 }
 
 // execIdentity is the runner.ExecIdentityFunc: size, mtime and inode of the running executable as one string.

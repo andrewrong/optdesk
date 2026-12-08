@@ -50,7 +50,7 @@ func openUnderlyingReader(ctx context.Context, a *app, dsn string, track func(io
 	}
 	st, err := a.deps.openUnderlying(ctx, dsn)
 	if !track(st, err) {
-		a.log.Warn("underlying store not opened", "component", "ot", "status", "failed")
+		a.log.Warn("underlying store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil, true
 	}
 	if _, ok := st.(underlying.HeldAdder); !ok {

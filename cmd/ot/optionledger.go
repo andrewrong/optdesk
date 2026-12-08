@@ -299,7 +299,7 @@ func (a *app) ledgerSessions(ctx context.Context, dsn string, day contracts.Day)
 	}
 	sd, err := a.deps.openSessionDay(ctx, dsn)
 	if err != nil {
-		a.log.Warn("ledger without session days", "component", "ot", "status", "open session-day store with "+store.DSNEnvRunner+" failed")
+		a.log.Warn("ledger without session days", "component", "ot", "status", "open session-day store with "+store.DSNEnvRunner+" failed", "err", causeText(err))
 		return nil, func() {}
 	}
 	from, ok := shiftLedgerDay(day, -ledgerSessionDays)

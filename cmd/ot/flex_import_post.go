@@ -180,7 +180,7 @@ func (p *flexImportRun) writer() (store.OptionLedgerStore, bool) {
 	st, err := p.a.deps.openOptionLedgerStore(p.ctx, p.dsn)
 	if err != nil || st == nil {
 		p.openFailed = true
-		p.a.log.Error("flex import store not opened", "component", "ot", "status", "failed")
+		p.a.log.Error("flex import store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil, false
 	}
 	p.st = st
