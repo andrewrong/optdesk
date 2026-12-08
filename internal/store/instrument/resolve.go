@@ -4,7 +4,8 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"strings"
+
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -145,8 +146,8 @@ func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.
 	if osi, ok := firstOSI(ids); ok && spec.Type == "option" {
 		symbol = osi
 	}
-	if spec.Currency == "JPY" && spec.Type != "fx" && strings.Contains(symbol, ".") {
-		return 0, permanent(fmt.Errorf("instrument: symbol %q of a JPY instrument has a dot; a Tokyo symbol has no suffix", symbol))
+	if err := checkSymbol(spec, symbol); err != nil {
+		return 0, permanent(fmt.Errorf("instrument: %w", err))
 	}
 	if err := tx.Exec(ctx, lockSQL, key.Scheme, key.Value); err != nil {
 		return 0, err
@@ -183,7 +184,7 @@ func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.
 	if spec.Type == "fx" {
 		return id, nil // a currency pair has no stock row
 	}
-	return id, tx.Exec(ctx, insertStockSQL, id, spec.Name, marketOf(spec.Currency))
+	return id, tx.Exec(ctx, insertStockSQL, id, spec.Name, marketOf(spec))
 }
 
 // repairSymbol fills the symbol and the stock row of a found stock or index that has no symbol. Options are not touched.
@@ -201,20 +202,32 @@ func repairSymbol(ctx context.Context, tx execer, id int64, spec store.Instrumen
 	if err := tx.Exec(ctx, setSymbolSQL, id, symbol); err != nil {
 		return err
 	}
-	return tx.Exec(ctx, insertStockSQL, id, spec.Name, marketOf(spec.Currency))
+	return tx.Exec(ctx, insertStockSQL, id, spec.Name, marketOf(spec))
 }
 
-// marketOf is the market of a currency: US, JP or EU, nil (NULL) for any other currency.
-func marketOf(currency string) any {
-	switch currency {
-	case "USD":
-		return "US"
-	case "JPY":
-		return "JP"
-	case "EUR":
-		return "EU"
+// checkSymbol asks instrumentclass whether symbol is valid for spec: an unknown type is refused, and a Tokyo stock or
+// etf symbol with a dot. A currency outside US, JP and EU has no market and no symbol rule.
+func checkSymbol(spec store.InstrumentSpec, symbol string) error {
+	in := instrumentclass.Input{Kind: spec.Type, Currency: spec.Currency, Symbol: symbol}
+	if _, err := instrumentclass.ParseKind(spec.Type); err != nil {
+		return err
 	}
-	return nil
+	if _, err := instrumentclass.Classify(in); err != nil {
+		return nil
+	}
+	if spec.Type == "option" {
+		return nil // the symbol of an option is its osi code
+	}
+	return instrumentclass.ValidateSymbol(in)
+}
+
+// marketOf is the market of the instrument: US, JP or EU, nil (NULL) when its class has none.
+func marketOf(spec store.InstrumentSpec) any {
+	c, err := instrumentclass.Classify(instrumentclass.Input{Kind: spec.Type, Currency: spec.Currency, Exchange: spec.MIC})
+	if err != nil || c.Market == instrumentclass.MarketFX {
+		return nil
+	}
+	return string(c.Market)
 }
 
 // writeTerms inserts the current terms row of the new option id from its osi identifier. No osi, or one that does

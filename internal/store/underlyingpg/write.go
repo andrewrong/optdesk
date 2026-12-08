@@ -151,7 +151,7 @@ func (s *Store) Check(symbol, currency string) (string, error) {
 
 // heldRow is the row Add writes for symbol in the market of currency.
 func heldRow(symbol, currency string) (underlying.Row, error) {
-	market, ok := marketOfCurrency[currency]
+	market, ok := marketOfCurrency(currency)
 	if !ok {
 		return underlying.Row{}, invalid("currency", "no market for currency "+currency)
 	}

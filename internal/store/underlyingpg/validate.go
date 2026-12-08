@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -38,8 +39,15 @@ func (e *invalidError) Why() string   { return e.why }
 
 func invalid(field, why string) error { return &invalidError{field: field, why: why} }
 
-// marketOfCurrency is the one place a currency becomes a market (HeldAdder).
-var marketOfCurrency = map[string]string{"USD": "US", "JPY": "JP"}
+// marketOfCurrency turns the currency of a held stock into its market (HeldAdder); instrumentclass decides, and
+// only US and JP are markets of this table.
+func marketOfCurrency(currency string) (string, bool) {
+	c, err := instrumentclass.Classify(instrumentclass.Input{Kind: string(instrumentclass.KindStock), Currency: currency})
+	if err != nil || (c.Market != instrumentclass.MarketUS && c.Market != instrumentclass.MarketJP) {
+		return "", false
+	}
+	return string(c.Market), true
+}
 
 // ValidateAdd checks a new name and returns the row to insert: pending, or active when it carries a ConID (the
 // import). An empty Exchange and Currency take the default of the market. exists says whether a key already has a row; a name_key is never added twice.
@@ -58,11 +66,16 @@ func ValidateAdd(a underlying.Add, exists func(key string) bool) (underlying.Row
 		return underlying.Row{}, invalid("kind", "must be stock or etf")
 	}
 	ex, cur := a.Exchange, a.Currency
-	if ex == "" {
-		ex = map[string]string{"US": "SMART", "JP": "TSEJ"}[a.Market]
-	}
+	marketCur, _ := instrumentclass.CurrencyOfMarket(instrumentclass.Market(a.Market))
 	if cur == "" {
-		cur = map[string]string{"US": "USD", "JP": "JPY"}[a.Market]
+		cur = marketCur
+	}
+	if ex == "" {
+		c, err := instrumentclass.Classify(instrumentclass.Input{Kind: a.Kind, Currency: marketCur, Symbol: a.Symbol})
+		if err != nil {
+			return underlying.Row{}, invalid("exchange", err.Error())
+		}
+		ex = c.Exchange
 	}
 	if a.ConID < 0 {
 		return underlying.Row{}, invalid("con_id", "must be positive")

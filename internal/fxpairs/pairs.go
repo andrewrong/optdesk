@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"time"
 	_ "time/tzdata" // the staleness rule needs America/New_York even on bare hosts
+
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // Pair is one FX pair: base currency priced in quote currency (USDJPY: USD in JPY).
@@ -25,9 +27,13 @@ var pairRe = regexp.MustCompile(`^[A-Z]{6}$`)
 
 // Default returns the default list (the only place a pair is spelled in code).
 func Default() []Pair {
+	cls, err := instrumentclass.Classify(instrumentclass.Input{Kind: string(instrumentclass.KindFX), Currency: "JPY", Symbol: "USD"})
+	if err != nil {
+		panic(err) // fx is fx by kind alone, so this cannot happen
+	}
 	return []Pair{{
 		Pair: "USDJPY", Base: "USD", Quote: "JPY",
-		SecType: "CASH", Symbol: "USD", Exchange: "IDEALPRO", Currency: "JPY",
+		SecType: cls.SecType, Symbol: "USD", Exchange: cls.Exchange, Currency: "JPY",
 		Intraday: true,
 	}}
 }
