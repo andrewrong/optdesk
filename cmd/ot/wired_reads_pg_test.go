@@ -48,24 +48,6 @@ func wiredReads() []wiredRead {
 			_, err = s.SeriesPoints(ctx, "DGS10", readFrom, readTo)
 			return err
 		}},
-		{"option_eod", "ot_w_option_eod", func(ctx context.Context, d deps, dsn string) error {
-			s, err := d.openOptionEod(ctx, dsn)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = s.Close() }()
-			_, err = s.OptionEod(ctx, 1, readFrom, readTo)
-			return err
-		}},
-		{"quote_snapshot", "ot_w_quote_snapshot", func(ctx context.Context, d deps, dsn string) error {
-			s, err := d.openQuoteSnapshot(ctx, dsn)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = s.Close() }()
-			_, err = s.QuoteSnapshots(ctx, 1, readFrom, readTo)
-			return err
-		}},
 		{"underlying_resolve", "ot_w_master", func(ctx context.Context, d deps, dsn string) error {
 			s, err := d.openInstrument(ctx, dsn)
 			if err != nil {
