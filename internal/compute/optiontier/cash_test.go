@@ -81,3 +81,30 @@ func TestFitAliasFirstFitting(t *testing.T) {
 		t.Errorf("FitAlias = %q", v.FitAlias)
 	}
 }
+
+// covers: A1
+func TestJudgeCountsStoredOptionShortPut(t *testing.T) {
+	t.Parallel()
+	f := load(t)
+	v := one(t, f, nil, "main")
+	c := v.Cash[0]
+	if c.Committed != "90000" || c.Free != "30000" {
+		t.Errorf("cell = %+v, want committed 90000 free 30000", c)
+	}
+}
+
+// covers: A3
+func TestJudgeStoredOptionEdgeReasons(t *testing.T) {
+	t.Parallel()
+	f := load(t)
+	v := one(t, f, nil, "foreign", "badstrike")
+	want := []struct{ alias, verdict, why string }{
+		{"foreign", "unknown", "other_currency"}, {"badstrike", "unknown", "no_cash"},
+	}
+	for i, w := range want {
+		c := v.Cash[i]
+		if c.Alias != w.alias || c.Verdict != w.verdict || c.Why != w.why {
+			t.Errorf("cell %d = %+v, want %+v", i, c, w)
+		}
+	}
+}
