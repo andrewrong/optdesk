@@ -176,7 +176,8 @@ func TestJPAccountsShowOnlyJPYNamesWithOptions(t *testing.T) {
 	t.Parallel()
 	rules, _ := parseJPRules([]byte(strings.Replace(string(planManifestJP), "no_option = []", `no_option = ["7203"]`, 1)))
 	acc := jpAccounts{fakeAccounts{pos: []store.Position{
-		{Alias: "A", Symbol: "AAPL", Currency: "USD"}, {Alias: "A", Symbol: "7203", Currency: "JPY"}, {Alias: "A", Symbol: "6758", Currency: "JPY"},
+		{Alias: "A", Symbol: "AAPL", SecType: "STK", Currency: "USD"}, {Alias: "A", Symbol: "7203", SecType: "STK", Currency: "JPY"},
+		{Alias: "A", Symbol: "6758", SecType: "STK", Currency: "JPY"},
 	}}, rules}
 	rows, err := acc.Positions(context.Background(), "A", "2026-11-10")
 	if err != nil || len(rows) != 1 || rows[0].Symbol != "6758" {
@@ -543,5 +544,19 @@ func TestHeldJPYStockIsAJPNameAndNotAUSOne(t *testing.T) {
 		if k.SubjectKey == "7203" {
 			t.Errorf("US resolve plans the JP key %v", k)
 		}
+	}
+}
+
+// covers: A1
+func TestOptionOpenJPUsesClass(t *testing.T) {
+	t.Parallel()
+	rules, _ := parseJPRules(planManifestJP)
+	acc := jpAccounts{fakeAccounts{pos: []store.Position{
+		{Alias: "A", Symbol: "USD.JPY", SecType: "CASH", Currency: "JPY"},
+		{Alias: "A", Symbol: "6758", SecType: "STK", Currency: "JPY"},
+	}}, rules}
+	rows, err := acc.Positions(context.Background(), "A", "2026-11-10")
+	if err != nil || len(rows) != 1 || rows[0].Symbol != "6758" {
+		t.Errorf("rows %+v err %v", rows, err)
 	}
 }

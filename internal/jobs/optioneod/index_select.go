@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // selectIndex picks the call-put pairs of one index chain (Decision 7 of docs/design/option-capture-need.md): the
@@ -38,7 +39,7 @@ func selectIndex(chain broker.Chain, u underlying, row indexRow, m manifest, day
 		for _, s := range spreadStrikes(multiples, spot, w, n) {
 			for _, right := range []string{"C", "P"} {
 				out = append(out, broker.Contract{
-					SecType: "OPT", Symbol: u.Symbol, Exchange: chain.Exchange, Currency: u.Currency,
+					SecType: secOf(instrumentclass.KindOption), Symbol: u.Symbol, Exchange: chain.Exchange, Currency: u.Currency,
 					Expiry: e, Strike: s.text, Right: right, Multiplier: chain.Multiplier, TradingClass: chain.TradingClass,
 				})
 			}

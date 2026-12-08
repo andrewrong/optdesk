@@ -14,6 +14,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/pelletier/go-toml/v2"
@@ -121,12 +122,13 @@ func (r jpRules) watch(in []jobs.WatchEntry) []jobs.WatchEntry {
 	for _, e := range in {
 		sym := e.Contract.Symbol
 		kind := e.Contract.SecType
-		if e.Market != "JP" || r.noOption(sym) || (kind != "STK" && (kind != "IND" || !r.isIndex(sym))) {
+		k := kindOfSec(kind)
+		if e.Market != "JP" || r.noOption(sym) || (k != instrumentclass.KindStock && (k != instrumentclass.KindIndex || !r.isIndex(sym))) {
 			continue
 		}
 		// The shared list selects market US and stocks: the JP rule is applied here, and an index entry
 		// passes as a stock (jpBroker and jpPull send it as the index it is).
-		e.Market, e.Contract.SecType = "US", "STK"
+		e.Market, e.Contract.SecType = "US", secOf(instrumentclass.KindStock)
 		out = append(out, e)
 	}
 	return out
@@ -145,7 +147,7 @@ func (a jpAccounts) Positions(ctx context.Context, alias, day string) ([]store.P
 	}
 	out := rows[:0:0]
 	for _, p := range rows {
-		if p.Currency == "JPY" && !a.r.noOption(p.Symbol) {
+		if jpPosition(p) && !a.r.noOption(p.Symbol) {
 			out = append(out, p)
 		}
 	}
@@ -170,7 +172,7 @@ type jpBroker struct {
 
 func (b jpBroker) ListChains(ctx context.Context, u broker.Contract) ([]broker.Chain, error) {
 	if b.r.isIndex(u.Symbol) {
-		u.SecType, u.Exchange = "IND", b.r.Chain.Exchange
+		u.SecType, u.Exchange = secOf(instrumentclass.KindIndex), b.r.Chain.Exchange
 	}
 	all, err := b.Broker.ListChains(ctx, u)
 	if err != nil {
@@ -348,7 +350,7 @@ func (p *jpPull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, s
 	}
 	for i := range ts {
 		if p.rules.isIndex(ts[i].Symbol) {
-			ts[i].Under.SecType, ts[i].Under.Exchange = "IND", p.rules.Chain.Exchange
+			ts[i].Under.SecType, ts[i].Under.Exchange = secOf(instrumentclass.KindIndex), p.rules.Chain.Exchange
 		}
 	}
 	done, storedAdded := finalIDs(b.items, final)
@@ -416,3 +418,10 @@ var jpLunchBreak = sync.OnceValue(func() [2]string {
 // JPLunchBreak returns the start and the end of the TSE lunch break in Asia/Tokyo as HHMM, the value
 // lunch_break of job_pull_jp.toml: "1130" and "1230". The session check reads it.
 func JPLunchBreak() [2]string { return jpLunchBreak() }
+
+// jpPosition reports a position of the Tokyo market by the class instrumentclass gives its stored category; an
+// fx pair priced in JPY is not one.
+func jpPosition(p store.Position) bool {
+	c, err := instrumentclass.Classify(instrumentclass.Input{Kind: p.SecType, Currency: p.Currency, Exchange: p.Exchange, Symbol: p.Symbol})
+	return err == nil && c.Market == instrumentclass.MarketJP
+}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // The batch request of the evening resolve (docs/design/option-open-limits.md, owner decision 2026-12-05): the
@@ -53,7 +54,7 @@ func (r *keyRun) batchResolve(ctx context.Context, id int64, cands []candidate, 
 	if !ok {
 		return done, nil
 	}
-	under := broker.Contract{SecType: "STK", Symbol: r.st.Symbol, Exchange: r.st.Exchange, Currency: r.st.Currency, ConID: r.st.ConID}
+	under := broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: r.st.Symbol, Exchange: r.st.Exchange, Currency: r.st.Currency, ConID: r.st.ConID}
 	budget := time.Duration(j.m.BudgetMinutes) * time.Minute
 	for _, g := range batchGroups(cands, cached, marked) {
 		if j.d.Clock.Now().Sub(r.start) >= budget || ctx.Err() != nil {
@@ -104,7 +105,7 @@ func (b jpBroker) ListContracts(ctx context.Context, u broker.Contract, expiry c
 		return nil, broker.ErrNotServed
 	}
 	if b.r.isIndex(u.Symbol) {
-		u.SecType, u.Exchange = "IND", b.r.Chain.Exchange
+		u.SecType, u.Exchange = secOf(instrumentclass.KindIndex), b.r.Chain.Exchange
 	}
 	return l.ListContracts(ctx, u, expiry, right, class)
 }

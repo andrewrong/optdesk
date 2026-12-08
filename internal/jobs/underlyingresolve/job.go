@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/stockreg"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -143,8 +144,12 @@ func (j *job) resolve(ctx context.Context, r underlying.Row) (regErr, err error)
 	if exchange == "" {
 		exchange = "SMART"
 	}
+	secType, err := instrumentclass.SecTypeOfKind(r.Kind)
+	if err != nil {
+		return nil, fmt.Errorf("resolve %s: %w", r.Key, err)
+	}
 	got, err := j.b.ResolveContract(ctx, broker.Contract{
-		SecType: "STK", Symbol: r.Symbol, Exchange: exchange, Currency: r.Currency,
+		SecType: secType, Symbol: r.Symbol, Exchange: exchange, Currency: r.Currency,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("resolve %s: %w", r.Key, err)

@@ -70,7 +70,8 @@ func TestRegistrationOfIssuer(t *testing.T) {
 	}
 }
 
-func TestRegistrationOfTokyoName(t *testing.T) {
+// covers: A3
+func TestUnderlyingResolveRegistersJPCalendar(t *testing.T) {
 	t.Parallel()
 	got := RegistrationOf(underlying.Row{
 		ID: 3, Key: "JP:7203", Symbol: "7203", Market: "JP", Kind: underlying.KindStock, Exchange: "TSEJ",
@@ -78,7 +79,7 @@ func TestRegistrationOfTokyoName(t *testing.T) {
 	})
 	want := stockreg.Registration{
 		ConID: 14742, Kind: "stock", Symbol: "7203", Market: "JP", PrimaryExchange: "TSEJ", Name: "Toyota",
-		Currency: "JPY", CalendarID: "XNYS", Issuer: &stockreg.Issuer{Name: "Toyota", EdinetCode: "E02144", Country: "JP"},
+		Currency: "JPY", CalendarID: "XTKS", Issuer: &stockreg.Issuer{Name: "Toyota", EdinetCode: "E02144", Country: "JP"},
 	}
 	if got.Issuer == nil || *got.Issuer != *want.Issuer {
 		t.Fatalf("issuer %+v", got.Issuer)

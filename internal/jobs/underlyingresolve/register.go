@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/stockreg"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -37,8 +38,17 @@ func RegistrationOf(row underlying.Row) stockreg.Registration {
 	}
 	return stockreg.Registration{
 		ConID: row.ConID, Kind: row.Kind, Symbol: row.Symbol, Market: row.Market, PrimaryExchange: primary,
-		Name: row.Name, Currency: row.Currency, CalendarID: "XNYS", Issuer: issuerOf(row),
+		Name: row.Name, Currency: row.Currency, CalendarID: calendarOf(row), Issuer: issuerOf(row),
 	}
+}
+
+// calendarOf is the calendar instrumentclass gives the name; empty when the class cannot be decided.
+func calendarOf(row underlying.Row) string {
+	c, err := instrumentclass.Classify(instrumentclass.Input{Kind: row.Kind, Currency: row.Currency, Exchange: row.Exchange, Symbol: row.Symbol})
+	if err != nil {
+		return ""
+	}
+	return c.Calendar
 }
 
 // issuerOf reads the watch-list text "cik:<10 digits>" or "edinet:<code>"; anything else gives nil.

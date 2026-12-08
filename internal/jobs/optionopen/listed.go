@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -351,7 +352,7 @@ func (r *keyRun) run(ctx context.Context) contracts.TypedError {
 	}
 	now := j.d.Clock.Now()
 	// The chain is listed first, so that the gap is seen against the morning chain.
-	chains, err := j.d.Broker.ListChains(ctx, broker.Contract{SecType: "STK", Symbol: r.st.Symbol, Exchange: r.st.Exchange,
+	chains, err := j.d.Broker.ListChains(ctx, broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: r.st.Symbol, Exchange: r.st.Exchange,
 		Currency: r.st.Currency, ConID: r.st.ConID})
 	if err != nil {
 		return asTyped(err, contracts.Retryable)
@@ -480,7 +481,7 @@ func (r *keyRun) store(ctx context.Context, underlyingID int64, c candidate, got
 	j := r.j
 	req := c.req
 	spec := store.InstrumentSpec{Type: "option", Name: strings.Join([]string{req.Symbol, req.Expiry, req.Right, req.Strike}, " "),
-		Currency: req.Currency, CalendarID: "XNYS", Status: "active", PriceIncrement: "0.01", LotSize: req.Multiplier}
+		Currency: req.Currency, CalendarID: calendarOf(instrumentclass.KindOption, req.Currency), Status: "active", PriceIncrement: "0.01", LotSize: req.Multiplier}
 	var extra []store.Identifier
 	if osi, ok := osiOf(req); ok {
 		extra = append(extra, store.Identifier{Scheme: "osi", Value: osi})

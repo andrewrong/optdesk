@@ -15,7 +15,7 @@ func TestWatchNamesInBarsContract(t *testing.T) {
 	// covers: A2
 	ctx := context.Background()
 	watch := []jobs.WatchEntry{{Issuer: "cik:0000320193", Market: "US"}}
-	watch[0].Contract.Symbol, watch[0].Contract.Currency = "AAPL", "USD"
+	watch[0].Contract.Symbol, watch[0].Contract.Currency, watch[0].Contract.SecType = "AAPL", "USD", "STK"
 	cs, err := catchUpContracts(ctx, quietLog(), cgSessions{}, watch)
 	if err != nil {
 		t.Fatal(err)

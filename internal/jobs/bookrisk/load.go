@@ -141,7 +141,7 @@ func (j *job) sessionDays(ctx context.Context, day contracts.Day) ([]contracts.D
 		return nil, fmt.Errorf("bad day %q: %w", day, err)
 	}
 	from := contracts.Day(d.AddDate(0, 0, -sessionLookback).Format(dayLayout))
-	rows, err := j.st.SessionDays.SessionDays(ctx, "XNYS", from, day)
+	rows, err := j.st.SessionDays.SessionDays(ctx, usCalendar(), from, day)
 	if err != nil {
 		return nil, fmt.Errorf("read session days: %w", err)
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -91,7 +92,7 @@ func (s Stored) stocks(ctx context.Context, day time.Time) ([]stock, []store.Pos
 	}
 	for _, e := range s.Watch {
 		c := e.Contract
-		if e.Market != "US" || c.SecType != "STK" || seen[c.Symbol] {
+		if e.Market != "US" || kindOfSec(c.SecType) != instrumentclass.KindStock || seen[c.Symbol] {
 			continue
 		}
 		seen[c.Symbol] = true
@@ -110,7 +111,7 @@ func (s Stored) stocks(ctx context.Context, day time.Time) ([]stock, []store.Pos
 
 // underlyingID is the instrument id of the stock, created when absent as option_eod does.
 func (s Stored) underlyingID(ctx context.Context, st stock) (int64, error) {
-	spec := store.InstrumentSpec{Type: "stock", Name: st.Symbol, Currency: st.Currency, CalendarID: "XNYS",
+	spec := store.InstrumentSpec{Type: "stock", Name: st.Symbol, Currency: st.Currency, CalendarID: calendarOf(instrumentclass.KindStock, st.Currency),
 		Status: "active", PriceIncrement: "0.01", LotSize: "1"}
 	return s.Instruments.ResolveInstrument(ctx, store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(st.ConID, 10)}, spec, nil)
 }

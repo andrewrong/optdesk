@@ -10,6 +10,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -248,7 +249,8 @@ func mapPosition(day string, g conidRows, sk *skipped) (mappedPosition, bool, er
 	if err != nil {
 		return mappedPosition{}, false, err
 	}
-	if cat != "STK" && cat != "OPT" {
+	kind, kerr := instrumentclass.KindOfSecType(cat)
+	if kerr != nil || (kind != instrumentclass.KindStock && kind != instrumentclass.KindOption) {
 		sk.category++
 		return mappedPosition{}, false, nil
 	}
@@ -265,7 +267,7 @@ func mapPosition(day string, g conidRows, sk *skipped) (mappedPosition, bool, er
 		return mappedPosition{}, false, err
 	}
 	avg := u.cost
-	if cat == "STK" {
+	if kind == instrumentclass.KindStock {
 		p.Symbol, err = u.first.text(day, "symbol")
 	} else {
 		avg, err = optionFields(day, u, &p)

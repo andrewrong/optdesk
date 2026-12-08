@@ -63,3 +63,22 @@ func TestBarsContractsValidate(t *testing.T) {
 		}
 	}
 }
+
+// covers: A2
+func TestBarsFallbackCalendarFromClass(t *testing.T) {
+	t.Parallel()
+	entries := []jobs.WatchEntry{
+		{Issuer: "", Market: "FX", Contract: broker.Contract{Symbol: "USD.JPY", SecType: "CASH", Exchange: "IDEALPRO", Currency: "JPY"}},
+	}
+	cs, err := barsrefresh.Contracts(entries, func(id string) completeness.Calendar { return namedCal{id: id} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cs {
+		for _, s := range c.Expected.Subjects {
+			if s.ID == "sym:USD.JPY" {
+				t.Errorf("fx pair USD.JPY is a subject of the calendar %v", c.Expected.Calendar)
+			}
+		}
+	}
+}

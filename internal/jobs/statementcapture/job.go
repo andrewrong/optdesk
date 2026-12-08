@@ -26,7 +26,6 @@ import (
 const (
 	datasetID  = "account.capture"
 	subjectKey = "flex"
-	calendarID = "XNYS"
 	marketZone = "America/New_York"
 
 	sectionPosition = "OpenPosition"
@@ -103,7 +102,7 @@ func (j *job) EmptyRetryCap() int { return j.m.EmptyRetryCap }
 // KeyDueAt is the instant the statement of day is due: the session close plus the schedule offset. A run before
 // it never marks the key done, a manual run included. False for a day that is no session or has no close.
 func (j *job) KeyDueAt(day, _ string) (time.Time, bool) {
-	sess, err := j.cfg.Calendar.Session(context.Background(), calendarID, contracts.Day(day))
+	sess, err := j.cfg.Calendar.Session(context.Background(), usCalendar(), contracts.Day(day))
 	if err != nil || !sess.IsSession || sess.CloseAt.IsZero() {
 		return time.Time{}, false
 	}
@@ -233,7 +232,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 // missingStatements fails for the first statement alias that has no equity row of the run day; nil when the run day
 // is not a session day or every statement alias has one. The text holds the alias and the day, never a value.
 func (j *job) missingStatements(ctx context.Context, runDay string) error {
-	sess, err := j.cfg.Calendar.Session(ctx, calendarID, contracts.Day(runDay))
+	sess, err := j.cfg.Calendar.Session(ctx, usCalendar(), contracts.Day(runDay))
 	if err != nil {
 		return retryable("calendar")
 	}
@@ -390,7 +389,7 @@ func (j *job) logError(alias string, err error) {
 
 // runDay writes one report day; the bool is true when its capture and marks were written.
 func (j *job) runDay(ctx context.Context, alias, d string, src source, t *tally, res *contracts.JobResult) (bool, error) {
-	sess, err := j.cfg.Calendar.Session(ctx, calendarID, contracts.Day(d))
+	sess, err := j.cfg.Calendar.Session(ctx, usCalendar(), contracts.Day(d))
 	if err != nil {
 		return false, retryable("calendar")
 	}

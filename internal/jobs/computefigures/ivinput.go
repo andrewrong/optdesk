@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	calendarID   = "XNYS"
 	rateLookback = 30
 	statusOK     = 1
 	settlementAM = "AM"
@@ -147,7 +146,7 @@ func toChain(ctx context.Context, s inputs, day contracts.Day, groups map[expiry
 	if len(groups) == 0 {
 		return nil, nil
 	}
-	today, err := s.SessionDays.SessionDays(ctx, calendarID, day, day)
+	today, err := s.SessionDays.SessionDays(ctx, usCalendar(), day, day)
 	if err != nil {
 		return nil, fmt.Errorf("computefigures: session days: %w", err)
 	}
@@ -170,7 +169,7 @@ func toChain(ctx context.Context, s inputs, day contracts.Day, groups map[expiry
 			hi = k.day
 		}
 	}
-	span, err := s.SessionDays.SessionDays(ctx, calendarID, lo, hi)
+	span, err := s.SessionDays.SessionDays(ctx, usCalendar(), lo, hi)
 	if err != nil {
 		return nil, fmt.Errorf("computefigures: session days: %w", err)
 	}

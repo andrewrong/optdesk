@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/optioncandapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
@@ -90,7 +91,7 @@ func (j *jpJob) After() []string { return append([]string(nil), j.after...) }
 func (j *jpJob) jpEntries() []jobs.WatchEntry {
 	var out []jobs.WatchEntry
 	for _, e := range j.entries {
-		if e.Issuer != "" && e.Market == "JP" && e.Contract.SecType == "STK" {
+		if e.Issuer != "" && e.Market == "JP" && kindOfSec(e.Contract.SecType) == instrumentclass.KindStock {
 			out = append(out, e)
 		}
 	}

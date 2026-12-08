@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -377,7 +378,7 @@ func (r *listRun) write(ctx context.Context, n *listName, g listGroup, list []br
 		}
 		req := broker.Contract{Symbol: n.st.Symbol, Expiry: yyyymmdd, Right: c.Right, Strike: c.Strike}
 		spec := store.InstrumentSpec{Type: "option", Name: strings.Join([]string{req.Symbol, req.Expiry, req.Right, req.Strike}, " "),
-			Currency: cur, CalendarID: "XNYS", Status: "active", PriceIncrement: "0.01", LotSize: c.Multiplier}
+			Currency: cur, CalendarID: calendarOf(instrumentclass.KindOption, cur), Status: "active", PriceIncrement: "0.01", LotSize: c.Multiplier}
 		var extra []store.Identifier
 		if osi, ok := osiOf(req); ok {
 			extra = append(extra, store.Identifier{Scheme: "osi", Value: osi})

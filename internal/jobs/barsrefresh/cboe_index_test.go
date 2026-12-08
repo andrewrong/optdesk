@@ -125,7 +125,7 @@ func TestCboeIndexCalendarIsXnys(t *testing.T) {
 	}
 	cal := map[string]string{}
 	for _, ix := range m.Indexes {
-		cal[ix.Symbol] = calendarOf(ix.Currency)
+		cal[ix.Symbol], _ = calendarOf(broker.Contract{SecType: ix.SecType, Exchange: ix.Exchange, Currency: ix.Currency, Symbol: ix.Symbol})
 	}
 	for sym := range cboeIndexConIDs {
 		want := "XNYS"
