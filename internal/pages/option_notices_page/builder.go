@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -182,7 +183,7 @@ func sessionDays(ctx context.Context, c Config, day contracts.Day) ([]contracts.
 	}
 	cal := c.CalendarID
 	if cal == "" {
-		cal = "XNYS"
+		cal = instrumentclass.CalendarUS
 	}
 	rows, err := c.Sessions.SessionDays(ctx, cal, from, day)
 	if err != nil {

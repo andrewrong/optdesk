@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/shopspring/decimal"
@@ -142,9 +143,9 @@ func perShareCost(p store.Position) string {
 
 func symbolOf(currency string) (string, bool) {
 	switch currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		return "$", true
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		return "¥", true
 	}
 	return "", false

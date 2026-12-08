@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 const (
@@ -138,7 +139,7 @@ func riskInput(ctx context.Context, c Config, l loaded, res compute.StructureRes
 		}
 	}
 	for _, s := range l.stocks {
-		in.Stocks = append(in.Stocks, blockapi.HoldingIn{Underlying: s.symbol, SecType: "STK", Currency: s.currency,
+		in.Stocks = append(in.Stocks, blockapi.HoldingIn{Underlying: s.symbol, SecType: instrumentclass.SecTypeStock, Currency: s.currency,
 			Quantity: s.quantity, Multiplier: "1"})
 	}
 	for _, s := range res.Structures {

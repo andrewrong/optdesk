@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
@@ -105,9 +106,9 @@ func amountText(amount, currency string) string {
 		return body
 	}
 	switch currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		return signed(body, "$")
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		return signed(body, "¥")
 	case "":
 		return body

@@ -19,13 +19,14 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
 
 const (
-	calendarID      = "XNYS"
+	calendarID      = instrumentclass.CalendarUS
 	dayLayout       = "2006-01-02"
 	timeLayout      = "2006-01-02T15:04:05-07:00"
 	sessionLookback = 150 // calendar days of session days to read
@@ -368,7 +369,7 @@ func lineGap(l blockapi.MoneyLine, signed bool) string {
 		return l.Amount.Gap
 	case !decimalText.MatchString(l.Amount.Value):
 		return "missing_input"
-	case l.Currency != "USD":
+	case l.Currency != instrumentclass.CurrencyUSD:
 		return "unsupported_currency"
 	case !signed && strings.HasPrefix(l.Amount.Value, "-"):
 		return "missing_input"

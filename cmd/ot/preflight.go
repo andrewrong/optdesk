@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
@@ -26,7 +27,7 @@ const (
 	jobFxRefresh       = "fx_refresh"
 	jobFxIntraday      = "fx_intraday"
 
-	calendarXTKS = "XTKS"
+	calendarXTKS = instrumentclass.CalendarJP
 
 	reasonNoFredKey  = "FRED_API_KEY is not set"
 	reasonBrokerDown = "broker is not reachable"

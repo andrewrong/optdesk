@@ -386,3 +386,21 @@ func TestClosedMarketReaderErrorIsAnError(t *testing.T) {
 		t.Fatal("want the reader error")
 	}
 }
+
+// The calendar of a stock comes from the class of its stored kind and currency, not from a comparison of the
+// exchange text: a JPY stock without an exchange is still checked against the Tokyo calendar.
+// covers: A3
+func TestPositionsCalendarFromClass(t *testing.T) {
+	t.Parallel()
+	c := jpStock(closedSessions{rows: tokyoDay(false)})
+	p := pos("2026-11-10", "TKY1", "stock", "JPY", 1, "500", "4000")
+	p.Exchange = ""
+	cfg, _ := noMarks(p)
+	cfg.Sessions = c.Sessions
+	cfg.StockIDs, cfg.Bars, cfg.Marks = c.StockIDs, c.Bars, c.Marks
+	m, b := build(t, cfg, "main")
+	validate(t, b)
+	if got := cellText(t, m, 0, "day"); got != "n/a" {
+		t.Fatalf("day = %q, want the gap of a closed Tokyo session", got)
+	}
+}

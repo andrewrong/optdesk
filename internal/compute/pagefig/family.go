@@ -6,6 +6,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 var _ blockapi.FamilyFigure = familyFigure{}
@@ -61,7 +62,7 @@ func (familyFigure) Family(in blockapi.FamilyIn) blockapi.FamilyResult {
 			}
 			counted = append(counted, f)
 			out.Included = append(out.Included, a.Alias)
-			if v, _, _ := tagValue(a.Values, "NetLiquidation"); v.Currency == "JPY" {
+			if v, _, _ := tagValue(a.Values, "NetLiquidation"); v.Currency == instrumentclass.CurrencyJPY {
 				jpy = true
 			}
 		}
@@ -87,9 +88,9 @@ func famCount(a blockapi.FamilyAccountIn, rt *big.Rat) (famAcct, string) {
 	}
 	var conv *big.Rat
 	switch {
-	case v.Currency == "JPY" && rt != nil:
+	case v.Currency == instrumentclass.CurrencyJPY && rt != nil:
 		conv = rt
-	case v.Currency != "USD":
+	case v.Currency != instrumentclass.CurrencyUSD:
 		return famAcct{}, "unsupported_currency"
 	}
 	f := famAcct{alias: a.Alias, day: a.Day, net: r}

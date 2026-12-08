@@ -39,6 +39,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/valueimportapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/gaphistory"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/accountcapture"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
@@ -376,7 +377,7 @@ func newOptionTrackingPage(zone *time.Location, runID, buildID, scope string, r 
 		Names: r.Names, Terms: r.Terms, Sessions: r.Sessions, Marks: r.Marks, Days: r.Days, Bars: r.Bars,
 		Tracker: optiontrack.New(), Replay: optionledger.New(),
 		Params:     trackapi.TrackParams{MarkMaxAgeSessions: 3, RecentDays: 30},
-		CalendarID: "XNYS",
+		CalendarID: instrumentclass.CalendarUS,
 	})
 }
 
@@ -401,7 +402,7 @@ func newOptionNoticesPage(zone *time.Location, runID, buildID, scope, main strin
 	rule compute.OptionNotices, params compute.NoticeParams) pages.Page {
 	return option_notices_page.NewPage(option_notices_page.Config{
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone, Main: main, Aliases: aliases,
-		Account: acct, Candidates: cands, Earnings: earn, Sessions: sessions, CalendarID: "XNYS", Rule: rule, Params: params,
+		Account: acct, Candidates: cands, Earnings: earn, Sessions: sessions, CalendarID: instrumentclass.CalendarUS, Rule: rule, Params: params,
 	})
 }
 

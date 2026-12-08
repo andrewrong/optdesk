@@ -10,12 +10,13 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
 // DefaultCalendarID is the calendar the runner reads when a rule names none.
-const DefaultCalendarID = "XNYS"
+const DefaultCalendarID = instrumentclass.CalendarUS
 
 // calendarIDOf returns the calendar the rule names, or DefaultCalendarID when it names none.
 func calendarIDOf(rule runner.WindowRule) string {

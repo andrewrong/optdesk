@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
@@ -273,7 +274,7 @@ func priceOf(f compute.FigureValue, currency string) any {
 		}
 		return gapJSON{Reason: g, Text: gapText(g)}
 	}
-	if currency != "USD" && currency != currencyJPY {
+	if currency != instrumentclass.CurrencyUSD && currency != currencyJPY {
 		return gapJSON{Reason: "unsupported_currency", Text: gapText("unsupported_currency")}
 	}
 	return priceCell{Value: json.Number(f.Value), Text: moneyText("", twoDecimals(f.Value)), Currency: currency}

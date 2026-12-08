@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/optionopen"
 	"github.com/andrewrong/optdesk/internal/pages/option_boards"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -73,8 +74,11 @@ func liveMarkets() ([]liveMarket, error) {
 		return nil, err
 	}
 	return []liveMarket{
-		{name: "US", slot: "0945", calendar: "XNYS", exchange: "SMART", currency: "USD", zone: ny},
-		{name: "JP", slot: "0905", calendar: "XTKS", exchange: "TSEJ", currency: "JPY", zone: tokyo, lunch: optionopen.JPLunchBreak()},
+		{name: "US", slot: "0945", calendar: instrumentclass.CalendarUS, exchange: "SMART", currency: instrumentclass.CurrencyUSD, zone: ny},
+		{
+			name: "JP", slot: "0905", calendar: instrumentclass.CalendarJP, exchange: instrumentclass.ExchangeTokyo,
+			currency: instrumentclass.CurrencyJPY, zone: tokyo, lunch: optionopen.JPLunchBreak(),
+		},
 	}, nil
 }
 

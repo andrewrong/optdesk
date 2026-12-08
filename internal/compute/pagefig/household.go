@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // trendDays is the number of session days the trend keeps.
@@ -78,7 +79,7 @@ func tagValue(vs []blockapi.ValueIn, tag string) (blockapi.ValueIn, *big.Rat, bo
 // unsupported_currency; with it the yen stay the amount and the note carries the display-only ≈USD.
 func line(name, currency string, amount *big.Rat, usdJpy string) blockapi.MoneyLine {
 	l := blockapi.MoneyLine{Name: name, Currency: currency}
-	if currency == "JPY" {
+	if currency == instrumentclass.CurrencyJPY {
 		rate, ok := parse(usdJpy)
 		if !ok || rate.Sign() <= 0 {
 			l.Amount = gap("unsupported_currency")
@@ -228,7 +229,7 @@ func premiumText(currency, text string) string {
 	}
 	s = groupThousands(s[:len(s)-2]) + "." + s[len(s)-2:]
 	prefix := currency + " "
-	if currency == "USD" {
+	if currency == instrumentclass.CurrencyUSD {
 		prefix = "$"
 	}
 	if neg {

@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/clock/ibkrhours"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/calendarhours"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/hoursnotice"
@@ -51,7 +52,7 @@ const (
 var hoursFamilies = []struct {
 	id, market string
 	order      int
-}{{jobCalendarHoursUS, "XNYS", 85}, {jobCalendarHoursJP, "XTKS", 86}}
+}{{jobCalendarHoursUS, instrumentclass.CalendarUS, 85}, {jobCalendarHoursJP, instrumentclass.CalendarJP, 86}}
 
 // calendarHours builds the job of the family id over the loader store as the session source, b and the notice store.
 func (f jobFactory) calendarHours(id string, b broker.Broker, st hoursnotice.Store, log *slog.Logger) (contracts.Job, error) {

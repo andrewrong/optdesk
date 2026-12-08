@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // ruleVersion is the version of the rule printed with every result.
@@ -139,7 +140,7 @@ func parseAll(trades []compute.LedgerTrade) (events []event, review []string) {
 	for _, t := range trades {
 		a := t.Attributes
 		cat := strings.ToUpper(strings.TrimSpace(a["assetCategory"]))
-		if cat != "OPT" && cat != "STK" {
+		if cat != instrumentclass.SecTypeOption && cat != instrumentclass.SecTypeStock {
 			continue
 		}
 		notes := noteSet(a["notes"])
@@ -175,7 +176,7 @@ func parseEvent(t compute.LedgerTrade, cat string, notes map[string]bool) (event
 	if e.commission, ok = commissionOf(a["ibCommission"]); !ok {
 		return e, false
 	}
-	if cat == "STK" {
+	if cat == instrumentclass.SecTypeStock {
 		return parseStock(e, a)
 	}
 	e.underlying = strings.TrimSpace(a["underlyingSymbol"])
@@ -216,13 +217,7 @@ func parseEvent(t compute.LedgerTrade, cat string, notes map[string]bool) (event
 // bareName drops the Flex exchange suffix ".T" of a JPY name, once, when a name is left; the
 // stock instruments are stored under the bare code. Other currencies keep their text.
 func bareName(name, currency string) string {
-	if currency != "JPY" {
-		return name
-	}
-	if bare := strings.TrimSuffix(name, ".T"); bare != "" {
-		return bare
-	}
-	return name
+	return instrumentclass.LocalSymbol(instrumentclass.Input{Kind: instrumentclass.SecTypeStock, Currency: currency, Symbol: name}, name)
 }
 
 func optionKind(indicator string, notes map[string]bool) string {

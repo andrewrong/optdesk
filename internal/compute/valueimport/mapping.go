@@ -11,19 +11,16 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute/valueimportapi"
 	"github.com/andrewrong/optdesk/internal/compute/valuelinesapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 var keyPat = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:._-]{0,63}$`)
 
-var suffixes = []string{".T", ".HK", ".SZ", ".SS"}
-
 // cleanTicker upper-cases, cuts an exchange suffix and, for a suffix-free ticker, turns the dot into a space.
 func cleanTicker(t string) string {
 	t = strings.ToUpper(strings.TrimSpace(t))
-	for _, s := range suffixes {
-		if before, ok := strings.CutSuffix(t, s); ok {
-			return before
-		}
+	if before, ok := instrumentclass.CutVendorSuffix(t); ok {
+		return before
 	}
 	return strings.ReplaceAll(t, ".", " ")
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 func (holdingFigures) Holdings(in blockapi.HoldingsIn) blockapi.HoldingsResult { return holdings(in) }
@@ -25,7 +26,7 @@ func holdings(in blockapi.HoldingsIn) blockapi.HoldingsResult {
 		case g != "":
 			l.Value, l.Unrealised, l.Share = gap(g), gap(g), gap(g)
 			valueGap, unrealGap = firstGap(valueGap, g), firstGap(unrealGap, g)
-		case r.Currency == "JPY" && in.Currency == "USD" && rate(in.UsdJpy) != nil:
+		case r.Currency == instrumentclass.CurrencyJPY && in.Currency == instrumentclass.CurrencyUSD && rate(in.UsdJpy) != nil:
 			rt := rate(in.UsdJpy)
 			v, u = new(big.Rat).Quo(v, rt), new(big.Rat).Quo(u, rt)
 			l.Currency = "USD"
@@ -44,7 +45,7 @@ func holdings(in blockapi.HoldingsIn) blockapi.HoldingsResult {
 			value.Add(value, v)
 			unreal.Add(unreal, u)
 		}
-		l.Day = holdingDay(r, l.Currency == "USD" && r.Currency == "JPY", in.UsdJpy)
+		l.Day = holdingDay(r, l.Currency == instrumentclass.CurrencyUSD && r.Currency == instrumentclass.CurrencyJPY, in.UsdJpy)
 		out.Rows = append(out.Rows, l)
 	}
 	out.TotalValue = total(value, valueGap)
@@ -93,7 +94,7 @@ func holdingRow(r blockapi.HoldingIn) (value, unrealised *big.Rat, g string) {
 // divided by the rate when the row was converted to USD. Gaps: missing_quote for an empty mark, no_data for an
 // option row or an empty or unreadable prev, missing_input for another unreadable number; never a zero.
 func holdingDay(r blockapi.HoldingIn, converted bool, usdJpy string) compute.FigureValue {
-	if r.SecType == "option" || r.SecType == "OPT" {
+	if r.SecType == "option" || r.SecType == instrumentclass.SecTypeOption {
 		return gap("no_data")
 	}
 	if r.Mark == "" {

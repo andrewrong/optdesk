@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -81,12 +83,12 @@ func (r optionsOnReader) Positions(ctx context.Context, alias, day string) ([]st
 	}
 	out := make([]store.Position, 0, len(rows))
 	for _, p := range rows {
-		// A position carries no market: the currency tells the Japan names from the rest.
-		market := "US"
-		if p.Currency == "JPY" {
-			market = "JP"
+		// The market of a position comes from the class of its stored kind, never from the currency alone.
+		class, err := instrumentclass.Classify(instrumentclass.Input{Kind: p.SecType, Currency: p.Currency, Exchange: p.Exchange, Symbol: p.Symbol})
+		if err != nil {
+			return nil, fmt.Errorf("open off: class of position %s: %w", p.Symbol, err)
 		}
-		if !off[nameKey(market, p.Symbol)] {
+		if !off[nameKey(string(class.Market), p.Symbol)] {
 			out = append(out, p)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // familyRiskCap is the most rows of Puts and of Companies.
@@ -25,9 +26,9 @@ func usdNeed(o blockapi.ObligationIn, usdJpy string) (*big.Rat, string) {
 		return nil, "missing_input"
 	}
 	switch o.Currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		return n, ""
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		rate, ok := parse(usdJpy)
 		if !ok || rate.Sign() <= 0 {
 			return nil, "unsupported_currency"
@@ -44,9 +45,9 @@ func usdPremium(o blockapi.ObligationIn, usdJpy string) (*big.Rat, bool) {
 		return nil, false
 	}
 	switch o.Currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		return p, true
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		rate, ok := parse(usdJpy)
 		if !ok || rate.Sign() <= 0 {
 			return nil, false

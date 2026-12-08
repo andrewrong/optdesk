@@ -13,13 +13,14 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
 const (
-	calendarID         = "XNYS"
+	calendarID         = instrumentclass.CalendarUS
 	dayLayout          = "2006-01-02"
 	stampLayout        = "2006-01-02T15:04:05-07:00"
 	sessionLookback    = 150 // calendar days of session days to read

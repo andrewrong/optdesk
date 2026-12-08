@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 func init() { register("probe", runProbeCommand) }
@@ -32,11 +33,14 @@ type probeSymbol struct {
 }
 
 func usStock(sym string, role probeRole) probeSymbol {
-	return probeSymbol{"US", role, broker.Contract{SecType: "STK", Symbol: sym, Exchange: "SMART", Currency: "USD"}}
+	return probeSymbol{"US", role, broker.Contract{SecType: instrumentclass.SecTypeStock, Symbol: sym, Exchange: "SMART", Currency: instrumentclass.CurrencyUSD}}
 }
 
 func jpStock(sym string) probeSymbol {
-	return probeSymbol{"JP", probePayer, broker.Contract{SecType: "STK", Symbol: sym, Exchange: "TSEJ", Currency: "JPY"}}
+	jp := broker.Contract{
+		SecType: instrumentclass.SecTypeStock, Symbol: sym, Exchange: instrumentclass.ExchangeTokyo, Currency: instrumentclass.CurrencyJPY,
+	}
+	return probeSymbol{"JP", probePayer, jp}
 }
 
 // probeList is the fixed list: three US payers, one US non-payer, one US ETF, two JP payers.

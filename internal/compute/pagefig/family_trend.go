@@ -5,6 +5,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 var _ blockapi.FamilyTrendFigure = familyTrend{}
@@ -21,9 +22,9 @@ func trendPoint(d blockapi.DayValue, usdJpy map[contracts.Day]string) (r *big.Ra
 		return nil, false, false
 	}
 	switch d.Currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		return v, false, true
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		rt := rate(usdJpy[d.Day])
 		if rt == nil {
 			return nil, false, false

@@ -12,12 +12,13 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 )
 
 const (
 	dayFormat    = "2006-01-02"
-	defaultCal   = "XNYS"
+	defaultCal   = instrumentclass.CalendarUS
 	hoursPerDay  = 24
 	versionOfDoc = 1
 )
@@ -144,7 +145,7 @@ func jobOf(jobs []Job, dataset string) *Job {
 }
 
 // jpCalendar is the calendar of the job that stores the JP keys of a dataset two jobs list.
-const jpCalendar = "XTKS"
+const jpCalendar = instrumentclass.CalendarJP
 
 // applyDataset is Apply with the job of jobOf, except that a cell whose missing keys are all "edinet:" keys takes the
 // verdict of the job of the dataset with calendar XTKS, since only that job writes JP keys.

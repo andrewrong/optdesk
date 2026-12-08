@@ -96,3 +96,34 @@ func TestCurrencyOfMarket(t *testing.T) {
 		t.Fatal("FX has no currency")
 	}
 }
+
+func TestLocalSymbol(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		in   Input
+		ext  string
+		want string
+	}{
+		{"tokyo stock", Input{Kind: "stock", Currency: "JPY"}, "7974.T", "7974"},
+		{"tokyo option underlying", Input{Kind: "OPT", Currency: "JPY"}, "7974.T", "7974"},
+		{"us keeps suffix", Input{Kind: "stock", Currency: "USD"}, "ABC.T", "ABC.T"},
+		{"only suffix left", Input{Kind: "stock", Currency: "JPY"}, ".T", ".T"},
+		{"unplaced", Input{Kind: "stock"}, "7974.T", "7974.T"},
+	}
+	for _, c := range cases {
+		if got := LocalSymbol(c.in, c.ext); got != c.want {
+			t.Errorf("%s: LocalSymbol = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestCutVendorSuffix(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{"7203.T": "7203", "0700.HK": "0700", "AAPL": "AAPL"} {
+		got, ok := CutVendorSuffix(in)
+		if got != want || ok != (in != want) {
+			t.Errorf("CutVendorSuffix(%q) = %q, %v", in, got, ok)
+		}
+	}
+}

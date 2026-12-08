@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 type viewModel struct {
@@ -35,7 +36,7 @@ type viewModel struct {
 const sessionSpan = 365
 
 // calendar is the calendar of the session days.
-const calendar = "XNYS"
+const calendar = instrumentclass.CalendarUS
 
 // build writes the page for alias on day; see Config for the errors.
 func build(ctx context.Context, c Config, alias string, day contracts.Day, at time.Time) ([]byte, error) {

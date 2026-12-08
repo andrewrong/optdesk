@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // moversLimit is the most lines one table holds; the rest stays in Other.
@@ -113,9 +114,9 @@ func moverAmount(r blockapi.MoverIn, p0, p1 *big.Rat, usdJpy string) (*big.Rat, 
 // toUSD converts v from cur: USD as is, JPY divided by the rate; the gap otherwise.
 func toUSD(v *big.Rat, cur, usdJpy string) (*big.Rat, string) {
 	switch cur {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		return v, ""
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		rt := rate(usdJpy)
 		if rt == nil {
 			return nil, "missing_input"
@@ -134,7 +135,7 @@ func moversTotal(in blockapi.MoversIn, listed *big.Rat) (total, other compute.Fi
 		switch {
 		case !ok:
 			g = firstNetGap(g, "missing_input")
-		case n.Currency != "USD" && n.Currency != "JPY":
+		case n.Currency != instrumentclass.CurrencyUSD && n.Currency != instrumentclass.CurrencyJPY:
 			g = firstNetGap(g, "unsupported_currency")
 		default:
 			u, ug := toUSD(v, n.Currency, in.UsdJpy)
