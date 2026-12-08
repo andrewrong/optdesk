@@ -13,6 +13,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
 
@@ -392,7 +393,7 @@ func (r *listRun) log(line string) {
 }
 
 func (r *listRun) underlying(n *listName) broker.Contract {
-	return broker.Contract{SecType: "STK", Symbol: n.st.Symbol, Exchange: r.exchange(n), Currency: n.st.Currency, ConID: n.st.ConID}
+	return broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: n.st.Symbol, Exchange: r.exchange(n), Currency: n.st.Currency, ConID: n.st.ConID}
 }
 
 // chainsPhase asks ListChains of each name whose expected groups are unknown (and, when nothing is listed for the

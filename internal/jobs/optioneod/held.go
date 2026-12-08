@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/symbol"
@@ -136,7 +137,7 @@ func addHeld(pairs []broker.Contract, chain broker.Chain, u underlying, held []h
 			continue
 		}
 		seen[k] = true
-		pairs = append(pairs, broker.Contract{SecType: "OPT", Symbol: u.Symbol, Exchange: chain.Exchange, Currency: u.Currency,
+		pairs = append(pairs, broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: u.Symbol, Exchange: chain.Exchange, Currency: u.Currency,
 			Expiry: h.expiry, Strike: h.strike, Right: h.right, Multiplier: chain.Multiplier, TradingClass: chain.TradingClass})
 	}
 	return pairs

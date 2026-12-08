@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -468,8 +469,8 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 				t.Currency = us.Currency
 			}
 			t.Symbol, t.Expiry, t.Strike, t.Right = us.Name, exp, strike, Right(ref.Right)
-			t.Under = broker.Contract{SecType: "STK", Symbol: us.Name, Exchange: p.m.Exchange, Currency: t.Currency, ConID: conID[u]}
-			t.Option = broker.Contract{SecType: "OPT", Symbol: us.Name, Exchange: ref.Exchange, Currency: ref.Currency,
+			t.Under = broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: us.Name, Exchange: p.m.Exchange, Currency: t.Currency, ConID: conID[u]}
+			t.Option = broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: us.Name, Exchange: ref.Exchange, Currency: ref.Currency,
 				Expiry: strings.ReplaceAll(string(ref.Expiry), "-", ""), Strike: ref.Strike, Right: ref.Right,
 				Multiplier: ref.Multiplier, TradingClass: ref.TradingClass, ConID: conID[o]}
 		}
@@ -508,7 +509,7 @@ func (p *pull) fillConID(ctx context.Context, fill *conidFiller, conID map[int64
 	if us.Currency != "" {
 		cur = us.Currency
 	}
-	under := broker.Contract{SecType: "STK", Symbol: us.Name, Exchange: p.m.Exchange, Currency: cur, ConID: conID[u]}
+	under := broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: us.Name, Exchange: p.m.Exchange, Currency: cur, ConID: conID[u]}
 	conID[o] = fill.conID(ctx, under, u, ref)
 }
 

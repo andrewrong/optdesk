@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // spotStrikesPerSide is how many strikes below the spot, and how many at or above it, an entry with a BuyPrice keeps
@@ -69,7 +70,7 @@ func selectContracts(chain broker.Chain, u underlying, day string, price float64
 		for _, s := range strikes {
 			for _, right := range []string{"C", "P"} {
 				out = append(out, broker.Contract{
-					SecType: "OPT", Symbol: u.Symbol, Exchange: chain.Exchange, Currency: u.Currency,
+					SecType: secOf(instrumentclass.KindOption), Symbol: u.Symbol, Exchange: chain.Exchange, Currency: u.Currency,
 					Expiry: e, Strike: s.text, Right: right, Multiplier: chain.Multiplier, TradingClass: chain.TradingClass,
 				})
 			}

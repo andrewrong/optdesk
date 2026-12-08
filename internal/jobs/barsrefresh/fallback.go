@@ -3,10 +3,12 @@ package barsrefresh
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
@@ -39,23 +41,43 @@ func WithFallback(j contracts.Job, src sources.BarSource, cal clock.Calendar) (c
 // pairOf maps the contract of a key to the pair the source is asked: an index, and a currency other
 // than USD and JPY, have none.
 func pairOf(c broker.Contract) (sources.BarPair, bool) {
-	if c.SecType == "IND" || c.Symbol == "" || (c.Currency != "USD" && c.Currency != "JPY") {
+	cl, err := classOf(c)
+	if err != nil || cl.Kind == instrumentclass.KindIndex || c.Symbol == "" {
+		return sources.BarPair{}, false
+	}
+	if cl.Market != instrumentclass.MarketUS && cl.Market != instrumentclass.MarketJP {
 		return sources.BarPair{}, false
 	}
 	return sources.BarPair{Symbol: c.Symbol, Currency: c.Currency}, true
 }
 
-func calendarOf(currency string) string {
-	if currency == "JPY" {
-		return "XTKS"
+// classOf is the class instrumentclass gives the contract of a key, from its stored sec type.
+func classOf(c broker.Contract) (instrumentclass.Class, error) {
+	return instrumentclass.Classify(instrumentclass.Input{Kind: c.SecType, Currency: c.Currency, Exchange: c.Exchange, Symbol: c.Symbol})
+}
+
+// calendarOf is the session calendar of a contract; false for one with no calendar (an fx pair).
+func calendarOf(c broker.Contract) (string, bool) {
+	cl, err := classOf(c)
+	if err != nil || cl.Calendar == "" {
+		return "", false
 	}
-	return "XNYS"
+	return cl.Calendar, true
+}
+
+// isJP reports a contract of the Tokyo market.
+func isJP(c broker.Contract) bool {
+	cl, err := classOf(c)
+	return err == nil && cl.Market == instrumentclass.MarketJP
 }
 
 // sessionClosed reports whether the session of day in the calendar of currency is over: a day that is
 // no session, or whose close is still ahead of the clock (a half day closes at its early close), is not.
-func (r *runState) sessionClosed(ctx context.Context, currency string, day contracts.Day) (bool, error) {
-	id := calendarOf(currency)
+func (r *runState) sessionClosed(ctx context.Context, c broker.Contract, day contracts.Day) (bool, error) {
+	id, ok := calendarOf(c)
+	if !ok {
+		return false, fmt.Errorf("no session calendar for %s %s", c.SecType, c.Symbol)
+	}
 	s, err := r.j.cal.Session(ctx, id, day)
 	if err != nil {
 		return false, err

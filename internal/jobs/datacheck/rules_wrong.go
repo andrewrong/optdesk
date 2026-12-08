@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 )
 
@@ -13,10 +14,13 @@ const minRepeatSubjects = 5
 // repeatedReadingNames are the readings computed from bars, which repeat when the bars are stale.
 var repeatedReadingNames = []string{"market.hv30_own", "market.rv20", "market.rv60", "market.rv120"}
 
-const (
-	calUS = "XNYS"
-	calJP = "XTKS"
+// calUS and calJP are the session calendars instrumentclass gives the US and the Tokyo stock market.
+var (
+	calUS = stockCalendar("USD")
+	calJP = stockCalendar("JPY")
+)
 
+const (
 	datasetOpenQuote = "obs.option_open"
 	datasetCandidate = "candidates.option_candidate"
 )
@@ -135,4 +139,9 @@ func ruleCandidatesStale(ctx context.Context, in Input) ([]finding.Finding, erro
 		})
 	}
 	return out, nil
+}
+
+func stockCalendar(currency string) string {
+	c, _ := instrumentclass.Classify(instrumentclass.Input{Kind: string(instrumentclass.KindStock), Currency: currency})
+	return c.Calendar
 }

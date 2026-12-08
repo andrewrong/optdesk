@@ -22,7 +22,6 @@ const (
 	defaultBudget   = 8
 	defaultLateness = 4
 	defaultRule     = "after_close"
-	defaultCalendar = "XNYS"
 )
 
 var defaultSlots = []string{"0945", "1230", "1530"}
@@ -108,7 +107,7 @@ func parseManifest(data []byte) (manifest, error) {
 		m.Window.Rule = defaultRule
 	}
 	if m.Window.Calendar == "" {
-		m.Window.Calendar = defaultCalendar
+		m.Window.Calendar = usCalendar()
 	}
 	if m.Window.LatenessHours == nil {
 		h := defaultLateness

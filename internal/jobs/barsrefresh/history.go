@@ -112,7 +112,7 @@ func (r *runState) requireRunDay(
 	if hasTradesDay(rows, r.day) {
 		return nil
 	}
-	closed, err := r.sessionClosed(ctx, c.Currency, r.day)
+	closed, err := r.sessionClosed(ctx, c, r.day)
 	if err != nil {
 		return newErr(contracts.Retryable, "%s: session calendar: %v", key, err)
 	}
@@ -127,7 +127,7 @@ func (r *runState) requireRunDay(
 	}
 	r.j.log.Warn("bars_refresh yfinance target day missing after the close",
 		"key", key, "symbol", pair.Symbol, "day", string(r.day), "reason", reason)
-	if c.Currency == "JPY" {
+	if isJP(c) {
 		if terr := r.fillFromIbkr(ctx, key, id, c, append(append([]contracts.PriceBar(nil), stored...), rows...)); terr == nil {
 			return nil
 		} else {
@@ -191,7 +191,7 @@ func (r *runState) yfinanceRows(
 			return nil, 0, newErr(contracts.Permanent, "%s: bad bar day", key)
 		}
 		if b.Day == r.day {
-			closed, cerr := r.sessionClosed(ctx, c.Currency, b.Day)
+			closed, cerr := r.sessionClosed(ctx, c, b.Day)
 			if cerr != nil {
 				return nil, 0, newErr(contracts.Retryable, "%s: session calendar: %v", key, cerr)
 			}

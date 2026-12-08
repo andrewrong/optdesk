@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -478,7 +479,7 @@ func fetchClose(ctx context.Context, h broker.HistoryClient, s stock) (float64, 
 	if h == nil {
 		return 0, false, nil
 	}
-	bars, err := h.Bars(ctx, broker.BarQuery{Contract: broker.Contract{SecType: "STK", Symbol: s.Symbol, Exchange: s.Exchange,
+	bars, err := h.Bars(ctx, broker.BarQuery{Contract: broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: s.Symbol, Exchange: s.Exchange,
 		Currency: s.Currency, ConID: s.ConID}, Kind: broker.BarTrades, DurationDays: 5})
 	if err != nil {
 		return 0, false, err

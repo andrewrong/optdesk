@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -201,9 +202,9 @@ func (u underlying) contract() broker.Contract {
 }
 
 func (u underlying) spec() store.InstrumentSpec {
-	typ := "stock"
-	if u.SecType == "IND" {
-		typ = "index"
+	typ := string(instrumentclass.KindStock)
+	if kindOfSec(u.SecType) == instrumentclass.KindIndex {
+		typ = string(instrumentclass.KindIndex)
 	}
 	return store.InstrumentSpec{Type: typ, Name: u.Symbol, Currency: u.Currency, MIC: u.MIC, CalendarID: u.CalendarID,
 		Status: "active", PriceIncrement: u.PriceIncrement, LotSize: u.LotSize}

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -68,7 +69,7 @@ func (f *conidFiller) conID(ctx context.Context, under broker.Contract, underlyi
 func (f *conidFiller) store(ctx context.Context, under broker.Contract, underlyingID int64, ref openquote.OptionRef, got broker.Contract) (int64, error) {
 	req := broker.Contract{Symbol: under.Symbol, Expiry: strings.ReplaceAll(string(ref.Expiry), "-", ""), Right: ref.Right, Strike: ref.Strike}
 	spec := store.InstrumentSpec{Type: "option", Name: strings.Join([]string{req.Symbol, req.Expiry, req.Right, req.Strike}, " "),
-		Currency: ref.Currency, CalendarID: "XNYS", Status: "active", PriceIncrement: "0.01", LotSize: ref.Multiplier}
+		Currency: ref.Currency, CalendarID: calendarOf(instrumentclass.KindOption, ref.Currency), Status: "active", PriceIncrement: "0.01", LotSize: ref.Multiplier}
 	var extra []store.Identifier
 	if osi, ok := osiOf(req); ok {
 		extra = append(extra, store.Identifier{Scheme: "osi", Value: osi})

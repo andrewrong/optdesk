@@ -13,6 +13,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
 )
 
@@ -164,7 +165,9 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 // beforeUSClose reports a USD name asked for the New York date of the clock of the job while that clock is
 // before 16:00 there. A half day closes earlier, so the rule is late on it and never early.
 func (j *job) beforeUSClose(name string, dayTime time.Time) bool {
-	if j.contract[name].Currency != "USD" {
+	c := j.contract[name]
+	cl, err := instrumentclass.Classify(instrumentclass.Input{Kind: c.SecType, Currency: c.Currency, Exchange: c.Exchange, Symbol: c.Symbol})
+	if err != nil || cl.Market != instrumentclass.MarketUS {
 		return false
 	}
 	loc, err := time.LoadLocation("America/New_York")

@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -161,9 +162,9 @@ func (j *job) collect(ctx context.Context, chunk []instrument, day time.Time, sl
 }
 
 func specOf(in instrument) store.InstrumentSpec {
-	typ := "stock"
-	if in.SecType == "IND" {
-		typ = "index"
+	typ := string(instrumentclass.KindStock)
+	if k, err := instrumentclass.KindOfSecType(in.SecType); err == nil {
+		typ = string(k)
 	}
 	return store.InstrumentSpec{
 		Type: typ, Name: in.Symbol, Currency: in.Currency, MIC: in.MIC, CalendarID: in.CalendarID,

@@ -15,7 +15,7 @@ import (
 // instrumentAllowlist lists the package directories (and everything below them) that still guess the class of an
 // instrument themselves. It is temporary: R-optdesk-173 and R-optdesk-174 migrate them and shrink it to empty.
 var instrumentAllowlist = []string{
-	"internal/jobs", "cmd/ot", "internal/compute", "internal/pages", "internal/runner",
+	"cmd/ot", "internal/compute", "internal/pages", "internal/runner",
 }
 
 // classLiterals are the string literals only internal/instrumentclass may use to decide a class.
@@ -118,6 +118,7 @@ func allowed(rel string) bool {
 
 // TestInstrumentClassSingleSource: outside internal/instrumentclass and the temporary allowlist, no Go package
 // decides the class of an instrument from currency, exchange, MIC, secType, the .T suffix or a dot in the symbol.
+// covers: A4
 func TestInstrumentClassSingleSource(t *testing.T) {
 	t.Parallel()
 	var found []string
