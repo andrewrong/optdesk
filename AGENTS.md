@@ -59,3 +59,9 @@ optdesk is written in three languages: Go (services and the command line), Pytho
 
 - No secrets, API keys, account ids, tokens, broker credentials, chat ids or personal data in code,
   configuration or fixtures.
+
+## Searching code
+
+Use the Grep/Glob tools (they honour .rgignore), not bash grep or find. Read large files in ranges (offset/limit, about 150 lines), not cat dumps.
+For a Go package start with `go doc -short <pkg>` or `go list`; for Python read the module's api.py first.
+Cap big shell output with `| head -n 80`. Exclude tests (*_test.go, test_*.py, *.test.ts) unless the task is about tests.
