@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/pages/candidate_text"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -104,7 +105,7 @@ func (a *app) candidateJob(ctx context.Context, cfg runOnceConfig, f *jobFactory
 			return nil, causef(err, "open candidate store with %s failed", store.DSNEnvCandidate)
 		}
 		extra.addCloser(w)
-		f.candidates = w
+		f.candidates = a.guardedCandidates(ctx, w)
 		sh, err := f.shadowOf(ctx, cfg.candidateDSN, extra)
 		if err != nil {
 			return nil, err
@@ -258,3 +259,34 @@ func (a *app) candidateDelta(ctx context.Context, f *jobFactory, extra *closerSe
 
 // putDeltaMaxKey is the rule parameter that bounds |delta| of a short put.
 const putDeltaMaxKey = "put_delta_max"
+
+// guardedCandidates puts the carry-over guard in front of the candidate writer, so the scheduled runs, the backfill
+// and the JP job, which all write through f.candidates, are compared with the effective run of the day. A store that
+// cannot be read by currency is written as it is, with one warning. The alert needs the sender and the alerts line;
+// without them the guard still keeps the rows and says nothing.
+func (a *app) guardedCandidates(ctx context.Context, w candidateRW) store.CandidateWriter {
+	rd, ok := w.(candidatecur.Reader)
+	if !ok {
+		a.log.Warn("candidate guard off", "component", "ot", "job", jobOptionCandidates, "status", "degraded: the candidate store cannot be read by currency")
+		return w
+	}
+	return newCandidateGuard(w, rd, defaultGuardThresholds(), a.rejectNotifier(ctx))
+}
+
+// rejectNotifier is the alerter over the telegram sender and the sent-mark store, nil when either is not configured.
+func (a *app) rejectNotifier(ctx context.Context) rejectNotifier {
+	if a.deps.newTelegramSender == nil || a.deps.openSent == nil {
+		return nil
+	}
+	sender, err := telegramSender(a)
+	if err != nil {
+		a.log.Warn("candidate reject alert off", "component", "ot", "job", jobOptionCandidates, "err", causeText(err))
+		return nil
+	}
+	dsn, err := alertsDSN(a)
+	if err != nil {
+		a.log.Warn("candidate reject alert off", "component", "ot", "job", jobOptionCandidates, "err", causeText(err))
+		return nil
+	}
+	return lazySentAlerter{open: func() (store.SentStore, error) { return openSent(ctx, a, dsn) }, sender: sender, log: a.log}
+}
