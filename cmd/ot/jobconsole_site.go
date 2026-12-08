@@ -47,7 +47,7 @@ func openJobRequestReader(ctx context.Context, a *app, dsn string, track func(io
 	}
 	st, err := o.Reader(ctx, dsn)
 	if !track(st, err) {
-		a.log.Warn("job request store not opened", "component", "ot", "status", "failed")
+		a.log.Warn("job request store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	return st
@@ -61,7 +61,7 @@ func openJobRunReader(ctx context.Context, a *app, dsn string, track func(io.Clo
 	}
 	st, err := a.deps.openJobRun(ctx, dsn)
 	if err != nil {
-		a.log.Warn("job run reader not opened", "component", "ot", "status", "failed")
+		a.log.Warn("job run reader not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	track(releaseCloser{st}, nil)

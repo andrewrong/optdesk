@@ -117,7 +117,7 @@ func (p importPost) badFile(err error) {
 func (p importPost) run(form importForm) {
 	st, err := openValuationStore(p.a)
 	if err != nil {
-		p.a.log.Error("valuation import: no store", "component", "ot", "status", "failed")
+		p.a.log.Error("valuation import: no store", "component", "ot", "status", "failed", "err", causeText(err))
 		p.gap(importNoStoreText)
 		return
 	}

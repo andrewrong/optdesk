@@ -174,7 +174,7 @@ func reconcilePortsOf(ctx context.Context, a *app, jc *jobCtx, stores openquote.
 	}
 	terms, err := instrument.OpenOptionTerms(ctx, jc.cfg.pagesDSN)
 	if err != nil {
-		a.log.Warn("option terms reader not opened; terms are not compared", "component", "ot", "status", "terms_reader_absent")
+		a.log.Warn("option terms reader not opened; terms are not compared", "component", "ot", "status", "terms_reader_absent", "err", causeText(err))
 		p.reviser = nil
 		return p
 	}

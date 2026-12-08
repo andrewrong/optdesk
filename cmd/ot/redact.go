@@ -61,3 +61,11 @@ func openStoresError(cause error, dsn string) error {
 	}
 	return fmt.Errorf("open stores with %s failed: %s", pagesDSNName, redactErrText(text))
 }
+
+// causeText is the redacted text of err for a log attribute; a nil error (a nil store without an error) gives "".
+func causeText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return redactErrText(err.Error())
+}

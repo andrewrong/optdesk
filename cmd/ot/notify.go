@@ -208,7 +208,7 @@ func newMorningNotifier(
 
 // newSlowNotifier builds the slow-run notifier over the job-run store (the reader and the marker of the
 // ledger), the figures function of compute/jobrun and the same Config as the other notifiers. It returns nil
-// when there is no store or no constructor in deps, or when the build fails (one log line, no error text): the
+// when there is no store or no constructor in deps, or when the build fails (one log line with the redacted cause): the
 // slow pass is a notice only, so the scheduler goes on without it.
 func newSlowNotifier(a *app, st jobRunStore, s notify.Sender, clk clockwork.Clock, quiet bool) notify.SlowNotifier {
 	if st == nil || a.deps.newSlowNotifier == nil {
@@ -216,7 +216,7 @@ func newSlowNotifier(a *app, st jobRunStore, s notify.Sender, clk clockwork.Cloc
 	}
 	n, err := a.deps.newSlowNotifier(notify.SlowDeps{Runs: st, Mark: st, Figures: jobrunfig.Figures}, s, clk, notifyConfig(a, quiet))
 	if err != nil {
-		a.log.Warn("slow notifier not built", "component", "ot", "status", "failed")
+		a.log.Warn("slow notifier not built", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	return n

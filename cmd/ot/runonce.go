@@ -579,7 +579,7 @@ func openComputeStores(
 	if d.openIndexIDs == nil {
 		log.Warn("index id reader left out", "component", "ot", "step", "market.rv20", "status", "no index id opener")
 	} else if ids, err := d.openIndexIDs(ctx, cfg.pagesDSN); err != nil {
-		log.Warn("index id reader left out", "component", "ot", "step", "market.rv20", "status", "open failed")
+		log.Warn("index id reader left out", "component", "ot", "step", "market.rv20", "status", "open failed", "err", causeText(err))
 	} else {
 		closers = append(closers, ids.Close)
 		cs.IndexIDs = ids

@@ -71,7 +71,7 @@ func openConsoleHost(
 	}
 	q, err := o.Consumer(ctx, runnerDSN)
 	if err != nil {
-		consoleOff(a, "open failed")
+		consoleOff(a, "open failed", err)
 		return nil, noop
 	}
 	post, cov := openCatchUp(ctx, a, o, runnerDSN, pagesDSN)

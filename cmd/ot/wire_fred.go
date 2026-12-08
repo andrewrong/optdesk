@@ -60,6 +60,9 @@ func (f jobFactory) fredAdapterSource() sources.Source {
 	}
 	r, err := shared.NewRouter(slog.Default(), map[string]sources.Adapter{"fred": shared.NewFREDAdapter(f.src, f.clk)}, []string{"fred"}, nil)
 	if err != nil {
+		if f.log != nil {
+			f.log.Warn("fred source router not built", "component", "ot", "status", "failed", "err", causeText(err))
+		}
 		return nil
 	}
 	return shared.SeriesSource(r)
@@ -73,7 +76,7 @@ func openFredObservations(ctx context.Context, a *app, jc *jobCtx) observation.S
 	}
 	st, err := openObservation(ctx, jc.cfg.runnerDSN)
 	if err != nil {
-		a.log.Warn("observation store not opened for fred_series", "component", "ot", "status", "failed")
+		a.log.Warn("observation store not opened for fred_series", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
 	jc.extra.addCloser(st)
