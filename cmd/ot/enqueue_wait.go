@@ -87,7 +87,7 @@ func enqueue(ctx context.Context, a *app, cmd string, reqs []jobrequest.Request,
 	}
 	st, err := o.Poster(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("%s: cannot open the request store", cmd)
+		return causefDSN(err, dsn, "%s: cannot open the request store", cmd)
 	}
 	defer func() { _ = st.Close() }()
 	var open []jobrequest.Row
@@ -95,7 +95,7 @@ func enqueue(ctx context.Context, a *app, cmd string, reqs []jobrequest.Request,
 	for _, r := range reqs {
 		res, err := st.Enqueue(ctx, r)
 		if err != nil {
-			return fmt.Errorf("%s: posting %s failed", cmd, r.JobID)
+			return causef(err, "%s: posting %s failed", cmd, r.JobID)
 		}
 		_, _ = fmt.Fprintf(a.stdout, "request %d job=%s day=%s outcome=%s\n", res.Row.ID, r.JobID, r.Day, enqueueNames[res.Outcome])
 		switch res.Outcome { //nolint:exhaustive // created and existing are open; every other outcome stored nothing

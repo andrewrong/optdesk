@@ -70,7 +70,7 @@ func approveBand(a *app, args []string) error {
 	ctx := context.Background()
 	rd, err := a.deps.openReading(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("open readings store with %s failed", store.DSNEnvReadings)
+		return causefDSN(err, dsn, "open readings store with %s failed", store.DSNEnvReadings)
 	}
 	defer func() { _ = rd.Close() }()
 	up, ok := rd.(readingkey.ReadingUpserter)

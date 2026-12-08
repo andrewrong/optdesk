@@ -62,12 +62,12 @@ func busyJobRun(a *app, now time.Time) error {
 	ctx := context.Background()
 	st, err := a.deps.openJobRun(ctx, env[store.DSNEnvRunner])
 	if err != nil {
-		return &exitError{code: 1, err: fmt.Errorf("open job run store with %s failed", store.DSNEnvRunner)}
+		return &exitError{code: 1, err: causefDSN(err, env[store.DSNEnvRunner], "open job run store with %s failed", store.DSNEnvRunner)}
 	}
 	defer func() { _ = st.Release() }()
 	rows, err := st.Running(ctx)
 	if err != nil {
-		return &exitError{code: 1, err: errors.New("read the open job runs failed")}
+		return &exitError{code: 1, err: causef(err, "read the open job runs failed")}
 	}
 	for _, r := range rows {
 		if !r.HeartbeatAt.IsZero() && now.Sub(r.HeartbeatAt) < busyJobRunAge {

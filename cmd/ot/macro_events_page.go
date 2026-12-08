@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"strconv"
 	"time"
@@ -224,7 +223,7 @@ func openMacroEvents(ctx context.Context, a *app) (macroevent.Reader, func(), er
 	}
 	r, c, err := md.openReader(ctx, dsn)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open macro event reader with %s failed", store.DSNEnvPages)
+		return nil, nil, causefDSN(err, dsn, "open macro event reader with %s failed", store.DSNEnvPages)
 	}
 	return r, closeQuiet(c), nil
 }

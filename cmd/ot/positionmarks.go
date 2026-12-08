@@ -36,12 +36,12 @@ func (a *app) positionMarks(ctx context.Context, f jobFactory, brk broker.Broker
 	}
 	acct, err := f.d.openAccount(ctx, acctDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+		return nil, causefDSN(err, acctDSN, "open account store with %s failed", store.DSNEnvAccount)
 	}
 	extra.addCloser(acct)
 	w, err := f.d.openMark(ctx, markDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open mark store with %s failed", mark.DSNEnvPositionMark)
+		return nil, causefDSN(err, markDSN, "open mark store with %s failed", mark.DSNEnvPositionMark)
 	}
 	extra.addCloser(w)
 	j, err := f.d.newPositionMarks(brk, aliases, acct, w, f.clk)

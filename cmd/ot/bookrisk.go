@@ -76,24 +76,24 @@ func (a *app) bookRiskJob(ctx context.Context, cfg runOnceConfig, f jobFactory, 
 	}
 	res, err := f.d.openStrategyResults(ctx, cfg.candidateDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open strategy results with %s failed", store.DSNEnvCandidate)
+		return nil, causefDSN(err, cfg.candidateDSN, "open strategy results with %s failed", store.DSNEnvCandidate)
 	}
 	extra.addCloser(res)
 	led, err := f.d.openOptionLedgerStore(ctx, cfg.ledgerDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open option_ledger store with %s failed", store.DSNEnvOptionLedger)
+		return nil, causefDSN(err, cfg.ledgerDSN, "open option_ledger store with %s failed", store.DSNEnvOptionLedger)
 	}
 	extra.addCloser(led)
 	acct, err := f.d.openAccount(ctx, cfg.accountDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+		return nil, causefDSN(err, cfg.accountDSN, "open account store with %s failed", store.DSNEnvAccount)
 	}
 	extra.addCloser(acct)
 	var marks mark.Reader
 	if env, err := a.envFile(); err == nil && f.d.openMark != nil && env[mark.DSNEnvPositionMark] != "" {
 		m, err := f.d.openMark(ctx, env[mark.DSNEnvPositionMark])
 		if err != nil {
-			return nil, fmt.Errorf("open mark store with %s failed", mark.DSNEnvPositionMark)
+			return nil, causef(err, "open mark store with %s failed", mark.DSNEnvPositionMark)
 		}
 		extra.addCloser(m)
 		marks = m
@@ -124,7 +124,7 @@ func openBookRiskStockIDs(ctx context.Context, cfg runOnceConfig, d deps, extra 
 	}
 	ids, err := gd.openStockIDs(ctx, cfg.pagesDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open stock id reader with %s failed", store.DSNEnvPages)
+		return nil, causefDSN(err, cfg.pagesDSN, "open stock id reader with %s failed", store.DSNEnvPages)
 	}
 	extra.addCloser(ids)
 	return ids, nil

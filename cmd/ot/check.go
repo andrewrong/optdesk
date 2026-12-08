@@ -191,7 +191,7 @@ func (e *checkEnv) openGaps(ctx context.Context) (store.GapReader, error) {
 	}
 	g, err := e.a.deps.openGapReader(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open gap reader with %s failed", store.DSNEnvPages)
+		return nil, causefDSN(err, dsn, "open gap reader with %s failed", store.DSNEnvPages)
 	}
 	return g, nil
 }

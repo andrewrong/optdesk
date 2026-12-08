@@ -54,7 +54,7 @@ func notifyCmd(a *app, args []string) error {
 	return withWiring(ctx, a, a.deps.newClock(), cfg, nil, func(wiring) error {
 		sl, err := a.deps.openSchedulerLedger(ctx, cfg.runnerDSN)
 		if err != nil {
-			return fmt.Errorf("open scheduler ledger with %s failed", store.DSNEnvRunner)
+			return causefDSN(err, cfg.runnerDSN, "open scheduler ledger with %s failed", store.DSNEnvRunner)
 		}
 		defer func() { _ = sl.Close() }()
 		var src notify.GapSource = ledgerGaps{sl}
@@ -155,7 +155,7 @@ func alertsDSN(a *app) (string, error) {
 func openSent(ctx context.Context, a *app, alertsDSN string) (store.SentStore, error) {
 	sent, err := a.deps.openSent(ctx, alertsDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open sent store with %s failed", store.DSNEnvAlerts)
+		return nil, causefDSN(err, alertsDSN, "open sent store with %s failed", store.DSNEnvAlerts)
 	}
 	return sent, nil
 }
@@ -169,7 +169,7 @@ func newAlertNotifier(
 ) (notify.AlertNotifier, func(), error) {
 	view, err := a.deps.openReadingView(ctx, readingsDSN)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open reading view with %s failed", store.DSNEnvReadings)
+		return nil, nil, causefDSN(err, readingsDSN, "open reading view with %s failed", store.DSNEnvReadings)
 	}
 	closeAll := func() { _ = view.Close() }
 	n, err := a.deps.newAlertNotifier(notify.AlertDeps{
@@ -190,12 +190,12 @@ func newMorningNotifier(
 ) (notify.MorningNotifier, func(), error) {
 	hist, err := a.deps.openGapHistory(ctx, pagesDSN)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open gap history with %s failed", store.DSNEnvPages)
+		return nil, nil, causefDSN(err, pagesDSN, "open gap history with %s failed", store.DSNEnvPages)
 	}
 	expect, err := a.deps.openGapReader(ctx, pagesDSN)
 	if err != nil {
 		_ = hist.Close()
-		return nil, nil, fmt.Errorf("open gap reader with %s failed", store.DSNEnvPages)
+		return nil, nil, causefDSN(err, pagesDSN, "open gap reader with %s failed", store.DSNEnvPages)
 	}
 	closeAll := func() { _ = hist.Close(); _ = expect.Close() }
 	n, err := a.deps.newMorningNotifier(notify.MorningDeps{History: hist, Expect: expect, Sent: sent}, s, clk, notifyConfig(a, quiet))

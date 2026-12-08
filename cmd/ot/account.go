@@ -97,7 +97,7 @@ func (a *app) accountCapture(ctx context.Context, f jobFactory, extra *closerSet
 	}
 	w, err := f.d.openAccount(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+		return nil, causefDSN(err, dsn, "open account store with %s failed", store.DSNEnvAccount)
 	}
 	extra.addCloser(w)
 	j, err := f.d.newAccountCapture(accountcapture.Config{Main: book.Main(), Readers: readers, Writer: w, Clock: f.clk})

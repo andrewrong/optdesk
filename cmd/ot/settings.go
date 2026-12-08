@@ -61,7 +61,7 @@ func newOwnerEdit(ctx context.Context, a *app) (*ownerEdit, func(), error) {
 	}
 	st, err := a.deps.openOwnerSet(ctx, dsn)
 	if err != nil {
-		return nil, noop, errors.New("serve: cannot open the settings store")
+		return nil, noop, causefDSN(err, dsn, "serve: cannot open the settings store")
 	}
 	return &ownerEdit{
 		form:   a.deps.newSettingsForm(nil, ownerTokenTTL, a.deps.newRuleParams()),

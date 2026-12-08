@@ -147,12 +147,12 @@ func seedAndRequest(
 	}
 	ser, err := a.deps.openSeries(ctx, serDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open series store with %s failed", store.DSNEnvSeriesFred)
+		return nil, causefDSN(err, serDSN, "open series store with %s failed", store.DSNEnvSeriesFred)
 	}
 	defer func() { _ = ser.Close() }()
 	obs, err := openObservation(ctx, runDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open observation store with %s failed", store.DSNEnvRunner)
+		return nil, causefDSN(err, runDSN, "open observation store with %s failed", store.DSNEnvRunner)
 	}
 	defer func() { _ = obs.Close() }()
 	if _, err := seedRaw(ctx, ser, obs, cs, asOf, now); err != nil {

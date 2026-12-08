@@ -49,7 +49,7 @@ func checkFredNet(ctx context.Context, e *checkEnv, now time.Time, exps []store.
 	}
 	ser, err := e.a.deps.openSeries(ctx, dsn)
 	if err != nil {
-		fail("fred.stored", "open series store with "+pagesDSNName+" failed")
+		fail("fred.stored", causefDSN(err, dsn, "open series store with %s failed", pagesDSNName).Error())
 		return
 	}
 	defer func() { _ = ser.Close() }()
