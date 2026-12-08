@@ -25,6 +25,7 @@ func (r *usdJPYResolver) ResolveContract(_ context.Context, _ broker.Contract) (
 func TestFXRefreshRecordsUSDJPYConID(t *testing.T) {
 	name := newDatabase(t)
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0082_identifier_conid_recheck.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0089_instrument_symbol_jpy_fx.sql")
 	ctx := context.Background()
 	book := openMaster(t, name).(shared.ConIDBook)
 	spec := store.InstrumentSpec{Type: "fx", Name: "USD.JPY", Currency: "JPY", Status: "active", PriceIncrement: "0.001", LotSize: "1"}
