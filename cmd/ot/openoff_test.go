@@ -106,3 +106,24 @@ func TestOpenEntriesDropOptionsOffHeldOption(t *testing.T) {
 		t.Fatalf("option_eod entries = %v, want the held option name", got)
 	}
 }
+
+// A JPY-priced fx pair is no Japan name: the market comes from the class of the stored kind, so the Japan
+// list does not hide it, while a JPY stock of the list still goes.
+// covers: A1
+func TestOpenOffMarketFromClass(t *testing.T) {
+	t.Parallel()
+	list := &fakeListReader{rows: []underlying.Row{
+		{Key: "JP:USD.JPY", Symbol: "USD.JPY", Market: "JP", Status: underlying.StatusActive, Options: false},
+		{Key: "JP:7203", Symbol: "7203", Market: "JP", Status: underlying.StatusActive, Options: false},
+	}}
+	fx := store.Position{Symbol: "USD.JPY", SecType: "fx", Currency: "JPY", Quantity: "1000"}
+	jp := store.Position{Symbol: "7203", SecType: "stock", Currency: "JPY", ConID: 2, Quantity: "100"}
+	jc := openJC([]store.Position{fx, jp}, list)
+	got, err := openStored(jc, nil, nil).Accounts.Positions(context.Background(), "mine", "2026-11-24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := symbolsOf(got); len(s) != 1 || s[0] != "USD.JPY" {
+		t.Fatalf("positions = %v, want only the fx pair USD.JPY", s)
+	}
+}

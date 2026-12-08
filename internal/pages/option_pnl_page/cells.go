@@ -8,6 +8,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/andrewrong/optdesk/internal/compute/optionattrapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
@@ -81,8 +82,8 @@ func money(text, currency string) string {
 	}
 	prefix := "$"
 	switch currency {
-	case "USD":
-	case "JPY":
+	case instrumentclass.CurrencyUSD:
+	case instrumentclass.CurrencyJPY:
 		prefix = "¥"
 	default:
 		prefix = currency + " "

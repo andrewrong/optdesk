@@ -8,14 +8,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
 const (
 	flexDayLayout  = "20060102"
 	flexTimeLayout = "20060102;150405"
-	flexOption     = "OPT"
-	flexStock      = "STK"
+	flexOption     = instrumentclass.SecTypeOption
+	flexStock      = instrumentclass.SecTypeStock
 )
 
 // executions are the fills of alias between the session days from and to: the stored Flex trades for a

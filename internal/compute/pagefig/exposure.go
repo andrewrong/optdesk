@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // maxNamed is the number of symbols a note or gap text names before it ends "and <M> more", so that the
@@ -37,7 +38,7 @@ func (k *kindSum) add(p blockapi.PositionIn, netCurrency string, rt *big.Rat) {
 	var conv *big.Rat // divisor of the position's amount
 	switch {
 	case p.Currency == netCurrency:
-	case p.Currency == "JPY" && netCurrency == "USD":
+	case p.Currency == instrumentclass.CurrencyJPY && netCurrency == instrumentclass.CurrencyUSD:
 		if rt == nil {
 			k.noRate = true
 			return

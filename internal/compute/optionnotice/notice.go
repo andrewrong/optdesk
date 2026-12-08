@@ -8,6 +8,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // Severities of a notice.
@@ -90,7 +91,7 @@ func parseOptions(ps []compute.NoticePosition) []held {
 }
 
 func parseOption(p compute.NoticePosition) (held, bool) {
-	if !strings.EqualFold(p.SecType, "OPT") || p.Symbol == "" {
+	if !strings.EqualFold(p.SecType, instrumentclass.SecTypeOption) || p.Symbol == "" {
 		return held{}, false
 	}
 	d, ok := parseDay(p.Expiry)

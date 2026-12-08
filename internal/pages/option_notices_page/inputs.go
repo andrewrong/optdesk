@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -22,9 +23,9 @@ const (
 func ruleSecType(stored string) string {
 	switch stored {
 	case storedStock:
-		return "STK"
+		return instrumentclass.SecTypeStock
 	case storedOption:
-		return "OPT"
+		return instrumentclass.SecTypeOption
 	}
 	return stored
 }

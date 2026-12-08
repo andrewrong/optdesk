@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -17,7 +18,7 @@ import (
 // The parameters of the page. The compare constants are those of optionstruct (Decision 13); a pages
 // package may not import that package, so they are named again here.
 const (
-	calendarID         = "XNYS"
+	calendarID         = instrumentclass.CalendarUS
 	sessionLookback    = 60 // calendar days of session days to read
 	quoteLookback      = 14 // calendar days of option_eod rows to read
 	markMaxAgeSessions = 5

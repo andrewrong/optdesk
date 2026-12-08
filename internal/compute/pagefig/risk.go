@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 func (holdingFigures) Risk(in blockapi.RiskIn) blockapi.RiskResult { return risk(in) }
@@ -68,7 +69,7 @@ func risk(in blockapi.RiskIn) blockapi.RiskResult {
 	for _, g := range in.Greeks {
 		add(delta, g.Underlying, g.Delta)
 		bucketFor(delta, g.Underlying).setCur(g.Currency)
-		if g.Currency != "JPY" {
+		if g.Currency != instrumentclass.CurrencyJPY {
 			add(vega, string(g.Expiry), g.Vega)
 			continue
 		}

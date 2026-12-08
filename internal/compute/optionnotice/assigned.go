@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // assignmentNotices raises assignment_seen (act) for a short put of the previous captured
@@ -47,7 +48,7 @@ func stillHeld(cur []held, h held) bool {
 func stockQty(ps []compute.NoticePosition, symbol string) *big.Rat {
 	sum := new(big.Rat)
 	for _, p := range ps {
-		if p.Symbol != symbol || !strings.EqualFold(p.SecType, "STK") {
+		if p.Symbol != symbol || !strings.EqualFold(p.SecType, instrumentclass.SecTypeStock) {
 			continue
 		}
 		if q, ok := parseDec(p.Quantity); ok {

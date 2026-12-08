@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
@@ -188,7 +189,7 @@ func (c Config) holdings(alias string, cp capture, h held) *holdingBlocks {
 	x := rowsCtx{net: in.Currency, day: cp.day, scope: alias}
 	meaning := func(m string) string {
 		for i, l := range res.Rows {
-			if in.Rows[i].Currency == currencyJPY && l.Currency == "USD" && h.rateD != "" {
+			if in.Rows[i].Currency == currencyJPY && l.Currency == instrumentclass.CurrencyUSD && h.rateD != "" {
 				return m + fmt.Sprintf(textRateDay, h.rateD)
 			}
 		}

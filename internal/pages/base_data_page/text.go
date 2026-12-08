@@ -1,5 +1,9 @@
 package base_data_page
 
+import (
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
+)
+
 // English labels of the page; the Chinese texts are in zh_texts.go.
 
 const (
@@ -12,8 +16,8 @@ const (
 
 // Calendar ids and their zones (cmd/ot has its own constants in package main, which cannot be imported).
 const (
-	calUS   = "XNYS"
-	calJP   = "XTKS"
+	calUS   = instrumentclass.CalendarUS
+	calJP   = instrumentclass.CalendarJP
 	zoneUS  = "America/New_York"
 	zoneJP  = "Asia/Tokyo"
 	gapKind = "gap"

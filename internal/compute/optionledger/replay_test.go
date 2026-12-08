@@ -149,3 +149,26 @@ func TestSuffixKeptOutsideJapan(t *testing.T) {
 		t.Fatalf("cycles = %+v, want one with underlying ABC.T", res.Cycles)
 	}
 }
+
+// The Tokyo name of a Flex row is mapped by the class of instrumentclass: a JPY stock and an option on it
+// are stored under the bare code, a name of another market keeps its text.
+// covers: A2
+func TestOptionLedgerTokyoNameFromClass(t *testing.T) {
+	t.Parallel()
+	opt := optRow("1", "-1", "100", "-1", "O", "20260301", "11", "100", "20260320", "P", "")
+	opt.Attributes["symbol"] = "7203 260320P00100000"
+	opt.Attributes["underlyingSymbol"] = "7203.T"
+	opt.Attributes["currency"] = "JPY"
+	stk := stkRow("2", "100", "10", "-1000", "-1", "20260302")
+	stk.Attributes["symbol"] = "7203.T"
+	stk.Attributes["currency"] = "JPY"
+	res := replay(opt, stk)
+	if len(res.Positions) != 1 || res.Positions[0].Underlying != "7203" {
+		t.Errorf("positions = %+v, want one with underlying 7203", res.Positions)
+	}
+	us := stkRow("3", "100", "10", "-1000", "-1", "20260302")
+	us.Attributes["symbol"] = "XYZ.T"
+	if r := replay(us); len(r.Cycles) != 1 || r.Cycles[0].Underlying != "XYZ.T" {
+		t.Errorf("cycles = %+v, want XYZ.T kept", r.Cycles)
+	}
+}

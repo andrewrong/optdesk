@@ -6,6 +6,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -56,7 +57,7 @@ type putRow struct {
 func putsOf(rows []store.Position, day contracts.Day, currency string) []putRow {
 	out := []putRow{}
 	for _, p := range rows {
-		if (p.SecType != storedOption && p.SecType != "OPT") || (p.Right != "P" && !strings.EqualFold(p.Right, "put")) ||
+		if (p.SecType != storedOption && p.SecType != instrumentclass.SecTypeOption) || (p.Right != "P" && !strings.EqualFold(p.Right, "put")) ||
 			p.Expiry != string(day) || p.Currency != currency {
 			continue
 		}

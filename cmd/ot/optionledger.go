@@ -17,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/accounts"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	optionledgerjob "github.com/andrewrong/optdesk/internal/jobs/optionledger"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -51,7 +52,7 @@ const (
 	reasonBadFlexFile = flexFileName + " is not valid"
 
 	// ledgerCalendar is the calendar whose session days age the marks.
-	ledgerCalendar = "XNYS"
+	ledgerCalendar = instrumentclass.CalendarUS
 	// ledgerMarkAge is mark_max_age_sessions of job.toml.
 	ledgerMarkAge = 5
 	// ledgerQuoteDays is how many calendar days of option_eod rows are read for the marks.

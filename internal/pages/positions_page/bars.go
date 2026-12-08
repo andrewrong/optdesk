@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -120,7 +121,10 @@ func (c Config) shutStocks(ctx context.Context, ps []store.Position, ids map[str
 		if p.SecType != typeStock || len(ids[p.Symbol]) != 1 {
 			continue
 		}
-		cal := calendarOf(p.Exchange)
+		cal, err := calendarOf(p)
+		if err != nil {
+			return nil, err
+		}
 		if _, ok := open[cal]; !ok {
 			var err error
 			if open[cal], err = c.hasSession(ctx, cal, capDay); err != nil {
@@ -134,12 +138,16 @@ func (c Config) shutStocks(ctx context.Context, ps []store.Position, ids map[str
 	return shut, nil
 }
 
-// calendarOf is the session calendar that decides whether the exchange traded.
-func calendarOf(exchange string) string {
-	if exchange == "TSEJ" {
-		return "XTKS"
+// calendarOf is the session calendar that decides whether the market of the position traded: the calendar of its class.
+func calendarOf(p store.Position) (string, error) {
+	class, err := instrumentclass.Classify(instrumentclass.Input{Kind: p.SecType, Currency: p.Currency, Exchange: p.Exchange, Symbol: p.Symbol})
+	if err != nil {
+		return "", fmt.Errorf("positions_page: class of %s: %w", p.Symbol, err)
 	}
-	return calendarID
+	if class.Calendar == "" {
+		return calendarID, nil
+	}
+	return class.Calendar, nil
 }
 
 // hasSession is false only when the reader returns a row for capDay of cal that is no session. No row is open.

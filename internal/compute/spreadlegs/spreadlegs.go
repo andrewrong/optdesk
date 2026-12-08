@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/spreadlegsapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 const (
@@ -86,7 +87,7 @@ func parseLeg(l compute.StructureLeg) (leg, bool) {
 }
 
 func netCredit(s compute.Structure) compute.FigureValue {
-	if s.Currency != "USD" {
+	if s.Currency != instrumentclass.CurrencyUSD {
 		return compute.FigureValue{Gap: gapUnsupported}
 	}
 	if len(s.Legs) == 0 {
@@ -107,7 +108,7 @@ func netCredit(s compute.Structure) compute.FigureValue {
 }
 
 func breakEvens(s compute.Structure) ([]string, string) {
-	if s.Currency != "USD" {
+	if s.Currency != instrumentclass.CurrencyUSD {
 		return nil, gapUnsupported
 	}
 	if s.Kind == "other" || s.Kind == "collar" || s.Kind == "covered_call" || len(s.Legs) < 2 ||

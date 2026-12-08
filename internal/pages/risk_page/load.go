@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -18,7 +19,7 @@ import (
 // The parameters are those of structures_page, which loads the same input (Decision 13); a pages package may
 // not import another, so they are named again here.
 const (
-	calendarID         = "XNYS"
+	calendarID         = instrumentclass.CalendarUS
 	dayLayout          = "2006-01-02"
 	sessionLookback    = 60 // calendar days of session days to read
 	quoteLookback      = 14 // calendar days of option_eod rows to read

@@ -7,6 +7,7 @@ package basecheckapi
 import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/fxpairs"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // Level is the verdict of a check, a row or the page.
@@ -205,12 +206,18 @@ var Rules = []RuleInfo{
 	{"open", "history_lost", "note"},
 }
 
+// The calendars of the rows, as instrumentclass names them.
+const (
+	calUS = instrumentclass.CalendarUS
+	calJP = instrumentclass.CalendarJP
+)
+
 // Rows is the table of the rows of the page, in page order.
 var Rows = []RowInfo{
-	{"bars", "Market data", "bars", []string{"obs.price_bar"}, map[string]string{"USD": "XNYS", "JPY": "XTKS"}},
-	{"quotes", "Market data", "option", []string{"obs.quote_snapshot"}, map[string]string{"USD": "XNYS"}},
-	{"chains", "Market data", "option", []string{"obs.option_eod", "obs.option_eod_jp", "obs.option_eod_index"}, map[string]string{"USD": "XNYS", "JPY": "XTKS"}},
-	{"open", "Market data", "option", []string{"obs.option_open", "obs.option_open.jp"}, map[string]string{"USD": "XNYS", "JPY": "XTKS"}},
+	{"bars", "Market data", "bars", []string{"obs.price_bar"}, map[string]string{"USD": calUS, "JPY": calJP}},
+	{"quotes", "Market data", "option", []string{"obs.quote_snapshot"}, map[string]string{"USD": calUS}},
+	{"chains", "Market data", "option", []string{"obs.option_eod", "obs.option_eod_jp", "obs.option_eod_index"}, map[string]string{"USD": calUS, "JPY": calJP}},
+	{"open", "Market data", "option", []string{"obs.option_open", "obs.option_open.jp"}, map[string]string{"USD": calUS, "JPY": calJP}},
 	{"contracts", "Market data", "other", []string{
 		"master.option_list", "master.option_list.jp", "master.option_contract",
 		"master.option_contract.jp", "master.option_contract.gap",
@@ -220,7 +227,7 @@ var Rows = []RowInfo{
 	{"events", "Rates and events", "other", []string{"obs.earnings_date", "obs.dividend_expectation", "obs.macro_event"}, nil},
 	{"calendar", "Rates and events", "other", []string{"master.session_day", "master.session_hours_notice"}, nil},
 	{"facts", "Company facts", "other", []string{"obs.fundamental_fact"}, nil},
-	{"account", "Account facts", "account", []string{"account.capture", "account.position_mark"}, map[string]string{"USD": "XNYS"}},
+	{"account", "Account facts", "account", []string{"account.capture", "account.position_mark"}, map[string]string{"USD": calUS}},
 	{"flex", "Account facts", "account", []string{"optionledger.flex_trade_row"}, nil},
 }
 
@@ -228,7 +235,7 @@ var Rows = []RowInfo{
 func fxSubjects() map[string]string {
 	m := map[string]string{}
 	for _, p := range fxpairs.Default() {
-		m[p.Pair] = "XNYS"
+		m[p.Pair] = calUS
 	}
 	return m
 }

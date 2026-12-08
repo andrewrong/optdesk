@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/optionattrapi"
 	"github.com/andrewrong/optdesk/internal/compute/optionledger"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_pnl_page"
@@ -64,7 +65,7 @@ func pnlConfigOf(a *app, runID, scope string, r pnlReaders) option_pnl_page.Conf
 		RunID: runID, BuildID: buildIDOf(version), Scope: scope, Zone: a.profile.Zone,
 		Ledger: r.Ledger, Sessions: r.Sessions, Days: r.Days, StockIDs: r.StockIDs, Bars: r.Bars,
 		Replay: optionledger.New(), Attributor: optionattr.New(newBSMPricer()), Booker: optionattr.NewBooker(),
-		MarkMaxAgeSessions: 3, RecentDays: 30, MaxRateAgeDays: pnlMaxRateAgeDays, CalendarID: "XNYS",
+		MarkMaxAgeSessions: 3, RecentDays: 30, MaxRateAgeDays: pnlMaxRateAgeDays, CalendarID: instrumentclass.CalendarUS,
 	}
 }
 

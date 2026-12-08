@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	jobrunfig "github.com/andrewrong/optdesk/internal/compute/jobrun"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -180,8 +181,8 @@ type dataHealthManifest struct {
 }
 
 const (
-	calUS = "XNYS"
-	calJP = "XTKS"
+	calUS = instrumentclass.CalendarUS
+	calJP = instrumentclass.CalendarJP
 )
 
 // dataHealthManifests is by job id; a job of jobTable missing here is in dataHealthNoLedger.

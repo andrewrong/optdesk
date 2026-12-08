@@ -13,6 +13,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
@@ -29,7 +30,7 @@ const (
 
 // heldIndexText is the text of the page for an index option of currency.
 func heldIndexText(currency string) string {
-	if currency == "JPY" {
+	if currency == instrumentclass.CurrencyJPY {
 		return heldIndexTextJP
 	}
 	return heldIndexTextOther

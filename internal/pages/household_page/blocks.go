@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
@@ -228,9 +229,9 @@ func cell(f blockapi.MoneyLine) (c moneyCell, ok bool) {
 func makeCell(value, currency string) (moneyCell, bool) {
 	var sym string
 	switch currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		sym = "$"
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		sym = "¥"
 	default:
 		return moneyCell{}, false
@@ -319,7 +320,7 @@ func missingQuote() gapJSON { return gapJSON{Reason: "missing_quote", Text: text
 func trendOf(alias, label string, days []blockapi.DayValue) trendBlock {
 	b := trendBlock{Title: titleTrend, Meaning: meaningTrend, Rows: []trendPoint{}, Series: []trendSeries{}}
 	for _, d := range days {
-		if d.Currency != "USD" {
+		if d.Currency != instrumentclass.CurrencyUSD {
 			b.Gap = &gapJSON{Reason: "unsupported_currency", Text: gapText("unsupported_currency")}
 			b.Rows = []trendPoint{}
 			return b

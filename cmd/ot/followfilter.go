@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/andrewrong/optdesk/internal/broker"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -58,7 +59,7 @@ func watchEntry(r underlying.Row) jobs.WatchEntry {
 		BuyPrice:           r.BuyPrice,
 		SalePrice:          r.SalePrice,
 		Contract: broker.Contract{
-			SecType:  "STK", // stock and etf both
+			SecType:  instrumentclass.SecTypeStock, // stock and etf both
 			Symbol:   r.Symbol,
 			Exchange: r.Exchange,
 			Currency: r.Currency,

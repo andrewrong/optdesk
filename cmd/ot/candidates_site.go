@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute/optioncand"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -71,7 +72,7 @@ func jpWatchNames(a *app) []string {
 	}
 	var out []string
 	for _, e := range entries {
-		if e.Issuer != "" && e.Market == "JP" && e.Contract.SecType == "STK" {
+		if e.Issuer != "" && e.Market == "JP" && e.Contract.SecType == instrumentclass.SecTypeStock {
 			out = append(out, e.Contract.Symbol)
 		}
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/optionopen"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -163,8 +164,8 @@ func liveTarget(m liveMarket, it contracts.OptionOpenItem, us store.InstrumentSp
 	}
 	return optionopen.Target{
 		Item: it, Symbol: us.Name, Currency: ccy, Expiry: exp, Strike: strike, Right: optionopen.Right(ref.Right),
-		Under: broker.Contract{SecType: "STK", Symbol: us.Name, Exchange: m.exchange, Currency: ccy, ConID: uCon},
-		Option: broker.Contract{SecType: "OPT", Symbol: us.Name, Exchange: ref.Exchange, Currency: ref.Currency,
+		Under: broker.Contract{SecType: instrumentclass.SecTypeStock, Symbol: us.Name, Exchange: m.exchange, Currency: ccy, ConID: uCon},
+		Option: broker.Contract{SecType: instrumentclass.SecTypeOption, Symbol: us.Name, Exchange: ref.Exchange, Currency: ref.Currency,
 			Expiry: strings.ReplaceAll(string(ref.Expiry), "-", ""), Strike: ref.Strike, Right: ref.Right,
 			Multiplier: ref.Multiplier, TradingClass: ref.TradingClass, ConID: oCon},
 	}, true

@@ -12,11 +12,9 @@ import (
 	"testing"
 )
 
-// instrumentAllowlist lists the package directories (and everything below them) that still guess the class of an
-// instrument themselves. It is temporary: R-optdesk-173 and R-optdesk-174 migrate them and shrink it to empty.
-var instrumentAllowlist = []string{
-	"cmd/ot", "internal/compute", "internal/pages", "internal/runner",
-}
+// instrumentAllowlist lists the package directories (and everything below them) that may guess the class of an
+// instrument themselves. It is empty; a new entry needs the owner's approval.
+var instrumentAllowlist = []string{}
 
 // classLiterals are the string literals only internal/instrumentclass may use to decide a class.
 var classLiterals = map[string]string{

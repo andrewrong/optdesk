@@ -13,6 +13,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -48,7 +49,7 @@ const (
 
 	scheduleLookback = 24 * time.Hour // starts are computed from now minus this, so a window in progress is seen
 	scheduleDays     = 4
-	defaultCalendar  = "XNYS" // the calendar the reconciler walks when its rule names none
+	defaultCalendar  = instrumentclass.CalendarUS // the calendar the reconciler walks when its rule names none
 )
 
 // New builds the scheduler ticker; it has the type runner.NewSchedulerFunc. fence is held already

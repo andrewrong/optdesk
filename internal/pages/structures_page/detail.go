@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 const (
@@ -208,7 +209,9 @@ func (b *builder) addGap(g gap) {
 	}
 }
 
-func (b *builder) foreign() bool { return b.s.Currency != "" && b.s.Currency != "USD" }
+func (b *builder) foreign() bool {
+	return b.s.Currency != "" && b.s.Currency != instrumentclass.CurrencyUSD
+}
 
 // missingQuote is the gap of a figure that needs a quote.
 func (b *builder) missingQuote() gap { return mkGap(b.reasonOf(compute.FigureValue{Gap: reasonQuote})) }

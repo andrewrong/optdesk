@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
@@ -253,7 +254,7 @@ func (c Config) heldLines(ctx context.Context, alias, day string, rateOf func() 
 	}
 	rate := ""
 	for _, p := range stocks {
-		if p.Currency == "JPY" {
+		if p.Currency == instrumentclass.CurrencyJPY {
 			rate = rateOf()
 			break
 		}

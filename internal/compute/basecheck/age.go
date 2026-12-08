@@ -6,11 +6,12 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute/basecheckapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // refCalendar is the calendar whose last closed session ends a count of calendar days, and the
 // calendar of a row that names none.
-const refCalendar = "XNYS"
+const refCalendar = instrumentclass.CalendarUS
 
 // age is the age of one subject's newest day: calendar days and sessions of its calendar. Sessions
 // is -1 when the subject has no calendar.

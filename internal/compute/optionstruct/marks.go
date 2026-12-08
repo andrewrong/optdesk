@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // DefaultCaptureTarget is the share of the premium whose capture asks for a decision
@@ -140,7 +141,7 @@ func (m marker) spotOf(underlying string) (*big.Rat, string) {
 
 // fill sets the figures that need marks, the Greeks, the compare row and Decide.
 func (m marker) fill(s *compute.Structure, u unit) {
-	if s.Currency != "USD" {
+	if s.Currency != instrumentclass.CurrencyUSD {
 		g := compute.FigureValue{Gap: gapUnsupported}
 		f := &s.Figures
 		f.UnrealizedPnL, f.EarnedShare, f.ExpiryDistance = g, g, g

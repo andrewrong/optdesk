@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 type structures struct{}
@@ -73,7 +74,7 @@ func build(alias string, u unit) compute.Structure {
 		})
 	}
 	f := risk(u)
-	if s.Currency != "USD" {
+	if s.Currency != instrumentclass.CurrencyUSD {
 		unsupported := compute.FigureValue{Gap: gapUnsupported}
 		f = figures{unsupported, unsupported, unsupported}
 	} else {

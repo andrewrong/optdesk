@@ -10,6 +10,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
@@ -70,9 +71,9 @@ func moneyText(s, currency string) string {
 	b.WriteString(shared.GroupDigits(whole))
 	sym := currency + " "
 	switch currency {
-	case "USD":
+	case instrumentclass.CurrencyUSD:
 		sym = "$"
-	case "JPY":
+	case instrumentclass.CurrencyJPY:
 		sym = "¥"
 	}
 	out := sym + b.String() + "." + frac

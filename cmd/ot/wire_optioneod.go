@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -57,7 +58,7 @@ func resolveJPConIDs(ctx context.Context, b broker.Broker, watch []jobs.WatchEnt
 	out := make([]jobs.WatchEntry, len(watch))
 	copy(out, watch)
 	for i, e := range out {
-		if e.Market != "JP" || e.Contract.SecType != "STK" || e.Contract.ConID != 0 {
+		if e.Market != "JP" || e.Contract.SecType != instrumentclass.SecTypeStock || e.Contract.ConID != 0 {
 			continue
 		}
 		got, err := b.ResolveContract(ctx, e.Contract)
