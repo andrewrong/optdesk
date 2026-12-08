@@ -79,7 +79,7 @@ func macroEventsJob(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, str
 	}
 	w, c, err := md.openWriter(ctx, jc.cfg.seriesDSN)
 	if err != nil {
-		return nil, "", fmt.Errorf("open macro event store with %s failed", store.DSNEnvSeriesFred)
+		return nil, "", causef(err, "open macro event store with %s failed", store.DSNEnvSeriesFred)
 	}
 	jc.extra.addCloser(c)
 	j, err := md.newJob(src, w, jc.f.clk)

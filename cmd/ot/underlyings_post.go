@@ -125,7 +125,7 @@ func writeUnderlyings(a *app, r *http.Request, c underlying.Change) (int, error)
 	}
 	st, err := a.deps.openUnderlying(r.Context(), dsn)
 	if err != nil {
-		return 0, errors.New("underlyings: cannot open the store")
+		return 0, causef(err, "underlyings: cannot open the store")
 	}
 	defer func() { _ = st.Close() }()
 	return st.Apply(r.Context(), c)

@@ -539,7 +539,7 @@ func (a *app) barJobs(
 	if reason == "" {
 		s, err := d.openBar(ctx, cfg.barDSN)
 		if err != nil {
-			return nil, "", fmt.Errorf("open bar store with %s failed", bar.DSNEnvBar)
+			return nil, "", causef(err, "open bar store with %s failed", bar.DSNEnvBar)
 		}
 		extra.addCloser(s)
 		f.bars = s
@@ -554,7 +554,7 @@ func (a *app) barJobs(
 	if reason == "" {
 		rd, err := d.openBar(ctx, cfg.pagesDSN)
 		if err != nil {
-			return nil, "", fmt.Errorf("open bar reader with %s failed", store.DSNEnvPages)
+			return nil, "", causef(err, "open bar reader with %s failed", store.DSNEnvPages)
 		}
 		extra.addCloser(rd)
 		f.compute.PriceBars = rd
@@ -711,7 +711,7 @@ func wireHeldCalls(cfg runOnceConfig, f *jobFactory, extra *closerSet, log *slog
 		rd := &lazyAccountReader{lazyStore[store.AccountStore]{open: func(ctx context.Context) (store.AccountStore, error) {
 			s, err := f.d.openAccount(ctx, cfg.accountDSN)
 			if err != nil {
-				return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+				return nil, causef(err, "open account store with %s failed", store.DSNEnvAccount)
 			}
 			return s, nil
 		}}}
@@ -732,7 +732,7 @@ func wireHeldCalls(cfg runOnceConfig, f *jobFactory, extra *closerSet, log *slog
 	rd := &lazyDividendReader{lazyStore[dividend.Store]{open: func(ctx context.Context) (dividend.Store, error) {
 		s, err := f.d.openDividend(ctx, cfg.eventsDSN)
 		if err != nil {
-			return nil, fmt.Errorf("open dividend store with %s failed", store.DSNEnvEvents)
+			return nil, causef(err, "open dividend store with %s failed", store.DSNEnvEvents)
 		}
 		return s, nil
 	}}}

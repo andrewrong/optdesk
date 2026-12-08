@@ -36,6 +36,10 @@ const (
 // comes before a store is opened; what it opens goes to jc.extra.
 func (a *app) statementCaptureJob(ctx context.Context, jc *jobCtx) (contracts.Job, error) {
 	f := *jc.f
+	outErr := func(reason string, cause error) (contracts.Job, error) {
+		a.log.Warn("job left out", "component", "ot", "job", jobStatementCapture, "status", reason, "error", causeText(cause))
+		return nil, nil
+	}
 	out := func(reason string) (contracts.Job, error) {
 		a.log.Warn("job left out", "component", "ot", "job", jobStatementCapture, "status", reason)
 		return nil, nil
@@ -61,7 +65,7 @@ func (a *app) statementCaptureJob(ctx context.Context, jc *jobCtx) (contracts.Jo
 	}
 	sections, err := od.openFlexSections(ctx, env[store.DSNEnvOptionLedger])
 	if err != nil {
-		return out("open the section store with " + store.DSNEnvOptionLedger + " failed")
+		return outErr("open the section store with "+store.DSNEnvOptionLedger+" failed", err)
 	}
 	jc.extra.addCloser(sections)
 	reader, ok := sections.(flexsection.Reader)
@@ -70,12 +74,12 @@ func (a *app) statementCaptureJob(ctx context.Context, jc *jobCtx) (contracts.Jo
 	}
 	acct, err := f.d.openAccount(ctx, env[store.DSNEnvAccount])
 	if err != nil {
-		return out("open the account store with " + store.DSNEnvAccount + " failed")
+		return outErr("open the account store with "+store.DSNEnvAccount+" failed", err)
 	}
 	jc.extra.addCloser(acct)
 	marks, err := f.d.openMark(ctx, env[mark.DSNEnvPositionMark])
 	if err != nil {
-		return out("open the mark store with " + mark.DSNEnvPositionMark + " failed")
+		return outErr("open the mark store with "+mark.DSNEnvPositionMark+" failed", err)
 	}
 	jc.extra.addCloser(marks)
 	return statementcapture.New(statementcapture.Config{

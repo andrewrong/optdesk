@@ -69,7 +69,7 @@ func (f jobFactory) shadowOf(ctx context.Context, dsn string, extra *closerSet) 
 	}
 	res, err := f.d.openStrategyResults(ctx, dsn)
 	if err != nil {
-		return shadowStores{}, fmt.Errorf("open strategy results with %s failed", store.DSNEnvCandidate)
+		return shadowStores{}, causefDSN(err, dsn, "open strategy results with %s failed", store.DSNEnvCandidate)
 	}
 	extra.addCloser(res)
 	list, err := buildStrategies(f.d.newCandidateRule())

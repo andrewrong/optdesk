@@ -59,7 +59,7 @@ func (a *app) dividendJob(ctx context.Context, cfg runOnceConfig, f *jobFactory,
 	}
 	s, err := d.openDividend(ctx, cfg.eventsDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open dividend store with %s failed", store.DSNEnvEvents)
+		return nil, causef(err, "open dividend store with %s failed", store.DSNEnvEvents)
 	}
 	extra.addCloser(s)
 	f.div = s

@@ -318,7 +318,7 @@ func offersOf(res *symbolIDs, eod store.OptionEodReader, terms store.OptionTerms
 func openLedgerWithReasons(ctx context.Context, d deps, dsn string) (store.OpsLedger, func(), error) {
 	l, err := d.openLedger(ctx, dsn)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open ledger with %s failed", store.DSNEnvRunner)
+		return nil, nil, causef(err, "open ledger with %s failed", store.DSNEnvRunner)
 	}
 	if _, ok := l.(runview.ReasonWriter); ok || d.openRuns == nil {
 		return l, func() { _ = l.Close() }, nil

@@ -127,7 +127,7 @@ func replayAsOf(a *app, flagDay string) (contracts.Day, error) {
 func (a *app) replayPositions(ctx context.Context, dsn, alias string, asOf contracts.Day) ([]compute.LedgerPosition, error) {
 	st, err := a.deps.openOptionLedgerStore(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open option_ledger store with %s failed", store.DSNEnvOptionLedger)
+		return nil, causefDSN(err, dsn, "open option_ledger store with %s failed", store.DSNEnvOptionLedger)
 	}
 	defer func() { _ = st.Close() }()
 	aliases := []string{alias}
@@ -156,7 +156,7 @@ func (a *app) replayPositions(ctx context.Context, dsn, alias string, asOf contr
 func (a *app) replaySessions(ctx context.Context, dsn string, from, to contracts.Day) ([]contracts.Day, error) {
 	sd, err := a.deps.openSessionDay(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open session-day store with %s failed", store.DSNEnvRunner)
+		return nil, causefDSN(err, dsn, "open session-day store with %s failed", store.DSNEnvRunner)
 	}
 	defer func() { _ = sd.Close() }()
 	rows, err := sd.SessionDays(ctx, ledgerCalendar, from, to)
@@ -182,35 +182,35 @@ func (a *app) openReplayStores(ctx context.Context, env map[string]string) (mark
 			_ = closer()
 		}
 	}
-	fail := func(line string) (markReaders, bar.PriceBarReader, func(), error) {
+	fail := func(cause error, dsn, line string) (markReaders, bar.PriceBarReader, func(), error) {
 		closeAll()
-		return markReaders{}, nil, func() {}, fmt.Errorf("open the stores with %s failed", line)
+		return markReaders{}, nil, func() {}, causefDSN(cause, dsn, "open the stores with %s failed", line)
 	}
 	var rd markReaders
 	d, dsn := a.deps, env[store.DSNEnvPages]
 	cat, err := d.openOptionCatalog(ctx, dsn)
 	if err != nil {
-		return fail(store.DSNEnvPages)
+		return fail(err, dsn, store.DSNEnvPages)
 	}
 	closers, rd.catalog = append(closers, cat.Close), cat
 	eod, err := d.openOptionEod(ctx, dsn)
 	if err != nil {
-		return fail(store.DSNEnvPages)
+		return fail(err, dsn, store.DSNEnvPages)
 	}
 	closers, rd.eod = append(closers, eod.Close), eod
 	terms, err := d.openOptionTerms(ctx, dsn)
 	if err != nil {
-		return fail(store.DSNEnvPages)
+		return fail(err, dsn, store.DSNEnvPages)
 	}
 	closers, rd.terms = append(closers, terms.Close), terms
 	names, err := d.openInstrumentName(ctx, dsn)
 	if err != nil {
-		return fail(store.DSNEnvPages)
+		return fail(err, dsn, store.DSNEnvPages)
 	}
 	closers, rd.names = append(closers, names.Close), names
 	bs, err := d.openBar(ctx, env[bar.DSNEnvBar])
 	if err != nil {
-		return fail(bar.DSNEnvBar)
+		return fail(err, env[bar.DSNEnvBar], bar.DSNEnvBar)
 	}
 	closers = append(closers, bs.Close)
 	return rd, bs, closeAll, nil

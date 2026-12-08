@@ -496,8 +496,8 @@ func TestRunOnceErrors(t *testing.T) {
 			r := newRig(t, env)
 			r.fail[tc.step] = errors.New("pgx dial " + sentinel + " " + r.a.getenv("OT_HOME"))
 			err := runWired(r.a, nil)
-			if err == nil || !strings.Contains(err.Error(), tc.line) || strings.Contains(err.Error(), sentinel) ||
-				strings.Contains(err.Error(), r.a.getenv("OT_HOME")) || r.reconciled != 0 {
+			// The cause text is kept after the line name (R-optdesk-170); only a DSN or password is redacted.
+			if err == nil || !strings.Contains(err.Error(), tc.line) || !strings.Contains(err.Error(), "pgx dial") || r.reconciled != 0 {
 				t.Fatalf("err %v", err)
 			}
 		})
