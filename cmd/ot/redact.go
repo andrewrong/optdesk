@@ -1,16 +1,20 @@
 package main
 
 import (
+	"fmt"
+	"net/url"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
 var (
-	reDSN          = regexp.MustCompile(`(?i)\bpostgres(?:ql)?://\S*`)
-	reUserinfoURL  = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s/@]*@\S*`)
-	reSecretPair   = regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|secret|apikey|api_key|key)=[^\s&;]*`)
-	reAuthzHeader  = regexp.MustCompile(`(?i)(authorization:\s*)(?:bearer|basic)\s+[^\s;]+`)
-	reControlChars = regexp.MustCompile(`[\p{Cc}]+`)
+	reDSN           = regexp.MustCompile(`(?i)\bpostgres(?:ql)?://\S*`)
+	reUserinfoURL   = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s/@]*@\S*`)
+	reSecretPair    = regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|secret|apikey|api_key|key)=[^\s&;]*`)
+	reAuthzHeader   = regexp.MustCompile(`(?i)(authorization:\s*)(?:bearer|basic)\s+[^\s;]+`)
+	reScramVerifier = regexp.MustCompile(`SCRAM-SHA-\d+\$\S*`)
+	reControlChars  = regexp.MustCompile(`[\p{Cc}]+`)
 )
 
 const (
@@ -28,6 +32,7 @@ func redactErrText(s string) string {
 	s = reUserinfoURL.ReplaceAllString(s, redactedText)
 	s = reSecretPair.ReplaceAllString(s, "${1}="+redactedText)
 	s = reAuthzHeader.ReplaceAllString(s, "${1}"+redactedText)
+	s = reScramVerifier.ReplaceAllString(s, redactedText)
 	s = reControlChars.ReplaceAllString(s, " ")
 	if len(s) > maxErrBytes {
 		n := maxErrBytes
@@ -37,4 +42,22 @@ func redactErrText(s string) string {
 		s = s[:n]
 	}
 	return s
+}
+
+// openStoresError is the error of a failed store open: the fixed message plus the redacted text of the cause.
+// The password of the DSN in use is replaced wherever it appears, as well as the DSN itself.
+func openStoresError(cause error, dsn string) error {
+	if cause == nil {
+		return fmt.Errorf("open stores with %s failed", pagesDSNName)
+	}
+	text := cause.Error()
+	if dsn != "" {
+		text = strings.ReplaceAll(text, dsn, redactedText)
+	}
+	if u, err := url.Parse(dsn); err == nil && u.User != nil {
+		if pw, ok := u.User.Password(); ok && pw != "" {
+			text = strings.ReplaceAll(text, pw, redactedText)
+		}
+	}
+	return fmt.Errorf("open stores with %s failed: %s", pagesDSNName, redactErrText(text))
 }

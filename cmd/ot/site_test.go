@@ -613,7 +613,7 @@ func TestSiteStoresClosed(t *testing.T) {
 				return cCands{closeCounter: cc}, step()
 			}
 			_, _, err := openSiteReaders(t.Context(), a)
-			if err == nil || strings.Contains(err.Error(), "sentinel") {
+			if err == nil || !strings.Contains(err.Error(), "sentinel-secret") {
 				t.Fatalf("err %v", err)
 			}
 			if int(closed.Load()) != failAt {
@@ -723,7 +723,7 @@ func TestSiteHealthUnavailable(t *testing.T) {
 		t.Fatalf("%d %q %q", rec.Code, rec.Body.String(), rec.Header().Get("Content-Type"))
 	}
 	if !strings.Contains(out, "serve health failed") || !strings.Contains(out, "component=ot") ||
-		!strings.Contains(out, "status=failed") || strings.Contains(out, "secret") {
+		!strings.Contains(out, "status=failed") || !strings.Contains(out, "secret pgx detail") {
 		t.Fatalf("log %q", out)
 	}
 }
