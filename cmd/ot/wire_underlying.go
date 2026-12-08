@@ -57,7 +57,7 @@ func init() {
 			}
 			st, err := a.deps.openUnderlying(ctx, jc.cfg.resolveDSN)
 			if err != nil {
-				return nil, "", fmt.Errorf("open underlying store with %s failed", underlying.DSNEnvResolve)
+				return nil, "", causef(err, "open underlying store with %s failed", underlying.DSNEnvResolve)
 			}
 			jc.extra.addCloser(st)
 			reg, err := openStockRegistrar(ctx, a.deps.openInstrument, jc.cfg.masterDSN, jc.extra)
@@ -90,7 +90,7 @@ func openStockRegistrar(ctx context.Context, open store.OpenInstrumentFunc, dsn 
 	}
 	st, err := open(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open instrument store with %s failed", store.DSNEnvMaster)
+		return nil, causef(err, "open instrument store with %s failed", store.DSNEnvMaster)
 	}
 	reg, ok := st.(stockreg.StockRegistrar)
 	if !ok {
@@ -110,7 +110,7 @@ func openJobList(ctx context.Context, a *app, cfg runOnceConfig, f *jobFactory, 
 	}
 	st, err := a.deps.openUnderlying(ctx, cfg.runnerDSN)
 	if err != nil {
-		return fmt.Errorf("open underlying list with %s failed", store.DSNEnvRunner)
+		return causef(err, "open underlying list with %s failed", store.DSNEnvRunner)
 	}
 	extra.addCloser(st)
 	f.list = st
@@ -129,7 +129,7 @@ func heldKeys(d deps, cfg runOnceConfig, aliases []string, now func() time.Time,
 	rd := &lazyAccountReader{lazyStore[store.AccountStore]{open: func(ctx context.Context) (store.AccountStore, error) {
 		s, err := d.openAccount(ctx, cfg.accountDSN)
 		if err != nil {
-			return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+			return nil, causef(err, "open account store with %s failed", store.DSNEnvAccount)
 		}
 		return s, nil
 	}}}
@@ -231,7 +231,7 @@ func wrapHeld(a *app, jc *jobCtx, j contracts.Job, st underlying.Store) (contrac
 	rd := &lazyAccountReader{lazyStore[store.AccountStore]{open: func(ctx context.Context) (store.AccountStore, error) {
 		s, err := a.deps.openAccount(ctx, jc.cfg.accountDSN)
 		if err != nil {
-			return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+			return nil, causef(err, "open account store with %s failed", store.DSNEnvAccount)
 		}
 		return s, nil
 	}}}

@@ -376,12 +376,12 @@ func withWiring(
 	}
 	ser, err := d.openSeries(ctx, cfg.seriesDSN)
 	if err != nil {
-		return fmt.Errorf("open series store with %s failed", store.DSNEnvSeriesFred)
+		return causefDSN(err, cfg.seriesDSN, "open series store with %s failed", store.DSNEnvSeriesFred)
 	}
 	defer func() { _ = ser.Close() }()
 	eod, err := d.openOptionEod(ctx, cfg.optionEodDSN)
 	if err != nil {
-		return fmt.Errorf("open option_eod store with %s failed", store.DSNEnvOptionEod)
+		return causefDSN(err, cfg.optionEodDSN, "open option_eod store with %s failed", store.DSNEnvOptionEod)
 	}
 	defer func() { _ = eod.Close() }()
 	snap, quotes, closeSnap, err := openQuoteSnapshots(ctx, d, cfg)
@@ -391,7 +391,7 @@ func withWiring(
 	defer closeSnap()
 	instr, err := d.openInstrument(ctx, cfg.masterDSN)
 	if err != nil {
-		return fmt.Errorf("open instrument store with %s failed", store.DSNEnvMaster)
+		return causefDSN(err, cfg.masterDSN, "open instrument store with %s failed", store.DSNEnvMaster)
 	}
 	defer func() { _ = instr.Close() }()
 	cs, closeCompute, err := openComputeStores(ctx, a.log, d, cfg, sd)
@@ -517,12 +517,12 @@ func dialOrStandIn(ctx context.Context, a *app, socketPath string) (broker.Broke
 func openSessionDays(ctx context.Context, d deps, cfg runOnceConfig) (sd, loader store.SessionDayStore, closeAll func(), err error) {
 	sd, err = d.openSessionDay(ctx, cfg.runnerDSN)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("open session-day store with %s failed", store.DSNEnvRunner)
+		return nil, nil, nil, causefDSN(err, cfg.runnerDSN, "open session-day store with %s failed", store.DSNEnvRunner)
 	}
 	loader, err = d.openSessionDay(ctx, cfg.loaderDSN)
 	if err != nil {
 		_ = sd.Close()
-		return nil, nil, nil, fmt.Errorf("open session-day store with %s failed", store.DSNEnvLoader)
+		return nil, nil, nil, causefDSN(err, cfg.loaderDSN, "open session-day store with %s failed", store.DSNEnvLoader)
 	}
 	return sd, loader, func() { _ = loader.Close(); _ = sd.Close() }, nil
 }
@@ -540,39 +540,41 @@ func openComputeStores(
 			_ = closer()
 		}
 	}
-	pagesFail := fmt.Errorf("open compute stores with %s failed", store.DSNEnvPages)
+	pagesFail := func(err error) error {
+		return causefDSN(err, cfg.pagesDSN, "open compute stores with %s failed", store.DSNEnvPages)
+	}
 	cs := computefigures.ComputeStores{SessionDays: sd}
 	cat, err := d.openOptionCatalog(ctx, cfg.pagesDSN)
 	if err != nil {
-		return computefigures.ComputeStores{}, nil, pagesFail
+		return computefigures.ComputeStores{}, nil, pagesFail(err)
 	}
 	closers = append(closers, cat.Close)
 	cs.Catalog = cat
 	eod, err := d.openOptionEod(ctx, cfg.pagesDSN)
 	if err != nil {
 		closeAll()
-		return computefigures.ComputeStores{}, nil, pagesFail
+		return computefigures.ComputeStores{}, nil, pagesFail(err)
 	}
 	closers = append(closers, eod.Close)
 	cs.OptionEod = eod
 	terms, err := d.openOptionTerms(ctx, cfg.pagesDSN)
 	if err != nil {
 		closeAll()
-		return computefigures.ComputeStores{}, nil, pagesFail
+		return computefigures.ComputeStores{}, nil, pagesFail(err)
 	}
 	closers = append(closers, terms.Close)
 	cs.Terms = terms
 	names, err := d.openInstrumentName(ctx, cfg.pagesDSN)
 	if err != nil {
 		closeAll()
-		return computefigures.ComputeStores{}, nil, pagesFail
+		return computefigures.ComputeStores{}, nil, pagesFail(err)
 	}
 	closers = append(closers, names.Close)
 	cs.Names = names
 	ser, err := d.openSeries(ctx, cfg.pagesDSN)
 	if err != nil {
 		closeAll()
-		return computefigures.ComputeStores{}, nil, pagesFail
+		return computefigures.ComputeStores{}, nil, pagesFail(err)
 	}
 	closers = append(closers, ser.Close)
 	cs.Series = ser
@@ -587,7 +589,7 @@ func openComputeStores(
 	rd, err := d.openReading(ctx, cfg.readingsDSN)
 	if err != nil {
 		closeAll()
-		return computefigures.ComputeStores{}, nil, fmt.Errorf("open readings store with %s failed", store.DSNEnvReadings)
+		return computefigures.ComputeStores{}, nil, causefDSN(err, cfg.readingsDSN, "open readings store with %s failed", store.DSNEnvReadings)
 	}
 	closers = append(closers, rd.Close)
 	cs.Readings = rd
@@ -606,7 +608,7 @@ func openEarnings(ctx context.Context, a *app, d deps, cfg runOnceConfig) (
 		var err error
 		events, err = d.openEarningsDates(ctx, cfg.eventsDSN)
 		if err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("open earnings store with %s failed", store.DSNEnvEvents)
+			return nil, nil, nil, nil, causefDSN(err, cfg.eventsDSN, "open earnings store with %s failed", store.DSNEnvEvents)
 		}
 	}
 	earn := map[string]sources.EarningsSource{}
@@ -640,12 +642,12 @@ func openQuoteSnapshots(
 ) (snap store.QuoteSnapshotStore, quotes store.QuoteSnapshotReader, closeSnap func(), err error) {
 	snap, err = d.openQuoteSnapshot(ctx, cfg.quoteSnapshotDSN)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("open quote_snapshot store with %s failed", store.DSNEnvQuoteSnapshot)
+		return nil, nil, nil, causefDSN(err, cfg.quoteSnapshotDSN, "open quote_snapshot store with %s failed", store.DSNEnvQuoteSnapshot)
 	}
 	rd, err := d.openQuoteSnapshot(ctx, cfg.pagesDSN)
 	if err != nil {
 		_ = snap.Close()
-		return nil, nil, nil, fmt.Errorf("open quote_snapshot store with %s failed", store.DSNEnvPages)
+		return nil, nil, nil, causefDSN(err, cfg.pagesDSN, "open quote_snapshot store with %s failed", store.DSNEnvPages)
 	}
 	return snap, rd, func() { _ = rd.Close(); _ = snap.Close() }, nil
 }

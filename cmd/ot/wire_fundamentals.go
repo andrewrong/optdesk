@@ -96,7 +96,7 @@ func openFacts(ctx context.Context, jc *jobCtx, fd fundamentalsDeps) error {
 	}
 	s, err := fd.openFacts(ctx, jc.cfg.factDSN)
 	if err != nil {
-		return fmt.Errorf("open fact store with %s failed", store.DSNEnvFundamental)
+		return causef(err, "open fact store with %s failed", store.DSNEnvFundamental)
 	}
 	jc.extra.addCloser(s)
 	jc.f.facts = s

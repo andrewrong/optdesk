@@ -48,12 +48,12 @@ func strategyCompareCmd(a *app, args []string) error {
 	}
 	old, err := a.deps.openOldCandidate(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("open candidate store with %s failed", pagesDSNName)
+		return causefDSN(err, dsn, "open candidate store with %s failed", pagesDSNName)
 	}
 	defer func() { _ = old.Close() }()
 	res, err := a.deps.openStrategyResults(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("open strategy results with %s failed", pagesDSNName)
+		return causefDSN(err, dsn, "open strategy results with %s failed", pagesDSNName)
 	}
 	defer func() { _ = res.Close() }()
 	lines, err := strategyresultpg.Compare(oldReader(old), res, day)
@@ -99,7 +99,7 @@ func (a *app) compareDay(ctx context.Context, dsn, flagDay string) (contracts.Da
 	}
 	sd, err := a.deps.openSessionDay(ctx, dsn)
 	if err != nil {
-		return "", fmt.Errorf("open session-day store with %s failed", pagesDSNName)
+		return "", causefDSN(err, dsn, "open session-day store with %s failed", pagesDSNName)
 	}
 	defer func() { _ = sd.Close() }()
 	rows, err := sd.SessionDays(ctx, ledgerCalendar, from, today)

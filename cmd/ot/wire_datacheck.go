@@ -111,17 +111,17 @@ func (f jobFactory) dataCheck(ctx context.Context, jc *jobCtx, o dataCheckOpener
 	dsn := jc.cfg.dataCheckDSN
 	w, err := o.writer(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open data_check writer with %s failed", finding.DSNEnvDataCheck)
+		return nil, causef(err, "open data_check writer with %s failed", finding.DSNEnvDataCheck)
 	}
 	jc.extra.addCloser(w)
 	p, err := o.probe(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open data_check probe with %s failed", finding.DSNEnvDataCheck)
+		return nil, causef(err, "open data_check probe with %s failed", finding.DSNEnvDataCheck)
 	}
 	jc.extra.addCloser(p)
 	cov, err := o.cov(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open data_check coverage reader with %s failed", finding.DSNEnvDataCheck)
+		return nil, causef(err, "open data_check coverage reader with %s failed", finding.DSNEnvDataCheck)
 	}
 	jc.extra.addCloser(cov)
 	st := datacheck.Stores{

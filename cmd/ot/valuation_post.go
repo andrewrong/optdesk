@@ -36,7 +36,7 @@ func openValuationStore(a *app) (valuationStore, error) {
 	}
 	r, w, c, err := a.deps.openValuation(dsn)
 	if err != nil {
-		return valuationStore{}, errors.New("valuation: cannot open the store")
+		return valuationStore{}, causef(err, "valuation: cannot open the store")
 	}
 	return valuationStore{r: r, w: w, close: func() { _ = c.Close() }}, nil
 }

@@ -62,7 +62,7 @@ func (f jobFactory) reconBars(
 	}
 	w, err := open(ctx, jc.cfg.reconDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open recon writer with %s failed", reconstore.DSNEnvRecon)
+		return nil, causef(err, "open recon writer with %s failed", reconstore.DSNEnvRecon)
 	}
 	jc.extra.addCloser(w)
 	return f.listed(groupBars, func(entries []jobs.WatchEntry) (contracts.Job, error) {
