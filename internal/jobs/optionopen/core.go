@@ -246,7 +246,7 @@ func (c *Core) stock(ctx context.Context, st *runState, all []Target) {
 		c.finish(st, ts, stDeferred, codeBudget, 0, nil)
 		return
 	}
-	spot, spotTs, code, err := c.spot(ctx, st, ts[0].Under)
+	spot, spotTs, code, err := c.spot(ctx, st, ts[0].Under, false)
 	if err != nil {
 		if ctx.Err() != nil {
 			return // the call was only cut: no row
@@ -281,13 +281,16 @@ func (c *Core) stock(ctx context.Context, st *runState, all []Target) {
 // askGroups asks the groups by expiry, each from the spot the one before ended at.
 func (c *Core) askGroups(ctx context.Context, st *runState, groups map[time.Time][]Target, exps []time.Time, spot float64, spotTs *time.Time) {
 	sort.Slice(exps, func(i, j int) bool { return exps[i].Before(exps[j]) })
+	retried := false
 	for _, e := range exps {
 		if st.err != nil || ctx.Err() != nil {
 			return
 		}
 		g := groups[e]
 		sort.SliceStable(g, func(i, j int) bool { return g[i].Item.Rank < g[j].Item.Rank })
-		spot, spotTs = c.group(ctx, st, g, spot, spotTs)
+		retry := spot <= 0 && !retried
+		retried = retried || retry
+		spot, spotTs = c.group(ctx, st, g, spot, spotTs, retry)
 	}
 }
 
@@ -374,7 +377,10 @@ func callStatus(err error) (int, string) {
 
 // spot takes the underlying snapshot. A call error is returned; an answer with no usable price returns spot 0 and
 // the error code of the answer (the IBKR code, else the name of the status).
-func (c *Core) spot(ctx context.Context, st *runState, u broker.Contract) (float64, *time.Time, string, error) {
+//
+// With mid set (the one retry of a name whose first snapshot had no price) a valid bid/ask pair gives its midpoint
+// when there is no last or und_price. The source of a price (last, und_price, mid) is logged.
+func (c *Core) spot(ctx context.Context, st *runState, u broker.Contract, mid bool) (float64, *time.Time, string, error) {
 	t0 := c.Clk.Now()
 	qs, err := c.B.Snapshot(ctx, broker.KindSnapshot, []broker.Contract{u})
 	st.quote += c.Clk.Now().Sub(t0)
@@ -386,10 +392,18 @@ func (c *Core) spot(ctx context.Context, st *runState, u broker.Contract) (float
 		return 0, nil, "NO_DATA", nil
 	}
 	q := qs[0]
-	for _, p := range []*float64{q.Last, q.UndPrice} {
-		if p != nil && *p > 0 {
-			return *p, q.EventTs, "", nil
+	for _, p := range []struct {
+		v   *float64
+		src string
+	}{{q.Last, "last"}, {q.UndPrice, "und_price"}} {
+		if p.v != nil && *p.v > 0 {
+			c.logger().Info("spot read", "symbol", u.Symbol, "source", p.src)
+			return *p.v, q.EventTs, "", nil
 		}
+	}
+	if mid && q.Bid != nil && q.Ask != nil && *q.Bid > 0 && *q.Ask >= *q.Bid {
+		c.logger().Info("spot read", "symbol", u.Symbol, "source", "mid")
+		return (*q.Bid + *q.Ask) / 2, q.EventTs, "", nil
 	}
 	if q.ErrorCode != 0 {
 		return 0, nil, strconv.Itoa(q.ErrorCode), nil
@@ -446,7 +460,7 @@ type answer struct {
 // group asks the targets of one (stock, expiry) group, retries the timeouts of the retry classes once, samples the
 // spot again at the end of the group and writes the rows. It returns the spot at the end of the group, which is
 // the start of the next one.
-func (c *Core) group(ctx context.Context, st *runState, g []Target, start float64, startTs *time.Time) (float64, *time.Time) {
+func (c *Core) group(ctx context.Context, st *runState, g []Target, start float64, startTs *time.Time, retry bool) (float64, *time.Time) {
 	requested := c.Clk.Now()
 	as := c.ask(ctx, st, g)
 	var again []int
@@ -466,18 +480,25 @@ func (c *Core) group(ctx context.Context, st *runState, g []Target, start float6
 			}
 		}
 	}
-	end, endTs := start, startTs
-	if start > 0 && ctx.Err() == nil && !st.dead && !c.budgetSpent(st) {
-		if s, ts, _, err := c.spot(ctx, st, g[0].Under); err == nil && s > 0 {
-			end, endTs = s, ts
-		}
-	}
+	end, endTs := c.endSpot(ctx, st, g, start, startTs, retry)
 	skew := start > 0 && end > 0 && math.Abs(end/start-1) >= skewMove
 	n := len(st.rows)
 	c.addGroup(ctx, st, g, as, requested, groupEnd{skew, end, endTs})
 	clearSpot(st.rows[n:], end)
 	c.flush(ctx, st, false)
 	return end, endTs
+}
+
+// endSpot samples the spot at the end of a group, or the one retry of a name that had none at the start; it keeps
+// the start spot when the sample has no price.
+func (c *Core) endSpot(ctx context.Context, st *runState, g []Target, start float64, startTs *time.Time, retry bool) (float64, *time.Time) {
+	if (start <= 0 && !retry) || ctx.Err() != nil || st.dead || c.budgetSpent(st) {
+		return start, startTs
+	}
+	if s, ts, _, err := c.spot(ctx, st, g[0].Under, retry); err == nil && s > 0 {
+		return s, ts
+	}
+	return start, startTs
 }
 
 // clearSpot empties the underlying price of rows made with no spot read: addGroup would leave a zero price, and the
