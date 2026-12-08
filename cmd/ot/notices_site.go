@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 
 	"github.com/andrewrong/optdesk/internal/clock"
@@ -110,35 +109,35 @@ func noticesPageNamed(ctx context.Context, a *app) (pages.Page, func(), error) {
 			_ = closer()
 		}
 	}
-	fail := func() (pages.Page, func(), error) {
+	fail := func(cause error) (pages.Page, func(), error) {
 		closeAll()
-		return pages.Page{}, nil, fmt.Errorf("open stores with %s failed", pagesDSNName)
+		return pages.Page{}, nil, openStoresError(cause, dsn)
 	}
 	if a.deps.openAccount != nil {
 		s, err := a.deps.openAccount(ctx, dsn)
 		if err != nil {
-			return fail()
+			return fail(err)
 		}
 		closers, r.account = append(closers, s.Close), s
 	}
 	if a.deps.openCandidate != nil {
 		s, err := a.deps.openCandidate(ctx, dsn)
 		if err != nil {
-			return fail()
+			return fail(err)
 		}
 		closers, r.cands = append(closers, s.Close), s
 	}
 	if a.deps.openEarningsDates != nil {
 		s, err := a.deps.openEarningsDates(ctx, dsn)
 		if err != nil {
-			return fail()
+			return fail(err)
 		}
 		closers, r.earn = append(closers, s.Close), s
 	}
 	if a.deps.openSessionDay != nil {
 		s, err := a.deps.openSessionDay(ctx, dsn)
 		if err != nil {
-			return fail()
+			return fail(err)
 		}
 		closers, r.sessions = append(closers, s.Close), s
 	}
