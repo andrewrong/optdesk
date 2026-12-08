@@ -497,7 +497,7 @@ func TestRunWithNoSpotPriceIsPulledNotRetryable(t *testing.T) {
 	t.Parallel()
 	s := seed(1, 8)
 	b := newFake(100)
-	unreadSpot(b, 1, nil)
+	unreadSpot(b, 2, nil) // the first snapshot and the retry at the group end
 	res := runAll(t, newPull(t, s, b))
 	if res.Err != nil || res.Usable != 8 || res.Returned != 8 {
 		t.Fatalf("err %v usable %d returned %d, want 8 usable rows and no error", res.Err, res.Usable, res.Returned)
