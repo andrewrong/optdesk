@@ -14,6 +14,9 @@ const (
 	whyOtherCurrency = "other_currency"
 
 	currencyUSD = "USD"
+
+	// secTypeOption is the sec_type word the account store keeps for an option position.
+	secTypeOption = "option"
 )
 
 // aliasCash is the figure of one alias: known with its free and committed cash, or unknown with a reason.
@@ -26,7 +29,7 @@ type aliasCash struct {
 }
 
 // buildAccounts gives one aliasCash per account in input order. free is Cash minus the sum of
-// strike x multiplier x |quantity| of the short puts (SecType OPT, Right put, Quantity below 0) in USD.
+// strike x multiplier x |quantity| of the short puts (SecType option, Right put, as the account store holds them, Quantity below 0) in USD.
 // The reasons are tried in the order no_cash, not_usd, stale_cash, other_currency. A short put whose
 // strike or multiplier is not a number cannot be netted, so its alias is unknown with no_cash.
 func buildAccounts(in []optiontierapi.AccountCash, p optiontierapi.Params) []aliasCash {
@@ -53,7 +56,7 @@ func buildAlias(a optiontierapi.AccountCash, p optiontierapi.Params) aliasCash {
 	}
 	committed := decimal.Zero
 	for _, pos := range a.Positions {
-		if pos.SecType != "OPT" || pos.Right != "put" {
+		if pos.SecType != secTypeOption || pos.Right != "put" {
 			continue
 		}
 		qty, ok := parse(pos.Quantity)

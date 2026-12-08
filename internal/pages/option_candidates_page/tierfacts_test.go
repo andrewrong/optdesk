@@ -71,10 +71,10 @@ func TestOwnerErrorReturned(t *testing.T) {
 	}
 }
 
-func TestAccountInputIsText(t *testing.T) {
+func TestTierFactsCashUsesStoredVocabulary(t *testing.T) {
 	t.Parallel()
 	acc := &fakeAccount{values: cashAt("A", "2026-11-09", "120000.00"), pos: map[string][]store.Position{
-		"A/2026-11-09": {{SecType: "OPT", Right: "P", Strike: "80", Multiplier: "100", Quantity: "-1", Currency: "USD"}}}}
+		"A/2026-11-09": {{SecType: "option", Right: "put", Strike: "80", Multiplier: "100", Quantity: "-1", Currency: "USD"}}}}
 	f, err := factsOf(t, Config{Account: acc, Aliases: []string{"A"}})
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,8 @@ func TestAccountInputIsText(t *testing.T) {
 	}
 	a := f.in.Accounts[0]
 	if a.Alias != "A" || a.Cash != "120000.00" || a.Currency != "USD" || a.AgeDays != 0 || a.CaptureDay != buildDay ||
-		len(a.Positions) != 1 || a.Positions[0].Strike != "80" || a.Positions[0].Quantity != "-1" {
+		len(a.Positions) != 1 || a.Positions[0].SecType != "option" ||
+		a.Positions[0].Right != "put" || a.Positions[0].Strike != "80" || a.Positions[0].Quantity != "-1" {
 		t.Fatalf("account %+v", a)
 	}
 }
