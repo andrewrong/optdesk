@@ -4,7 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
+
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/stockreg"
@@ -96,17 +97,23 @@ func registrationSpec(r stockreg.Registration) (store.InstrumentSpec, error) {
 	if r.Issuer != nil && r.Issuer.CIK == "" && r.Issuer.EdinetCode == "" {
 		return store.InstrumentSpec{}, permanent(fmt.Errorf("instrument: register stock: issuer has neither cik nor edinet_code"))
 	}
+	cls, err := instrumentclass.Classify(instrumentclass.Input{Kind: r.Kind, Currency: r.Currency, Symbol: r.Symbol})
 	cal := r.CalendarID
 	if cal == "" {
-		cal = "XNYS"
+		if err != nil {
+			return store.InstrumentSpec{}, permanent(fmt.Errorf("instrument: register stock: no calendar for the instrument: %w", err))
+		}
+		cal = cls.Calendar
 	}
 	spec := store.InstrumentSpec{Type: "stock", Name: r.Symbol, Currency: r.Currency, MIC: r.MIC, CalendarID: cal,
 		Status: defaultStat, PriceIncrement: "0.01", LotSize: "1"}
 	if err := checkInput(store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(r.ConID, 10)}, spec, nil); err != nil {
 		return spec, err
 	}
-	if r.Currency == "JPY" && strings.Contains(r.Symbol, ".") {
-		return spec, permanent(fmt.Errorf("instrument: register stock: symbol %q of a JPY instrument has a dot", r.Symbol))
+	if err == nil {
+		if verr := instrumentclass.ValidateSymbol(instrumentclass.Input{Kind: r.Kind, Currency: r.Currency, Symbol: r.Symbol}); verr != nil {
+			return spec, permanent(fmt.Errorf("instrument: register stock: %w", verr))
+		}
 	}
 	return spec, nil
 }

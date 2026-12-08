@@ -7,15 +7,16 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	pb "github.com/andrewrong/optdesk/internal/contracts/genpb"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 )
 
 // The text of a SecType and a Right in broker.Contract; empty is unspecified.
 var (
-	secTypeText = map[pb.SecType]string{
-		pb.SecType_SEC_TYPE_STOCK:  "STK",
-		pb.SecType_SEC_TYPE_INDEX:  "IND",
-		pb.SecType_SEC_TYPE_OPTION: "OPT",
-		pb.SecType_SEC_TYPE_CASH:   "CASH",
+	kindOfSecType = map[pb.SecType]instrumentclass.Kind{
+		pb.SecType_SEC_TYPE_STOCK:  instrumentclass.KindStock,
+		pb.SecType_SEC_TYPE_INDEX:  instrumentclass.KindIndex,
+		pb.SecType_SEC_TYPE_OPTION: instrumentclass.KindOption,
+		pb.SecType_SEC_TYPE_CASH:   instrumentclass.KindFX,
 	}
 	rightText = map[pb.Right]string{
 		pb.Right_RIGHT_PUT:  "P",
@@ -54,10 +55,37 @@ func invert[K comparable, V comparable](m map[K]V) map[V]K {
 	return out
 }
 
-var (
-	secTypeOfText = invert(secTypeText)
-	rightOfText   = invert(rightText)
-)
+var rightOfText = invert(rightText)
+
+// secTypeText is the IBKR text of a SecType (the spelling is owned by instrumentclass); empty is unspecified.
+func secTypeText(s pb.SecType) string {
+	k, ok := kindOfSecType[s]
+	if !ok {
+		return ""
+	}
+	text, err := instrumentclass.SecTypeOfKind(string(k))
+	if err != nil {
+		return ""
+	}
+	return text
+}
+
+// secTypeOfText is the SecType of an IBKR text; empty is the unspecified value, an unknown text is not ok.
+func secTypeOfText(text string) (pb.SecType, bool) {
+	if text == "" {
+		return pb.SecType_SEC_TYPE_UNSPECIFIED, true
+	}
+	k, err := instrumentclass.KindOfSecType(text)
+	if err != nil {
+		return 0, false
+	}
+	for st, kind := range kindOfSecType {
+		if kind == k {
+			return st, true
+		}
+	}
+	return 0, false
+}
 
 // quoteKind maps a broker.Kind; an unknown Kind is a Permanent error.
 func quoteKind(k broker.Kind) (pb.QuoteKind, error) {
@@ -69,7 +97,7 @@ func quoteKind(k broker.Kind) (pb.QuoteKind, error) {
 
 // toSpec converts a contract; an unknown SecType or Right text is a Permanent error.
 func toSpec(c broker.Contract) (*pb.ContractSpec, error) {
-	st, ok := secTypeOfText[c.SecType]
+	st, ok := secTypeOfText(c.SecType)
 	if !ok {
 		return nil, permanent(fmt.Sprintf("unknown sec type %q", c.SecType))
 	}
@@ -89,7 +117,7 @@ func fromSpec(s *pb.ContractSpec) broker.Contract {
 		return broker.Contract{}
 	}
 	return broker.Contract{
-		SecType: secTypeText[s.GetSecType()], Symbol: s.GetSymbol(), Exchange: s.GetExchange(),
+		SecType: secTypeText(s.GetSecType()), Symbol: s.GetSymbol(), Exchange: s.GetExchange(),
 		Currency: s.GetCurrency(), Expiry: s.GetExpiry(), Strike: s.GetStrike(),
 		Right: rightText[s.GetRight()], Multiplier: s.GetMultiplier(),
 		TradingClass: s.GetTradingClass(), ConID: s.GetConId(),
@@ -198,6 +226,5 @@ func fromExecutions(r *pb.ExecutionsResponse) (broker.Executions, error) {
 
 func init() {
 	// An empty text is the unspecified value of the proto.
-	secTypeOfText[""] = pb.SecType_SEC_TYPE_UNSPECIFIED
 	rightOfText[""] = pb.Right_RIGHT_UNSPECIFIED
 }

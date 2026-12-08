@@ -47,7 +47,7 @@ func (c *referenceClient) Close() error { return c.conn.Close() }
 func (c *referenceClient) Dividends(ctx context.Context, cs []broker.Contract) ([]broker.DividendProjection, error) {
 	keys := make([]*pb.ContractKey, len(cs))
 	for i, k := range cs {
-		st, ok := secTypeOfText[k.SecType]
+		st, ok := secTypeOfText(k.SecType)
 		if !ok {
 			return nil, permanent(fmt.Sprintf("unknown sec type %q", k.SecType))
 		}
