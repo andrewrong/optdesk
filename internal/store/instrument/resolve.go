@@ -101,7 +101,7 @@ func checkInput(key store.Identifier, spec store.InstrumentSpec, extra []store.I
 // an instrument, or two osi of different instruments, is a Permanent error and nothing is written; so is any invalid
 // input, before any statement. A new instrument also gets its symbol and, for a stock or index, its master.stock row;
 // a found stock or index with an empty
-// symbol gets both once (docs/design/instrument-company.md Decision 8a); a JPY symbol with a dot is Permanent.
+// symbol gets both once (docs/design/instrument-company.md Decision 8a); a JPY symbol with a dot is Permanent, except on an fx pair such as USD.JPY.
 func (s *instrumentStore) ResolveInstrument(ctx context.Context, key store.Identifier, spec store.InstrumentSpec, extra []store.Identifier) (int64, error) {
 	if err := checkInput(key, spec, extra); err != nil {
 		return 0, err
@@ -145,7 +145,7 @@ func resolveTx(ctx context.Context, tx execer, key store.Identifier, spec store.
 	if osi, ok := firstOSI(ids); ok && spec.Type == "option" {
 		symbol = osi
 	}
-	if spec.Currency == "JPY" && strings.Contains(symbol, ".") {
+	if spec.Currency == "JPY" && spec.Type != "fx" && strings.Contains(symbol, ".") {
 		return 0, permanent(fmt.Errorf("instrument: symbol %q of a JPY instrument has a dot; a Tokyo symbol has no suffix", symbol))
 	}
 	if err := tx.Exec(ctx, lockSQL, key.Scheme, key.Value); err != nil {
