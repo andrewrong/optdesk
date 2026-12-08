@@ -104,12 +104,12 @@ func candidatesPageNamed(ctx context.Context, a *app) (pages.Page, func(), error
 	}
 	s, err := a.deps.openCandidate(ctx, dsn)
 	if err != nil {
-		return pages.Page{}, nil, fmt.Errorf("open candidate store with %s failed", pagesDSNName)
+		return pages.Page{}, nil, causefDSN(err, dsn, "open candidate store with %s failed", pagesDSNName)
 	}
 	names, err := a.deps.openInstrumentName(ctx, dsn)
 	if err != nil {
 		_ = s.Close()
-		return pages.Page{}, nil, fmt.Errorf("open instrument name store with %s failed", pagesDSNName)
+		return pages.Page{}, nil, causefDSN(err, dsn, "open instrument name store with %s failed", pagesDSNName)
 	}
 	return newCandidatesPage(a, "ot-page", candidateReaders{Cands: s, Names: names}), func() { _ = names.Close(); _ = s.Close() }, nil
 }

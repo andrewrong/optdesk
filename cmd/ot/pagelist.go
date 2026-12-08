@@ -110,7 +110,7 @@ func macroRead(ctx context.Context, a *app) (compute.ReadingFunc, func(), error)
 	}
 	v, err := a.deps.openReadingView(ctx, dsn)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open reading view with %s failed", store.DSNEnvPages)
+		return nil, nil, causefDSN(err, dsn, "open reading view with %s failed", store.DSNEnvPages)
 	}
 	return v.WinnerReadings, func() { _ = v.Close() }, nil
 }

@@ -30,7 +30,7 @@ func seriesReader(ctx context.Context, a *app) (store.SeriesReader, func(), erro
 	}
 	s, err := a.deps.openSeries(ctx, dsn)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open series store with %s failed", store.DSNEnvPages)
+		return nil, nil, causefDSN(err, dsn, "open series store with %s failed", store.DSNEnvPages)
 	}
 	return s, func() { _ = s.Close() }, nil
 }

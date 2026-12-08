@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -50,7 +51,11 @@ func openStoresError(cause error, dsn string) error {
 	if cause == nil {
 		return fmt.Errorf("open stores with %s failed", pagesDSNName)
 	}
-	text := cause.Error()
+	return fmt.Errorf("open stores with %s failed: %s", pagesDSNName, scrubDSN(cause.Error(), dsn))
+}
+
+// scrubDSN is redactErrText of text after the DSN, and the password inside it, are replaced wherever they appear.
+func scrubDSN(text, dsn string) string {
 	if dsn != "" {
 		text = strings.ReplaceAll(text, dsn, redactedText)
 	}
@@ -59,7 +64,31 @@ func openStoresError(cause error, dsn string) error {
 			text = strings.ReplaceAll(text, pw, redactedText)
 		}
 	}
-	return fmt.Errorf("open stores with %s failed: %s", pagesDSNName, redactErrText(text))
+	return redactErrText(text)
+}
+
+// causeError is a fixed message followed by the redacted text of the caught error; errors.Is and errors.As
+// still reach the original through Unwrap.
+type causeError struct {
+	msg   string
+	cause error
+}
+
+func (e *causeError) Error() string { return e.msg }
+func (e *causeError) Unwrap() error { return e.cause }
+
+// causef keeps the message of format and args as the prefix and adds the redacted text of cause.
+func causef(cause error, format string, args ...any) error {
+	return causefDSN(cause, "", format, args...)
+}
+
+// causefDSN is causef that also removes dsn and its password from the cause text.
+func causefDSN(cause error, dsn, format string, args ...any) error {
+	msg := fmt.Sprintf(format, args...)
+	if cause == nil {
+		return errors.New(msg)
+	}
+	return &causeError{msg: msg + ": " + scrubDSN(cause.Error(), dsn), cause: cause}
 }
 
 // causeText is the redacted text of err for a log attribute; a nil error (a nil store without an error) gives "".

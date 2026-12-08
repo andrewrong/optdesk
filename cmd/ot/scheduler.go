@@ -165,7 +165,7 @@ func closeReason(ctx context.Context, a *app, dsn string) string {
 func lockFence(ctx context.Context, a *app, clk clockwork.Clock, cfg runOnceConfig) (store.Fence, error) {
 	inst, err := a.deps.openFence(ctx, cfg.runnerDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open instance fence with %s failed", store.DSNEnvRunner)
+		return nil, causefDSN(err, cfg.runnerDSN, "open instance fence with %s failed", store.DSNEnvRunner)
 	}
 	start := clk.Now()
 	for {
@@ -196,7 +196,7 @@ func runScheduler(
 	d := a.deps
 	sl, err := d.openSchedulerLedger(ctx, cfg.runnerDSN)
 	if err != nil {
-		return fmt.Errorf("open scheduler ledger with %s failed", store.DSNEnvRunner)
+		return causefDSN(err, cfg.runnerDSN, "open scheduler ledger with %s failed", store.DSNEnvRunner)
 	}
 	defer func() { _ = sl.Close() }()
 	if err := sl.SetState(ctx, buildIDOf(version)); err != nil {

@@ -101,7 +101,7 @@ func (a *app) candidateJob(ctx context.Context, cfg runOnceConfig, f *jobFactory
 	if cfg.candidatesOff() == "" {
 		w, err := f.d.openCandidateRW(ctx, cfg.candidateDSN)
 		if err != nil {
-			return nil, fmt.Errorf("open candidate store with %s failed", store.DSNEnvCandidate)
+			return nil, causef(err, "open candidate store with %s failed", store.DSNEnvCandidate)
 		}
 		extra.addCloser(w)
 		f.candidates = w
@@ -113,7 +113,7 @@ func (a *app) candidateJob(ctx context.Context, cfg runOnceConfig, f *jobFactory
 		if cfg.accountDSN != "" && f.d.openAccount != nil {
 			acct, err := f.d.openAccount(ctx, cfg.accountDSN)
 			if err != nil {
-				return nil, fmt.Errorf("open account store with %s failed", store.DSNEnvAccount)
+				return nil, causef(err, "open account store with %s failed", store.DSNEnvAccount)
 			}
 			extra.addCloser(acct)
 			f.accounts = acct
@@ -193,12 +193,12 @@ func candidatesCmd(a *app, args []string) error {
 	}
 	s, err := a.deps.openCandidate(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("open candidate store with %s failed", pagesDSNName)
+		return causefDSN(err, dsn, "open candidate store with %s failed", pagesDSNName)
 	}
 	defer func() { _ = s.Close() }()
 	rows, err := s.Candidates(ctx, day, string(compute.KindShortPut))
 	if err != nil {
-		return errors.New("read candidates failed")
+		return causefDSN(err, dsn, "read candidates failed")
 	}
 	_, _ = fmt.Fprintln(a.stdout, candidate_text.Format(rows, *all))
 	jp, err := jpListed(ctx, a, dsn)
@@ -219,12 +219,12 @@ func jpListed(ctx context.Context, a *app, dsn string) ([]string, error) {
 	}
 	st, err := a.deps.openUnderlying(ctx, dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open underlying list with %s failed", pagesDSNName)
+		return nil, causefDSN(err, dsn, "open underlying list with %s failed", pagesDSNName)
 	}
 	defer func() { _ = st.Close() }()
 	rows, err := st.Current(ctx)
 	if err != nil {
-		return nil, errors.New("read underlying list failed")
+		return nil, causefDSN(err, dsn, "read underlying list failed")
 	}
 	var out []string
 	for _, r := range rows {

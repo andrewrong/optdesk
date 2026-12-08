@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"sync/atomic"
 
 	"github.com/andrewrong/optdesk/internal/jobs"
@@ -22,7 +21,7 @@ func openJobValuation(a *app, cfg runOnceConfig, f *jobFactory, extra *closerSet
 	}
 	rd, _, c, err := a.deps.openValuation(cfg.pagesDSN)
 	if err != nil {
-		return fmt.Errorf("open valuation reader with %s failed", store.DSNEnvPages)
+		return causefDSN(err, cfg.pagesDSN, "open valuation reader with %s failed", store.DSNEnvPages)
 	}
 	if c != nil {
 		extra.addCloser(c)

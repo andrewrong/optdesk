@@ -151,7 +151,7 @@ func (a *app) optionLedgerJob(ctx context.Context, cfg runOnceConfig, f jobFacto
 	}
 	st, err := f.d.openOptionLedgerStore(ctx, cfg.ledgerDSN)
 	if err != nil {
-		return nil, fmt.Errorf("open option_ledger store with %s failed", store.DSNEnvOptionLedger)
+		return nil, causefDSN(err, cfg.ledgerDSN, "open option_ledger store with %s failed", store.DSNEnvOptionLedger)
 	}
 	extra.addCloser(st)
 	stores := optionledgerjob.OptionLedgerStores{Ledger: st, Read: st, Sections: a.sectionsStore(ctx, cfg.ledgerDSN, f, extra)}
@@ -237,7 +237,7 @@ func ledgerCmd(a *app, args []string) error {
 	ctx := context.Background()
 	st, err := a.deps.openOptionLedgerStore(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("open option_ledger store with %s failed", store.DSNEnvOptionLedger)
+		return causefDSN(err, dsn, "open option_ledger store with %s failed", store.DSNEnvOptionLedger)
 	}
 	defer func() { _ = st.Close() }()
 	day, err := dayOrDefault(a.deps.newClock(), "")

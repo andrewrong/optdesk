@@ -176,7 +176,7 @@ func TestBusyJobRunStaleIsIdle(t *testing.T) {
 func TestBusyJobRunReadErrorExits1(t *testing.T) {
 	t.Parallel()
 	r := newStatusRig(t, store.SchedulerStatus{})
-	withJobRuns(r, &fakeJobRuns{err: errors.New("dsn=secret")})
+	withJobRuns(r, &fakeJobRuns{err: errors.New("dial password=secret")})
 	err := schedBusyCmd(r.a, nil)
 	if c := busyExitCode(t, err); c != 1 {
 		t.Fatalf("read failure code %d", c)
@@ -184,7 +184,9 @@ func TestBusyJobRunReadErrorExits1(t *testing.T) {
 	if strings.Contains(err.Error(), "secret") {
 		t.Fatalf("text leaks: %v", err)
 	}
-	r.a.deps.openJobRun = func(context.Context, string) (jobRunStore, error) { return nil, errors.New("dsn=secret") }
+	r.a.deps.openJobRun = func(context.Context, string) (jobRunStore, error) {
+		return nil, errors.New("dial password=secret")
+	}
 	err = schedBusyCmd(r.a, nil)
 	if c := busyExitCode(t, err); c != 1 {
 		t.Fatalf("open failure code %d", c)

@@ -63,7 +63,7 @@ func seriesLoad(a *app, args []string) error {
 	d := a.deps
 	ser, err := d.openSeries(ctx, dsn)
 	if err != nil {
-		return fmt.Errorf("open series store with %s failed", store.DSNEnvSeriesFred)
+		return causefDSN(err, dsn, "open series store with %s failed", store.DSNEnvSeriesFred)
 	}
 	defer func() { _ = ser.Close() }()
 	src, err := d.newFRED(sources.FREDConfig{BaseURL: fredBaseURL, APIKey: key, Clock: d.newClock()})

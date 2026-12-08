@@ -576,7 +576,7 @@ func TestOpenSiteReadersMacroEventOpenFailsClosesOpened(t *testing.T) {
 	a := sessionApp(t, &closed)
 	a.deps.ext = map[string]any{extMacroEvents: macroEventsDeps{
 		openReader: func(context.Context, string) (macroevent.Reader, io.Closer, error) {
-			return nil, nil, errors.New("open sentinel-secret")
+			return nil, nil, errors.New("open password=sentinel-secret")
 		},
 	}}
 	_, _, err := openSiteReaders(t.Context(), a)

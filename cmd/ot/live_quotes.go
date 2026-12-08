@@ -142,7 +142,7 @@ func newLiveQuotes(ctx context.Context, a *app, clk clock.Clock, rd siteReaders)
 	}
 	insts, err := a.deps.openInstrument(ctx, env[pagesDSNName])
 	if err != nil {
-		return nil, nil, errors.New("serve: --live-quotes could not open the instrument store")
+		return nil, nil, causefDSN(err, env[pagesDSNName], "serve: --live-quotes could not open the instrument store")
 	}
 	sock := filepath.Join(a.getenv("OT_HOME"), "run", "ibkr.sock")
 	d := liveDeps{

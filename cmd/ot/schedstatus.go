@@ -63,12 +63,12 @@ func readSchedStatus(a *app) (store.SchedulerStatus, time.Time, error) {
 	ctx := context.Background()
 	sl, err := a.deps.openSchedulerLedger(ctx, dsn)
 	if err != nil {
-		return store.SchedulerStatus{}, time.Time{}, fmt.Errorf("open scheduler ledger with %s failed", store.DSNEnvRunner)
+		return store.SchedulerStatus{}, time.Time{}, causefDSN(err, dsn, "open scheduler ledger with %s failed", store.DSNEnvRunner)
 	}
 	defer func() { _ = sl.Close() }()
 	st, err := sl.Status(ctx)
 	if err != nil {
-		return store.SchedulerStatus{}, time.Time{}, errors.New("read the scheduler status failed")
+		return store.SchedulerStatus{}, time.Time{}, causefDSN(err, dsn, "read the scheduler status failed")
 	}
 	return st, a.deps.newFwClock().Now(), nil
 }
