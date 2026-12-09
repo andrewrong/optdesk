@@ -136,7 +136,7 @@ func (r *reconciler) detachedRun(
 	if !t.skipped && !end.cut && ctx.Err() == nil {
 		r.trigger(ctx, dc, id, !end.failed && t.complete)
 	}
-	if t.skipped && ctx.Err() == nil {
+	if ctx.Err() == nil {
 		if c, ok := dc.take(id); ok {
 			r.runDependent(ctx, dc, job, c.up, c.ok)
 		}
