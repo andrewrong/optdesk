@@ -251,6 +251,7 @@ func runScheduler(
 		return err
 	}
 	defer closeMorning()
+	syncers.SetFaultAlerter(newFaultAlerter(w.jobs, sent, sender, a.log))
 	slow := newSlowNotifier(a, runs, sender, fw, true)
 	syncers.SetReader(gapReaderOf(obs, cs))
 	syn := syncers.Full(w.ledger, sl, fw)

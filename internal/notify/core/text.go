@@ -25,7 +25,11 @@ func line(g store.Gap) string {
 	if g.Reason == "preflight_failed" {
 		return fmt.Sprintf("job %s day %s %s", g.JobID, g.Day, reason(g.Reason))
 	}
-	return fmt.Sprintf("dataset %s day %s %s", g.DatasetID, g.Day, reason(g.Reason))
+	t := fmt.Sprintf("dataset %s day %s %s", g.DatasetID, g.Day, reason(g.Reason))
+	if g.ErrorLine != "" {
+		t += ": " + g.ErrorLine // stored redacted and cut by the runner (R-optdesk-190)
+	}
+	return t
 }
 
 func sortGaps(gaps []store.Gap) {
