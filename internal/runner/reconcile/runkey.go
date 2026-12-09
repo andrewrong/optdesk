@@ -702,9 +702,9 @@ func (r *reconciler) reconcileJob(ctx context.Context, dc *dayCtx, job contracts
 	if t.err == nil && !t.skipped && !end.cut && ctx.Err() == nil {
 		r.trigger(ctx, dc, id, !end.failed && t.complete)
 	}
-	// The upstream of a job this turn left may have ended while the turn held the lock: its trigger found
-	// the job locked and recorded itself; the job starts now.
-	if t.skipped && t.err == nil && ctx.Err() == nil {
+	// The upstream may have ended while the turn held the lock (its trigger recorded itself): start now.
+	// Any turn looks, not only a skipped one: a turn held back by an empty gap read the ledger before the end.
+	if t.err == nil && ctx.Err() == nil {
 		if c, ok := dc.take(id); ok {
 			r.runDependent(ctx, dc, job, c.up, c.ok)
 		}
