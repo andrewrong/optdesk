@@ -93,7 +93,7 @@ func enqueue(ctx context.Context, a *app, cmd string, reqs []jobrequest.Request,
 	var open []jobrequest.Row
 	var failed []string
 	for _, r := range reqs {
-		res, err := st.Enqueue(ctx, r)
+		res, err := enqueueOnce(ctx, st, r)
 		if err != nil {
 			return causef(err, "%s: posting %s failed", cmd, r.JobID)
 		}
@@ -181,3 +181,22 @@ func waitOne(ctx context.Context, clk clockwork.Clock, rd jobrequest.Reader, id 
 		}
 	}
 }
+
+// enqueueOnce posts r unless the store lists an identical request (job, day, force and scope) still queued or running;
+// that one is the answer, existing. The store's own rule stays the last guard against a race.
+func enqueueOnce(ctx context.Context, st jobrequest.Poster, r jobrequest.Request) (jobrequest.Enqueued, error) {
+	recent, err := st.Recent(ctx, openTwinWindow)
+	if err != nil {
+		return jobrequest.Enqueued{}, err
+	}
+	for _, row := range recent {
+		open := row.State == jobrequest.StateQueued || row.State == jobrequest.StateRunning
+		if open && row.Request == r && row.WithdrawnAt.IsZero() {
+			return jobrequest.Enqueued{Row: row, Outcome: jobrequest.EnqueueExisting}, nil
+		}
+	}
+	return st.Enqueue(ctx, r)
+}
+
+// openTwinWindow is how many recent requests enqueueOnce reads to find an open twin.
+const openTwinWindow = 200

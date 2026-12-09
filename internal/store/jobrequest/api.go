@@ -25,11 +25,13 @@ const (
 )
 
 // Request is what the page posts: one job, one day, forced or not. Day is
-// YYYY-MM-DD.
+// YYYY-MM-DD. Scope narrows a request to one subject, the symbol of one
+// underlying for a re-capture of option data; empty means the whole market.
 type Request struct {
 	JobID string
 	Day   string
 	Force bool
+	Scope string
 }
 
 // KeyLine is the answer for one key of a finished request, the fields of the
@@ -68,7 +70,7 @@ type EnqueueOutcome int
 const (
 	// EnqueueCreated: a new request was stored; Enqueued.Row is it.
 	EnqueueCreated EnqueueOutcome = iota + 1
-	// EnqueueExisting: an open request with the same job, day and force exists;
+	// EnqueueExisting: an open request with the same job, day, force and scope exists;
 	// Enqueued.Row is that one and nothing was stored.
 	EnqueueExisting
 	// EnqueueWithdrawing: the open request is being withdrawn; nothing was stored.
@@ -97,8 +99,8 @@ type Reader interface {
 // Poster is what the web role may do: read and post, never edit a request.
 type Poster interface {
 	Reader
-	// Enqueue stores a request unless an open one of the same job, day and force
-	// exists; the outcome says which.
+	// Enqueue stores a request unless an open one of the same job, day, force and
+	// scope exists; the outcome says which.
 	Enqueue(ctx context.Context, r Request) (Enqueued, error)
 	// Withdraw records the withdrawal of a request; the scheduler ends it
 	// withdrawn if it has not started. An unknown id is an error.

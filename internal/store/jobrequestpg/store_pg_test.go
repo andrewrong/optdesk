@@ -70,18 +70,20 @@ func newDatabase(t *testing.T) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	files, err := filepath.Glob("../../../migrations/*_job_request.sql")
-	if err != nil || len(files) != 1 {
-		t.Fatalf("job request migration = %v, %v", files, err)
+	files, err := filepath.Glob("../../../migrations/*_job_request*.sql")
+	if err != nil || len(files) != 2 {
+		t.Fatalf("job request migrations = %v, %v", files, err)
 	}
-	raw, err := os.ReadFile(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
 	c := pgtest.ConnAs(t, name)
-	if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
-		t.Fatalf("apply the job request migration: %v", err)
+	for _, f := range files { // the table, then the scope column
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		up, _, _ := strings.Cut(string(raw), "-- +goose Down")
+		if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
+			t.Fatalf("apply %s: %v", f, err)
+		}
 	}
 	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_w_settings, ot_ro_pages, ot_runner`); err != nil {
 		t.Fatal(err)
