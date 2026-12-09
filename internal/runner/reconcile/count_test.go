@@ -351,7 +351,7 @@ func TestCloseTableRows(t *testing.T) {
 		e.goTo("2026-11-04T22:00:00Z")
 		e.tick()
 		e.wantCalls(1)
-		e.wantNoValue(reasonExpired)
+		e.wantNoValue(reasonPartial) // the run stored a usable row, so the closed key is partial
 		e.wantCursor(countDay)
 	})
 

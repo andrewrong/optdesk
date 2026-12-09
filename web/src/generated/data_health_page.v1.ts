@@ -68,11 +68,12 @@ export interface Newest {
 }
 export interface Cell {
   day: Day;
-  state: "ok" | "no_value" | "expired" | "missing" | "not_run";
+  state: "ok" | "no_value" | "expired" | "partial" | "missing" | "not_run";
   keys: Count;
   ok: Count;
   no_value: Count;
   expired: Count;
+  partial?: Count;
   missing: Count;
   /**
    * @maxItems 20

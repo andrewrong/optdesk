@@ -40,6 +40,9 @@ const (
 	emptyRetryGap = 6 * time.Hour
 	// The reason "expired" explains a key whose last run ended retryable and whose window has closed.
 	reasonExpired = "expired"
+	// reasonPartial explains a closed key whose run stored usable rows but did not finish it: the key is
+	// partly there, which is not the same as no data (expired).
+	reasonPartial = "partial"
 	// reasonCrashedRepeatedly is written at the close on the latest of three crashed or abandoned_stop runs.
 	reasonCrashedRepeatedly = "crashed_repeatedly"
 )
@@ -537,13 +540,21 @@ func closeRow(runs []store.Run, closeAt, dueAt time.Time) (idx int, reason strin
 	case crashes >= crashBrake: // row 1 wins over row 2
 		return lastCrash, reasonCrashedRepeatedly, true
 	case latest >= 0 && runs[latest].Status == store.RunPartial: // row 2
-		return latest, reasonExpired, true
+		return latest, closedReason(runs[latest]), true
 	case newest >= 0 && isRetryable(runs[newest]) && !endedBeforeClose(runs[newest], closeAt): // row 3
-		return newest, reasonExpired, true
+		return newest, closedReason(runs[newest]), true
 	case latest >= 0: // row 4: done without a mark
-		return latest, reasonExpired, true
+		return latest, closedReason(runs[latest]), true
 	}
 	return 0, "", false
+}
+
+// closedReason is partial when run stored usable rows, else expired.
+func closedReason(run store.Run) string {
+	if run.UsableN > 0 {
+		return reasonPartial
+	}
+	return reasonExpired
 }
 
 // expireIfClosed closes a missing key at its window close by the Close table of Decision 8:

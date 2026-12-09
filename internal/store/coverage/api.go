@@ -34,11 +34,14 @@ const (
 	StateNoValue State = "no_value"
 	// StateExpired: marked no_value, and the newest run of the key is not a clean finish.
 	StateExpired State = "expired"
+	// StatePartial: marked no_value, and the runner closed the key with usable rows stored but the key unfinished
+	// (reason partial). Apart from expired: some data is there.
+	StatePartial State = "partial"
 	// StateMissing: expected by the plan of the day, not present.
 	StateMissing State = "missing"
 )
 
-// Cell is one (day, dataset) of the ledger, counted by state. Keys == OK + NoValue + Expired + Missing.
+// Cell is one (day, dataset) of the ledger, counted by state. Keys == OK + NoValue + Expired + Partial + Missing.
 type Cell struct {
 	Day         contracts.Day
 	Dataset     string
@@ -46,8 +49,12 @@ type Cell struct {
 	OK          int
 	NoValue     int
 	Expired     int
+	Partial     int
 	Missing     int
 	MissingKeys []string // up to 20 missing subject keys, ascending
+	// MissedKeys are up to 20 subject keys, ascending, that the runner ended no_value with the reason missed_window:
+	// the collection time had passed when the key was asked for. They are inside NoValue, not a state of their own.
+	MissedKeys []string
 	// NotApplicable counts the keys of the day that are before the first day the key was recorded present; they are
 	// not in Keys and not a gap.
 	NotApplicable int

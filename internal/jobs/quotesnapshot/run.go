@@ -30,10 +30,17 @@ type job struct {
 	open, close time.Duration
 }
 
+// reasonMissedWindow is the reason of a run whose slot was skipped because its window had passed.
+const reasonMissedWindow = "missed_window"
+
 type typedError struct {
-	kind contracts.ErrorKind
-	err  error
+	kind   contracts.ErrorKind
+	err    error
+	reason string
 }
+
+// ReasonCode is the reason the runner records on the run; empty when the error names none.
+func (e *typedError) ReasonCode() string { return e.reason }
 
 func (e *typedError) Error() string             { return e.err.Error() }
 func (e *typedError) Unwrap() error             { return e.err }
@@ -122,7 +129,9 @@ func (j *job) dueState(day contracts.Day, slot string) (due bool, late, err cont
 		return false, nil, nil
 	}
 	if now.After(at.Add(j.m.grace())) {
-		return false, fail(contracts.NoValue, fmt.Sprintf("slot %s of %s is over", slot, day)), nil
+		return false, &typedError{
+			kind: contracts.NoValue, err: fmt.Errorf("slot %s of %s is over", slot, day), reason: reasonMissedWindow,
+		}, nil
 	}
 	return true, nil, nil
 }

@@ -16,8 +16,8 @@ function CellView({ cell, dataset, form }: { cell: Cell; dataset: Dataset; form:
       <Badge variant={cell.state === 'missing' || cell.state === 'expired' ? 'destructive' : 'secondary'}>{cell.state}</Badge>
       {cell.state !== 'ok' && cell.state !== 'not_run' ? (
         <div>
-          {(['ok', 'no_value', 'expired', 'missing'] as const)
-            .filter((word) => cell[word] > 0)
+          {(['ok', 'no_value', 'expired', 'partial', 'missing'] as const)
+            .filter((word) => (cell[word] ?? 0) > 0)
             .map((word) => `${cell[word]} ${word}`)
             .join(', ')}
         </div>

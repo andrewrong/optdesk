@@ -171,7 +171,7 @@ func evidenceText(ev []finding.Count) string {
 			continue
 		}
 		f, ok := map[string]string{"ok": zhEvOK, "same": zhEvSame, "rows": zhEvRows, "late": zhEvLate,
-			"hours_behind": zhEvHoursBehnd, "keys": zhEvKeys, "missing": zhEvMissing, "expired": zhEvExpired,
+			"hours_behind": zhEvHoursBehnd, "keys": zhEvKeys, "missing": zhEvMissing, "expired": zhEvExpired, "partial": zhEvPartial, "missed_window": zhEvMissedWindow,
 			"cells": zhEvCells, "age_hours": zhEvAgeHours, "read_failed": zhEvReadFailed, "names": zhEvNames, "listed": zhEvListed,
 			"errors": zhEvErrors, "bad": zhEvBad}[c.Name]
 		if !ok {

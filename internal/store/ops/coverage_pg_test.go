@@ -21,12 +21,13 @@ func contractsDay(s string) contracts.Day { return contracts.Day(s) }
 
 const covDayPG = "2026-11-12"
 
-// newCoverageDatabase is newDatabase plus the Up sections of 0051 and 0076.
+// newCoverageDatabase is newDatabase plus the Up sections of 0051, 0076 and 0095.
 func newCoverageDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0051_coverage_view.sql")
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0076_coverage_before_enable.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0095_coverage_partial.sql")
 	return name
 }
 
@@ -61,6 +62,8 @@ type covRow struct {
 	keys, ok, noValue, expired, missing int
 	missingKeys                         []string
 	notApplicable                       int
+	partial                             int
+	missedKeys                          []string
 }
 
 func covRead(t *testing.T, name, ds string) covRow {
@@ -77,7 +80,7 @@ func covRead(t *testing.T, name, ds string) covRow {
 	var rows []covRow
 	for _, c := range cells {
 		if c.Dataset == ds {
-			rows = append(rows, covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys, c.NotApplicable})
+			rows = append(rows, covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys, c.NotApplicable, c.Partial, missedOrNil(c.MissedKeys)})
 		}
 	}
 	if len(rows) != 1 {
@@ -123,6 +126,27 @@ func TestCoverageViewExpired(t *testing.T) {
 	want = covRow{keys: 3, noValue: 2, expired: 1, missingKeys: []string{}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("after a clean run: got %+v, want %+v", got, want)
+	}
+}
+
+// covers: A2
+func TestCoverageViewPartialAndMissedWindow(t *testing.T) {
+	t.Parallel()
+	name := newCoverageDatabase(t)
+	c := connectAs(t, name, "")
+	ds := "obs.option_open"
+	covExpect(t, c, ds, "A", "B", "C", "D")
+	for _, k := range []string{"A", "B", "C", "D"} {
+		covPresent(t, c, ds, k, "no_value")
+	}
+	covRun(t, c, "r-a", ds, "A", "done", "", "partial", 0)
+	covRun(t, c, "r-b", ds, "B", "done", "", "expired", 0)
+	covRun(t, c, "r-c", ds, "C", "done", "", "missed_window", 0)
+	covRun(t, c, "r-d", ds, "D", "done", "", "", 0)
+	got := covRead(t, name, ds)
+	want := covRow{keys: 4, noValue: 2, expired: 1, partial: 1, missingKeys: []string{}, missedKeys: []string{"C"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
 
@@ -181,7 +205,7 @@ func covReadDay(t *testing.T, name, day, ds string) covRow {
 	}
 	for _, c := range cells {
 		if c.Dataset == ds {
-			return covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys, c.NotApplicable}
+			return covRow{c.Keys, c.OK, c.NoValue, c.Expired, c.Missing, c.MissingKeys, c.NotApplicable, c.Partial, missedOrNil(c.MissedKeys)}
 		}
 	}
 	t.Fatalf("no row of %s on %s", ds, day)
@@ -251,4 +275,12 @@ func TestCoverageViewNeverPresentStaysMissing(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
+}
+
+// missedOrNil is nil for an empty list, so a covRow that names no missed keys stays unset.
+func missedOrNil(keys []string) []string {
+	if len(keys) == 0 {
+		return nil
+	}
+	return keys
 }

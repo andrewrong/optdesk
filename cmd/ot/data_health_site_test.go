@@ -585,3 +585,27 @@ func TestDataHealthGatewaySinceReaderFails(t *testing.T) {
 		t.Fatalf("since_text present: %v", g)
 	}
 }
+
+// covers: A2
+func TestDataHealthShowsPartialApart(t *testing.T) {
+	t.Parallel()
+	a, _ := testApp(t, "OT_PG_DSN_PAGES=postgres://pages\n")
+	cov := fakeCoverage{cells: []coverage.Cell{{Day: "2026-11-13", Dataset: "obs.fx_rate", Keys: 70, OK: 3, Partial: 65, Missing: 2}}}
+	rd := siteReaders{ext: map[string]any{siteDataHealthKey: coverage.Reader(cov)}}
+	code, body := dataHealthGet(t, a, rd)
+	if code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+	if !strings.Contains(string(body), `"partial":65`) || !strings.Contains(string(body), `"missing":2`) {
+		t.Fatalf("partial and missing are not counted apart: %s", body)
+	}
+	validateDataHealth(t, body)
+
+	cov.cells[0] = coverage.Cell{Day: "2026-11-13", Dataset: "obs.fx_rate", Keys: 70, OK: 5, Partial: 65}
+	rd = siteReaders{ext: map[string]any{siteDataHealthKey: coverage.Reader(cov)}}
+	_, body = dataHealthGet(t, a, rd)
+	if !strings.Contains(string(body), `"state":"partial"`) {
+		t.Fatalf("a cell with only partial keys is not in state partial: %s", body)
+	}
+	validateDataHealth(t, body)
+}

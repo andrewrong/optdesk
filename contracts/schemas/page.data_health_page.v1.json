@@ -231,11 +231,12 @@
       "required": ["day", "state", "keys", "ok", "no_value", "expired", "missing", "missing_keys", "repair", "why_text", "due_text"],
       "properties": {
         "day": {"$ref": "#/$defs/Day"},
-        "state": {"enum": ["ok", "no_value", "expired", "missing", "not_run"]},
+        "state": {"enum": ["ok", "no_value", "expired", "partial", "missing", "not_run"]},
         "keys": {"$ref": "#/$defs/Count"},
         "ok": {"$ref": "#/$defs/Count"},
         "no_value": {"$ref": "#/$defs/Count"},
         "expired": {"$ref": "#/$defs/Count"},
+        "partial": {"$ref": "#/$defs/Count"},
         "missing": {"$ref": "#/$defs/Count"},
         "missing_keys": {"type": "array", "maxItems": 20, "items": {"$ref": "#/$defs/Text"}},
         "repair": {"enum": ["none", "button", "not_refetchable"]},

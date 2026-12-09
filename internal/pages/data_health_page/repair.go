@@ -112,7 +112,7 @@ func beforeSlot(c *Cell, job *Job, localDay contracts.Day, local time.Time, have
 func GapDays(cells []Cell) []contracts.Day {
 	days := []contracts.Day{}
 	for _, c := range cells {
-		if (c.State == StateNotRun || c.State == "missing" || c.State == "expired") && c.Repair == RepairButton {
+		if (c.State == StateNotRun || c.State == "missing" || c.State == "expired" || c.State == "partial") && c.Repair == RepairButton {
 			days = append(days, c.Day)
 		}
 	}

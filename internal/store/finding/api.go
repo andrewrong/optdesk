@@ -35,7 +35,7 @@ const (
 	RuleOpenLateQuote = "option_open_late_quote"
 	// RuleCandidatesStale: the candidates are older than the newest stored setting.
 	RuleCandidatesStale = "candidates_older_than_settings"
-	// RuleCaptureGap: a ledger cell with missing or expired keys.
+	// RuleCaptureGap: a ledger cell with missing, expired or partial keys, or a key whose collection time had passed (missed_window).
 	RuleCaptureGap = "capture_gap"
 	// RulePlanAbsent: a dataset with no cell for a session day.
 	RulePlanAbsent = "plan_absent"
@@ -55,7 +55,7 @@ const (
 // a test holds the datacheck rules to it. A new name is added here and nowhere else.
 var EvidenceNames = []string{
 	"ok", "same", "rows", "late", "hours_behind", "keys", "missing", "expired", "cells", "age_hours",
-	"read_failed", "names", "listed", "errors", "listed_before", "bad", "diverged",
+	"read_failed", "names", "listed", "errors", "listed_before", "bad", "diverged", "partial", "missed_window",
 }
 
 // ValidEvidenceName reports whether name is in EvidenceNames.
