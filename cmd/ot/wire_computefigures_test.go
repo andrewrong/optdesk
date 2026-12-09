@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -116,6 +117,7 @@ func withBarFakes(d *deps) *barRec {
 		rec.barsB, rec.barsH, rec.barsW, rec.barsR, rec.entries = b, h, w, r, entries
 		return namedJob{id: jobBarsRefresh}, nil
 	}
+	d.withBarsMarket = func(_ contracts.Job, m shared.Market) (contracts.Job, error) { return namedJob{id: m.ID}, nil }
 	d.newFxRefresh = func(b broker.Broker, h broker.HistoryClient, w bar.FxRateWriter, r bar.FxRateReader, _ clock.Clock) (contracts.Job, error) {
 		rec.fxB, rec.fxH, rec.fxW, rec.fxR = b, h, w, r
 		return namedJob{id: jobFxRefresh}, nil
@@ -205,7 +207,7 @@ func TestMissingBarDSNDisablesOnlyBars(t *testing.T) {
 	withBarFakes(&s.a.deps)
 	done := s.start()
 	s.waitStarted(t, done)
-	if len(s.sched.disabled) != 3 || s.sched.disabled[jobBarsRefresh] != reasonNoBarDSN || s.sched.disabled[jobFxRefresh] != reasonNoBarDSN {
+	if len(s.sched.disabled) != 4 || s.sched.disabled[jobBarsRefresh] != reasonNoBarDSN || s.sched.disabled[jobFxRefresh] != reasonNoBarDSN {
 		t.Fatalf("disabled %v", s.sched.disabled)
 	}
 	if got := s.lastBuild(); slices.Contains(got, jobBarsRefresh) || !slices.Contains(got, jobOptionEod) {

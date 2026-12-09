@@ -94,6 +94,9 @@ func repairGaps(ctx context.Context, cov coverage.Reader, st jobrequest.Poster, 
 	}
 	fp := &firstPoster{Poster: st}
 	for i := range jobs {
+		if isExtraMarket(jobs[i].ID) {
+			continue
+		}
 		cells, err := repairCells(ctx, cov, &jobs[i], dataset, now, today)
 		if err != nil {
 			return fp.first, true, err

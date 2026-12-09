@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/jobs/underlyingresolve"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -38,8 +39,16 @@ var startListed = func(build listedBuild, group string, reader underlying.Reader
 func nameKey(market, symbol string) string { return market + ":" + strings.ToUpper(symbol) }
 
 func init() {
-	registerJob(jobFamily{
-		id: jobUnderlyingResolve, order: 200,
+	// One family per market of underlying_resolve (market_instances.go); the instances take the orders after the first.
+	for i, m := range marketsOf(jobUnderlyingResolve) {
+		registerJob(underlyingResolveFamily(m, 200+i))
+	}
+}
+
+// underlyingResolveFamily is the family of the instance of market m.
+func underlyingResolveFamily(m shared.Market, order int) jobFamily {
+	return jobFamily{
+		id: m.ID, order: order,
 		// A job whose line is empty is left out whatever the broker does, so the broker reason is for a set line only.
 		startOff: func(cfg runOnceConfig, brokerUp bool) string {
 			if cfg.resolveDSN == "" {
@@ -75,9 +84,13 @@ func init() {
 			if err != nil {
 				return nil, "", fmt.Errorf("build underlying_resolve job failed: %w", err)
 			}
-			return wrapHeld(a, jc, j, st)
+			if j, err = forMarket(a.deps.withResolveMarket, j, m); err != nil {
+				return nil, "", err
+			}
+			w, reason, err := wrapHeld(a, jc, j, st)
+			return heldRowsOfMarket(w, m), reason, err
 		},
-	})
+	}
 }
 
 // openStockRegistrar opens the instrument store with the master line and asserts it to a stockreg.StockRegistrar. A

@@ -244,7 +244,7 @@ func pageKindOf(r jobRow) string {
 func TestEveryJobHasRowOrReason(t *testing.T) {
 	t.Parallel()
 	jobs := dataHealthJobs()
-	if len(jobTable) != 39 || len(jobs) != len(jobTable) {
+	if len(jobTable) != 42 || len(jobs) != len(jobTable) {
 		t.Fatalf("%d jobs for %d rows", len(jobs), len(jobTable))
 	}
 	for _, r := range jobTable {
@@ -332,14 +332,18 @@ func TestDueAtFromSlot(t *testing.T) {
 	jobs := dataHealthJobs()
 	for id, want := range map[string]string{"option_eod": "14:00", "option_eod_index": "15:45", "option_eod_jp": "15:15", "compute_figures": "16:20",
 		"fx_refresh": "", "option_open_resolve": "17:00", "option_open_resolve_jp": "16:30", "option_open_resolve_gap": "08:00",
-		"option_open": "09:35", "option_open_jp": "09:05", "option_open_plan": "08:45", "option_open_plan_jp": "08:15", "option_ledger": "05:00"} {
+		"option_open": "09:35", "option_open_jp": "09:05", "option_open_plan": "08:45", "option_open_plan_jp": "08:15",
+		"option_ledger": "05:00",
+		"bars_refresh":  "16:10", "bars_refresh_jp": "15:40", "recon_bars": "16:30", "recon_bars_jp": "16:00",
+		"underlying_resolve": "16:45", "underlying_resolve_jp": "16:15"} {
 		if got := dataHealthJobOf(t, jobs, id).DueAt; got != want {
 			t.Errorf("%s DueAt %q, want %q", id, got, want)
 		}
 	}
 	for _, j := range jobs {
 		timed := []string{"option_eod", "option_eod_index", "option_eod_jp", "fred_series", "fundamentals", "macro_events",
-			"bars_refresh", "compute_figures", "iv_history", "account_capture", "position_marks",
+			"bars_refresh", "bars_refresh_jp", "recon_bars", "recon_bars_jp", "underlying_resolve", "underlying_resolve_jp",
+			"compute_figures", "iv_history", "account_capture", "position_marks",
 			"option_open_resolve", "option_open_resolve_jp", "option_open_resolve_gap",
 			"option_open", "option_open_jp", "option_open_plan", "option_open_plan_jp", "option_ledger"}
 		if j.DueAt != "" && !slices.Contains(timed, j.ID) {

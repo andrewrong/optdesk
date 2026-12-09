@@ -53,8 +53,10 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
 	optionledgerjob "github.com/andrewrong/optdesk/internal/jobs/optionledger"
 	"github.com/andrewrong/optdesk/internal/jobs/quotesnapshot"
+	"github.com/andrewrong/optdesk/internal/jobs/reconbars"
 	"github.com/andrewrong/optdesk/internal/jobs/serieshistory"
 	"github.com/andrewrong/optdesk/internal/jobs/spotrefresh"
+	"github.com/andrewrong/optdesk/internal/jobs/underlyingresolve"
 	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/notify/core"
 	"github.com/andrewrong/optdesk/internal/notify/dryrun"
@@ -229,9 +231,13 @@ type deps struct {
 	// bars_refresh and fx_refresh: the bar store, the two constructors and the history client.
 	openBar        bar.OpenBarFunc
 	newBarsRefresh barsrefresh.NewBarsRefreshFunc
-	newFxRefresh   fxrefresh.NewFxRefreshFunc
-	newFxIntraday  fxrefresh.NewFxIntradayFunc
-	newHistory     broker.NewHistoryFunc
+	// withBarsMarket makes a bars_refresh job the instance of one market (barsrefresh.WithMarket).
+	withBarsMarket marketFunc
+	// withReconMarket and withResolveMarket do the same for recon_bars and underlying_resolve.
+	withReconMarket, withResolveMarket marketFunc
+	newFxRefresh                       fxrefresh.NewFxRefreshFunc
+	newFxIntraday                      fxrefresh.NewFxIntradayFunc
+	newHistory                         broker.NewHistoryFunc
 	// readFile reads watch.toml; nil means os.ReadFile.
 	readFile func(string) ([]byte, error)
 	// ext holds the deps of each command by name, filled from extDeps; read it with depsOf.
@@ -270,6 +276,7 @@ func newDeps() deps {
 	d.planValueImport = valueimport.New().Plan
 	d.openBar, d.newBarsRefresh, d.newFxRefresh, d.newHistory = openBarStore, barsrefresh.New, fxrefresh.New, grpcbroker.DialHistory
 	d.newFxIntraday, d.newSpotRefresh = fxrefresh.NewIntraday, spotrefresh.New
+	d.withBarsMarket, d.withReconMarket, d.withResolveMarket = barsrefresh.WithMarket, reconbars.WithMarket, underlyingresolve.WithMarket
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	d.openCaptureExclusion = instrument.OpenCaptureExclusion
@@ -491,18 +498,6 @@ func (unreachableHistory) Bars(context.Context, broker.BarQuery) ([]broker.Bar, 
 
 func (unreachableHistory) Close() error { return nil }
 
-// barsRefresh builds bars_refresh over the broker, the history client, the instrument store opened for option_eod,
-// the bar store and the bars names of the stored list.
-func (f jobFactory) barsRefresh(b broker.Broker, h broker.HistoryClient) (contracts.Job, error) {
-	return f.listed(groupBars, func(entries []jobs.WatchEntry) (contracts.Job, error) {
-		j, err := f.d.newBarsRefresh(b, h, f.inst, f.bars, f.bars, entries, f.clk)
-		if err != nil {
-			return nil, fmt.Errorf("build bars_refresh job failed: %w", err)
-		}
-		return f.withBarsPresence(f.withBarsFallback(j)), nil
-	})
-}
-
 // fxRefresh builds fx_refresh over the broker, the history client and the bar store.
 func (f jobFactory) fxRefresh(b broker.Broker, h broker.HistoryClient) (contracts.Job, error) {
 	j, err := f.d.newFxRefresh(b, h, barsConIDs(f.bars, f.inst), f.bars, f.clk)
@@ -565,22 +560,27 @@ func (a *app) barJobs(
 		a.log.Warn("HV step left out", "component", "ot", "step", "market.hv30_own, market.rv20", "status", reason)
 	}
 	f.presence = openBarsPresence(ctx, a, cfg, extra)
-	bj, err := f.barsRefresh(brk, f.hist)
-	if err != nil {
-		return nil, "", err
+	var out []contracts.Job
+	for _, m := range marketsOf(jobBarsRefresh) {
+		bj, err := f.barsRefresh(brk, f.hist, m)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, bj)
 	}
 	fj, err := f.fxRefresh(brk, f.hist)
 	if err != nil {
 		return nil, "", err
 	}
+	out = append(out, fj)
 	if d.newFxIntraday == nil {
-		return []contracts.Job{bj, fj}, reason, nil
+		return out, reason, nil
 	}
 	ij, err := f.fxIntraday(brk)
 	if err != nil {
 		return nil, "", err
 	}
-	return []contracts.Job{bj, fj, ij}, reason, nil
+	return append(out, ij), reason, nil
 }
 
 // redialers return the funcs the probe of ot scheduler uses to dial the broker and the history client anew; what

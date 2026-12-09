@@ -111,3 +111,23 @@ func WithPresence(j contracts.Job, p Presence) (contracts.Job, error) {
 	jb.pres = p
 	return jb, nil
 }
+
+// WithMarket makes j, a job built by New, the instance of one market: it runs under m.ID, on the calendar and offset
+// of m, and plans only the keys whose contract has a calendar m takes. It returns j.
+func WithMarket(j contracts.Job, m shared.Market) (contracts.Job, error) {
+	jb, ok := j.(*job)
+	if !ok || m.ID == "" || m.Calendar == "" {
+		return nil, errors.New("barsrefresh: a market needs a job built by New, an id and a calendar")
+	}
+	jb.m.ID = m.ID
+	jb.m.Schedule.Calendar, jb.m.Schedule.Offset = m.Calendar, m.Offset
+	keys := jb.keys[:0:0]
+	for _, k := range jb.keys {
+		cal, _ := calendarOf(jb.byKey[k].contract)
+		if m.Takes(cal) {
+			keys = append(keys, k)
+		}
+	}
+	jb.keys = keys
+	return jb, nil
+}

@@ -32,7 +32,9 @@ const (
 // contractPass is what the catch-up pass reads for the datasets that have a contract: the contracts, the store the
 // stored rows come from, the ledger the not_backfillable gaps are written to and the session calendar.
 type contractPass struct {
-	contracts      []completeness.Contract
+	contracts []completeness.Contract
+	// calendars is the session calendar id of each contract, by index; a contract with no entry is on calUS.
+	calendars      []string
 	obs            observation.Store
 	gaps           store.SchedulerLedger
 	sessions       clock.Calendar
@@ -84,12 +86,8 @@ func (h *consoleHost) catchUpContract(ctx context.Context, p *contractPass, ds s
 // contractGaps reads the gaps of the dataset as the store has them at the last ended session, and records the
 // not_backfillable gaps of a present-only dataset. ok is false when no session has ended.
 func (h *consoleHost) contractGaps(ctx context.Context, p *contractPass, ds string, today contracts.Day) ([]completeness.Gap, bool, error) {
-	asOf, err := p.lastEnded(ctx, h.clk.Now().UTC(), today)
-	if err != nil || asOf == "" {
-		return nil, false, err
-	}
-	gaps, err := p.gapsOf(ctx, ds, completeness.ObservationDay(asOf))
-	if err != nil {
+	gaps, ok, err := p.gapsOf(ctx, ds, h.clk.Now().UTC(), today)
+	if err != nil || !ok {
 		return nil, false, err
 	}
 	if p.presentOnly(ds) {
@@ -109,7 +107,7 @@ func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds strin
 	missing := 0
 	defer func() { sched.LogCatchup(h.log, ds, missing, requested, max(missing-requested, 0)) }()
 	for _, job := range repairJobsOf(ds) {
-		days := gapDaysOf(&job, gaps, only, today)
+		days := gapDaysOf(&job, p.gapsOfCalendar(ds, job.Calendar, gaps), only, today)
 		missing += len(days)
 		skipped, budget := 0, limit-requested
 		send, _ := sched.CatchupPlan(days, func(day string) bool {
@@ -142,16 +140,16 @@ func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds strin
 	return requested, false, nil
 }
 
-// lastEnded is the newest day whose session has ended at now: today when its session is over, else the session
+// lastEnded is the newest day whose session of calendar cal has ended at now: today when its session is over, else the session
 // before. It is "" when the calendar has no session in the lookback.
-func (p *contractPass) lastEnded(ctx context.Context, now time.Time, today contracts.Day) (contracts.Day, error) {
+func (p *contractPass) lastEnded(ctx context.Context, cal string, now time.Time, today contracts.Day) (contracts.Day, error) {
 	t, err := time.Parse(time.DateOnly, string(today))
 	if err != nil {
 		return "", err
 	}
 	for i := range sessionLookback {
 		day := contracts.Day(t.AddDate(0, 0, -i).Format(time.DateOnly))
-		s, err := p.sessions.Session(ctx, calUS, day)
+		s, err := p.sessions.Session(ctx, cal, day)
 		if err != nil {
 			return "", fmt.Errorf("session of %s: %w", day, err)
 		}
@@ -162,20 +160,56 @@ func (p *contractPass) lastEnded(ctx context.Context, now time.Time, today contr
 	return "", nil
 }
 
-// gapsOf is the gaps of every contract of the dataset up to asOf, as the store has them.
-func (p *contractPass) gapsOf(ctx context.Context, ds string, asOf completeness.ObservationDay) ([]completeness.Gap, error) {
-	var out []completeness.Gap
-	for _, c := range p.contracts {
+// calendarOf is the session calendar of the i-th contract: the one recorded for it, else calUS.
+func (p *contractPass) calendarOf(i int) string {
+	if i < len(p.calendars) && p.calendars[i] != "" {
+		return p.calendars[i]
+	}
+	return calUS
+}
+
+// gapsOfCalendar keeps the gaps of the contracts of ds that are on calendar: a job instance of a market is asked for
+// the gaps of its own market only. A job with no calendar keeps every gap.
+func (p *contractPass) gapsOfCalendar(ds, calendar string, gaps []completeness.Gap) []completeness.Gap {
+	if calendar == "" {
+		return gaps
+	}
+	return slices.DeleteFunc(slices.Clone(gaps), func(g completeness.Gap) bool {
+		for i, c := range p.contracts {
+			if c.Dataset != ds {
+				continue
+			}
+			if slices.ContainsFunc(c.Expected.Subjects, func(s completeness.Subject) bool { return s.ID == g.Key.Subject }) {
+				return p.calendarOf(i) != calendar
+			}
+		}
+		return false
+	})
+}
+
+// gapsOf is the gaps of every contract of the dataset, each up to the last session of its own calendar that has
+// ended at now, as the store has them. ok is false when no contract of the dataset has an ended session.
+func (p *contractPass) gapsOf(ctx context.Context, ds string, now time.Time, today contracts.Day) (out []completeness.Gap, ok bool, err error) {
+	for i, c := range p.contracts {
 		if c.Dataset != ds {
 			continue
 		}
+		last, err := p.lastEnded(ctx, p.calendarOf(i), now, today)
+		if err != nil {
+			return nil, false, err
+		}
+		if last == "" {
+			continue
+		}
+		ok = true
+		asOf := completeness.ObservationDay(last)
 		stored, err := p.obs.View(ctx, ds, "", c.Expected.Start, asOf)
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", ds, err)
+			return nil, false, fmt.Errorf("read %s: %w", ds, err)
 		}
 		out = append(out, completeness.Gaps(c, asOf, stored)...)
 	}
-	return out, nil
+	return out, ok, nil
 }
 
 // presentOnly reports whether a contract of the dataset gives only the present: a past key of it cannot be fetched.

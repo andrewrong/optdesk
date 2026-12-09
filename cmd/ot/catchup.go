@@ -113,6 +113,11 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 			}
 			jobs := repairJobsOf(ds)
 			for i := range jobs {
+				// A coverage cell is per dataset, not per market: the instance of another market than the first would
+				// repeat the request of the first. The contract pass above asks each instance for its own gaps.
+				if isExtraMarket(jobs[i].ID) {
+					continue
+				}
 				left := catchUpCap - n.requested
 				if left <= 0 {
 					return n, nil
