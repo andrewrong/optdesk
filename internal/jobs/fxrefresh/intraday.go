@@ -54,6 +54,10 @@ type intradayJob struct {
 	book  shared.ConIDBook // master.instrument_identifier, when w keeps it; nil means the broker answers every time
 	clk   clock.Clock
 	log   *slog.Logger
+	// cal and calIDs are set by WithCalendars: the slots are then the sessions of these calendars instead of the
+	// window of the manifest.
+	cal    clock.Calendar
+	calIDs []string
 }
 
 // NewIntraday builds the fx_intraday job from the embedded intraday.toml.
@@ -145,25 +149,83 @@ func splitSubject(s string) (pair, slot string, ok bool) {
 	return strings.Cut(s, "@")
 }
 
+// slotAt is one refresh slot: its instant, and the close of the session it lies in (zero without a session).
+type slotAt struct{ at, end time.Time }
+
+// daySlots are the refresh slots of day. Without calendars they are those of the manifest; with them, one every
+// interval from the open of each listed market's session of the day while the next slot still ends by its close,
+// the slots of two overlapping sessions counted once. A day no market has a session on gives none.
+func (j *intradayJob) daySlots(ctx context.Context, day string) ([]slotAt, error) {
+	if j.cal == nil {
+		var out []slotAt
+		for _, at := range j.slots(day) {
+			out = append(out, slotAt{at: at})
+		}
+		return out, nil
+	}
+	if _, err := time.Parse(dayLayout, day); err != nil {
+		return nil, newErr(contracts.Permanent, "bad day %q", day)
+	}
+	every, _ := j.Repeat()
+	var out []slotAt
+	for _, id := range j.calIDs {
+		s, err := j.cal.Session(ctx, id, contracts.Day(day))
+		if err != nil {
+			return nil, asTyped(err, contracts.Retryable)
+		}
+		if !s.IsSession {
+			continue
+		}
+		for at := s.OpenAt; !at.Add(every).After(s.CloseAt); at = at.Add(every) {
+			if i := slices.IndexFunc(out, func(o slotAt) bool { return o.at.Equal(at) }); i >= 0 {
+				out[i].end = laterOf(out[i].end, s.CloseAt)
+				continue
+			}
+			out = append(out, slotAt{at: at, end: s.CloseAt})
+		}
+	}
+	slices.SortFunc(out, func(a, b slotAt) int { return a.at.Compare(b.at) })
+	return out, nil
+}
+
+func laterOf(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
 // Plan returns one key per pair flagged for intraday refresh and per refresh slot of the day, and a hash of
 // the plan. The keys of a slot fall due at its instant (KeyDueAt), so each slot is a run of its own.
-func (j *intradayJob) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {
-	slots := j.slots(string(day))
-	if len(slots) == 0 {
+func (j *intradayJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {
+	slots, err := j.daySlots(ctx, string(day))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(slots) == 0 && j.cal == nil {
 		return nil, "", newErr(contracts.Permanent, "bad day %q", day)
 	}
 	keys := make([]contracts.ExpectedKey, 0, len(j.pairs)*len(slots))
 	names := make([]string, 0, len(j.pairs))
 	for _, p := range j.pairs {
 		names = append(names, p.Pair)
-		for _, at := range slots {
-			keys = append(keys, contracts.ExpectedKey{DatasetID: datasetID, SubjectKey: subject(p.Pair, j.slotLabel(at))})
+		for _, s := range slots {
+			keys = append(keys, contracts.ExpectedKey{DatasetID: datasetID, SubjectKey: subject(p.Pair, j.slotLabel(s.at))})
 		}
 	}
 	_, _, _, offset := j.sched.Schedule()
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%d\n%s\n%s\n%d\n%d\n%s",
-		j.m.ID, j.m.Version, day, offset, j.m.IntervalMinutes, j.m.SpanMinutes, strings.Join(names, ","))))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%d\n%s\n%s\n%d\n%d\n%s\n%s",
+		j.m.ID, j.m.Version, day, offset, j.m.IntervalMinutes, j.m.SpanMinutes, strings.Join(names, ","), strings.Join(j.calIDs, ","))))
 	return keys, hex.EncodeToString(sum[:]), nil
+}
+
+// slotOf is the slot of day that has the label, from slots.
+func (j *intradayJob) slotOf(slots []slotAt, label string) (slotAt, bool) {
+	i := slices.IndexFunc(slots, func(s slotAt) bool { return j.slotLabel(s.at) == label })
+	if i < 0 {
+		return slotAt{}, false
+	}
+	return slots[i], true
 }
 
 // KeyDueAt is the slot instant of a key of day (runner.KeyDue): before it the key is held.
@@ -172,12 +234,13 @@ func (j *intradayJob) KeyDueAt(day, subjectKey string) (time.Time, bool) {
 	if !ok {
 		return time.Time{}, false
 	}
-	for _, at := range j.slots(day) {
-		if j.slotLabel(at) == label {
-			return at, true
-		}
+	// The interface has no context; a calendar read is a lookup of stored sessions.
+	slots, err := j.daySlots(context.Background(), day)
+	if err != nil {
+		return time.Time{}, false
 	}
-	return time.Time{}, false
+	s, ok := j.slotOf(slots, label)
+	return s.at, ok
 }
 
 // Run takes one Snapshot of the pairs of the keys, with bid and ask, and upserts the mid as the row of today (the
@@ -188,20 +251,23 @@ func (j *intradayJob) KeyDueAt(day, subjectKey string) (time.Time, bool) {
 func (j *intradayJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	var res contracts.JobResult
 	now := j.clk.Now().UTC()
-	today := now.In(j.loc).Format(dayLayout)
-	if string(day) < today {
-		return contracts.JobResult{Err: newErr(contracts.NoValue, "slot of %s is past, today is %s", day, today)}
+	slots, err := j.daySlots(ctx, string(day))
+	if err != nil {
+		return contracts.JobResult{Err: asTyped(err, contracts.Retryable)}
+	}
+	if j.pastDay(day, slots, now) {
+		return contracts.JobResult{Err: newErr(contracts.NoValue, "slot of %s is past", day)}
 	}
 	var asked []fxpairs.Pair
 	slot := ""
 	for _, k := range keys {
 		name, label, ok := splitSubject(k.SubjectKey)
 		p, known := j.pairOf(name)
-		at, slotKnown := j.KeyDueAt(string(day), k.SubjectKey)
+		s, slotKnown := j.slotOf(slots, label)
 		if !ok || !known || !slotKnown {
 			return contracts.JobResult{Err: newErr(contracts.Permanent, "unknown key %q", k.SubjectKey)}
 		}
-		if at.After(now) {
+		if s.at.After(now) || (!s.end.IsZero() && now.After(s.end)) {
 			continue
 		}
 		if !slices.ContainsFunc(asked, func(a fxpairs.Pair) bool { return a.Pair == p.Pair }) {
@@ -223,7 +289,7 @@ func (j *intradayJob) Run(ctx context.Context, day contracts.Day, keys []contrac
 	if len(qs) != len(cs) {
 		return contracts.JobResult{Err: newErr(contracts.Permanent, "snapshot answered %d quotes for %d contracts", len(qs), len(cs))}
 	}
-	d, _ := time.Parse(dayLayout, today)
+	d, _ := time.Parse(dayLayout, string(day))
 	var rows []contracts.FxRate
 	for i, q := range qs {
 		rate, ok := mid(q)
@@ -241,13 +307,22 @@ func (j *intradayJob) Run(ctx context.Context, day contracts.Day, keys []contrac
 		res.Err = newErr(contracts.Retryable, "no pair has both bid and ask")
 		return res
 	}
-	by := IntradayWrittenByPrefix + today + ":" + slot
+	by := IntradayWrittenByPrefix + string(day) + ":" + slot
 	if _, err := j.w.UpsertFxRatesIntraday(ctx, rows, by); err != nil {
 		res.Err = asTyped(err, contracts.Retryable)
 		return res
 	}
 	res.Usable = len(rows)
 	return res
+}
+
+// pastDay reports that no slot of day is left to take: with the manifest window, day is before today in the zone of
+// the job; with calendars, every session of the day has closed.
+func (j *intradayJob) pastDay(day contracts.Day, slots []slotAt, now time.Time) bool {
+	if j.cal == nil {
+		return string(day) < now.In(j.loc).Format(dayLayout)
+	}
+	return len(slots) > 0 && !slices.ContainsFunc(slots, func(s slotAt) bool { return !now.After(s.end) })
 }
 
 func (j *intradayJob) pairOf(name string) (fxpairs.Pair, bool) {

@@ -221,6 +221,7 @@ func newSchedRig(t *testing.T, env string) *schedRig {
 	) (contracts.Job, error) {
 		return idJob{id: jobCalendarRefresh}, nil
 	}
+	d.withEarningsMarket = testEarningsMarket
 	d.newEarningsRefresh = func(
 		map[string]sources.EarningsSource, store.EarningsDateWriter, store.EarningsDateReader, []jobs.WatchEntry, clock.Clock, symbol.Translator,
 	) (contracts.Job, error) {
@@ -533,10 +534,10 @@ func TestSchedulerDisablesBrokerJobsOnDialFailure(t *testing.T) {
 	r.dialErrs = func(int32) error { return errors.New("no socket") }
 	done := r.start()
 	r.waitStarted(t, done)
-	if got := r.lastBuild(); !slices.Equal(got, []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobFredSeries}) {
+	if got := r.lastBuild(); !slices.Equal(got, []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP, jobFredSeries}) {
 		t.Fatalf("reconciler jobs %v", got)
 	}
-	if got := ids(r.sched.jobs); len(got) != 10 {
+	if got := ids(r.sched.jobs); len(got) != 11 {
 		t.Fatalf("scheduler jobs %v", got)
 	}
 	d := r.sched.disabled

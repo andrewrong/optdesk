@@ -55,6 +55,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/quotesnapshot"
 	"github.com/andrewrong/optdesk/internal/jobs/reconbars"
 	"github.com/andrewrong/optdesk/internal/jobs/serieshistory"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/jobs/spotrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/underlyingresolve"
 	"github.com/andrewrong/optdesk/internal/notify"
@@ -235,9 +236,14 @@ type deps struct {
 	withBarsMarket marketFunc
 	// withReconMarket and withResolveMarket do the same for recon_bars and underlying_resolve.
 	withReconMarket, withResolveMarket marketFunc
-	newFxRefresh                       fxrefresh.NewFxRefreshFunc
-	newFxIntraday                      fxrefresh.NewFxIntradayFunc
-	newHistory                         broker.NewHistoryFunc
+	// withFxCalendars makes fx_refresh and fx_intraday follow the union of the market calendars (fxrefresh.WithCalendars);
+	// nil leaves a job as built, for a test that fakes the constructor.
+	withFxCalendars func(contracts.Job, clock.Calendar, []string) (contracts.Job, error)
+	// withEarningsMarket and withDividendMarket do the same for earnings_refresh and dividend_capture.
+	withEarningsMarket, withDividendMarket marketFunc
+	newFxRefresh                           fxrefresh.NewFxRefreshFunc
+	newFxIntraday                          fxrefresh.NewFxIntradayFunc
+	newHistory                             broker.NewHistoryFunc
 	// readFile reads watch.toml; nil means os.ReadFile.
 	readFile func(string) ([]byte, error)
 	// ext holds the deps of each command by name, filled from extDeps; read it with depsOf.
@@ -277,6 +283,8 @@ func newDeps() deps {
 	d.openBar, d.newBarsRefresh, d.newFxRefresh, d.newHistory = openBarStore, barsrefresh.New, fxrefresh.New, grpcbroker.DialHistory
 	d.newFxIntraday, d.newSpotRefresh = fxrefresh.NewIntraday, spotrefresh.New
 	d.withBarsMarket, d.withReconMarket, d.withResolveMarket = barsrefresh.WithMarket, reconbars.WithMarket, underlyingresolve.WithMarket
+	d.withFxCalendars = fxrefresh.WithCalendars
+	d.withEarningsMarket, d.withDividendMarket = earningsrefresh.WithMarket, dividendcapture.WithMarket
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	d.openCaptureExclusion = instrument.OpenCaptureExclusion
@@ -288,8 +296,9 @@ func newBaseDeps() deps {
 	stats, sops := gonumstats.New(), own.NewSeriesOps()
 	rl := rules.New()
 	return deps{
-		newClock:             realclock.NewReal,
-		newCalendar:          calendar.NewCalendar,
+		newClock: realclock.NewReal,
+		// The calendar also answers for a union calendar id, which the fx jobs schedule on (market_instances.go).
+		newCalendar:          func(src clock.SessionSource) clock.Calendar { return shared.UnionCalendar(calendar.NewCalendar(src)) },
 		newCalendarSource:    newCalendarSource,
 		newDiffer:            calendar.NewDiffer,
 		newCalendarRefresh:   calendarrefresh.New,
@@ -497,28 +506,6 @@ func (unreachableHistory) Bars(context.Context, broker.BarQuery) ([]broker.Bar, 
 }
 
 func (unreachableHistory) Close() error { return nil }
-
-// fxRefresh builds fx_refresh over the broker, the history client and the bar store.
-func (f jobFactory) fxRefresh(b broker.Broker, h broker.HistoryClient) (contracts.Job, error) {
-	j, err := f.d.newFxRefresh(b, h, barsConIDs(f.bars, f.inst), f.bars, f.clk)
-	if err != nil {
-		return nil, fmt.Errorf("build fx_refresh job failed: %w", err)
-	}
-	return withFxSecondary(j, f.src), nil
-}
-
-// fxIntraday builds fx_intraday over the broker and the bar store (its intraday upsert).
-func (f jobFactory) fxIntraday(b broker.Broker) (contracts.Job, error) {
-	w, ok := f.bars.(bar.FxRateIntradayUpserter)
-	if !ok {
-		return nil, fmt.Errorf("build fx_intraday job failed: the bar store has no intraday upsert")
-	}
-	j, err := f.d.newFxIntraday(b, withConIDs(w, f.inst), f.clk)
-	if err != nil {
-		return nil, fmt.Errorf("build fx_intraday job failed: %w", err)
-	}
-	return j, nil
-}
 
 // barJobs builds bars_refresh and fx_refresh beside option_eod and opens the bar reader of the HV step. It is empty for
 // a deps without the constructors. Without OT_PG_DSN_BAR the jobs hold a stand-in store, with the broker down at start

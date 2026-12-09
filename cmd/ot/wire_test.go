@@ -46,7 +46,8 @@ func TestRunOnceWiresSixJobs(t *testing.T) {
 	if err := runWired(r.a, []string{"--day", "2026-11-04"}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"fred_series", "option_eod", "quote_snapshot", "compute_figures", "option_eod_index", "calendar_refresh", "earnings_refresh"}
+	want := []string{"fred_series", "option_eod", "quote_snapshot", "compute_figures", "option_eod_index",
+		"calendar_refresh", "earnings_refresh", "earnings_refresh_jp"}
 	if got := jobIDs(r.jobs); !slices.Equal(got, want) {
 		t.Fatalf("jobs %v, want %v", got, want)
 	}
@@ -109,7 +110,7 @@ func TestEarningsRefreshRegistered(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := jobIDs(r.jobs)
-	if len(got) == 0 || got[len(got)-1] != "earnings_refresh" {
+	if len(got) == 0 || got[len(got)-1] != "earnings_refresh_jp" {
 		t.Fatalf("jobs %v", got)
 	}
 	if r.dsn["events"] != "events-dsn" {
@@ -129,7 +130,7 @@ func TestEarningsRefreshRegistered(t *testing.T) {
 	}
 
 	// backfill takes the same six jobs.
-	if err := backfillWired(r.a, []string{"--day", "2026-11-04"}); err != nil || len(r.jobs) != 7 {
+	if err := backfillWired(r.a, []string{"--day", "2026-11-04"}); err != nil || len(r.jobs) != 8 {
 		t.Fatalf("backfill err %v jobs %d", err, len(r.jobs))
 	}
 }

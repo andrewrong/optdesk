@@ -64,6 +64,3 @@ type spotWireCal struct{ clock.Calendar }
 func idSpotJobs(spotrefresh.Deps) ([]contracts.Job, error) {
 	return []contracts.Job{idJob{id: "spot_refresh_us"}, idJob{id: "spot_refresh_jp"}}, nil
 }
-
-var allUSJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot,
-	"spot_refresh_jp", "spot_refresh_us"}

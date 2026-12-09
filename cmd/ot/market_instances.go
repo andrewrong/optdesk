@@ -25,7 +25,8 @@ type marketDecl struct {
 	zone     string
 	// offset of the slot from the anchor of the job.
 	offset time.Duration
-	// slot is the start of a normal session day as "HHMM" local time of zone, the one the pages show.
+	// slot is the start of a normal session day as "HHMM" local time of zone, the one the pages show; empty for a job
+	// that shows no due time.
 	slot string
 }
 
@@ -45,7 +46,25 @@ var marketJobs = map[string][]marketDecl{
 		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, "1645"},
 		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 45 * time.Minute, "1615"},
 	},
+	// The event jobs run 30 minutes after the close of their market and fetch only the source and the names of it. They
+	// carry no due time on the pages (an empty slot): a present-only day is open for repair from its own date.
+	"earnings_refresh": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, ""},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, ""},
+	},
+	"dividend_capture": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, ""},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, ""},
+	},
 }
+
+// fxCalendars are the market calendars the exchange rate follows: one rate per day any of them has a session (the
+// dataset obs.fx_rate is shared by the markets, so fx_refresh and fx_intraday are one job each). Adding a market is
+// a line here.
+var fxCalendars = []string{instrumentclass.CalendarUS, instrumentclass.CalendarJP}
+
+// fxCalendarID is the calendar id of the fx jobs: the union of fxCalendars.
+func fxCalendarID() string { return shared.UnionCalendarID(fxCalendars) }
 
 // marketsOf is the instances of the job base: nil when the job has one instance only.
 func marketsOf(base string) []shared.Market {
@@ -60,6 +79,16 @@ func marketsOf(base string) []shared.Market {
 			Calendars: cals, Rest: i == 0})
 	}
 	return out
+}
+
+// marketOfInstance is the market of the instance id of the job base; false when id is no instance of base.
+func marketOfInstance(base, id string) (shared.Market, bool) {
+	for _, m := range marketsOf(base) {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return shared.Market{}, false
 }
 
 // marketIDsOf is the ids of the instances of base, the base id first; just base for a job with one instance.
@@ -85,6 +114,14 @@ func marketOfID(id string) (d marketDecl, base string, ok bool) {
 		}
 	}
 	return marketDecl{}, "", false
+}
+
+// baseIDOf is the base id of the job instance id: id itself for a job that has one instance.
+func baseIDOf(id string) string {
+	if _, base, ok := marketOfID(id); ok {
+		return base
+	}
+	return id
 }
 
 // withMarketRows inserts, after each row of a job that has more markets, the row of every other instance: same row,

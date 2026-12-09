@@ -91,19 +91,20 @@ func (p *prober) probe(ctx context.Context, id string) (contracts.Job, string) {
 	if slices.Contains(barJobIDs(), id) {
 		return p.probeBarJob(ctx, id)
 	}
+	if m, ok := marketOfInstance(jobEarningsRefresh, id); ok {
+		// the lines are read once at start, so a missing one keeps the job out until the process restarts
+		if r := p.w.off[id]; r != "" {
+			return nil, r
+		}
+		j, err := p.w.factory.earningsRefresh(m)
+		return p.built(id, j, err)
+	}
 	switch id {
 	case jobFredSeries:
 		if !p.hasKey {
 			return nil, reasonNoFredKey
 		}
 		j, err := p.w.factory.fred()
-		return p.built(id, j, err)
-	case jobEarningsRefresh:
-		// the lines are read once at start, so a missing one keeps the job out until the process restarts
-		if r := p.w.off[jobEarningsRefresh]; r != "" {
-			return nil, r
-		}
-		j, err := p.w.factory.earningsRefresh()
 		return p.built(id, j, err)
 	case jobOptionEod, jobQuoteSnapshot:
 		b, err := p.broker(ctx)
@@ -331,11 +332,4 @@ func barJobIDs() []string {
 }
 
 // barsMarketOf is the market of the bars_refresh instance id; false for any other job.
-func barsMarketOf(id string) (shared.Market, bool) {
-	for _, m := range marketsOf(jobBarsRefresh) {
-		if m.ID == id {
-			return m, true
-		}
-	}
-	return shared.Market{}, false
-}
+func barsMarketOf(id string) (shared.Market, bool) { return marketOfInstance(jobBarsRefresh, id) }

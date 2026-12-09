@@ -19,7 +19,7 @@ import (
 )
 
 // noFredJobs is the job list of a scheduler wired without the fred key.
-var noFredJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot,
+var noFredJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot,
 	"spot_refresh_jp", "spot_refresh_us"}
 
 type idxBars struct {

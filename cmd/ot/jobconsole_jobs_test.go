@@ -62,7 +62,7 @@ func TestTableIsTheWiredJobSet(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
-	if !slices.Equal(got, want) || len(got) != 42 {
+	if !slices.Equal(got, want) || len(got) != 44 {
 		t.Fatalf("table %v\nwired %v", got, want)
 	}
 }
@@ -75,8 +75,8 @@ func TestForceYesAreFredFundamentalsComputeCandidatesBookRiskEarningsDividendOpt
 			yes = append(yes, r.ID)
 		}
 	}
-	if !slices.Equal(yes, []string{"fred_series", "fundamentals", "compute_figures", "option_candidates", "book_risk", "earnings_refresh",
-		"dividend_capture", "option_eod", "option_eod_jp", "option_eod_index", "option_candidates_jp",
+	if !slices.Equal(yes, []string{"fred_series", "fundamentals", "compute_figures", "option_candidates", "book_risk", "earnings_refresh", "earnings_refresh_jp",
+		"dividend_capture", "dividend_capture_jp", "option_eod", "option_eod_jp", "option_eod_index", "option_candidates_jp",
 		"calendar_refresh", "fx_refresh", "fx_intraday", "bars_refresh", "bars_refresh_jp", "macro_events", "recon_bars", "recon_bars_jp", "data_check"}) {
 		t.Fatalf("force yes: %v", yes)
 	}
@@ -144,8 +144,8 @@ func TestZoneOfEachTodayOnlyJobIsTheJobsOwn(t *testing.T) {
 
 func TestAnyDayListsMacroEvents(t *testing.T) {
 	t.Parallel()
-	want := []string{"bars_refresh", "bars_refresh_jp", "book_risk", "compute_figures", "data_check", "dividend_capture",
-		"earnings_refresh", "fred_series", "fundamentals",
+	want := []string{"bars_refresh", "bars_refresh_jp", "book_risk", "compute_figures", "data_check", "dividend_capture", "dividend_capture_jp",
+		"earnings_refresh", "earnings_refresh_jp", "fred_series", "fundamentals",
 		"fx_refresh", "macro_events", "option_candidates", "recon_bars", "recon_bars_jp", "statement_capture"}
 	if got := idsOfKind(kindAnyDay); !slices.Equal(got, want) {
 		t.Fatalf("any_day %v", got)

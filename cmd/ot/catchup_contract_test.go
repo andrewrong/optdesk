@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
+
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
@@ -243,6 +245,18 @@ func barsContract(start string, subjects ...string) completeness.Contract {
 	}
 }
 
+// cgCalendars are the session calendar ids of the contracts as the wiring records them: the union for the exchange
+// rate, the default for the rest.
+func cgCalendars(cs []completeness.Contract) []string {
+	ids := make([]string, len(cs))
+	for i, c := range cs {
+		if c.Dataset == "obs.fx_rate" {
+			ids[i] = fxCalendarID()
+		}
+	}
+	return ids
+}
+
 func fxContract(start string) completeness.Contract {
 	return completeness.Contract{
 		Dataset: "obs.fx_rate", Currency: completeness.JPY, Scope: completeness.ScopeMarket, Zone: completeness.ZoneDisplay,
@@ -297,7 +311,8 @@ func newCGRig(t *testing.T, now time.Time, cs ...completeness.Contract) *cgRig {
 	st := observationmem.NewMemory(nil)
 	h := newConsoleHost(&jcQueue{log: &jcLog{}}, &jcLog{}, nil, clk, slog.New(slog.DiscardHandler), post,
 		cuCoverage{days: cuDays})
-	h.setContractPass(contractPass{contracts: cs, obs: st, gaps: led, sessions: cgSessions{}, permanentEvery: 72 * time.Hour})
+	h.setContractPass(contractPass{contracts: cs, calendars: cgCalendars(cs), obs: st, gaps: led,
+		sessions: jobshared.UnionCalendar(cgSessions{}), permanentEvery: 72 * time.Hour})
 	return &cgRig{host: h, post: post, led: led, st: st, clk: clk, cs: cs}
 }
 
@@ -651,7 +666,7 @@ func TestCatchupLastEndedPerCalendar(t *testing.T) {
 	r := newCGRig(t, now, barsContract("2026-11-02", "AAPL"), barsContract("2026-11-02", "7203"))
 	p := *r.host.contractPassOf()
 	p.calendars = []string{"XNYS", "XTKS"}
-	p.sessions = cgMarketSessions{}
+	p.sessions = jobshared.UnionCalendar(cgMarketSessions{})
 	r.host.setContractPass(p)
 	r.valid(t, "obs.price_bar", "AAPL", cgDays("2026-11-02", "2026-11-04")...)
 	r.valid(t, "obs.price_bar", "7203", cgDays("2026-11-02", "2026-11-04")...)

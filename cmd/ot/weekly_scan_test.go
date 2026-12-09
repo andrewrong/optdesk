@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
+
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
@@ -109,7 +111,8 @@ func scanRig(t *testing.T, now time.Time, o scanOpts, gaps map[string][]string) 
 		r.valid(t, ds, subject, days...)
 	}
 	probe := &scanProbe{Store: r.st, want: o.want, calls: map[string]int{}}
-	r.host.setContractPass(contractPass{contracts: cs, obs: probe, gaps: r.led, sessions: cgSessions{}, permanentEvery: 72 * time.Hour,
+	r.host.setContractPass(contractPass{contracts: cs, calendars: cgCalendars(cs), obs: probe, gaps: r.led,
+		sessions: jobshared.UnionCalendar(cgSessions{}), permanentEvery: 72 * time.Hour,
 		scanLedger: o.led, scanParallel: max(o.parallel, 1), scanLimit: o.limit})
 	return r, probe
 }

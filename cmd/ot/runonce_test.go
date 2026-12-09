@@ -231,7 +231,8 @@ func runOnceFakes(a *app, opened, closed *atomic.Int32, day *contracts.Day) {
 			opened.Add(1)
 			return fakeEvents{n: closed}, nil
 		},
-		newAlphaVantage: func(sources.EarningsConfig) (sources.EarningsSource, error) { return nil, nil },
+		newAlphaVantage:    func(sources.EarningsConfig) (sources.EarningsSource, error) { return nil, nil },
+		withEarningsMarket: testEarningsMarket,
 		newEarningsRefresh: func(
 			map[string]sources.EarningsSource, store.EarningsDateWriter, store.EarningsDateReader, []jobs.WatchEntry, clock.Clock, symbol.Translator,
 		) (contracts.Job, error) {

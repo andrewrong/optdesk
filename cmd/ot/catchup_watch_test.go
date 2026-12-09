@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
@@ -16,7 +18,7 @@ func TestWatchNamesInBarsContract(t *testing.T) {
 	ctx := context.Background()
 	watch := []jobs.WatchEntry{{Issuer: "cik:0000320193", Market: "US"}}
 	watch[0].Contract.Symbol, watch[0].Contract.Currency, watch[0].Contract.SecType = "AAPL", "USD", "STK"
-	cs, err := catchUpContracts(ctx, quietLog(), cgSessions{}, watch)
+	cs, err := catchUpContracts(ctx, quietLog(), jobshared.UnionCalendar(cgSessions{}), watch)
 	if err != nil {
 		t.Fatal(err)
 	}

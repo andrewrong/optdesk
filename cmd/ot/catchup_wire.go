@@ -109,7 +109,7 @@ func catchUpContractCalendars(ctx context.Context, log *slog.Logger, cal clock.C
 	if err != nil {
 		return nil, nil, fmt.Errorf("bars contracts: %w", err)
 	}
-	fx, err := fxrefresh.Contract(byID(fxDataset)(calUS))
+	fx, err := fxrefresh.Contract(byID(fxDataset)(fxCalendarID()))
 	if err != nil {
 		return nil, nil, fmt.Errorf("fx contract: %w", err)
 	}
