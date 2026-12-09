@@ -21,8 +21,10 @@ const (
 	reasonOutage = "outage"
 )
 
-// unfillableReason reports whether code is one of the two reasons of an unfillable key.
-func unfillableReason(code string) bool { return code == reasonWindowPassed || code == reasonOutage }
+// unfillableReason reports whether code is a reason of an unfillable key: window_passed, outage, or an inherited one.
+func unfillableReason(code string) bool {
+	return code == reasonWindowPassed || code == reasonOutage || inheritedUnfillable(code)
+}
 
 // GatewayCheck is shared.GatewayCheck: the check the key runner asks before it runs a live job.
 type GatewayCheck = shared.GatewayCheck

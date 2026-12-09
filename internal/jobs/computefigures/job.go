@@ -68,6 +68,8 @@ type manifest struct {
 	Schedule       scheduleTable     `toml:"schedule"`
 	// LegacySince is the first day the scan of old missing_input readings looks at; empty means defaultLegacySince.
 	LegacySince string `toml:"legacy_since"`
+	// Inputs is the [inputs] table: a figure id to the datasets whose keys of the same subject and day it reads.
+	Inputs map[string][]string `toml:"inputs"`
 }
 
 type job struct {

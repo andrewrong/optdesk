@@ -277,7 +277,7 @@ func (r *reconciler) backfillOne(
 		return busy()
 	}
 	line = ranLine(line, rec, status, len(runs)+1)
-	if line.Group == runner.GroupUnfillable {
+	if line.Group == runner.GroupNotReached || line.Group == runner.GroupUnfillable {
 		return line, end, err // the job was not run: no run of it ended
 	}
 	if err == nil {
@@ -337,6 +337,10 @@ func (r *reconciler) runMissingKey(
 // reads it as a ran line).
 func ranLine(line runner.KeyRun, rec store.Run, status store.PresentStatus, attempt int) runner.KeyRun {
 	line.Group = runner.GroupRan
+	if rec.ReasonCode == reasonInputWaiting {
+		line.Group, line.ReasonCode = runner.GroupNotReached, reasonInputWaiting
+		return line
+	}
 	if unfillableReason(rec.ReasonCode) {
 		line.Group = runner.GroupUnfillable
 	}
