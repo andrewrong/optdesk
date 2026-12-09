@@ -12,7 +12,7 @@ function rowsOf(tiers: TierView, ids: string[]): TierRow[] {
   return ids.flatMap((id) => all.find((row) => row.id === id) ?? [])
 }
 
-export function CompanyBlock({ block, tiers }: { block: BlockT; tiers: TierView }) {
+export function CompanyBlock({ block, tiers, market }: { block: BlockT; tiers: TierView; market?: 'us' | 'jp' }) {
   const company = tiers.companies.find((c) => c.key === block.company)
   if (!company) return null
   const folded = block.folded
@@ -21,6 +21,7 @@ export function CompanyBlock({ block, tiers }: { block: BlockT; tiers: TierView 
       <CompanyStrip
         company={company}
         labels={tiers.strip_labels}
+        market={market}
         verdict={{ verdict: block.verdict, text: block.verdict_text, bestYield: block.best_yield, stockUrl: block.stock_url }}
       />
       {rowsOf(tiers, block.row_ids).map((row) => (

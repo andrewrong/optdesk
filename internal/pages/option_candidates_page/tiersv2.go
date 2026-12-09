@@ -204,6 +204,8 @@ type pageV2 struct {
 	viewModel
 	ShortPutTiers    *tiersViewV2 `json:"short_put_tiers"`
 	ShortPutTiersJPY *tiersViewV2 `json:"short_put_tiers_jpy,omitempty"`
+	// Recaptures are the states of the manual re-capture requests (recapture.go); left out without any.
+	Recaptures []RecaptureState `json:"recaptures,omitempty"`
 }
 
 // pageV2Of is vm as the page of schema version 2.

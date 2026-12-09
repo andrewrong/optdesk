@@ -63,6 +63,8 @@ type candidateReaders struct {
 	JPNames  []string
 	// Price is the one current price reader; nil leaves the candidates page without a cached price.
 	Price *shared.PriceReader
+	// Recapture reads the state of the manual re-capture requests; nil on the named path and without a request reader.
+	Recapture func(context.Context) []option_candidates_page.RecaptureState
 }
 
 // bsmValuer adapts the Black-Scholes pricer to optionevidenceapi.Valuer, so cmd/ot is the place that joins the
@@ -98,7 +100,7 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		Valuation: r.Valuation, Buy: newBuyPriceResolver(),
 		Shortlist: r.Shortlist,
 		OpenRows:  r.OpenRows, NameOpen: r.NameOpen, JPNames: r.JPNames,
-		CurrentPrice: currentPriceFunc(r.Price),
+		CurrentPrice: currentPriceFunc(r.Price), Recapture: r.Recapture,
 	}
 }
 

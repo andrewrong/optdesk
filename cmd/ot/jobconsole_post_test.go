@@ -89,17 +89,23 @@ func jobConsoleSite(t *testing.T, withEdit bool, now time.Time) (http.Handler, *
 	return siteHandler(a, fakeClock{now}, "", rd, echoHandler, http.NotFoundHandler()), fp, logs
 }
 
-// jcPost posts the fields with the owner cookie when cookie is not empty.
-func jcPost(t *testing.T, h http.Handler, cookie string, fields url.Values) *httptest.ResponseRecorder {
+// jcRequest is a form post to route with the owner cookie when cookie is not empty.
+func jcRequest(t *testing.T, route, cookie string, fields url.Values) *http.Request {
 	t.Helper()
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/owner-job-console", strings.NewReader(fields.Encode()))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/"+route, strings.NewReader(fields.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.RemoteAddr = postPeer
 	r.Host = postHost
 	if cookie != "" {
 		withOwnerCookie(r, cookie)
 	}
-	return serve(h, r)
+	return r
+}
+
+// jcPost posts the fields with the owner cookie when cookie is not empty.
+func jcPost(t *testing.T, h http.Handler, cookie string, fields url.Values) *httptest.ResponseRecorder {
+	t.Helper()
+	return serve(h, jcRequest(t, jobConsolePostRoute, cookie, fields))
 }
 
 func runFields(job, day, force string) url.Values {

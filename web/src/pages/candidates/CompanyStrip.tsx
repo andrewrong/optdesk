@@ -4,6 +4,7 @@
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { RecaptureButton } from '@/pages/candidates/Recapture'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Badge as BadgeT, Company, TierView, Verdict } from '@/generated/option_candidates_page.v2'
 
@@ -48,7 +49,7 @@ function Counts({ company, labels }: { company: Company; labels: StripLabels | u
   )
 }
 
-export function CompanyStrip({ company, labels, verdict }: { company: Company; labels?: StripLabels; verdict?: StripVerdict }) {
+export function CompanyStrip({ company, labels, verdict, market }: { company: Company; labels?: StripLabels; verdict?: StripVerdict; market?: 'us' | 'jp' }) {
   const v = company.valuation
   const tier = verdict ? undefined : company.tier
   const edge = verdict ? verdictEdges[verdict.verdict.tone] : tier && edges[tier.id]
@@ -114,6 +115,11 @@ export function CompanyStrip({ company, labels, verdict }: { company: Company; l
         {verdict ? (
           <div data-line="3" data-verdict-text>
             {verdict.text}
+          </div>
+        ) : null}
+        {market ? (
+          <div data-line="recapture">
+            <RecaptureButton market={market} symbol={company.ticker} />
           </div>
         ) : null}
       </CardContent>
