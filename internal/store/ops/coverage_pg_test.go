@@ -21,14 +21,14 @@ func contractsDay(s string) contracts.Day { return contracts.Day(s) }
 
 const covDayPG = "2026-11-12"
 
-// newCoverageDatabase is newDatabase plus the Up sections of 0051, 0076, 0095 and 0097.
+// newCoverageDatabase is newDatabase plus the Up sections of 0051, 0076, 0095 and 0098.
 func newCoverageDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0051_coverage_view.sql")
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0076_coverage_before_enable.sql")
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0095_coverage_partial.sql")
-	applyMigration(t, pgtest.ConnURL(t, name, ""), "0097_coverage_unfillable.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0098_coverage_unfillable.sql")
 	return name
 }
 

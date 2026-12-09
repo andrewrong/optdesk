@@ -125,8 +125,6 @@ SELECT session_day,
                 ARRAY[]::text[])                              AS missed_keys
 FROM keyed
 GROUP BY session_day, dataset_id;
-
-GROUP BY session_day, dataset_id;;
 ALTER VIEW rd.coverage_day_r1 OWNER TO ot_owner;
 GRANT SELECT ON rd.coverage_day_r1 TO ot_ro_pages;
 -- +goose StatementBegin
