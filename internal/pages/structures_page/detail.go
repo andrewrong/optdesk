@@ -11,6 +11,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+	"github.com/shopspring/decimal"
 )
 
 const (
@@ -147,6 +149,9 @@ func buildDetail(ctx context.Context, c Config, alias, structureID string, day c
 		return json.Marshal(vm)
 	}
 	b := newBuilder(c, s, in)
+	if b.spot, err = cachedSpot(ctx, c, s.Underlying); err != nil {
+		return nil, err
+	}
 	b.fill(vm)
 	return json.Marshal(vm)
 }
@@ -184,6 +189,7 @@ type builder struct {
 	quotes []compute.StructureQuote
 	gaps   []gap
 	zone   *time.Location
+	spot   *shared.CurrentPrice // the cached current price of the underlying; nil when there is none
 }
 
 func newBuilder(c Config, s compute.Structure, in compute.StructureInput) *builder {
@@ -251,6 +257,9 @@ func (b *builder) fill(vm *detailModel) {
 			vm.DataTimes = append(vm.DataTimes, sourceTime{Source: "option_eod", DataTime: t})
 		}
 	}
+	if b.spot != nil {
+		vm.DataTimes = append(vm.DataTimes, sourceTime{Source: "spot_cache", DataTime: b.spot.At.In(b.zone).Format(time.RFC3339)})
+	}
 	vm.Gaps = append(vm.Gaps, b.gaps...)
 	if len(vm.Gaps) > 0 {
 		vm.RunStatus = "partial"
@@ -302,14 +311,7 @@ func (b *builder) levels() []level {
 		if !known {
 			t = [2]string{lv.Name, hintOtherLevel}
 		}
-		var dist any = b.missingQuote()
-		if lv.Distance != "" {
-			if p, err := percentText(lv.Distance); err == nil {
-				dist = p
-			} else {
-				dist = mkGap(reasonMissing)
-			}
-		}
+		dist := b.levelDistance(lv.Price)
 		out = append(out, level{Name: clip(t[0]), Price: price, Note: t[1], Distance: b.note(dist)})
 	}
 	return out
@@ -328,4 +330,44 @@ func intText(s string) (int, bool) {
 func usdCell(text string) (usd, bool) {
 	n, ok := numberLiteral(text)
 	return usd{Value: n, Text: text, Unit: "usd"}, ok
+}
+
+// spotMark is the stale mark of the cached price for the aria text, empty for a fresh price.
+func (b *builder) spotMark() string {
+	if b.spot != nil && b.spot.Stale {
+		return " (stale)"
+	}
+	return ""
+}
+
+// levelDistance is (price - spot) / spot from the cached price, as a percent; a gap without a cached price.
+func (b *builder) levelDistance(price string) any {
+	if b.spot == nil {
+		return b.missingQuote()
+	}
+	p, err1 := decimal.NewFromString(price)
+	sp, err2 := decimal.NewFromString(b.spot.Price)
+	if err1 != nil || err2 != nil || !sp.IsPositive() {
+		return mkGap(reasonMissing)
+	}
+	text, err := percentText(p.Sub(sp).Div(sp).StringFixed(6))
+	if err != nil {
+		return mkGap(reasonMissing)
+	}
+	return text
+}
+
+// cachedSpot is the current price of symbol from the one reader; nil without a reader or a cached price.
+func cachedSpot(ctx context.Context, c Config, symbol string) (*shared.CurrentPrice, error) {
+	if c.CurrentPrice == nil {
+		return nil, nil
+	}
+	p, ok, err := c.CurrentPrice(ctx, symbol)
+	if err != nil {
+		return nil, fmt.Errorf("structures_page: current price of %s: %w", symbol, err)
+	}
+	if !ok {
+		return nil, nil
+	}
+	return &p, nil
 }

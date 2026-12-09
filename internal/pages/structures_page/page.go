@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/spreadlegsapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/dividend"
@@ -36,6 +37,8 @@ type Config struct {
 	Ledgers        compute.NewOptionLedgerFunc
 	Structures     compute.NewOptionStructuresFunc
 	Spreads        spreadlegsapi.NewSpreadFunc // nil gives the gap no_reader on the spread legs page; the other pages ignore it
+	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil gives the payoff no spot.
+	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 }
 
 // NewListPage is the structures_list page of alias.

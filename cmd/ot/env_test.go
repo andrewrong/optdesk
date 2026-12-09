@@ -231,6 +231,7 @@ var leakRows = map[string][]string{
 	"backfill":    {"--day", "2026-03-04"},
 	"series-load": {"--series", "SP500", "--from", "2021-01-01", "--to", "2026-01-01"},
 	"reopen-gaps": {"--dry-run"},
+	"recapture":   {"--market", "us", "--day", "2026-03-04"},
 }
 
 // leakExcluded names the commands that have no row, each with its reason.

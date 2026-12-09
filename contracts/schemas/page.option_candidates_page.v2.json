@@ -229,6 +229,13 @@
           "type": "null"
         }
       ]
+    },
+    "recaptures": {
+      "description": "The state of the manual re-capture requests of today (R-optdesk-185): one entry per market (symbol empty) and per underlying asked. Additive and optional.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RecaptureState"
+      }
     }
   },
   "$defs": {
@@ -1243,6 +1250,29 @@
               "type": "null"
             }
           ]
+        },
+        "spot_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quote_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spot_stale": {
+          "type": "boolean"
         }
       }
     },
@@ -1939,6 +1969,53 @@
         },
         "gap": {
           "$ref": "#/$defs/Gap"
+        }
+      }
+    },
+    "RecaptureState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "market",
+        "symbol",
+        "state",
+        "keys_done",
+        "keys_total"
+      ],
+      "properties": {
+        "market": {
+          "type": "string",
+          "enum": [
+            "us",
+            "jp"
+          ]
+        },
+        "symbol": {
+          "type": "string",
+          "description": "The underlying symbol; empty for the whole market."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "done",
+            "refused",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "keys_done": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "keys_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason_text": {
+          "type": "string",
+          "description": "Chinese reason of a refused, failed or interrupted request."
         }
       }
     }

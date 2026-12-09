@@ -315,3 +315,17 @@ const (
 	zhColPremiumYield  = "权利金 / 年化"
 	zhHintPremiumYield = "每份合约的权利金；下一行是年化收益，也是每家公司内排序的依据。"
 )
+
+// The reasons of a re-capture request that did not finish (R-optdesk-185), by the reason code of the queue.
+const (
+	zhRecaptureMarketClosed = "该市场当前闭市，没有重新抓取"
+	zhRecaptureNoPlan       = "今天没有这个市场的抓取计划"
+	zhRecaptureNotToday     = "只能重新抓取今天的数据"
+	zhRecaptureNotRunnable  = "这个环境没有开通重新抓取"
+	zhRecaptureJobRunning   = "期权抓取或候选计算正在运行，请稍后再试"
+	zhRecaptureNoUsable     = "没有取得可用的盘口，候选保持原样"
+	zhRecaptureStopped      = "重新抓取被中断"
+	zhRecaptureError        = "重新抓取出错，请稍后再试"
+	zhRecapturePlanFailed   = "抓取计划读取失败，请稍后再试"
+	zhRecaptureDefault      = "重新抓取没有完成，请稍后再试"
+)

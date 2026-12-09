@@ -285,6 +285,10 @@ export interface OptionCandidatesPage {
     run_status_text: Text1;
     rule_version: Text1;
   } | null;
+  /**
+   * The state of the manual re-capture requests of today (R-optdesk-185): one entry per market (symbol empty) and per underlying asked. Additive and optional.
+   */
+  recaptures?: RecaptureState[];
 }
 /**
  * The data time of one source behind the card.
@@ -503,6 +507,9 @@ export interface Company {
   price_note?: Text1 | null;
   earnings_text?: Text1;
   source_badge?: Badge | null;
+  spot_at?: Text1 | null;
+  quote_at?: Text1 | null;
+  spot_stale?: boolean;
 }
 /**
  * The valuation line and the gate buy price of a strip, from docs/design/candidates-valuation-line.md#Interface.
@@ -646,4 +653,18 @@ export interface FieldDef {
   id: Text1;
   label: Text1;
   hint: Text1 | null;
+}
+export interface RecaptureState {
+  market: "us" | "jp";
+  /**
+   * The underlying symbol; empty for the whole market.
+   */
+  symbol: string;
+  state: "queued" | "running" | "done" | "refused" | "failed" | "interrupted";
+  keys_done: number;
+  keys_total: number;
+  /**
+   * Chinese reason of a refused, failed or interrupted request.
+   */
+  reason_text?: string;
 }

@@ -305,9 +305,6 @@ func (p *jpPull) run(ctx context.Context, day contracts.Day, keys []contracts.Ex
 				planned++
 			}
 		}
-		if mins := p.d.Clock.Now().In(p.loc); mins.Hour()*60+mins.Minute() >= p.stop && p.d.Log != nil {
-			p.d.Log.Warn(fmt.Sprintf("key %s started after stop_after %s", k.SubjectKey, p.m.StopAfter))
-		}
 		rows, prior, terr := p.runKey(ctx, b)
 		if terr != nil {
 			return withErr(res, terr)
@@ -340,6 +337,9 @@ func (p *jpPull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, s
 	final, ask, prior, err := p.resume(ctx, b.items, chain)
 	if err != nil {
 		return nil, prior.counts, asTyped(err, contracts.Retryable)
+	}
+	if b.fresh {
+		final, ask = nil, b.items
 	}
 	if len(ask) == 0 {
 		return final, prior.counts, nil

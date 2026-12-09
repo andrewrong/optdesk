@@ -37,21 +37,28 @@ const (
 	// StatePartial: marked no_value, and the runner closed the key with usable rows stored but the key unfinished
 	// (reason partial). Apart from expired: some data is there.
 	StatePartial State = "partial"
+	// StateUnfillable: marked no_value, and the runner ended the key without running the job because it can no
+	// longer be filled (reason window_passed or outage). Apart from missing and expired: nothing was tried.
+	StateUnfillable State = "unfillable"
 	// StateMissing: expected by the plan of the day, not present.
 	StateMissing State = "missing"
 )
 
-// Cell is one (day, dataset) of the ledger, counted by state. Keys == OK + NoValue + Expired + Partial + Missing.
+// Cell is one (day, dataset) of the ledger, counted by state. Keys == OK + NoValue + Expired + Partial + Unfillable + Missing.
 type Cell struct {
-	Day         contracts.Day
-	Dataset     string
-	Keys        int
-	OK          int
-	NoValue     int
-	Expired     int
-	Partial     int
-	Missing     int
-	MissingKeys []string // up to 20 missing subject keys, ascending
+	Day     contracts.Day
+	Dataset string
+	Keys    int
+	OK      int
+	NoValue int
+	Expired int
+	Partial int
+	Missing int
+	// Unfillable counts the keys the runner ended unfillable; UnfillableKeys are up to 20 of their subject keys,
+	// ascending, so the digest and the gap list can name them with their reason.
+	Unfillable     int
+	UnfillableKeys []string
+	MissingKeys    []string // up to 20 missing subject keys, ascending
 	// MissedKeys are up to 20 subject keys, ascending, that the runner ended no_value with the reason missed_window:
 	// the collection time had passed when the key was asked for. They are inside NoValue, not a state of their own.
 	MissedKeys []string

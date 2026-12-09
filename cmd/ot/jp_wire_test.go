@@ -428,7 +428,8 @@ func TestJPProbeKeepsJobOutWhenXTKSRunsOut(t *testing.T) {
 		got := slices.Clone(r.reconned)
 		r.mu.Unlock()
 		want := []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP, jobFredSeries,
-			jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot}
+			jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot,
+			"spot_refresh_jp", "spot_refresh_us"}
 		if !slices.Equal(got, want) {
 			t.Fatalf("reconcile %d ran %v, want %v", i, got, want)
 		}
@@ -457,7 +458,8 @@ func TestJPRebuildDropsJobWhenXTKSRunsOut(t *testing.T) {
 	r.cal.fail.Store(true)
 	r.tick() // quote_snapshot comes back, the reconciler is rebuilt
 	want := []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP, jobFredSeries,
-		jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot}
+		jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot,
+		"spot_refresh_jp", "spot_refresh_us"}
 	if got := r.lastBuild(); !slices.Equal(got, want) {
 		t.Fatalf("rebuilt with %v, want %v (without option_eod_jp: %v)", got, want, without(r.lastBuild(), jobOptionEodJP))
 	}

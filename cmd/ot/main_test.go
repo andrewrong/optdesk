@@ -319,4 +319,4 @@ const jobEarningsRefreshJP = "earnings_refresh_jp"
 
 // allUSJobs are the ids of the jobs of the US side, in id order.
 var allUSJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP,
-	jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot}
+	jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot, "spot_refresh_jp", "spot_refresh_us"}

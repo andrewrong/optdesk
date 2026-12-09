@@ -65,16 +65,13 @@ func breakEvenCaption(s compute.Structure) string {
 	return captionLegByLeg
 }
 
-// spot is the underlying close of the newest quote of the underlying that has one, copied.
-func (b *builder) spot() (usd, bool) {
-	day, text := "", ""
-	for _, q := range b.quotes {
-		if q.Underlying == b.s.Underlying && q.UnderlyingClose != "" && string(q.Day) >= day {
-			day, text = string(q.Day), q.UnderlyingClose
-		}
+// spotCell is the cached current price of the underlying as a cell.
+func (b *builder) spotCell() (usd, bool) {
+	if b.spot == nil {
+		return usd{}, false
 	}
-	n, ok := numberLiteral(text)
-	return usd{Value: n, Text: text, Unit: "usd"}, ok
+	n, ok := numberLiteral(b.spot.Price)
+	return usd{Value: n, Text: b.spot.Price, Unit: "usd"}, ok
 }
 
 // payoff is the expiry payoff of compute with the break-even and the spot; when one of its numbers is a
@@ -99,7 +96,7 @@ func (b *builder) payoff() any {
 			return g
 		}
 	}
-	spot, ok := b.spot()
+	spot, ok := b.spotCell()
 	if !ok {
 		return b.missingQuote()
 	}
@@ -123,7 +120,8 @@ func (b *builder) payoff() any {
 		// range of the chart, and its text says so.
 		Band: band{Low: pts[0].Price, High: pts[len(pts)-1].Price,
 			Text: note + "Chart price range " + first + " to " + last + ", no volatility input, not a one standard deviation band"},
-		AriaText: clip(note + "Payoff at expiry chart, price " + first + " to " + last + ", breakeven " + s.Figures.BreakEven.Value + ", last price " + spot.Text),
+		AriaText: clip(note + "Payoff at expiry chart, price " + first + " to " + last +
+			", breakeven " + s.Figures.BreakEven.Value + ", last price " + spot.Text + b.spotMark()),
 	}
 }
 

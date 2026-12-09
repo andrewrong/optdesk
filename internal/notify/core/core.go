@@ -22,8 +22,11 @@ type notifier struct {
 	win    window
 
 	mu       sync.Mutex
-	failures int       // failed passes since the last success
-	holdTill time.Time // no send attempt before this time
+	failures int                  // failed passes since the last success
+	holdTill time.Time            // no send attempt before this time
+	known    map[gapKey]store.Gap // reported open gaps of the last read
+	pending  map[gapKey]store.Gap // reported gaps that were cleared and not yet told
+	told     map[gapKey]bool
 }
 
 // New is notify.NewNotifierFunc. It fails only on a bad Config (a unparsable time or no zone).
@@ -45,7 +48,8 @@ func New(src notify.GapSource, sender notify.Sender, clock clockwork.Clock, cfg 
 	if err != nil {
 		return nil, err
 	}
-	return &notifier{src: src, sender: sender, clock: clock, zone: cfg.Zone, win: w}, nil
+	return &notifier{src: src, sender: sender, clock: clock, zone: cfg.Zone, win: w,
+		known: map[gapKey]store.Gap{}, pending: map[gapKey]store.Gap{}, told: map[gapKey]bool{}}, nil
 }
 
 var _ notify.NewNotifierFunc = New
@@ -62,6 +66,7 @@ func (n *notifier) NotifyGaps(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("notify: read gaps: %w", err)
 	}
+	n.track(all)
 	var fresh []store.Gap
 	for _, g := range all {
 		if !g.ClearedAt.IsZero() || !g.ReportedAt.IsZero() {
@@ -69,22 +74,61 @@ func (n *notifier) NotifyGaps(ctx context.Context) (int, error) {
 		}
 		fresh = append(fresh, g)
 	}
-	if len(fresh) == 0 || quiet(now, n.zone, n.win) {
+	if quiet(now, n.zone, n.win) {
+		return 0, nil
+	}
+	reported, err := n.sendGaps(ctx, now, fresh)
+	if err != nil {
+		return reported, err
+	}
+	if len(n.pending) > 0 {
+		if err := n.sendRecovered(ctx, now); err != nil {
+			return reported, err
+		}
+	}
+	return reported, nil
+}
+
+func (n *notifier) sendGaps(ctx context.Context, now time.Time, fresh []store.Gap) (int, error) {
+	if len(fresh) == 0 {
 		return 0, nil
 	}
 	text, printed := buildText(fresh)
-	if err := n.sender.Send(ctx, text); err != nil {
-		step := backoffSteps[min(n.failures, len(backoffSteps)-1)]
-		n.failures++
-		n.holdTill = now.Add(step)
+	if err := n.send(ctx, now, text); err != nil {
 		return 0, err
 	}
-	n.failures = 0
-	n.holdTill = time.Time{}
 	for i, g := range printed {
 		if err := n.src.MarkGapReported(ctx, g, now); err != nil {
 			return i, fmt.Errorf("notify: mark gap reported: %w", err)
 		}
+		g.ReportedAt = now
+		n.known[keyOf(g)] = g
 	}
 	return len(printed), nil
+}
+
+// sendRecovered tells the cleared reported gaps once; they stay pending when the send fails.
+func (n *notifier) sendRecovered(ctx context.Context, now time.Time) error {
+	text, keys := n.recoveredText()
+	if err := n.send(ctx, now, text); err != nil {
+		return err
+	}
+	for _, k := range keys {
+		delete(n.pending, k)
+		n.told[k] = true
+	}
+	return nil
+}
+
+// send sends text; a failure holds the next attempt back by the backoff step.
+func (n *notifier) send(ctx context.Context, now time.Time, text string) error {
+	if err := n.sender.Send(ctx, text); err != nil {
+		step := backoffSteps[min(n.failures, len(backoffSteps)-1)]
+		n.failures++
+		n.holdTill = now.Add(step)
+		return err
+	}
+	n.failures = 0
+	n.holdTill = time.Time{}
+	return nil
 }

@@ -93,10 +93,10 @@ func (h *consoleHost) claimQueued(ctx context.Context) (took bool, run runner.Co
 	}
 	holder := h.lockHolderOf()
 	for _, r := range waiting {
-		if since, busy := heldBy(holder, r.Request.JobID); busy {
+		if heldJob, since, busy := heldByAny(holder, lockIDsOf(r.Request)); busy {
 			// Decision 5 of docs/design/scheduler-per-job.md: the request waits, still queued and with no expiry,
 			// and shows who holds its job; the next request is taken in the same call.
-			if err := h.phase(ctx, func(c context.Context) error { return h.q.Hold(c, r.ID, r.Request.JobID, since) }); err != nil {
+			if err := h.phase(ctx, func(c context.Context) error { return h.q.Hold(c, r.ID, heldJob, since) }); err != nil {
 				h.warn("console hold failed")
 			}
 			continue
@@ -175,6 +175,9 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 
 // execute runs the request for any day, with or without force; it refuses only a job id the table lacks.
 func (h *consoleHost) execute(ctx context.Context, req jobrequest.Request, jobs []contracts.Job, bf runner.ForceBackfiller) outcome {
+	if m, ok := recaptureMarketOf(req.JobID); ok {
+		return h.executeRecapture(ctx, req, m, jobs)
+	}
 	_, ok := jobRowOf(req.JobID)
 	if !ok {
 		return refused(reasonNotRunnable)

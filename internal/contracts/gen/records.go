@@ -3617,6 +3617,61 @@ func (j *SessionDay) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// obs.spot_price r1: the latest traded price of one instrument, one row per
+// instrument, overwritten by each refresh; no history.
+type SpotPrice struct {
+	// Currency of the price, three upper-case letters.
+	Currency string `json:"currency" yaml:"currency" mapstructure:"currency"`
+
+	// Instant of the quote at the venue, UTC; null when the broker gave none.
+	EventTs *time.Time `json:"event_ts" yaml:"event_ts" mapstructure:"event_ts"`
+
+	// Identifier of the instrument.
+	InstrumentID int `json:"instrument_id" yaml:"instrument_id" mapstructure:"instrument_id"`
+
+	// Last trade price, in the currency of the row.
+	Price float64 `json:"price" yaml:"price" mapstructure:"price"`
+
+	// Instant the refresh received the price, UTC.
+	ReceivedAt time.Time `json:"received_at" yaml:"received_at" mapstructure:"received_at"`
+
+	// Market-zone session date of the refresh round.
+	SessionDay types.SerializableDate `json:"session_day" yaml:"session_day" mapstructure:"session_day"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *SpotPrice) UnmarshalJSON(b []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["currency"]; raw != nil && !ok {
+		return fmt.Errorf("field currency in SpotPrice: required")
+	}
+	if _, ok := raw["event_ts"]; raw != nil && !ok {
+		return fmt.Errorf("field event_ts in SpotPrice: required")
+	}
+	if _, ok := raw["instrument_id"]; raw != nil && !ok {
+		return fmt.Errorf("field instrument_id in SpotPrice: required")
+	}
+	if _, ok := raw["price"]; raw != nil && !ok {
+		return fmt.Errorf("field price in SpotPrice: required")
+	}
+	if _, ok := raw["received_at"]; raw != nil && !ok {
+		return fmt.Errorf("field received_at in SpotPrice: required")
+	}
+	if _, ok := raw["session_day"]; raw != nil && !ok {
+		return fmt.Errorf("field session_day in SpotPrice: required")
+	}
+	type Plain SpotPrice
+	var plain Plain
+	if err := json.Unmarshal(b, &plain); err != nil {
+		return err
+	}
+	*j = SpotPrice(plain)
+	return nil
+}
+
 // strategy.result r1: one evaluated result of one strategy in one run, with its
 // legs, checks and facts; insert only, a rerun is a new run_id.
 type StrategyResult struct {

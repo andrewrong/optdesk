@@ -13,9 +13,12 @@ type Subject struct {
 }
 
 // Spot is the latest quote of a symbol shown on a page: its price text and the day it is of.
+// At and Stale are set by the current price reader: the time of the cached price and whether it is past its age.
 type Spot struct {
 	Price string
 	Day   contracts.Day
+	At    time.Time
+	Stale bool
 }
 
 // BlockFunc returns the JSON of one report block for a day.

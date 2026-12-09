@@ -15,21 +15,41 @@ const (
 
 func reason(r string) string {
 	switch r {
-	case "expired", "crashed_repeatedly", "preflight_failed":
+	case "expired", "crashed_repeatedly", "preflight_failed", "window_passed", "outage", "retryable":
 		return r
 	}
 	return "unknown"
 }
 
-func line(g store.Gap) string {
-	if g.Reason == "preflight_failed" {
-		return fmt.Sprintf("job %s day %s %s", g.JobID, g.Day, reason(g.Reason))
+// noAction says whether the scheduler resolves the reason itself: the day cannot be filled any more
+// (window_passed, outage) or the key is run again by itself (retryable).
+func noAction(r string) bool {
+	return r == "window_passed" || r == "outage" || r == "retryable"
+}
+
+func action(r string) string {
+	if noAction(r) {
+		return "no action needed"
 	}
-	t := fmt.Sprintf("dataset %s day %s %s", g.DatasetID, g.Day, reason(g.Reason))
-	if g.ErrorLine != "" {
+	return "manual action needed"
+}
+
+// line prints the gap with a non-empty reason (the stored one, else the error line, else "reason
+// unknown") and whether the owner has to act.
+func line(g store.Gap) string {
+	var t string
+	switch {
+	case g.Reason == "preflight_failed":
+		t = fmt.Sprintf("job %s day %s %s", g.JobID, g.Day, reason(g.Reason))
+	case g.Reason == "" && g.ErrorLine == "":
+		t = fmt.Sprintf("dataset %s day %s reason unknown", g.DatasetID, g.Day)
+	default:
+		t = fmt.Sprintf("dataset %s day %s %s", g.DatasetID, g.Day, reason(g.Reason))
+	}
+	if g.ErrorLine != "" && g.Reason != "preflight_failed" {
 		t += ": " + g.ErrorLine // stored redacted and cut by the runner (R-optdesk-190)
 	}
-	return t
+	return t + " (" + action(g.Reason) + ")"
 }
 
 func sortGaps(gaps []store.Gap) {

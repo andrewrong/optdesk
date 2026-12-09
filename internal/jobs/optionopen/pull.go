@@ -164,6 +164,16 @@ func (p *pull) Window() (calendarID string, openOffset, closeOffset time.Duratio
 	return p.m.Schedule.Calendar, 0, 0
 }
 
+// LiveUntil is stop_after of the day in the zone of the manifest: a key asked for later reads quotes that are not
+// those of the open, so the runner ends it unfillable(window_passed) and does not run the job (runner.Live).
+func (p *pull) LiveUntil(day, _ string) (time.Time, bool) {
+	d, err := time.ParseInLocation(time.DateOnly, day, p.loc)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Date(d.Year(), d.Month(), d.Day(), p.stop/60, p.stop%60, 0, 0, p.loc), true
+}
+
 // RunBound is the longest time one run may take.
 func (p *pull) RunBound() time.Duration { return p.runBound }
 
@@ -177,6 +187,7 @@ var errNoPlan = errors.New("no plan")
 type batch struct {
 	subject string
 	items   []contracts.OptionOpenItem
+	fresh   bool // a re-capture: every item is asked again, whatever final row is stored
 }
 
 // batches reads the plan of the day and cuts it into keys, in the order of the underlying ids.
@@ -188,6 +199,12 @@ func (p *pull) batches(ctx context.Context, day contracts.Day) ([]batch, error) 
 	if len(items) == 0 {
 		return nil, errNoPlan
 	}
+	return p.cutBatches(items), nil
+}
+
+// cutBatches cuts the items, ordered by underlying, into batches of at most max_per_key items (a single stock over it
+// is a batch alone).
+func (p *pull) cutBatches(items []contracts.OptionOpenItem) []batch {
 	var out []batch
 	for i := 0; i < len(items); {
 		j := i
@@ -201,7 +218,7 @@ func (p *pull) batches(ctx context.Context, day contracts.Day) ([]batch, error) 
 		}
 		i = j
 	}
-	return out, nil
+	return out
 }
 
 // Plan returns one key per batch of the stored plan and a hash of the batches and their plan ids. Before the plan of
@@ -238,7 +255,7 @@ func newErr(kind contracts.ErrorKind, format string, a ...any) contracts.TypedEr
 }
 
 // Run quotes the keys of day. The rows of a key are written after each group and the next run asks only the items
-// with no final row; a key started after stop_after is logged. At the
+// with no final row; a key asked for after stop_after is not run (LiveUntil). At the
 // end the postcondition of Decision 22 holds: at least min_ok_share of the planned items that are not deferred
 // are ok, else the run is a failed run.
 func (p *pull) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
@@ -296,9 +313,6 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 			if !it.Deferred {
 				planned++
 			}
-		}
-		if mins := p.d.Clock.Now().In(p.loc); mins.Hour()*60+mins.Minute() >= p.stop && p.d.Log != nil {
-			p.d.Log.Warn(fmt.Sprintf("key %s started after stop_after %s", k.SubjectKey, p.m.StopAfter))
 		}
 		rows, prior, osi, holes, terr := p.runKeyOsi(ctx, b)
 		res.Returned += len(rows)
@@ -389,6 +403,9 @@ func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, 
 	final, ask, prior, err := p.resume(ctx, b.items, chain)
 	if err != nil {
 		return nil, prior.counts, nil, nil, asTyped(err, contracts.Retryable)
+	}
+	if b.fresh {
+		final, ask = nil, b.items
 	}
 	if len(ask) == 0 {
 		return final, prior.counts, nil, nil, nil

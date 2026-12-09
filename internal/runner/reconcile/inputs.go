@@ -1,0 +1,109 @@
+package reconcile
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store"
+)
+
+const (
+	// reasonInputWaiting is the ReasonCode of the Run that RunKey returns for a key whose input key is not marked
+	// yet: nothing was run, recorded or marked; the key stays as it was and is asked again on a later turn.
+	reasonInputWaiting = "input_waiting"
+	// reasonInputUnfillable is the prefix of the reason of a key that inherits unfillable from an input key; the
+	// rest is the dataset of that input.
+	reasonInputUnfillable = "input_unfillable:"
+)
+
+// inputDeclarer is the optional method of a job whose job.toml declares inputs: Inputs gives the keys of the same
+// day that the figure of key reads. An input that is not in the plan of the day does not exist and is ignored.
+type inputDeclarer interface {
+	Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey
+}
+
+// waitingRun is the Run RunKey returns for a key that waits for an input.
+func waitingRun(day contracts.Day, key contracts.ExpectedKey) store.Run {
+	return store.Run{Day: day, Key: key, Status: store.RunDone, ReasonCode: reasonInputWaiting}
+}
+
+// preflight decides before a run starts whether the key is run at all: it is ended unfillable (the key's own
+// window or outage, or an input's), or it waits for an input, or done is false and the job runs.
+func (k *keyRunner) preflight(
+	ctx, wctx context.Context, job contracts.Job, day contracts.Day, key contracts.ExpectedKey, attempt int, now time.Time,
+) (rec store.Run, done bool, err error) {
+	why := k.unfillable(ctx, job, day, key, now)
+	if why == "" {
+		var wait bool
+		if why, wait, err = k.inputVerdict(ctx, job, day, key); err != nil {
+			return store.Run{}, true, err
+		}
+		if wait {
+			return waitingRun(day, key), true, nil
+		}
+	}
+	if why == "" {
+		return store.Run{}, false, nil
+	}
+	rec, err = k.endUnfillable(wctx, job, day, key, attempt, why)
+	return rec, true, err
+}
+
+// inputVerdict reads the state of the input keys of key: why is input_unfillable:<dataset> when one of them can
+// never be filled (it wins over waiting), wait is true when one is not marked yet.
+func (k *keyRunner) inputVerdict(ctx context.Context, job contracts.Job, day contracts.Day, key contracts.ExpectedKey) (why string, wait bool, err error) {
+	d, ok := job.(inputDeclarer)
+	if !ok {
+		return "", false, nil
+	}
+	inputs := d.Inputs(key)
+	if len(inputs) == 0 {
+		return "", false, nil
+	}
+	planned, _, err := k.ops.Expected(ctx, day)
+	if err != nil {
+		return "", false, err
+	}
+	present, err := k.ops.Present(ctx, day)
+	if err != nil {
+		return "", false, err
+	}
+	runs, err := k.ops.Runs(ctx, day)
+	if err != nil {
+		return "", false, err
+	}
+	for _, in := range inputs {
+		if !containsKey(planned, in) {
+			continue
+		}
+		switch status, marked := present[in]; {
+		case !marked:
+			wait = true
+		case status == store.StatusNoValue && unfillableReason(newestReason(runs, in)):
+			return reasonInputUnfillable + in.DatasetID, false, nil
+		}
+	}
+	return "", wait, nil
+}
+
+func containsKey(keys []contracts.ExpectedKey, k contracts.ExpectedKey) bool {
+	return slices.Contains(keys, k)
+}
+
+// newestReason is the reason of the newest run row of k, "" when it has none.
+func newestReason(runs []store.Run, k contracts.ExpectedKey) string {
+	var newest store.Run
+	found := false
+	for _, r := range runs {
+		if r.Key == k && (!found || !r.FinishedAt.Before(newest.FinishedAt)) {
+			newest, found = r, true
+		}
+	}
+	return newest.ReasonCode
+}
+
+// inheritedUnfillable reports whether code is the reason of a key that inherited unfillable.
+func inheritedUnfillable(code string) bool { return strings.HasPrefix(code, reasonInputUnfillable) }

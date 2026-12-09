@@ -17,10 +17,13 @@ import (
 // The gap kinds and the run reasons the syncer reads (Decisions 7, 8 and 9 of docs/design/scheduler.md). The
 // reasons are the fixed strings the reconciler writes.
 const (
-	gapExpired          = "expired"
-	gapPartial          = "partial"
-	gapCrashedRepeated  = "crashed_repeatedly"
-	gapPreflightFailed  = "preflight_failed"
+	gapExpired         = "expired"
+	gapPartial         = "partial"
+	gapCrashedRepeated = "crashed_repeatedly"
+	gapPreflightFailed = "preflight_failed"
+	// gapWindowPassed and gapOutage are the reasons of a key the runner ended unfillable; they are also the gap kinds.
+	gapWindowPassed     = "window_passed"
+	gapOutage           = "outage"
 	reasonCrashed       = "crashed"
 	reasonAbandonedStop = "abandoned_stop"
 	reasonEmptyBefore   = "empty_before_close"
@@ -32,7 +35,7 @@ const (
 )
 
 // gapRank orders the kinds of key gaps of one dataset and day, which share one record: the worst wins.
-var gapRank = map[string]int{gapExpired: 1, gapPartial: 2, gapCrashedRepeated: 3}
+var gapRank = map[string]int{gapWindowPassed: 1, gapOutage: 1, gapExpired: 2, gapPartial: 3, gapCrashedRepeated: 4}
 
 type gapSyncer struct {
 	ops   store.OpsLedger
@@ -233,6 +236,14 @@ func (g *gapSyncer) window(ctx context.Context, datasetID string, day contracts.
 // the brake (row 1) before the close as well; a key already no_value keeps the kind its runner-written
 // reason names, and a no_value with any other reason has none.
 func (g *gapSyncer) keyKind(runs []store.Run, mark store.PresentStatus, closed bool) string {
+	if k := unfillableKind(mark, runs); k != "" {
+		return k
+	}
+	return g.closeKind(runs, mark, closed)
+}
+
+// closeKind is keyKind by the rows of the Close table.
+func (g *gapSyncer) closeKind(runs []store.Run, mark store.PresentStatus, closed bool) string {
 	if mark == store.StatusPresent {
 		return ""
 	}
@@ -291,6 +302,18 @@ func dropConsoleStop(runs []store.Run) []store.Run {
 		}
 	}
 	return out
+}
+
+func isUnfillable(code string) bool { return code == gapWindowPassed || code == gapOutage }
+
+// unfillableKind is the reason of the newest run of a no_value key when it is an unfillable one, else "": a later
+// run of the job is a verdict and supersedes it.
+func unfillableKind(mark store.PresentStatus, runs []store.Run) string {
+	runs = dropConsoleStop(runs)
+	if mark != store.StatusNoValue || len(runs) == 0 || !isUnfillable(runs[len(runs)-1].ReasonCode) {
+		return ""
+	}
+	return runs[len(runs)-1].ReasonCode
 }
 
 // runnerKind picks row 2, 3 or 4 of the Close table; it is "" unless ok, which for a no_value key means

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
 // scheduleTable is the [schedule] table of job.toml; offset and run_bound are Go durations.
@@ -50,6 +52,21 @@ func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration)
 
 // After is the ids of the jobs of the same day that compute_figures reads.
 func (j *job) After() []string { return []string{"option_eod", "option_eod_jp", "quote_snapshot"} }
+
+// Inputs gives the keys the figure of key reads: for each dataset of its [inputs] entry in job.toml, the key of the
+// same subject. The reconciler ignores one the plan of the day does not have, and never runs key while one is
+// unfillable or not marked yet.
+func (j *job) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	name, _, subj, ok := parseReadingKey(key)
+	if !ok {
+		return nil
+	}
+	var out []contracts.ExpectedKey
+	for _, ds := range j.m.Inputs[name] {
+		out = append(out, contracts.ExpectedKey{DatasetID: ds, SubjectKey: subj})
+	}
+	return out
+}
 
 // RunBound is the longest time one run may take.
 func (j *job) RunBound() time.Duration { return j.sched.runBound }

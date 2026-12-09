@@ -3,7 +3,6 @@ package reconcile
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -84,8 +83,11 @@ func (k *keyRunner) RunKey(
 	// The row is written after a cut (a drain cancels ctx), so the writes outlive ctx.
 	wctx := context.WithoutCancel(ctx)
 	now := k.clk.Now()
+	if rec, done, err := k.preflight(ctx, wctx, job, day, key, attempt, now); done {
+		return rec, err
+	}
 	rec := store.Run{
-		ID:          fmt.Sprintf("%s|%s|%s|%d", day, key.DatasetID, key.SubjectKey, attempt),
+		ID:          runID(day, key, attempt),
 		Day:         day,
 		Key:         key,
 		Status:      store.RunRunning,

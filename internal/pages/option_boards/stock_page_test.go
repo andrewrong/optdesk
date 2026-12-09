@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -65,6 +66,9 @@ func stockCfg(day contracts.Day, rows []store.Candidate, key string) StockConfig
 		RunID: "run1", BuildID: "b1", Scope: "stock-options", Zone: time.FixedZone("CST", 8*3600),
 		Candidates: &fakeCands{byDay: map[contracts.Day][]store.Candidate{day: rows}},
 		Eod:        stockEod(), Names: tickerNames(), Key: key,
+		CurrentPrice: func(context.Context, string) (shared.CurrentPrice, bool, error) {
+			return shared.CurrentPrice{Price: "68", At: time.Date(2026, 11, 10, 6, 0, 0, 0, time.UTC)}, true, nil
+		},
 	}
 }
 
@@ -360,5 +364,45 @@ func TestStockMatrixSomeYieldKeepsGrid(t *testing.T) {
 	}
 	if na != 1 || len(p.Matrix.Cells) < 2 {
 		t.Errorf("na = %d of %d cells", na, len(p.Matrix.Cells))
+	}
+}
+
+// covers: A1
+func TestStockSpotFromCurrentPrice(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 11, 10, 6, 5, 0, 0, time.UTC)
+	c := stockCfg(stockDay, stockFixture(), "AAPL")
+	c.CurrentPrice = func(context.Context, string) (shared.CurrentPrice, bool, error) {
+		return shared.CurrentPrice{Price: "70.25", At: at, Stale: true}, true, nil
+	}
+	p, _ := buildStockPayload(t, c, stockDay)
+	if p.Top.Spot == nil || !strings.HasPrefix(*p.Top.Spot, "Last price 70.25") ||
+		!strings.Contains(*p.Top.Spot, "2026-11-10 14:05") || !strings.Contains(*p.Top.Spot, "stale") {
+		t.Errorf("top spot = %v, want the cached 70.25 with its time and stale mark", p.Top.Spot)
+	}
+	for _, m := range p.Maps {
+		for _, k := range m.Marks {
+			if k.Kind == "spot" && k.Price != "70.25" {
+				t.Errorf("map spot mark = %v, want 70.25", k)
+			}
+		}
+	}
+	var found bool
+	for _, d := range p.DataTimes {
+		found = found || d.Source == "spot_cache"
+	}
+	if !found {
+		t.Errorf("data_times = %v, want the price time", p.DataTimes)
+	}
+}
+
+// covers: A3
+func TestStockNoCachedPriceNoSpot(t *testing.T) {
+	t.Parallel()
+	c := stockCfg(stockDay, stockFixture(), "AAPL")
+	c.CurrentPrice = nil
+	p, _ := buildStockPayload(t, c, stockDay)
+	if p.Top.Spot != nil {
+		t.Errorf("top spot = %q, want none without a cached price (stored 68 is not a source)", *p.Top.Spot)
 	}
 }

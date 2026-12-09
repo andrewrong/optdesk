@@ -66,7 +66,8 @@ type rowEnv struct {
 	cols    []colDef
 	figs    []optionfigapi.PutFigures
 	cashDay map[string]string
-	cur     string // the currency of the group's rows: "" or USD, or JPY
+	spots   map[string]spotRead // the cached price of each company; nil: the stored spot
+	cur     string              // the currency of the group's rows: "" or USD, or JPY
 }
 
 // tierRowOf writes one row of the answer. pos is the position of the row among the rows whose evidence and
@@ -74,7 +75,7 @@ type rowEnv struct {
 func (e rowEnv) tierRowOf(v optiontierapi.Verdict, c store.Candidate, pos int) tierRow {
 	r := tierRow{
 		ID: v.Key, Company: strconv.Itoa(c.UnderlyingID), Contract: contractOf(c, e.cur),
-		Margin: marginPair(v, c, e.cur), BelowSpot: belowSpotPair(v), Premium: premiumPair(v, e.cur),
+		Margin: marginPair(v, c, e.cur), BelowSpot: e.belowSpotPair(v, c), Premium: premiumPair(v, e.cur),
 		Notes: e.badgesOf(v.Notes, badgeToneNone, c), Fields: []fieldView{},
 	}
 	if r.Margin.Gap == nil {
@@ -141,7 +142,10 @@ func marginSub(v optiontierapi.Verdict, c store.Candidate, cur, head, vs string)
 	return new(head + be + vs + buy)
 }
 
-func belowSpotPair(v optiontierapi.Verdict) pairView {
+func (e rowEnv) belowSpotPair(v optiontierapi.Verdict, c store.Candidate) pairView {
+	if e.spots != nil {
+		v.BelowSpotPct = belowSpotFrom(e.spots[strconv.Itoa(c.UnderlyingID)], v.BreakEven)
+	}
 	p, ok := figurePair(v, "below_spot", v.BelowSpotPct, noValue)
 	if !ok {
 		return p

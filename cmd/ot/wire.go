@@ -56,6 +56,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/reconbars"
 	"github.com/andrewrong/optdesk/internal/jobs/serieshistory"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/jobs/spotrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/underlyingresolve"
 	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/notify/core"
@@ -145,6 +146,7 @@ type deps struct {
 	newCandidateRule      compute.NewOptionCandidatesFunc
 	newCurrencyRule       optioncandapi.NewCurrencyRuleFunc
 	newQuoteSnapshot      quotesnapshot.NewQuoteSnapshotFunc
+	newSpotRefresh        func(spotrefresh.Deps) ([]contracts.Job, error)
 	dialAccount           dialAccountFunc
 	openAccount           store.OpenAccountFunc
 	openOptionOpen        func(ctx context.Context, dsn string) (openquote.Stores, error) // nil: option_candidates reads option_eod only
@@ -279,10 +281,10 @@ func newDeps() deps {
 	d.openValuation = valuationpg.Open
 	d.planValueImport = valueimport.New().Plan
 	d.openBar, d.newBarsRefresh, d.newFxRefresh, d.newHistory = openBarStore, barsrefresh.New, fxrefresh.New, grpcbroker.DialHistory
+	d.newFxIntraday, d.newSpotRefresh = fxrefresh.NewIntraday, spotrefresh.New
 	d.withBarsMarket, d.withReconMarket, d.withResolveMarket = barsrefresh.WithMarket, reconbars.WithMarket, underlyingresolve.WithMarket
 	d.withFxCalendars = fxrefresh.WithCalendars
 	d.withEarningsMarket, d.withDividendMarket = earningsrefresh.WithMarket, dividendcapture.WithMarket
-	d.newFxIntraday = fxrefresh.NewIntraday
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	d.openCaptureExclusion = instrument.OpenCaptureExclusion
@@ -763,8 +765,8 @@ func newCompaniesPage(base companies_page.Config, in companiesInputs, fn valuati
 	cfg.ReturnAtPrice, cfg.Diagnosis = fn.ReturnAtPrice, fn.Diagnosis
 	if in.Catalog != nil && in.Names != nil {
 		res := &symbolIDs{catalog: in.Catalog, names: in.Names, stocks: in.Stocks}
-		if in.Bars != nil {
-			cfg.Spot = spotOf(res, in.Bars)
+		if in.Price != nil {
+			cfg.Spot = companiesSpot(*in.Price)
 		}
 		if in.Eod != nil && in.Terms != nil {
 			cfg.Offers = offersOf(res, in.Eod, in.Terms)

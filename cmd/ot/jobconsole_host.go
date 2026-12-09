@@ -51,6 +51,7 @@ type consoleHost struct {
 	jobs     []contracts.Job
 	bf       runner.ForceBackfiller
 	cp       *contractPass   // the store-driven pass of the datasets with a contract; nil leaves them on the cells
+	rc       *recaptureDeps  // what re-capture requests need; nil refuses them
 	locks    runner.JobLocks // the set of the scheduler that builds the jobs; nil leaves requests unwaiting
 }
 
