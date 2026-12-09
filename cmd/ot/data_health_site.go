@@ -205,7 +205,7 @@ var dataHealthManifests = withMarketManifests(map[string]dataHealthManifest{
 	"calendar_hours_us":       {calUS, []string{"master.session_hours_notice"}, ""},
 	"calendar_hours_jp":       {calJP, []string{"master.session_hours_notice"}, ""},
 	"underlying_resolve":      {calUS, []string{"settings.underlying"}, ""},
-	"fx_refresh":              {calUS, []string{"obs.fx_rate"}, ""},
+	"fx_refresh":              {fxCalendarID(), []string{"obs.fx_rate"}, ""},
 	"iv_history":              {calUS, []string{"readings.reading"}, "1610"},
 	"option_list_preopen":     {calUS, []string{"master.option_list"}, ""},
 	"option_list_zone":        {calUS, []string{"master.option_list"}, ""},
@@ -294,7 +294,7 @@ func dataHealthJobs() []data_health_page.Job {
 		out = append(out, data_health_page.Job{
 			ID: r.ID, Kind: kind, Zone: zone, WhyText: r.Text,
 			Datasets: slices.Clone(m.datasets), Calendar: m.calendar,
-			PresentOnly: slices.Contains(dataHealthPresentOnly, r.ID), DueAt: dueAt,
+			PresentOnly: slices.Contains(dataHealthPresentOnly, baseIDOf(r.ID)), DueAt: dueAt,
 		})
 	}
 	return out

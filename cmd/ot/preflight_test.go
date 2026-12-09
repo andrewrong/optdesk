@@ -55,7 +55,7 @@ func TestMissingKeyDisablesOnlyEarnings(t *testing.T) {
 			if got := r.lastBuild(); !slices.Equal(got, want) {
 				t.Fatalf("reconciler jobs %v, want %v", got, want)
 			}
-			if len(r.sched.disabled) != 1 || r.sched.disabled[jobEarningsRefresh] != tc.line {
+			if len(r.sched.disabled) != 2 || r.sched.disabled[jobEarningsRefresh] != tc.line || r.sched.disabled[jobEarningsRefreshJP] != tc.line {
 				t.Fatalf("disabled %v", r.sched.disabled)
 			}
 			// The lines are read once at start, so a tick does not bring the job back.

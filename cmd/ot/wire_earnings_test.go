@@ -85,15 +85,28 @@ type earningsTestClock struct{}
 
 func (earningsTestClock) Now() time.Time { return time.Date(2026, 11, 9, 21, 30, 0, 0, time.UTC) }
 
-func earningsJob(t *testing.T, r *rig) contracts.Job {
+func earningsJob(t *testing.T, r *rig) contracts.Job { return earningsJobOf(t, r, "earnings_refresh") }
+
+// earningsJobOf is the earnings_refresh instance wired under id.
+func earningsJobOf(t *testing.T, r *rig, id string) contracts.Job {
 	t.Helper()
 	for _, j := range r.jobs {
-		if j.ID() == "earnings_refresh" {
+		if j.ID() == id {
 			return j
 		}
 	}
-	t.Fatalf("earnings_refresh not wired: %v", jobIDs(r.jobs))
+	t.Fatalf("%s not wired: %v", id, jobIDs(r.jobs))
 	return nil
+}
+
+// runEarnings plans and runs every earnings_refresh instance for day, as the scheduler does once per market.
+func runEarnings(t *testing.T, r *rig, day contracts.Day) {
+	t.Helper()
+	for _, id := range marketIDsOf(jobEarningsRefresh) {
+		j := earningsJobOf(t, r, id)
+		planDay(t, j, day)
+		j.Run(t.Context(), day, nil)
+	}
 }
 
 // planDay plans the job for day, as the reconciler does before it runs a key: a listed job runs the snapshot of a Plan.
@@ -142,7 +155,7 @@ func TestJPSourceFollowsTheStoredList(t *testing.T) {
 	if err := runWired(r.a, []string{"--day", "2026-11-04"}); err != nil {
 		t.Fatal(err)
 	}
-	j := earningsJob(t, r)
+	j := earningsJobOf(t, r, jobEarningsRefreshJP)
 	rows := r.list.rows
 	for i := range rows {
 		if rows[i].Symbol == "7203" {
@@ -172,8 +185,9 @@ func TestMissingJQuantsKeyNamedLine(t *testing.T) {
 	if !strings.Contains(r.log.String(), "JQUANTS_API_KEY is not set") {
 		t.Fatalf("log %q", r.log.String())
 	}
-	planDay(t, earningsJob(t, r), "2026-11-09")
-	res := earningsJob(t, r).Run(t.Context(), "2026-11-09", nil)
+	jpJob := earningsJobOf(t, r, jobEarningsRefreshJP)
+	planDay(t, jpJob, "2026-11-09")
+	res := jpJob.Run(t.Context(), "2026-11-09", nil)
 	if res.Err != nil || src.fetches.Load() != 0 {
 		t.Fatalf("err %v fetches %d", res.Err, src.fetches.Load())
 	}
@@ -190,8 +204,7 @@ func TestJQuantsFailureOnlyJPRows(t *testing.T) {
 	if err := runWired(r.a, []string{"--day", "2026-11-04"}); err != nil {
 		t.Fatal(err)
 	}
-	planDay(t, earningsJob(t, r), "2026-11-09")
-	earningsJob(t, r).Run(t.Context(), "2026-11-09", nil)
+	runEarnings(t, r, "2026-11-09")
 	jp, us := rowsOf(mem, "JP"), rowsOf(mem, "US")
 	if len(jp) != 2 || jp[0].Status != "error" || jp[1].Status != "error" || jp[0].Source != "jquants" {
 		t.Fatalf("JP rows %+v", jp)
@@ -207,7 +220,7 @@ func TestJQuantsOneCallPerDay(t *testing.T) {
 	if err := runWired(r.a, []string{"--day", "2026-11-04"}); err != nil {
 		t.Fatal(err)
 	}
-	j := earningsJob(t, r)
+	j := earningsJobOf(t, r, jobEarningsRefreshJP)
 	planDay(t, j, "2026-11-09")
 	for i := range 2 {
 		if res := j.Run(t.Context(), "2026-11-09", nil); res.Err != nil {
@@ -232,7 +245,7 @@ func earnFBFactory(mem *memEvents) jobFactory {
 func runFallbackJob(t *testing.T, run yfinance.EarningsCallFunc) []contracts.EarningsDate {
 	t.Helper()
 	mem := &memEvents{}
-	j, err := earnFBFactory(mem).earningsRefreshVia(run)
+	j, err := earnFBFactory(mem).earningsRefreshVia(run, marketsOf(jobEarningsRefresh)[0])
 	if err != nil {
 		t.Fatal(err)
 	}

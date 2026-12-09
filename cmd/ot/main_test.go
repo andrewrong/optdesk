@@ -16,6 +16,9 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/dividendcapture"
+	"github.com/andrewrong/optdesk/internal/jobs/earningsrefresh"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -73,9 +76,47 @@ func testApp(t *testing.T, envBody string) (*app, *bytes.Buffer) {
 	a.deps = deps{
 		newClock:      func() clock.Clock { return fakeClock{time.Date(2026, 11, 6, 2, 0, 0, 0, time.UTC)} },
 		newBackfiller: fakeNewBackfiller(&fakeBackfiller{}),
+		// A rig that fakes the constructor of an event job gets a fake instance under the id of each market.
+		withEarningsMarket: testEarningsMarket,
+		withDividendMarket: testDividendMarket,
 	}
 	writeDefaultBook(t, a) // jobs and pages refuse to start without accounts.toml
 	return a, &errb
+}
+
+// testEarningsMarket and testDividendMarket are the market functions of a rig that fakes the constructor of the job.
+var (
+	testEarningsMarket = testMarket(earningsrefresh.WithMarket)
+	testDividendMarket = testMarket(dividendcapture.WithMarket)
+)
+
+// marketNamedJob is a fake job run as the instance of a market: the id of the market, the rest of the fake.
+type marketNamedJob struct {
+	contracts.Job
+	id string
+}
+
+func (j marketNamedJob) ID() string { return j.id }
+
+// scheduledNamedJob is marketNamedJob that keeps the slot of the fake it wraps.
+type scheduledNamedJob struct{ marketNamedJob }
+
+func (j scheduledNamedJob) Schedule() (string, string, string, time.Duration) {
+	return j.Job.(runner.Scheduled).Schedule()
+}
+
+// testMarket is real as long as it accepts the job (one built by its constructor); a fake job becomes marketNamedJob.
+func testMarket(inner marketFunc) marketFunc {
+	return func(j contracts.Job, m shared.Market) (contracts.Job, error) {
+		if out, err := inner(j, m); err == nil {
+			return out, nil
+		}
+		named := marketNamedJob{Job: j, id: m.ID}
+		if _, ok := j.(runner.Scheduled); ok {
+			return scheduledNamedJob{named}, nil
+		}
+		return named, nil
+	}
 }
 
 // shortTempDir is a temp dir removed at cleanup whose name, unlike t.TempDir, leaves out the test name: the IB
@@ -272,3 +313,10 @@ func TestExecIdentityIsStable(t *testing.T) {
 		t.Fatalf("identity %q %q, errs %v %v", a, b, err, err2)
 	}
 }
+
+// jobEarningsRefreshJP is the id of the Tokyo instance of earnings_refresh.
+const jobEarningsRefreshJP = "earnings_refresh_jp"
+
+// allUSJobs are the ids of the jobs of the US side, in id order.
+var allUSJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP,
+	jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot}

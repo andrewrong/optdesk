@@ -101,12 +101,13 @@ func TestJobDocsExist(t *testing.T) {
 func TestOffReasonHeld(t *testing.T) {
 	t.Parallel()
 	earn := candJobStub{id: jobEarningsRefresh}
+	earnJP := candJobStub{id: jobEarningsRefreshJP}
 	cand := candJobStub{id: jobOptionCandidates}
 	keep := candJobStub{id: jobFredSeries}
 	w := wiring{
-		jobs:     []contracts.Job{keep, earn, cand},
-		held:     map[string]contracts.Job{jobEarningsRefresh: earn, jobOptionCandidates: cand},
-		off:      map[string]string{jobEarningsRefresh: reasonNoAlphaKey, jobOptionCandidates: reasonNoCandidateDSN},
+		jobs:     []contracts.Job{keep, earn, earnJP, cand},
+		held:     map[string]contracts.Job{jobEarningsRefresh: earn, jobEarningsRefreshJP: earnJP, jobOptionCandidates: cand},
+		off:      map[string]string{jobEarningsRefresh: reasonNoAlphaKey, jobEarningsRefreshJP: reasonNoAlphaKey, jobOptionCandidates: reasonNoCandidateDSN},
 		brokerUp: true,
 	}
 	var buf bytes.Buffer
@@ -121,7 +122,9 @@ func TestOffReasonHeld(t *testing.T) {
 	}
 	cfg := runOnceConfig{fredKey: "k", eventsDSN: "x", reconDSN: "x", dataCheckDSN: "x"}
 	dis := schedulerDisabled(cfg, w)
-	if dis[jobEarningsRefresh] != reasonNoAlphaKey || dis[jobOptionCandidates] != reasonNoCandidateDSN || len(dis) != 2 {
+
+	if dis[jobEarningsRefresh] != reasonNoAlphaKey || dis[jobEarningsRefreshJP] != reasonNoAlphaKey ||
+		dis[jobOptionCandidates] != reasonNoCandidateDSN || len(dis) != 3 {
 		t.Fatalf("disabled %v", dis)
 	}
 	p := &prober{w: w, log: slog.New(slog.NewTextHandler(&buf, nil)), hasKey: true}

@@ -37,7 +37,7 @@ func TestJobBuildErrorKeepsCause(t *testing.T) {
 			) (contracts.Job, error) {
 				return nil, cause
 			}
-			_, err := jobFactory{d: d}.withList(oneUSRow()).earningsRefresh()
+			_, err := jobFactory{d: d}.withList(oneUSRow()).earningsRefresh(marketsOf(jobEarningsRefresh)[0])
 			return err
 		}},
 		{"calendar_refresh", func(_ *testing.T, cause error) error {

@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
+
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
@@ -32,7 +34,7 @@ func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(&bytes.Buffer
 func TestDatasetContractsIncludeAllDatasets(t *testing.T) {
 	t.Parallel()
 	// covers: A1
-	cs := datasetContracts(context.Background(), quietLog(), cgSessions{}, nil)
+	cs := datasetContracts(context.Background(), quietLog(), jobshared.UnionCalendar(cgSessions{}), nil)
 	got := map[string]bool{}
 	for _, c := range cs {
 		got[c.Dataset] = true

@@ -161,7 +161,7 @@ func TestEarningsRefreshRPC(t *testing.T) {
 	mem := &memEvents{}
 	f := earnFBFactory(mem)
 	f.calendarSocket = sock
-	j, err := f.earningsRefresh()
+	j, err := f.earningsRefresh(marketsOf(jobEarningsRefresh)[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestPysideUnreachable(t *testing.T) {
 	}
 	f := earnFBFactory(&memEvents{})
 	f.calendarSocket = sock
-	if _, err := f.earningsRefresh(); err != nil {
+	if _, err := f.earningsRefresh(marketsOf(jobEarningsRefresh)[0]); err != nil {
 		t.Fatalf("building earnings_refresh with pyside down failed: %v", err)
 	}
 }
