@@ -14,6 +14,7 @@ from optdesk.ibkr.farms import Farms
 from optdesk.ibkr.health_constants import (
     FARM_PROBE_EVERY_S,
     FARM_PROBE_FAILS,
+    FARM_REPROBE_S,
     HISTORY_WAIT_S,
     PROBE_WAIT_S,
 )
@@ -46,11 +47,16 @@ class FarmProbe:
         farms: Farms,
         clock_good: Callable[[], bool],
         ask: Callable[[], Awaitable[object]],
+        *,
+        counted_elsewhere: bool = False,
     ) -> None:
         self._clock = clock
         self._farms = farms
         self._clock_good = clock_good
         self._ask = ask
+        self._elsewhere = (
+            counted_elsewhere  # the hang count of the gateway marks the farm
+        )
         self.fails = 0
 
     async def step(self) -> None:
@@ -61,7 +67,7 @@ class FarmProbe:
             await with_timeout(self._clock, self._ask(), PROBE_WAIT_S)
         except (TimeoutError, HistoryUnavailable):
             self.fails += 1
-            if self.fails >= FARM_PROBE_FAILS:
+            if self.fails >= FARM_PROBE_FAILS and not self._elsewhere:
                 self._farms.probe_broken(FARM_NAME)
         except Exception:  # noqa: BLE001 - a refusal or a lost session is not a dead farm
             return
@@ -72,5 +78,6 @@ class FarmProbe:
     async def run(self) -> None:
         """Probe every FARM_PROBE_EVERY_S until cancelled."""
         while True:
-            await self._clock.sleep(FARM_PROBE_EVERY_S)
+            retry = self._elsewhere and self.fails > 0
+            await self._clock.sleep(FARM_REPROBE_S if retry else FARM_PROBE_EVERY_S)
             await self.step()
