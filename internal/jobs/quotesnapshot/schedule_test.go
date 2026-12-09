@@ -13,13 +13,13 @@ func TestEmbeddedSchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	cal, anchor, zone, offset := j.Schedule()
-	if cal != "XNYS" || anchor != "session_close" || zone != "" || offset != -30*time.Minute {
+	if cal != "XNYS" || anchor != "time" || zone != "America/New_York" || offset != 9*time.Hour+45*time.Minute {
 		t.Fatalf("Schedule() = (%q, %q, %q, %v)", cal, anchor, zone, offset)
 	}
 	if got := j.RunBound(); got != 16*time.Minute {
 		t.Fatalf("RunBound() = %v", got)
 	}
-	if got := j.RestartSensitive(); got != true {
+	if got := j.RestartSensitive(); got != false {
 		t.Fatalf("RestartSensitive() = %v", got)
 	}
 }
@@ -57,5 +57,21 @@ func TestBadScheduleTable(t *testing.T) {
 				t.Fatalf("error %q carries the value", err)
 			}
 		})
+	}
+}
+
+func TestEmbeddedRepeatAndKeyDue(t *testing.T) {
+	t.Parallel()
+	j, err := build(manifestBytes, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	every, span := j.Repeat()
+	if every != 15*time.Minute || span != 5*time.Hour+45*time.Minute {
+		t.Fatalf("Repeat() = (%v, %v)", every, span)
+	}
+	at, ok := j.KeyDueAt("2026-11-05", "1230")
+	if !ok || at.UTC().Format(time.RFC3339) != "2026-11-05T17:30:00Z" {
+		t.Fatalf("KeyDueAt = %v, %v", at, ok)
 	}
 }
