@@ -197,9 +197,12 @@ type gatewayPass struct {
 	clk         clockwork.Clock
 	log         *slog.Logger
 	onReconnect func(ctx context.Context) error
+	// onHistoryBack is called once when the history farm of a gateway is back; nil when nothing follows.
+	onHistoryBack func(ctx context.Context) error
 
-	mu   sync.Mutex
-	down map[string]bool
+	mu      sync.Mutex
+	down    map[string]bool
+	history historyWatch
 }
 
 func (p *gatewayPass) pass(ctx context.Context) (int, error) {
@@ -219,7 +222,18 @@ func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 			p.log.Warn("account re-capture after reconnect failed", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
 		}
 	}
+	if p.historyBack(rs) && p.onHistoryBack != nil {
+		if err := p.onHistoryBack(ctx); err != nil {
+			p.log.Warn("history gap request after recovery failed", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
+		}
+	}
 	return p.n.NotifyGateways(ctx, gatewayFacts(rs))
+}
+
+func (p *gatewayPass) historyBack(rs []gatewayReading) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.history.back(rs)
 }
 
 // reconnected updates which gateways are down and reports whether one of them has come back up.
@@ -258,10 +272,12 @@ func newGatewayPass(a *app, sent store.SentStore, s notify.Sender, clk clockwork
 	return &gatewayPass{src: src, n: n, w: w, clk: clk, log: a.log}
 }
 
-// wireReconnect makes a gateway that comes back up trigger the catch-up check of the console host; a pass that is not
+// wireReconnect makes a gateway that comes back up trigger the account catch-up check of the console host, and a
+// history farm that comes back request the gap days of the history jobs; a pass that is not
 // a gatewayPass, or a nil host, is left as it is.
 func wireReconnect(g gatewayPasser, host *consoleHost) {
 	if gp, ok := g.(*gatewayPass); ok && host != nil {
 		gp.onReconnect = host.recaptureAccountToday
+		gp.onHistoryBack = host.recoverHistoryGaps
 	}
 }

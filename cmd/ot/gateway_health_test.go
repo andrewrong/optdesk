@@ -110,7 +110,7 @@ func TestGatewayNotifyPass(t *testing.T) {
 	g.AfterTick(t.Context())
 	want := [][]notify.GatewayFact{
 		{{Gateway: "main", Farm: "ushmds", Since: since, Down: true}, {Gateway: "wife"}},
-		{{Gateway: "main"}, {Gateway: "wife"}},
+		{{Gateway: "main", Up: true}, {Gateway: "wife"}},
 	}
 	if len(rec.passes) != 2 {
 		t.Fatalf("passes %v", rec.passes)

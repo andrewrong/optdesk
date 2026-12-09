@@ -64,9 +64,10 @@ func (n *gatewayNotifier) NotifyGateways(ctx context.Context, facts []notify.Gat
 	for _, f := range facts {
 		var err error
 		var sent bool
-		if f.Down {
+		switch {
+		case f.Down:
 			sent, err = n.incident(ctx, f, said)
-		} else {
+		case f.Up:
 			sent, err = n.recovery(ctx, f.Gateway, marks, said)
 		}
 		if sent {
@@ -84,7 +85,7 @@ func (n *gatewayNotifier) incident(ctx context.Context, f notify.GatewayFact, sa
 	if said[key] {
 		return false, nil
 	}
-	if err := n.sender.Send(ctx, fmt.Sprintf(gatewayDownText, f.Gateway, f.Farm)); err != nil {
+	if err := n.sender.Send(ctx, incidentText(f)); err != nil {
 		return false, err
 	}
 	said[key] = true
@@ -92,6 +93,15 @@ func (n *gatewayNotifier) incident(ctx context.Context, f notify.GatewayFact, sa
 		return true, fmt.Errorf("notify: mark gateway incident sent: %w", err)
 	}
 	return true, nil
+}
+
+// incidentText is the text of an incident: a hung history farm asks for a restart of the gateway, any other farm
+// for a new login.
+func incidentText(f notify.GatewayFact) string {
+	if f.Farm == historyFarmName {
+		return fmt.Sprintf(gatewayHistoryText, f.Gateway)
+	}
+	return fmt.Sprintf(gatewayDownText, f.Gateway, f.Farm)
 }
 
 // recovery sends one text when the gateway has marked incidents without a recovery mark, and marks them all.
