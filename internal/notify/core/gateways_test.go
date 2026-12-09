@@ -45,7 +45,8 @@ func down(since time.Time) notify.GatewayFact {
 	return notify.GatewayFact{Gateway: "main", Farm: "usfarm", Since: since, Down: true}
 }
 
-var up = notify.GatewayFact{Gateway: "main"}
+// up is what the gateway answered with state up; a gateway that has not answered, or is soft_lost or down, is no fact of "up".
+var up = notify.FactOf("main", true, "up", nil)
 
 func TestGatewayOncePerIncident(t *testing.T) {
 	t.Parallel()
@@ -156,4 +157,66 @@ func TestGatewayOldIncidentRecovery(t *testing.T) {
 	if got := len(r.sender.Texts()); got != 2 {
 		t.Fatalf("texts = %d, want incident then recovery", got)
 	}
+}
+
+func TestGatewayHistoryHangMessage(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	r := newGwRig(t)
+	farms := []notify.GatewayFarm{{Name: "ushmds", Up: false, Since: gwSince}}
+	r.pass(t, notify.FactOf("main", true, "farm_broken", farms))
+	texts := r.sender.Texts()
+	if len(texts) != 1 {
+		t.Fatalf("texts = %v, want one", texts)
+	}
+	for _, want := range []string{"main", "历史数据", "clientId", "重启 IB Gateway"} {
+		if !strings.Contains(texts[0], want) {
+			t.Errorf("text %q lacks %q", texts[0], want)
+		}
+	}
+	if strings.ContainsAny(texts[0], "0123456789") {
+		t.Errorf("text %q holds digits (account id or port)", texts[0])
+	}
+}
+
+func TestGatewayRecoveryOnlyWhenUp(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	farms := []notify.GatewayFarm{{Name: "ushmds", Up: false, Since: gwSince}}
+	cases := []struct {
+		name     string
+		answered bool
+		state    string
+		want     int // texts after the incident and one pass of this reading
+	}{
+		{"no answer", false, "", 1},
+		{"soft_lost", true, "soft_lost", 1},
+		{"down", true, "down", 1},
+		{"up", true, "up", 2},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newGwRig(t)
+			r.pass(t, notify.FactOf("main", true, "farm_broken", farms))
+			r.pass(t, notify.FactOf("main", c.answered, c.state, nil))
+			texts := r.sender.Texts()
+			if len(texts) != c.want {
+				t.Fatalf("texts = %v, want %d", texts, c.want)
+			}
+			if c.want == 2 && !strings.Contains(texts[1], "已恢复") {
+				t.Fatalf("second text %q is no recovery", texts[1])
+			}
+		})
+	}
+	t.Run("recovery waits for up", func(t *testing.T) {
+		t.Parallel()
+		r := newGwRig(t)
+		r.pass(t, notify.FactOf("main", true, "farm_broken", farms))
+		r.pass(t, notify.FactOf("main", true, "soft_lost", nil))
+		r.pass(t, notify.FactOf("main", true, "up", nil))
+		if got := len(r.sender.Texts()); got != 2 {
+			t.Fatalf("texts = %d, want incident and one recovery", got)
+		}
+	})
 }

@@ -167,11 +167,14 @@ type SlowNotifier interface {
 type NewSlowNotifierFunc func(SlowDeps, Sender, clockwork.Clock, Config) (SlowNotifier, error)
 
 // GatewayFact is what the scheduler tick knows of one gateway. Farm and Since are those of the
-// first farm that is down, and empty when Down is false.
+// first farm that is down, and empty when Down is false. Up is true only when the gateway answered
+// with state "up": a gateway that did not answer, or is soft_lost, down or farm_broken, is neither
+// Down nor Up, and gets no recovery text.
 type GatewayFact struct {
 	Gateway, Farm string
 	Since         time.Time
 	Down          bool
+	Up            bool
 }
 
 // GatewayFarm is one data farm of a gateway as FactOf reads it.
@@ -184,8 +187,11 @@ type GatewayFarm struct {
 // StateFarmBroken is the state word of broker.Health that makes a GatewayFact Down.
 const StateFarmBroken = "farm_broken"
 
+// StateUp is the state word of broker.Health that makes a GatewayFact Up.
+const StateUp = "up"
+
 // FactOfFunc is the mapping from a health reading to a GatewayFact: Down is true when answered is
-// true and state is StateFarmBroken; Farm and Since are those of the first farm not up.
+// true and state is StateFarmBroken, Up when answered is true and state is StateUp; Farm and Since are those of the first farm not up.
 type FactOfFunc func(alias string, answered bool, state string, farms []GatewayFarm) GatewayFact
 
 // FactOf is the declared mapping, owned by notify (implemented in fact.go).
@@ -194,7 +200,7 @@ var FactOf FactOfFunc = factOf
 // GatewayNotifier makes one pass over the gateway facts, one fact per gateway, on every tick.
 //
 // NotifyGateways sends one text for a Down fact whose incident (gateway, farm, Since) has no mark,
-// and one text for a gateway with a marked incident when its fact is no longer Down. Marks are
+// and one text for a gateway with a marked incident when its fact is Up. Marks are
 // written through store.SentStore only after the send was confirmed (at-least-once delivery): a
 // failed send marks nothing and the next pass sends again. It has no quiet window and no loop,
 // and returns the number of texts sent. The incident key is gateway_<alias>_<farm>_<since_unix>

@@ -9,17 +9,21 @@ clock probe only. All waits go through the injected Clock.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-from optdesk.ibkr.farm_probe import PROBE_REQUEST, FarmProbe
+from optdesk.ibkr.api import HistoryBar, HistoryRequest, HistoryUnavailable
+from optdesk.ibkr.farm_probe import FARM_NAME, PROBE_REQUEST, FarmProbe
 from optdesk.ibkr.farms import Farms
 from optdesk.ibkr.health_constants import (
     PROBE_EVERY_S,
     PROBE_FAILS,
     PROBE_WAIT_S,
 )
+from optdesk.ibkr.history_hang import HistoryHang, alternative_ids
 from optdesk.ibkr.lister import ListingGateway
 from optdesk.ibkr.model import SessionState
 from optdesk.ibkr.timing import Clock, with_timeout
@@ -128,13 +132,100 @@ class Probed(Protocol):
     def close_session(self) -> None: ...
 
 
-class ProbedGateway(ListingGateway):
-    """ListingGateway that keeps a farm board and can be probed."""
+@dataclass
+class _Sent:
+    """Whether the request of one history call reached the gateway."""
 
-    def __init__(self, *args: Any, name: str = "", **kwargs: Any) -> None:
+    sent: bool = False
+
+
+_SENT: contextvars.ContextVar[_Sent | None] = contextvars.ContextVar(
+    "history_sent", default=None
+)
+
+
+class ProbedGateway(ListingGateway):
+    """ListingGateway that keeps a farm board, counts history hangs and can be probed.
+
+    avoid_ids are the client ids of the other entries on the same host and port.
+    """
+
+    def __init__(
+        self,
+        *args: Any,
+        name: str = "",
+        avoid_ids: Iterable[int] = (),
+        **kwargs: Any,
+    ) -> None:
         super().__init__(*args, **kwargs)
         self._alias = name
         self.farms = Farms(name, self._clock)
+        self.hang = HistoryHang(self._clock, name, self.farms)
+        self._configured_id = self._client_id
+        self._avoid = frozenset(avoid_ids)
+
+    # --- history hang -------------------------------------------------------
+
+    @property
+    def history_ok(self) -> bool:
+        """False from the detection of a history hang until a history request succeeds."""
+        return not self.hang.unavailable
+
+    @property
+    def recovering(self) -> bool:
+        """True while the recovery round replaces the session."""
+        return self.hang.recovering
+
+    @property
+    def client_id(self) -> int:
+        return int(self._client_id)
+
+    @property
+    def alternatives(self) -> tuple[int, ...]:
+        return alternative_ids(self._configured_id, self._avoid)
+
+    def drop_session(self) -> None:
+        self.close_session()
+
+    async def open_with(self, client_id: int) -> None:
+        self._client_id = client_id
+        self._lane = type(self._lane)(self._clock)  # the old session's calls are gone
+        await self.open_session()
+
+    def keep(self, client_id: int) -> None:
+        self._client_id = self._configured_id = client_id
+
+    def give_up(self) -> None:
+        self._client_id = self._configured_id
+
+    async def _send_details[T](
+        self, generation: int, request: Callable[[], Awaitable[T]]
+    ) -> T:
+        def sent() -> Awaitable[T]:
+            mark = _SENT.get()
+            if mark is not None:
+                mark.sent = True
+            return request()
+
+        return await super()._send_details(generation, sent)
+
+    async def _tracked_bars(
+        self, request: HistoryRequest, mark: _Sent
+    ) -> Sequence[HistoryBar]:
+        _SENT.set(mark)
+        bars = await super().bars(request)
+        self.hang.success()
+        return bars
+
+    async def bars(self, request: HistoryRequest) -> Sequence[HistoryBar]:
+        """Return the bars; a timeout of a request that was sent counts toward a hang."""
+        mark = _Sent()
+        try:
+            return await self._tracked_bars(request, mark)
+        except HistoryUnavailable:
+            if mark.sent:
+                self.hang.timeout()
+            raise
 
     def _on_error(self, req_id: int, code: int, text: str, contract: Any) -> None:
         if 2100 <= code < 2200:
@@ -144,12 +235,16 @@ class ProbedGateway(ListingGateway):
     async def open_session(self) -> None:
         """Start with an empty farm board; a code of the connect itself is kept."""
         self.farms.reset()
+        if self.hang.broken:  # the mark survives a new session
+            self.farms.probe_broken(FARM_NAME)
         await super().open_session()
 
     async def status(self) -> SessionState:
         base = await super().status()
+        connected = base.connected or self.recovering  # the round is not a loss
         return base._replace(
-            state=self.farms.state(base.connected, base.soft_lost),
+            connected=connected,
+            state=self.farms.state(connected, base.soft_lost),
             farms=self.farms.snapshot(),
         )
 
@@ -160,8 +255,16 @@ class ProbedGateway(ListingGateway):
         return await self._ib.reqCurrentTimeAsync()
 
     async def probe_bars(self) -> object:
-        """Ask for one daily bar of the probe contract."""
-        return await self.bars(PROBE_REQUEST)
+        """Ask for one daily bar of the probe contract, within PROBE_WAIT_S."""
+        mark = _Sent()
+        try:
+            return await with_timeout(
+                self._clock, self._tracked_bars(PROBE_REQUEST, mark), PROBE_WAIT_S
+            )
+        except TimeoutError:
+            if mark.sent:
+                self.hang.timeout()
+            raise
 
     def close_session(self) -> None:
         """Close the socket; the supervisor then opens a new session."""
@@ -169,6 +272,13 @@ class ProbedGateway(ListingGateway):
         if session is not None:
             session.disconnect()
             self._on_end(session)
+
+
+async def _recover_loop(hang: HistoryHang, gateway: Any) -> None:
+    """Run one recovery round per incident, whenever the count trips."""
+    while True:
+        await hang.tripped.wait()
+        await hang.recover(gateway)
 
 
 def watch_for(
@@ -185,19 +295,28 @@ def watch_for(
     probed: Probed = gateway
 
     async def active() -> bool:
+        if getattr(probed, "recovering", False):
+            return False
         return (await probed.status()).connected
 
     async def watch() -> None:
         probe = ClockProbe(clock, probed.probe_time, active)
         side: list[asyncio.Future[None]] = []
+        hang = getattr(probed, "hang", None) if history else None
         if history:
             side.append(
                 asyncio.ensure_future(
                     FarmProbe(
-                        clock, probed.farms, lambda: probe.good, probed.probe_bars
+                        clock,
+                        probed.farms,
+                        lambda: probe.good,
+                        probed.probe_bars,
+                        counted_elsewhere=hang is not None,
                     ).run()
                 )
             )
+        if hang is not None:
+            side.append(asyncio.ensure_future(_recover_loop(hang, probed)))
         try:
             await probe.run()
             probed.close_session()

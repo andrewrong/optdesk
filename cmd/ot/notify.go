@@ -347,6 +347,6 @@ func (g notifyingGaps) notifyGateways(ctx context.Context) {
 		}
 	}()
 	if _, err := g.gateways.pass(ctx); err != nil {
-		g.log.Warn("gateway notify failed", "component", "ot", "class", errorClass(err))
+		g.log.Warn("gateway notify failed", "component", "ot", "class", errorClass(err), "err", causeText(err))
 	}
 }
