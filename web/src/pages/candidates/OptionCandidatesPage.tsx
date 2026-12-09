@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CandidateGroup } from '@/pages/candidates/CandidateGroup'
 import { ShortList } from '@/pages/candidates/ShortList'
+import { RecaptureButton, RecaptureProvider } from '@/pages/candidates/Recapture'
 import { TierView } from '@/pages/candidates/TierView'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/option_candidates_page'
@@ -50,7 +51,7 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
       {groups.map((group) => (
         <TabsContent key={groupKey(group)} value={groupKey(group)} className="space-y-4">
           {isJpy(group) && !payload.short_put_tiers_jpy?.by_company ? <ShortList list={payload.short_put_list_jpy} /> : null}
-          {isJpy(group) && payload.short_put_tiers_jpy ? <TierView tiers={payload.short_put_tiers_jpy} /> : null}
+          {isJpy(group) && payload.short_put_tiers_jpy ? <TierView tiers={payload.short_put_tiers_jpy} market="jp" /> : null}
           <CandidateGroup group={group} staleText={staleText} />
         </TabsContent>
       ))}
@@ -58,7 +59,7 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
   )
   const lower = (
     <>
-        {payload.short_put_tiers ? <TierView tiers={payload.short_put_tiers} /> : null}
+        {payload.short_put_tiers ? <TierView tiers={payload.short_put_tiers} market="us" /> : null}
         {payload.short_put_tiers ? (
           <Accordion type="single" collapsible data-stored-tables>
             <AccordionItem value="stored">
@@ -76,6 +77,7 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
     </>
   )
   return (
+    <RecaptureProvider states={payload.recaptures ?? []}>
     <div className="min-w-0 space-y-4" data-page="option-candidates">
       <Card data-header>
         <CardHeader>
@@ -95,6 +97,10 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
               {payload.source_counts.none === undefined ? null : `, none: ${payload.source_counts.none}`}
             </p>
           ) : null}
+          <div className="flex flex-wrap gap-2" data-recapture-markets>
+            <RecaptureButton market="us" symbol="" />
+            {payload.short_put_tiers_jpy ? <RecaptureButton market="jp" symbol="" /> : null}
+          </div>
           <div className="flex flex-wrap gap-2">
             {payload.chain_day ? (
               <Badge data-chain-day>
@@ -148,6 +154,7 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
         </p>
       ))}
     </div>
+    </RecaptureProvider>
   )
 }
 

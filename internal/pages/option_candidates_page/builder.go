@@ -71,7 +71,9 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(pageV2Of(vm))
+	p := pageV2Of(vm)
+	p.Recaptures = recapturesOf(ctx, c)
+	return json.Marshal(p)
 }
 
 // buildModel is the view model of the page in the v1 shape (page.option_candidates_page.v1, schema_version 1);
