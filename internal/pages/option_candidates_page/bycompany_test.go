@@ -73,6 +73,9 @@ func blockScenario() (Config, optiontierapi.Result) {
 	c := tierConfig(rows, blockTierer{res: res})
 	c.Names = &namesFake{names: map[int]string{7: "AAA", 8: "BBB", 9: "CCC", 10: "DDD"}}
 	c.Valuation, c.Buy = &fakeValuation{st: valueState(valueEntry("DDD", valueReview()))}, &fakeBuy{price: "45"}
+	c.ScanProgress = func(context.Context) []ScanProgressRead {
+		return []ScanProgressRead{{Market: "us", Planned: 200, Captured: 150, Running: true}, {Market: "jp", Planned: 40, Captured: 37}}
+	}
 	return c, res
 }
 

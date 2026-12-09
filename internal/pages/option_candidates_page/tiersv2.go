@@ -206,6 +206,8 @@ type pageV2 struct {
 	ShortPutTiersJPY *tiersViewV2 `json:"short_put_tiers_jpy,omitempty"`
 	// Recaptures are the states of the manual re-capture requests (recapture.go); left out without any.
 	Recaptures []RecaptureState `json:"recaptures,omitempty"`
+	// ScanProgress is the open scan progress of each market with a plan (scanprogress.go); left out without any.
+	ScanProgress []ScanProgress `json:"scan_progress,omitempty"`
 }
 
 // pageV2Of is vm as the page of schema version 2.

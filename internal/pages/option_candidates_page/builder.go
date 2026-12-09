@@ -73,6 +73,7 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 	}
 	p := pageV2Of(vm)
 	p.Recaptures = recapturesOf(ctx, c)
+	p.ScanProgress = scanProgressOf(ctx, c)
 	return json.Marshal(p)
 }
 

@@ -3357,5 +3357,23 @@
         ]
       }
     ]
-  }
+  },
+  "scan_progress": [
+    {
+      "market": "us",
+      "planned": 200,
+      "captured": 150,
+      "percent": 75,
+      "state": "scanning",
+      "missing": 0
+    },
+    {
+      "market": "jp",
+      "planned": 40,
+      "captured": 37,
+      "percent": 92,
+      "state": "ended",
+      "missing": 3
+    }
+  ]
 }

@@ -85,6 +85,7 @@ func TestV2ShowsWhatV1Showed(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			c.ScanProgress = nil // the scan bars exist in v2 only
 			at := testNow
 			day := buildDay
 			if name == "jp" {

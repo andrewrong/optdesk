@@ -236,6 +236,13 @@
       "items": {
         "$ref": "#/$defs/RecaptureState"
       }
+    },
+    "scan_progress": {
+      "description": "The open scan progress of each market with an open plan today (R-optdesk-202); a market with no plan has no entry. Additive and optional.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScanProgress"
+      }
     }
   },
   "$defs": {
@@ -1969,6 +1976,55 @@
         },
         "gap": {
           "$ref": "#/$defs/Gap"
+        }
+      }
+    },
+    "ScanProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "market",
+        "planned",
+        "captured",
+        "percent",
+        "state",
+        "missing"
+      ],
+      "properties": {
+        "market": {
+          "type": "string",
+          "enum": [
+            "us",
+            "jp"
+          ]
+        },
+        "planned": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Contracts of the open plan of the day."
+        },
+        "captured": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Planned contracts with a stored open row of the day."
+        },
+        "percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "scanning",
+            "ended"
+          ],
+          "description": "scanning while a capture batch of the market runs, else ended."
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Planned minus captured when ended; 0 while scanning."
         }
       }
     },

@@ -289,6 +289,10 @@ export interface OptionCandidatesPage {
    * The state of the manual re-capture requests of today (R-optdesk-185): one entry per market (symbol empty) and per underlying asked. Additive and optional.
    */
   recaptures?: RecaptureState[];
+  /**
+   * The open scan progress of each market with an open plan today (R-optdesk-202); a market with no plan has no entry. Additive and optional.
+   */
+  scan_progress?: ScanProgress[];
 }
 /**
  * The data time of one source behind the card.
@@ -667,4 +671,24 @@ export interface RecaptureState {
    * Chinese reason of a refused, failed or interrupted request.
    */
   reason_text?: string;
+}
+export interface ScanProgress {
+  market: "us" | "jp";
+  /**
+   * Contracts of the open plan of the day.
+   */
+  planned: number;
+  /**
+   * Planned contracts with a stored open row of the day.
+   */
+  captured: number;
+  percent: number;
+  /**
+   * scanning while a capture batch of the market runs, else ended.
+   */
+  state: "scanning" | "ended";
+  /**
+   * Planned minus captured when ended; 0 while scanning.
+   */
+  missing: number;
 }
