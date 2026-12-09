@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -153,6 +154,8 @@ func newRig(t *testing.T, st *fakeStore, fresh []contracts.SessionDay) *rig {
 		t.Fatal(err)
 	}
 	r.j = j.(*job)
+	// The single-calendar behaviour is tested on XNYS alone; TestScheduleValues covers the manifest's calendars.
+	r.j.sched.calendars = []string{"XNYS"}
 	return r
 }
 
@@ -324,8 +327,13 @@ func TestScheduleValues(t *testing.T) {
 	if r.j.RunBound() != 5*time.Minute || r.j.RestartSensitive() {
 		t.Fatalf("RunBound %v, RestartSensitive %v", r.j.RunBound(), r.j.RestartSensitive())
 	}
-	keys, hash, err := r.j.Plan(context.Background(), "2026-11-09")
-	if err != nil || len(keys) != 1 || keys[0] != (contracts.ExpectedKey{DatasetID: "master.session_day", SubjectKey: "XNYS"}) || hash == "" {
+	full, err := New(r.src, newStore(), fakeDiffer{}, fakeClock{time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, hash, err := full.Plan(context.Background(), "2026-11-09")
+	want := []contracts.ExpectedKey{{DatasetID: "master.session_day", SubjectKey: "XNYS"}, {DatasetID: "master.session_day", SubjectKey: "XTKS"}}
+	if err != nil || !slices.Equal(keys, want) || hash == "" {
 		t.Fatalf("Plan = %v %q %v", keys, hash, err)
 	}
 	if !strings.Contains(r.j.ID(), "calendar_refresh") {

@@ -629,3 +629,34 @@ func TestCatchupLogsCounts(t *testing.T) {
 		}
 	}
 }
+
+// cgMarketSessions is cgSessions with XTKS on its own hours: a weekday session closes 06:30 UTC (15:30 Tokyo).
+type cgMarketSessions struct{ cgSessions }
+
+func (c cgMarketSessions) Session(ctx context.Context, id string, day contracts.Day) (clock.Session, error) {
+	s, err := c.cgSessions.Session(ctx, id, day)
+	if err != nil || id != "XTKS" || !s.IsSession {
+		return s, err
+	}
+	t, _ := time.Parse(time.DateOnly, string(day))
+	s.OpenAt, s.CloseAt = t.Add(30*time.Minute), t.Add(6*time.Hour+30*time.Minute)
+	return s, nil
+}
+
+// covers: A5
+func TestCatchupLastEndedPerCalendar(t *testing.T) {
+	t.Parallel()
+	// Thursday 2026-11-05 10:00 UTC: Tokyo closed 06:30 UTC, New York opens at 14:30 UTC.
+	now := time.Date(2026, time.November, 5, 10, 0, 0, 0, time.UTC)
+	r := newCGRig(t, now, barsContract("2026-11-02", "AAPL"), barsContract("2026-11-02", "7203"))
+	p := *r.host.contractPassOf()
+	p.calendars = []string{"XNYS", "XTKS"}
+	p.sessions = cgMarketSessions{}
+	r.host.setContractPass(p)
+	r.valid(t, "obs.price_bar", "AAPL", cgDays("2026-11-02", "2026-11-04")...)
+	r.valid(t, "obs.price_bar", "7203", cgDays("2026-11-02", "2026-11-04")...)
+
+	// 7203 lacks 11-05, a session of its market that has ended; AAPL's 11-05 session has not. The request goes to the
+	// instance of the market of the gap.
+	wantCGRequests(t, "pass", r.pass(t), req("bars_refresh_jp", "2026-11-05"))
+}

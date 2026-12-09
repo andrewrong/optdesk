@@ -27,6 +27,7 @@ var wantFourteen = map[string]string{
 	"calendar_hours_us":      "America/New_York",
 	"calendar_hours_jp":      "Asia/Tokyo",
 	"underlying_resolve":     "America/New_York",
+	"underlying_resolve_jp":  "Asia/Tokyo",
 	"iv_history":             "America/New_York",
 	"option_list_preopen":    "America/New_York",
 	"option_list_zone":       "America/New_York",
@@ -47,7 +48,7 @@ func idsOfKind(kind string) []string {
 func TestTableIsTheWiredJobSet(t *testing.T) {
 	t.Parallel()
 	// The registered families plus the three jobs the wiring adds outside the registry.
-	want := append(familyIDs(), "position_marks", "bars_refresh", "fx_refresh", "fx_intraday")
+	want := append(familyIDs(), "position_marks", "bars_refresh", "bars_refresh_jp", "fx_refresh", "fx_intraday")
 	var got []string
 	seen := map[string]bool{}
 	for _, r := range jobTable {
@@ -59,7 +60,7 @@ func TestTableIsTheWiredJobSet(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
-	if !slices.Equal(got, want) || len(got) != 37 {
+	if !slices.Equal(got, want) || len(got) != 40 {
 		t.Fatalf("table %v\nwired %v", got, want)
 	}
 }
@@ -74,7 +75,7 @@ func TestForceYesAreFredFundamentalsComputeCandidatesBookRiskEarningsDividendOpt
 	}
 	if !slices.Equal(yes, []string{"fred_series", "fundamentals", "compute_figures", "option_candidates", "book_risk", "earnings_refresh",
 		"dividend_capture", "option_eod", "option_eod_jp", "option_eod_index", "option_candidates_jp",
-		"calendar_refresh", "fx_refresh", "fx_intraday", "bars_refresh", "macro_events", "recon_bars", "data_check"}) {
+		"calendar_refresh", "fx_refresh", "fx_intraday", "bars_refresh", "bars_refresh_jp", "macro_events", "recon_bars", "recon_bars_jp", "data_check"}) {
 		t.Fatalf("force yes: %v", yes)
 	}
 }
@@ -95,8 +96,8 @@ func TestEveryForceNoJobHasReason(t *testing.T) {
 			t.Errorf("%s: reason %q text %q", r.ID, r.ForceReason, r.ForceText)
 		}
 	}
-	if n != 11 {
-		t.Fatalf("%d force-no jobs, want 11", n)
+	if n != 12 {
+		t.Fatalf("%d force-no jobs, want 12", n)
 	}
 }
 
@@ -141,8 +142,9 @@ func TestZoneOfEachTodayOnlyJobIsTheJobsOwn(t *testing.T) {
 
 func TestAnyDayListsMacroEvents(t *testing.T) {
 	t.Parallel()
-	want := []string{"bars_refresh", "book_risk", "compute_figures", "data_check", "dividend_capture", "earnings_refresh", "fred_series", "fundamentals",
-		"fx_refresh", "macro_events", "option_candidates", "recon_bars", "statement_capture"}
+	want := []string{"bars_refresh", "bars_refresh_jp", "book_risk", "compute_figures", "data_check", "dividend_capture",
+		"earnings_refresh", "fred_series", "fundamentals",
+		"fx_refresh", "macro_events", "option_candidates", "recon_bars", "recon_bars_jp", "statement_capture"}
 	if got := idsOfKind(kindAnyDay); !slices.Equal(got, want) {
 		t.Fatalf("any_day %v", got)
 	}
@@ -197,7 +199,7 @@ func TestOnlyOptionEodJpIsInTheTokyoZone(t *testing.T) {
 			tokyo = append(tokyo, r.ID)
 		}
 	}
-	if !slices.Equal(tokyo, []string{"option_eod_jp", "option_candidates_jp", "calendar_hours_jp", "option_list_preopen_jp"}) {
+	if !slices.Equal(tokyo, []string{"option_eod_jp", "option_candidates_jp", "calendar_hours_jp", "underlying_resolve_jp", "option_list_preopen_jp"}) {
 		t.Fatalf("Tokyo jobs %v", tokyo)
 	}
 }

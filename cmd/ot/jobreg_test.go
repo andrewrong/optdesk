@@ -149,7 +149,9 @@ func TestHoursFamilyOrders(t *testing.T) {
 // (TestReconBarsHeldWithoutDSN and TestDataCheckHeldWithoutDSN cover those reasons).
 func withoutRecon(disabled map[string]string) map[string]string {
 	out := maps.Clone(disabled)
-	delete(out, jobReconBars)
+	for _, id := range marketIDsOf(jobReconBars) {
+		delete(out, id)
+	}
 	delete(out, jobDataCheck)
 	return out
 }

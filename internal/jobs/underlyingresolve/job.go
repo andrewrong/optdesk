@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store/stockreg"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -26,7 +28,9 @@ type job struct {
 	s   underlying.Settler
 	clk clock.Clock
 	reg stockreg.StockRegistrar // nil: no company data is written
-	log *slog.Logger
+	// market limits the names asked to the markets it takes; nil asks every name.
+	market *shared.Market
+	log    *slog.Logger
 }
 
 type typedError struct {
@@ -78,10 +82,28 @@ func (j *job) due(ctx context.Context) ([]underlying.Row, error) {
 	if err != nil {
 		return nil, err
 	}
+	if j.market != nil {
+		rows = slices.DeleteFunc(slices.Clone(rows), func(r underlying.Row) bool {
+			return !j.market.Takes(instrumentclass.CalendarOfMarket(instrumentclass.Market(r.Market)))
+		})
+	}
 	if len(rows) > j.m.MaxNames {
 		rows = rows[:j.m.MaxNames]
 	}
 	return rows, nil
+}
+
+// WithMarket makes j, a job built by New or NewWithRegistrar, the instance of one market: it runs under m.ID, on the
+// calendar and offset of m, and settles only the names of the markets m takes. It returns j.
+func WithMarket(j contracts.Job, m shared.Market) (contracts.Job, error) {
+	jb, ok := j.(*job)
+	if !ok || m.ID == "" || m.Calendar == "" {
+		return nil, errors.New("underlyingresolve: a market needs a job built by New, an id and a calendar")
+	}
+	jb.m.ID = m.ID
+	jb.m.Schedule.Calendar, jb.m.Schedule.Zone, jb.m.Schedule.Offset = m.Calendar, m.Zone, m.Offset
+	jb.market = &m
+	return jb, nil
 }
 
 // Plan returns one key per name to ask, at most max_names, and the hash of the plan.
