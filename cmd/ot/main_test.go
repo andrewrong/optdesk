@@ -16,8 +16,12 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/bookrisk"
+	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/jobs/datacheck"
 	"github.com/andrewrong/optdesk/internal/jobs/dividendcapture"
 	"github.com/andrewrong/optdesk/internal/jobs/earningsrefresh"
+	"github.com/andrewrong/optdesk/internal/jobs/positionmarks"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
@@ -80,6 +84,7 @@ func testApp(t *testing.T, envBody string) (*app, *bytes.Buffer) {
 		withEarningsMarket: testEarningsMarket,
 		withDividendMarket: testDividendMarket,
 	}
+	withTestMarkets(&a.deps)
 	writeDefaultBook(t, a) // jobs and pages refuse to start without accounts.toml
 	return a, &errb
 }
@@ -89,6 +94,21 @@ var (
 	testEarningsMarket = testMarket(earningsrefresh.WithMarket)
 	testDividendMarket = testMarket(dividendcapture.WithMarket)
 )
+
+// withTestMarkets gives earnings_refresh and the four compute and check jobs the market functions of a rig that fakes their constructors.
+func withTestMarkets(d *deps) {
+	d.withEarningsMarket = testEarningsMarket
+	d.withComputeMarket, d.withMarksMarket = testMarket(computefigures.WithMarket), testMarket(positionmarks.WithMarket)
+	d.withBookRiskMarket, d.withDataCheckMarket = testMarket(bookrisk.WithMarket), testMarket(datacheck.WithMarket)
+}
+
+// namedScheduledJob is a fake with the scheduler methods of compute_figures, run as the instance of a market.
+type namedScheduledJob struct {
+	scheduledJob
+	id string
+}
+
+func (j namedScheduledJob) ID() string { return j.id }
 
 // marketNamedJob is a fake job run as the instance of a market: the id of the market, the rest of the fake.
 type marketNamedJob struct {
@@ -110,6 +130,9 @@ func testMarket(inner marketFunc) marketFunc {
 	return func(j contracts.Job, m shared.Market) (contracts.Job, error) {
 		if out, err := inner(j, m); err == nil {
 			return out, nil
+		}
+		if sj, ok := j.(scheduledJob); ok {
+			return namedScheduledJob{scheduledJob: sj, id: m.ID}, nil
 		}
 		named := marketNamedJob{Job: j, id: m.ID}
 		if _, ok := j.(runner.Scheduled); ok {
@@ -318,5 +341,8 @@ func TestExecIdentityIsStable(t *testing.T) {
 const jobEarningsRefreshJP = "earnings_refresh_jp"
 
 // allUSJobs are the ids of the jobs of the US side, in id order.
-var allUSJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobEarningsRefreshJP,
+var allUSJobs = []string{jobCalendarRefresh, jobComputeFigures, jobComputeFiguresJP, jobEarningsRefresh, jobEarningsRefreshJP,
 	jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot, "spot_refresh_jp", "spot_refresh_us"}
+
+// jobComputeFiguresJP is the id of the Tokyo instance of compute_figures.
+const jobComputeFiguresJP = "compute_figures_jp"

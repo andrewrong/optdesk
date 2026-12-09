@@ -20,6 +20,9 @@ type Market struct {
 	Offset time.Duration
 	// Calendars are the calendars of every instance of the job.
 	Calendars []string
+	// After are the ids of the jobs whose output the instance reads. Each job says what an empty list means for it:
+	// its own default or no upstream.
+	After []string
 	// Rest is true for the instance that also takes the subjects whose calendar no instance has.
 	Rest bool
 }

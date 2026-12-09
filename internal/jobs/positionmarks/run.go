@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
@@ -45,6 +46,8 @@ type job struct {
 	clk     clock.Clock
 	log     *slog.Logger
 	loc     *time.Location
+	// scope is set for the instance of one market (WithMarket); nil: the job of every market.
+	scope *shared.Market
 
 	mu   sync.Mutex
 	last map[string]mark.PositionMark // newest row written by this job per (capture, con id)
@@ -214,6 +217,9 @@ func (j *job) runAlias(ctx context.Context, alias, day string, start time.Time) 
 		o.err = fail(contracts.Retryable, "no_capture", alias)
 		return o
 	}
+	if ps = j.ownPositions(ps); len(ps) == 0 {
+		return o
+	}
 	o.positions = len(ps)
 	prior, err := j.prior(ctx, alias, day, ps[0].CaptureID)
 	if err != nil {
@@ -221,22 +227,8 @@ func (j *job) runAlias(ctx context.Context, alias, day string, start time.Time) 
 		o.err = fail(contracts.Retryable, "error", alias)
 		return o
 	}
-	var todo []store.Position
-	attempt := map[string]int{}
-	for _, p := range ps {
-		k := key(p.CaptureID, p.ConID)
-		pm, ok := prior[k]
-		switch {
-		case !ok:
-			attempt[k] = 1
-			todo = append(todo, p)
-		case pm.Basis == mark.BasisNone:
-			attempt[k] = pm.Attempt + 1
-			todo = append(todo, p)
-		default:
-			o.hasMarks = true
-		}
-	}
+	todo, attempt, hasMarks := pending(ps, prior)
+	o.hasMarks = hasMarks
 	for from := 0; from < len(todo); from += batchSize {
 		if j.clk.Now().Sub(start) >= budget {
 			o.unreached = len(todo) - from
@@ -265,6 +257,27 @@ func (j *job) runAlias(ctx context.Context, alias, day string, start time.Time) 
 		}
 	}
 	return o
+}
+
+// pending are the positions that still need a mark (those with no row yet and those whose newest row has no price),
+// the attempt number of each by key, and whether some position already has a priced mark.
+func pending(ps []store.Position, prior map[string]mark.PositionMark) (todo []store.Position, attempt map[string]int, hasMarks bool) {
+	attempt = map[string]int{}
+	for _, p := range ps {
+		k := key(p.CaptureID, p.ConID)
+		pm, ok := prior[k]
+		switch {
+		case !ok:
+			attempt[k] = 1
+			todo = append(todo, p)
+		case pm.Basis == mark.BasisNone:
+			attempt[k] = pm.Attempt + 1
+			todo = append(todo, p)
+		default:
+			hasMarks = true
+		}
+	}
+	return todo, attempt, hasMarks
 }
 
 // markBatch plans the batch, asks the market-data gateway once and returns one row per position.

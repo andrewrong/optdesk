@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/datacheck"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
@@ -79,8 +80,16 @@ type dataCheckOpeners struct {
 }
 
 func init() {
-	registerJob(jobFamily{
-		id: jobDataCheck, order: 240,
+	// One family per market of data_check (market_instances.go).
+	for i, m := range marketsOf(jobDataCheck) {
+		registerJob(dataCheckFamily(m, 240+i))
+	}
+}
+
+// dataCheckFamily is the family of the instance of market m.
+func dataCheckFamily(m shared.Market, order int) jobFamily {
+	return jobFamily{
+		id: m.ID, order: order,
 		startOff: func(cfg runOnceConfig, _ bool) string {
 			if cfg.dataCheckDSN == "" {
 				return reasonNoDataCheckDSN
@@ -92,7 +101,9 @@ func init() {
 				// The reason is the startOff of the family; the scheduler reports the job as disabled with it.
 				return nil, "", nil
 			}
-			j, err := jc.f.dataCheck(ctx, jc, dataCheckOpeners{
+			f := *jc.f
+			f.market = m
+			j, err := f.dataCheck(ctx, jc, dataCheckOpeners{
 				writer: findingpg.OpenWriter, probe: findingpg.OpenProbe, cov: ops.OpenCoverage,
 				sender: func() (notify.Sender, error) { return telegramSender(a) }, mk: datacheck.New,
 			})
@@ -101,7 +112,7 @@ func init() {
 			}
 			return j, "", nil
 		},
-	})
+	}
 }
 
 // dataCheck builds data_check over the writer, the probe and the coverage reader opened with the data check line,
@@ -137,5 +148,5 @@ func (f jobFactory) dataCheck(ctx context.Context, jc *jobCtx, o dataCheckOpener
 	if err != nil {
 		return nil, fmt.Errorf("build data_check job failed: %w", err)
 	}
-	return j, nil
+	return forMarket(f.d.withDataCheckMarket, j, f.market)
 }

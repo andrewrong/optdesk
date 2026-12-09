@@ -73,7 +73,7 @@ func TestWiredFamiliesAreListedJobs(t *testing.T) {
 	if err := runWired(r.a, []string{"--day", "2026-11-04"}); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"option_eod": true, "compute_figures": true, "earnings_refresh": true, "earnings_refresh_jp": true}
+	want := map[string]bool{"option_eod": true, "compute_figures": true, "compute_figures_jp": true, "earnings_refresh": true, "earnings_refresh_jp": true}
 	for _, j := range r.jobs {
 		_, listed := listedOf(j)
 		if want[j.ID()] != listed {

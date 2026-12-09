@@ -7,6 +7,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/bookrisk"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/strategy/risk/bsm"
@@ -20,13 +21,23 @@ func init() {
 	// book_risk follows option_candidates (order 110): it reads the rows of the day that job writes. Its deps are
 	// ext deps (depsext.go), so deps and newDeps are not edited.
 	extDeps[extBookRisk] = func() any { return bookRiskDeps{newJob: bookrisk.New} }
-	registerJob(jobFamily{
-		id: jobBookRisk, order: 210,
+	// One family per market of book_risk (market_instances.go): the whole book after each market's close.
+	for i, m := range marketsOf(jobBookRisk) {
+		registerJob(bookRiskFamily(m, 210+i))
+	}
+}
+
+// bookRiskFamily is the family of the instance of market m.
+func bookRiskFamily(m shared.Market, order int) jobFamily {
+	return jobFamily{
+		id: m.ID, order: order,
 		build: func(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, string, error) {
-			j, err := a.bookRiskJob(ctx, jc.cfg, *jc.f, jc.extra)
+			f := *jc.f
+			f.market = m
+			j, err := a.bookRiskJob(ctx, jc.cfg, f, jc.extra)
 			return j, "", err
 		},
-	})
+	}
 }
 
 const (
@@ -112,7 +123,7 @@ func (a *app) bookRiskJob(ctx context.Context, cfg runOnceConfig, f jobFactory, 
 	if err != nil {
 		return nil, fmt.Errorf("build book_risk job failed: %w", err)
 	}
-	return j, nil
+	return forMarket(f.d.withBookRiskMarket, j, f.market)
 }
 
 // openBookRiskStockIDs opens the stock id reader (store/instrument.StockIDs) with the pages line; without the

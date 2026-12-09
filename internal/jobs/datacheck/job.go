@@ -13,6 +13,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 )
@@ -65,6 +66,8 @@ type job struct {
 	st    Stores
 	clk   clock.Clock
 	rules []Rule
+	// scope is set for the instance of one market (WithMarket); nil: the job of every market.
+	scope *shared.Market
 }
 
 // New builds the data_check job from the embedded job.toml. An error names a key, never a value.
@@ -130,6 +133,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 		CheckDay: day, Now: started, Windows: windows, Cov: j.st.Cov, Probe: j.st.Probe, Expected: j.st.Expected,
 		RuleVersions: j.st.RuleVersions,
 	}
+	in.Own, in.Rest = j.owner()
 	findings := []finding.Finding{}
 	unknown := 0
 	for _, r := range j.rules {

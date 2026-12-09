@@ -83,7 +83,7 @@ func TestPositionMarksWiredInRunOnce(t *testing.T) {
 	if err := runWired(r.a, []string{"--day", "2026-03-04"}); err != nil {
 		t.Fatal(err)
 	}
-	if r.built.Load() != 1 || r.markDSN != "mark-dsn" || r.market == nil || r.acct == nil {
+	if r.built.Load() != 2 || r.markDSN != "mark-dsn" || r.market == nil || r.acct == nil {
 		t.Fatalf("built %d dsn %q", r.built.Load(), r.markDSN)
 	}
 	if want := []string{"b", "a", "c"}; !slices.Equal(r.aliases, want) {
@@ -92,7 +92,7 @@ func TestPositionMarksWiredInRunOnce(t *testing.T) {
 	if !slices.Contains(r.ids, "position_marks") {
 		t.Fatalf("jobs %v lack position_marks", r.ids)
 	}
-	if r.closed.Load() != 1 {
+	if r.closed.Load() != 2 {
 		t.Fatalf("mark store closed %d times", r.closed.Load())
 	}
 }

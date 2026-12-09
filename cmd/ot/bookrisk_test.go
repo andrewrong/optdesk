@@ -99,8 +99,8 @@ func TestBookRiskNewIsRegisteredByRunOnce(t *testing.T) {
 			t.Errorf("no store opened with %q: %v", want, b.dsns)
 		}
 	}
-	if b.resClosed.Load() != 1 {
-		t.Errorf("results store closed %d times, want 1", b.resClosed.Load())
+	if b.resClosed.Load() != 2 {
+		t.Errorf("results store closed %d times, want 2 (one per market)", b.resClosed.Load())
 	}
 }
 

@@ -55,6 +55,9 @@ func ruleEarningsCoverage(ctx context.Context, in Input) ([]finding.Finding, err
 		return nil, err
 	}
 	for _, m := range []struct{ market, cal string }{{"US", calUS}, {"JP", calJP}} {
+		if !in.owns(m.cal) {
+			continue
+		}
 		var rows []finding.EarningsCheck
 		for _, c := range checks {
 			if c.Market == m.market && slices.Contains(in.Windows[m.cal], c.Day) {
@@ -102,7 +105,7 @@ func ruleBarShape(ctx context.Context, in Input) ([]finding.Finding, error) {
 		return nil, err
 	}
 	for _, s := range shapes {
-		if s.Bad < 1 || (!slices.Contains(in.Windows[calUS], s.Day) && !slices.Contains(in.Windows[calJP], s.Day)) {
+		if s.Bad < 1 || !ownedWindowHas(in, s.Day) {
 			continue
 		}
 		out = append(out, finding.Finding{
@@ -111,4 +114,14 @@ func ruleBarShape(ctx context.Context, in Input) ([]finding.Finding, error) {
 		})
 	}
 	return out, nil
+}
+
+// ownedWindowHas reports whether day is a window day of a market the instance judges.
+func ownedWindowHas(in Input, day contracts.Day) bool {
+	for _, c := range []string{calUS, calJP} {
+		if in.owns(c) && slices.Contains(in.Windows[c], day) {
+			return true
+		}
+	}
+	return false
 }

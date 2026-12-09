@@ -22,6 +22,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -287,6 +288,8 @@ type jobFactory struct {
 	// quotes reads the stored quote snapshot with the pages role; the writer role of snap has no USAGE on schema rd.
 	quotes store.QuoteSnapshotReader
 	inst   store.InstrumentStore
+	// market is the instance the factory builds a market job for (market_instances.go); zero for a job of no market.
+	market shared.Market
 	// compute holds the stores of compute_figures.
 	compute computefigures.ComputeStores
 	// calendarSocket is the socket of the pyside services (calendar, ref bars, ref earnings) that calendar_refresh,
@@ -413,7 +416,7 @@ func withWiring(
 	var extra closerSet
 	defer extra.closeAll()
 	return wireJobs(ctx, a, cfg, use, brk, brokerUp, &extra, d.newCalendar(sd),
-		jobFactory{d: d, clk: clk, src: src, ser: ser, eod: eod, snap: snap, quotes: quotes, inst: instr, compute: cs, loader: loader,
+		jobFactory{d: d, clk: clk, src: src, ser: ser, eod: eod, snap: snap, quotes: quotes, inst: instr, compute: withInstruments(cs, instr), loader: loader,
 			calendarSocket: cfg.calendarSocketPath(), log: a.log,
 			events: events, earn: earn, jp: jp}, ledger)
 }
@@ -650,4 +653,13 @@ func openQuoteSnapshots(
 		return nil, nil, nil, causefDSN(err, cfg.pagesDSN, "open quote_snapshot store with %s failed", store.DSNEnvPages)
 	}
 	return snap, rd, func() { _ = rd.Close(); _ = snap.Close() }, nil
+}
+
+// withInstruments gives the stores of compute_figures the instrument reader, which the instance of a market uses to
+// place an underlying in its market.
+func withInstruments(cs computefigures.ComputeStores, in store.InstrumentReader) computefigures.ComputeStores {
+	if in != nil {
+		cs.Instruments = in
+	}
+	return cs
 }

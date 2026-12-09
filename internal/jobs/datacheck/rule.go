@@ -34,4 +34,8 @@ type Input struct {
 	Expected []ExpectedDataset
 	// RuleVersions maps a dataset id to the rule version its writer has now; nil means none is known.
 	RuleVersions map[string]string
+	// Own tells the calendars the instance judges; nil: all (the job of every market). Rest is true for the instance
+	// that also judges the datasets no expected entry names. See WithMarket.
+	Own  func(calendar string) bool
+	Rest bool
 }
