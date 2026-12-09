@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -11,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
@@ -60,9 +62,13 @@ func startDisabled(cfg runOnceConfig, brokerUp bool) map[string]string {
 	switch {
 	case !cfg.barsWired:
 	case cfg.barDSN == "":
-		out[jobBarsRefresh], out[jobFxRefresh], out[jobFxIntraday] = reasonNoBarDSN, reasonNoBarDSN, reasonNoBarDSN
+		for _, id := range barJobIDs() {
+			out[id] = reasonNoBarDSN
+		}
 	case !brokerUp:
-		out[jobBarsRefresh], out[jobFxRefresh], out[jobFxIntraday] = reasonBrokerDown, reasonBrokerDown, reasonBrokerDown
+		for _, id := range barJobIDs() {
+			out[id] = reasonBrokerDown
+		}
 	}
 	return out
 }
@@ -80,6 +86,9 @@ type prober struct {
 }
 
 func (p *prober) probe(ctx context.Context, id string) (contracts.Job, string) {
+	if slices.Contains(barJobIDs(), id) {
+		return p.probeBarJob(ctx, id)
+	}
 	switch id {
 	case jobFredSeries:
 		if !p.hasKey {
@@ -94,8 +103,6 @@ func (p *prober) probe(ctx context.Context, id string) (contracts.Job, string) {
 		}
 		j, err := p.w.factory.earningsRefresh()
 		return p.built(id, j, err)
-	case jobBarsRefresh, jobFxRefresh, jobFxIntraday:
-		return p.probeBarJob(ctx, id)
 	case jobOptionEod, jobQuoteSnapshot:
 		b, err := p.broker(ctx)
 		if err != nil {
@@ -297,10 +304,25 @@ func (p *prober) probeBarJob(ctx context.Context, id string) (contracts.Job, str
 		return nil, reasonBrokerDown
 	}
 	var j contracts.Job
-	if id == jobBarsRefresh {
-		j, err = p.w.factory.barsRefresh(b, h)
+	if m, ok := barsMarketOf(id); ok {
+		j, err = p.w.factory.barsRefresh(b, h, m)
 	} else {
 		j, err = p.w.factory.fxRefresh(b, h)
 	}
 	return p.built(id, j, err)
+}
+
+// barJobIDs are the ids of the jobs that need the bar line: every bars_refresh instance, fx_refresh and fx_intraday.
+func barJobIDs() []string {
+	return append(marketIDsOf(jobBarsRefresh), jobFxRefresh, jobFxIntraday)
+}
+
+// barsMarketOf is the market of the bars_refresh instance id; false for any other job.
+func barsMarketOf(id string) (shared.Market, bool) {
+	for _, m := range marketsOf(jobBarsRefresh) {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return shared.Market{}, false
 }

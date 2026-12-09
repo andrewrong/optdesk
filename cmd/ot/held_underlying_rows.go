@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -59,6 +60,8 @@ type heldRowsJob struct {
 	maxNames  int
 	zone      *time.Location
 	indexes   map[string]bool
+	// takes limits the held names added to those whose key (market:SYMBOL) it accepts; nil takes every name.
+	takes func(key string) bool
 }
 
 // heldRows wraps inner. datasetID is the dataset of the inner keys, maxNames the cap of names in one run and zone the
@@ -192,7 +195,7 @@ func (h *heldRowsJob) candidates(ctx context.Context) ([]heldPair, error) {
 			continue
 		}
 		key, err := h.adder.Check(p.Symbol, p.Currency)
-		if err != nil || seen[key] {
+		if err != nil || seen[key] || (h.takes != nil && !h.takes(key)) {
 			continue
 		}
 		seen[key] = true
@@ -222,4 +225,18 @@ func (h *heldRowsJob) positions(ctx context.Context) ([]store.Position, error) {
 		}
 	}
 	return all, nil
+}
+
+// heldRowsOfMarket limits the held names w adds to those of the market m takes: each instance of the job adds the held
+// names of its own market only. A job that is not a heldRows job is returned as it is.
+func heldRowsOfMarket(w contracts.Job, m shared.Market) contracts.Job {
+	h, ok := w.(*heldRowsJob)
+	if !ok {
+		return w
+	}
+	h.takes = func(key string) bool {
+		market, _, _ := strings.Cut(key, ":")
+		return m.Takes(instrumentclass.CalendarOfMarket(instrumentclass.Market(market)))
+	}
+	return h
 }

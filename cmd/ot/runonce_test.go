@@ -783,7 +783,7 @@ func TestReconBarsBuildOpensWriterWithLine(t *testing.T) {
 		}
 		return namedJob{id: "recon_bars"}, nil
 	}
-	j, err := f.reconBars(t.Context(), jc, open, mk)
+	j, err := f.reconBars(t.Context(), jc, open, mk, marketsOf(jobReconBars)[0])
 	if err != nil || j == nil || dsn != "recon-dsn" || cmp == nil || len(jc.extra.cs) != 1 {
 		t.Fatalf("job %v dsn %q cmp %v closers %d err %v", j, dsn, cmp != nil, len(jc.extra.cs), err)
 	}

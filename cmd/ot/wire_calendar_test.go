@@ -126,7 +126,7 @@ func TestCalendarRefreshRPC(t *testing.T) {
 	if res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if fake.calls != 1 || !strings.HasPrefix(fake.asked[0], "XNYS 2026-10-29 ") {
+	if fake.calls != 2 || !strings.HasPrefix(fake.asked[0], "XNYS 2026-10-29 ") {
 		t.Fatalf("calls %d asked %v", fake.calls, fake.asked)
 	}
 	if res.Returned == 0 || len(st.rows) != res.Returned {
@@ -204,6 +204,32 @@ func TestCalendarSocketDefaultsToBrokerSocket(t *testing.T) {
 	} {
 		if got := tc.cfg.calendarSocketPath(); got != tc.want {
 			t.Fatalf("%s: %q", name, got)
+		}
+	}
+}
+
+// covers: A4
+func TestCalendarRefreshCoversEveryMarket(t *testing.T) {
+	t.Parallel()
+	sock, fake := serveCalendar(t)
+	st := newMemSessionDays()
+	job, err := calendarFactory(t, sock, st).calendarRefresh()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := job.Run(context.Background(), "2026-11-06", nil); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	for _, cal := range []string{"XNYS", "XTKS"} {
+		asked := false
+		for _, a := range fake.asked {
+			asked = asked || strings.HasPrefix(a, cal+" ")
+		}
+		if !asked {
+			t.Errorf("calendar %s was not asked: %v", cal, fake.asked)
+		}
+		if _, ok := st.rows[cal+"2026-11-06"]; !ok {
+			t.Errorf("calendar %s has no stored day", cal)
 		}
 	}
 }

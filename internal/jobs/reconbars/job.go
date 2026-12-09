@@ -11,7 +11,9 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute/reconapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -56,6 +58,8 @@ type job struct {
 	clk   clock.Clock
 	pairs []sources.BarPair
 	conID map[sources.BarPair]int64
+	// calOf is the session calendar of each pair, from the market of its watch entry.
+	calOf map[sources.BarPair]string
 }
 
 // New builds the recon_bars job from the embedded job.toml. The pairs are the watch entries of market US and JP,
@@ -72,7 +76,7 @@ func New(
 	if err != nil {
 		return nil, err
 	}
-	j := &job{m: m, src: src, res: res, r: r, w: w, cmp: cmp, clk: clk, conID: map[sources.BarPair]int64{}}
+	j := &job{m: m, src: src, res: res, r: r, w: w, cmp: cmp, clk: clk, conID: map[sources.BarPair]int64{}, calOf: map[sources.BarPair]string{}}
 	for _, e := range entries {
 		if e.Market != "US" && e.Market != "JP" {
 			continue
@@ -82,6 +86,7 @@ func New(
 			continue
 		}
 		j.conID[p] = e.Contract.ConID
+		j.calOf[p] = instrumentclass.CalendarOfMarket(instrumentclass.Market(e.Market))
 		j.pairs = append(j.pairs, p)
 	}
 	return j, nil
@@ -106,4 +111,23 @@ func (j *job) RestartSensitive() bool { return false }
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%d\n%s\n%d", j.m.ID, j.m.Version, day, len(j.pairs))))
 	return []contracts.ExpectedKey{{DatasetID: datasetID, SubjectKey: pairID}}, hex.EncodeToString(sum[:]), nil
+}
+
+// WithMarket makes j, a job built by New, the instance of one market: it runs under m.ID, on the calendar and offset
+// of m, and compares only the pairs of the markets m takes. It returns j.
+func WithMarket(j contracts.Job, m shared.Market) (contracts.Job, error) {
+	jb, ok := j.(*job)
+	if !ok || m.ID == "" || m.Calendar == "" {
+		return nil, errors.New("reconbars: a market needs a job built by New, an id and a calendar")
+	}
+	jb.m.ID = m.ID
+	jb.m.Schedule.Calendar, jb.m.Schedule.Offset = m.Calendar, m.Offset
+	pairs := jb.pairs[:0:0]
+	for _, p := range jb.pairs {
+		if m.Takes(jb.calOf[p]) {
+			pairs = append(pairs, p)
+		}
+	}
+	jb.pairs = pairs
+	return jb, nil
 }

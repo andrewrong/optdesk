@@ -186,7 +186,7 @@ const (
 )
 
 // dataHealthManifests is by job id; a job of jobTable missing here is in dataHealthNoLedger.
-var dataHealthManifests = map[string]dataHealthManifest{
+var dataHealthManifests = withMarketManifests(map[string]dataHealthManifest{
 	"fred_series":             {calUS, []string{"obs.series_point"}, ""},
 	"fundamentals":            {calUS, []string{"obs.fundamental_fact"}, ""},
 	"compute_figures":         {calUS, []string{"readings.reading"}, ""},
@@ -221,15 +221,15 @@ var dataHealthManifests = map[string]dataHealthManifest{
 	"option_candidates_jp":    {calJP, []string{"candidates.option_candidate"}, ""},
 	"option_ledger":           {calUS, []string{"optionledger.flex_trade_row"}, ""},
 	"macro_events":            {calUS, []string{"obs.macro_event"}, ""},
-}
+})
 
 // dataHealthNoLedger is the fixed list of the jobs of jobTable that store no ledger dataset, with the reason. recon_bars is the one that stores
 // a run of its own; a job added to jobTable without a dataset goes here with its reason.
-var dataHealthNoLedger = map[string]string{
+var dataHealthNoLedger = withMarketReasons(map[string]string{
 	"recon_bars":  "it stores a reconciliation run and no ledger dataset",
 	"data_check":  "it stores a check run and no ledger dataset",
 	"fx_intraday": "it writes the row of the day of obs.fx_rate that fx_refresh finishes, and the page counts that row under fx_refresh",
-}
+})
 
 // dataHealthPresentOnly is the fixed list of jobs whose past-day run stores today's source under the day
 // (Decision 5).
@@ -256,7 +256,7 @@ func dueAtOfSlot(slot string) string {
 type dataHealthTimeSlot struct{ slot, zone string }
 
 // dataHealthTimeSlots is by job id; the slots match the anchor offsets of the job.toml of each job.
-var dataHealthTimeSlots = map[string]dataHealthTimeSlot{
+var dataHealthTimeSlots = withMarketSlots(map[string]dataHealthTimeSlot{
 	"fred_series":  {"0730", "America/New_York"},
 	"fundamentals": {"0800", "America/New_York"},
 	"macro_events": {"0600", "America/New_York"},
@@ -273,7 +273,7 @@ var dataHealthTimeSlots = map[string]dataHealthTimeSlot{
 	"option_open_plan":    {"0845", "America/New_York"}, // XNYS session_open - 45m
 	"option_open_plan_jp": {"0815", "Asia/Tokyo"},       // XTKS session_open - 45m
 	"option_ledger":       {"0500", "America/New_York"}, // XNYS session_close + 780m, the next calendar day
-}
+})
 
 // dataHealthJobs builds the jobs of the page from jobTable, one per row in its order, and the manifests.
 func dataHealthJobs() []data_health_page.Job {

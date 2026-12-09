@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/reconbars"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	reconstore "github.com/andrewrong/optdesk/internal/store/recon"
 	"github.com/andrewrong/optdesk/internal/store/reconpg"
 )
@@ -21,8 +22,16 @@ const jobReconBars = "recon_bars"
 const reasonNoReconDSN = reconstore.DSNEnvRecon + " is not set (run setup pg)"
 
 func init() {
-	registerJob(jobFamily{
-		id: jobReconBars, order: 230,
+	// One family per market of recon_bars (market_instances.go); the instances take the orders after the first.
+	for i, m := range marketsOf(jobReconBars) {
+		registerJob(reconBarsFamily(m, 230+i))
+	}
+}
+
+// reconBarsFamily is the family of the instance of market m.
+func reconBarsFamily(m shared.Market, order int) jobFamily {
+	return jobFamily{
+		id: m.ID, order: order,
 		startOff: func(cfg runOnceConfig, _ bool) string {
 			if cfg.reconDSN == "" {
 				return reasonNoReconDSN
@@ -34,20 +43,20 @@ func init() {
 				// The reason is the startOff of the family; the scheduler reports the job as disabled with it.
 				return nil, "", nil
 			}
-			j, err := jc.f.reconBars(ctx, jc, reconpg.OpenWriter, reconbars.New)
+			j, err := jc.f.reconBars(ctx, jc, reconpg.OpenWriter, reconbars.New, m)
 			if err != nil {
 				return nil, "", err
 			}
 			return j, jc.cfg.barsOff(), nil
 		},
-	})
+	}
 }
 
 // reconBars builds recon_bars over the bar source of its manifest, the instrument store, the bar store, the writer
 // opened with the recon line and the bars names of the stored list; recon.Compare is the compare function. open and
 // mk are the writer opener and the constructor of the job.
 func (f jobFactory) reconBars(
-	ctx context.Context, jc *jobCtx, open reconstore.OpenWriterFunc, mk reconbars.NewReconBarsFunc,
+	ctx context.Context, jc *jobCtx, open reconstore.OpenWriterFunc, mk reconbars.NewReconBarsFunc, mkt shared.Market,
 ) (contracts.Job, error) {
 	m, err := reconbars.DefaultManifest()
 	if err != nil {
@@ -70,6 +79,6 @@ func (f jobFactory) reconBars(
 		if err != nil {
 			return nil, fmt.Errorf("build recon_bars job failed: %w", err)
 		}
-		return j, nil
+		return forMarket(f.d.withReconMarket, j, mkt)
 	})
 }

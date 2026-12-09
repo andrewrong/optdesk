@@ -4,6 +4,7 @@ id = "calendar_refresh"
 
 [schedule]
 calendar = "XNYS"
+calendars = ["XNYS", "XTKS"]
 anchor = "session_open"
 zone = "America/New_York"
 offset = "-30m"

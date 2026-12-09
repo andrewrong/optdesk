@@ -133,7 +133,7 @@ func reconRun(t *testing.T, socket string, w *memReconWriter) contracts.JobResul
 		clk: clockwork.NewRealClock()}.withList(oneUSRow())
 	jc := &jobCtx{cfg: runOnceConfig{reconDSN: "recon-dsn"}, f: &f, extra: &closerSet{}}
 	open := func(context.Context, string) (reconstore.Writer, error) { return w, nil }
-	j, err := f.reconBars(t.Context(), jc, open, reconbars.New)
+	j, err := f.reconBars(t.Context(), jc, open, reconbars.New, marketsOf(jobReconBars)[0])
 	if err != nil {
 		t.Fatalf("building recon_bars with pyside down or up failed: %v", err)
 	}

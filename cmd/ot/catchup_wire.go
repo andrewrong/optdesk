@@ -82,8 +82,18 @@ const (
 
 // catchUpContracts are the contracts of the datasets that bars_refresh, fx_refresh and account_capture write.
 func catchUpContracts(ctx context.Context, log *slog.Logger, cal clock.Calendar, watch []jobs.WatchEntry) ([]completeness.Contract, error) {
+	cs, _, err := catchUpContractCalendars(ctx, log, cal, watch)
+	return cs, err
+}
+
+// catchUpContractCalendars is catchUpContracts with the session calendar id of each contract, by index. Each
+// contract asks byID for its calendar once, in the order the contracts are returned, so the ids are recorded there.
+func catchUpContractCalendars(ctx context.Context, log *slog.Logger, cal clock.Calendar, watch []jobs.WatchEntry,
+) ([]completeness.Contract, []string, error) {
+	var ids []string
 	byID := func(dataset string) func(id string) completeness.Calendar {
 		return func(id string) completeness.Calendar {
+			ids = append(ids, id)
 			c := sessionCalendar{cal: cal, id: id, dataset: dataset, log: log}
 			return completeness.FuncCalendar{
 				SessionsFn: func(from, to completeness.ObservationDay) []completeness.ObservationDay {
@@ -97,17 +107,17 @@ func catchUpContracts(ctx context.Context, log *slog.Logger, cal clock.Calendar,
 	}
 	out, err := barsrefresh.Contracts(watch, byID(barsDataset))
 	if err != nil {
-		return nil, fmt.Errorf("bars contracts: %w", err)
+		return nil, nil, fmt.Errorf("bars contracts: %w", err)
 	}
 	fx, err := fxrefresh.Contract(byID(fxDataset)(calUS))
 	if err != nil {
-		return nil, fmt.Errorf("fx contract: %w", err)
+		return nil, nil, fmt.Errorf("fx contract: %w", err)
 	}
 	acct, err := accountcapture.Contract(byID(accountCaptureDataset)(calUS))
 	if err != nil {
-		return nil, fmt.Errorf("account contract: %w", err)
+		return nil, nil, fmt.Errorf("account contract: %w", err)
 	}
-	return append(out, fx, acct), nil
+	return append(out, fx, acct), ids, nil
 }
 
 // startContractPass turns on the store-driven pass of the console host and returns the contracts it reads; a nil
@@ -117,12 +127,12 @@ func startContractPass(ctx context.Context, a *app, host *consoleHost, src obser
 	if host == nil || src == nil || cal == nil {
 		return nil
 	}
-	cs, err := catchUpContracts(ctx, a.log, cal, pageWatch(a))
+	cs, ids, err := catchUpContractCalendars(ctx, a.log, cal, pageWatch(a))
 	if err != nil {
 		a.log.Warn("catch-up contracts not built", "component", "ot", "status", "failed")
 		return nil
 	}
-	p := contractPass{contracts: cs, obs: src, gaps: sl, sessions: cal, permanentEvery: every,
+	p := contractPass{contracts: cs, calendars: ids, obs: src, gaps: sl, sessions: cal, permanentEvery: every,
 		scanParallel: parallel}
 	if led, ok := sl.(scanLedger); ok {
 		p.scanLedger = led

@@ -2,6 +2,7 @@ package calendarrefresh
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	// The zone database is embedded so that a zone name loads on every machine.
@@ -11,22 +12,26 @@ import (
 // scheduleTable is the [schedule] table of job.toml. offset and run_bound are Go durations
 // such as "-30m" or "5m".
 type scheduleTable struct {
-	Calendar         string `toml:"calendar"`
-	Anchor           string `toml:"anchor"`
-	Zone             string `toml:"zone"`
-	Offset           string `toml:"offset"`
-	RunBound         string `toml:"run_bound"`
-	RestartSensitive bool   `toml:"restart_sensitive"`
+	Calendar string `toml:"calendar"`
+	// Calendars are the calendars the job refreshes, the schedule calendar first; empty is the schedule calendar alone.
+	Calendars        []string `toml:"calendars"`
+	Anchor           string   `toml:"anchor"`
+	Zone             string   `toml:"zone"`
+	Offset           string   `toml:"offset"`
+	RunBound         string   `toml:"run_bound"`
+	RestartSensitive bool     `toml:"restart_sensitive"`
 }
 
 // schedule is the checked [schedule] table as plain values.
 type schedule struct {
 	calendar string
-	anchor   string
-	zone     string
-	offset   time.Duration
-	runBound time.Duration
-	loc      *time.Location
+	// calendars are all the calendars refreshed in one run, calendar first.
+	calendars []string
+	anchor    string
+	zone      string
+	offset    time.Duration
+	runBound  time.Duration
+	loc       *time.Location
 }
 
 func scheduleErr(key, why string) error {
@@ -55,7 +60,13 @@ func scheduleOf(t scheduleTable) (schedule, error) {
 	if err != nil || bound < 0 {
 		return schedule{}, scheduleErr("run_bound", "is not a non-negative duration")
 	}
-	return schedule{calendar: t.Calendar, anchor: t.Anchor, zone: t.Zone, offset: offset, runBound: bound, loc: loc}, nil
+	cals := []string{t.Calendar}
+	for _, c := range t.Calendars {
+		if c != "" && !slices.Contains(cals, c) {
+			cals = append(cals, c)
+		}
+	}
+	return schedule{calendar: t.Calendar, calendars: cals, anchor: t.Anchor, zone: t.Zone, offset: offset, runBound: bound, loc: loc}, nil
 }
 
 // Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
