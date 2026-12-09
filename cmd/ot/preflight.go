@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -11,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
+	"github.com/andrewrong/optdesk/internal/jobs/spotrefresh"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
@@ -121,6 +123,17 @@ func (p *prober) probe(ctx context.Context, id string) (contracts.Job, string) {
 			return nil, reasonBrokerDown
 		}
 		j, err := p.w.factory.optionEodJP(b)
+		return p.built(id, j, err)
+	}
+	if strings.HasPrefix(id, spotrefresh.IDPrefix) {
+		b, err := p.broker(ctx)
+		if err != nil {
+			return nil, reasonBrokerDown
+		}
+		j, err := p.w.factory.spotRefresh(b, id)
+		if errors.Is(err, errSpotNotWired) {
+			return nil, reasonBuildJob
+		}
 		return p.built(id, j, err)
 	}
 	// A registered family without a case is never probed back in: it stays out until the process restarts.

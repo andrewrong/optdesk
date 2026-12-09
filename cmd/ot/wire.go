@@ -54,6 +54,7 @@ import (
 	optionledgerjob "github.com/andrewrong/optdesk/internal/jobs/optionledger"
 	"github.com/andrewrong/optdesk/internal/jobs/quotesnapshot"
 	"github.com/andrewrong/optdesk/internal/jobs/serieshistory"
+	"github.com/andrewrong/optdesk/internal/jobs/spotrefresh"
 	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/notify/core"
 	"github.com/andrewrong/optdesk/internal/notify/dryrun"
@@ -142,6 +143,7 @@ type deps struct {
 	newCandidateRule      compute.NewOptionCandidatesFunc
 	newCurrencyRule       optioncandapi.NewCurrencyRuleFunc
 	newQuoteSnapshot      quotesnapshot.NewQuoteSnapshotFunc
+	newSpotRefresh        func(spotrefresh.Deps) ([]contracts.Job, error)
 	dialAccount           dialAccountFunc
 	openAccount           store.OpenAccountFunc
 	openOptionOpen        func(ctx context.Context, dsn string) (openquote.Stores, error) // nil: option_candidates reads option_eod only
@@ -267,7 +269,7 @@ func newDeps() deps {
 	d.openValuation = valuationpg.Open
 	d.planValueImport = valueimport.New().Plan
 	d.openBar, d.newBarsRefresh, d.newFxRefresh, d.newHistory = openBarStore, barsrefresh.New, fxrefresh.New, grpcbroker.DialHistory
-	d.newFxIntraday = fxrefresh.NewIntraday
+	d.newFxIntraday, d.newSpotRefresh = fxrefresh.NewIntraday, spotrefresh.New
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	d.openCaptureExclusion = instrument.OpenCaptureExclusion
