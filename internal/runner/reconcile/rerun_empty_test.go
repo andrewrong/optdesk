@@ -3,9 +3,12 @@ package reconcile
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -87,5 +90,87 @@ func TestEmptyMarkedDependentNotRerunByFailedUpstream(t *testing.T) {
 	}
 	if r := rowOf(t, led, dueDay, keyC); r.ReasonCode != reasonUpstreamPartial {
 		t.Fatalf("row %+v, want upstream_missing", r)
+	}
+}
+
+// loseLock wraps the job locks of a reconciler. Once armed, the first holder of the lock of job id keeps it
+// until some other asker has found it held: a trigger of the dependent then loses the lock to the dependent's own
+// turn in every run, not by the luck of the scheduler.
+type loseLock struct {
+	runner.JobLocks
+	id    string
+	armed atomic.Bool
+	first sync.Once
+	lost  chan struct{}
+	seen  sync.Once
+}
+
+func newLoseLock(id string) *loseLock {
+	return &loseLock{JobLocks: shared.NewJobLocks(), id: id, lost: make(chan struct{})}
+}
+
+func (l *loseLock) TryLock(id string) (func(), bool) {
+	unlock, ok := l.JobLocks.TryLock(id)
+	if id != l.id || !l.armed.Load() {
+		return unlock, ok
+	}
+	if !ok {
+		l.seen.Do(func() { close(l.lost) })
+		return unlock, ok
+	}
+	held := unlock
+	l.first.Do(func() {
+		held = func() {
+			<-l.lost
+			unlock()
+		}
+	})
+	return held, ok
+}
+
+// emptyMarkedSecondRun runs the scenario of the second empty run: the first turn marks the dependent, the second
+// finds it empty again. With forced, the trigger of the second turn loses the dependent's lock.
+func emptyMarkedSecondRun(t *testing.T, forced bool) []store.Run {
+	t.Helper()
+	led, up, d := rerunSetup(map[contracts.ExpectedKey]int{keyB: 1})
+	e := &emptyThenUsable{depJob: d, usableAt: 100}
+	rec := dueRec(led, "2026-11-05T20:55:00Z", up, e)
+	locks := newLoseLock("dep")
+	WithJobLocks(rec, locks)
+	reconcileN(t, rec, 1)
+	locks.armed.Store(forced)
+	reconcileN(t, rec, 1)
+	return runsOfKey(led, keyC)
+}
+
+// A trigger of the dependent that lost the lock to the dependent's own turn must still be honoured when that turn
+// ends: the second empty run is recorded as empty_before_close.
+func TestEmptyMarkedDependentSecondEmptyRunRecorded(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	runs := emptyMarkedSecondRun(t, true)
+	if len(runs) != 2 || runs[1].ReasonCode != reasonEmptyBeforeClose {
+		t.Fatalf("runs %+v, want the second run empty_before_close", runs)
+	}
+}
+
+// Whichever way the lock goes, the decision for the empty-marked dependent is the same.
+func TestEmptyMarkedDependentDecisionSameOnBothStores(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	a, b := emptyMarkedSecondRun(t, false), emptyMarkedSecondRun(t, true)
+	if len(a) != 2 || len(b) != 2 || a[1].ReasonCode != reasonEmptyBeforeClose || b[1].ReasonCode != a[1].ReasonCode {
+		t.Fatalf("decided %+v and %+v, want the same second empty_before_close run", a, b)
+	}
+}
+
+// An input_unfillable verdict never hides an empty-marked dependent row: its second empty run is recorded with
+// its own reason, not an inherited unfillable one, and the row is not left out.
+func TestInputUnfillableDoesNotFilterEmptyMarkedDependent(t *testing.T) {
+	t.Parallel()
+	// covers: A2
+	runs := emptyMarkedSecondRun(t, true)
+	if len(runs) != 2 || inheritedUnfillable(runs[1].ReasonCode) || runs[1].ReasonCode != reasonEmptyBeforeClose {
+		t.Fatalf("runs %+v, want a second empty_before_close run that is not filtered", runs)
 	}
 }
