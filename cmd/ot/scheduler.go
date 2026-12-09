@@ -205,7 +205,8 @@ func runScheduler(
 	disabled := schedulerDisabled(cfg, w)
 	enabled := logLeftOut(a.log, w.jobs, disabled)
 	kr := d.newKeyRunner(w.ledger, sl, fw)
-	host, closeConsole := openConsoleHost(ctx, a, cfg.runnerDSN, cfg.pagesDSN, d.newKeyGapSyncer, w.ledger, sl, fw)
+	syncers := gapSyncersOf(d)
+	host, closeConsole := openConsoleHost(ctx, a, cfg.runnerDSN, cfg.pagesDSN, syncers.Keys, w.ledger, sl, fw)
 	defer closeConsole()
 	locks := shared.NewJobLocks() // one set for every build, so a swap keeps the locks of a run in flight
 	giveHostLocks(host, locks)
@@ -251,8 +252,8 @@ func runScheduler(
 	}
 	defer closeMorning()
 	slow := newSlowNotifier(a, runs, sender, fw, true)
-	syn := d.newGapSyncer(w.ledger, sl, fw)
-	sched.WithGapReader(syn, gapReaderOf(obs, cs))
+	syncers.SetReader(gapReaderOf(obs, cs))
+	syn := syncers.Full(w.ledger, sl, fw)
 	gaps := notifyingGaps{inner: syn, n: nf, alerts: an, morn: mn, slow: slow, log: a.log}
 	gw, err := openGatewayWriter(ctx, cfg.runnerDSN)
 	if err != nil {

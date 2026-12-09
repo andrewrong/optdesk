@@ -80,7 +80,7 @@ func newDatabase(t *testing.T) string {
 			t.Errorf("drop database %s: %v", name, err)
 		}
 	})
-	for _, f := range []string{"0002_series.sql", "0003_ops_ledger.sql"} {
+	for _, f := range []string{"0002_series.sql", "0003_ops_ledger.sql", "0092_run_error_line.sql"} {
 		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
 	for _, r := range []string{"ot_runner", "ot_w_series_fred", "ot_ro_pages"} {

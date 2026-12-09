@@ -168,7 +168,7 @@ func TestOpenGapsReadsView(t *testing.T) {
 	day := time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
 	first := time.Date(2026, 11, 5, 22, 1, 0, 0, time.UTC)
 	rep := first.Add(time.Hour)
-	f := &recDB{rows: [][]any{{"", "obs.series_point", day, "expired", first, &rep, (*time.Time)(nil)}}}
+	f := &recDB{rows: [][]any{{"", "obs.series_point", day, "expired", first, &rep, (*time.Time)(nil), "fault", "symbol has a dot"}}}
 	got, err := (&gapReader{db: f}).OpenGaps(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +176,8 @@ func TestOpenGapsReadsView(t *testing.T) {
 	if !strings.Contains(f.selSQL[0], "rd.job_gap_r1") {
 		t.Errorf("sql = %s", f.selSQL[0])
 	}
-	want := store.Gap{DatasetID: "obs.series_point", Day: "2026-11-05", Reason: "expired", FirstSeenAt: first, ReportedAt: rep}
+	want := store.Gap{DatasetID: "obs.series_point", Day: "2026-11-05", Reason: "expired", FirstSeenAt: first, ReportedAt: rep,
+		ErrorCode: "fault", ErrorLine: "symbol has a dot"}
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

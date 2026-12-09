@@ -22,7 +22,7 @@ func TestStartupRepairThroughProductionLedgerUnmarksNoValuePg(t *testing.T) {
 	// covers: A4
 	ctx := context.Background()
 	logs := stmtLogs(t)
-	name := pgtest.NewDatabase(t, stmtRoles, "0002_series.sql", "0003_ops_ledger.sql", "0019_account.sql")
+	name := pgtest.NewDatabase(t, stmtRoles, "0002_series.sql", "0003_ops_ledger.sql", "0092_run_error_line.sql", "0019_account.sql")
 	dsn := pgtest.ConnURL(t, name, "")
 	d := deps{openLedger: openOpsLedger, openRuns: ops.OpenRuns}
 	led, closeFn, err := openLedgerWithReasons(ctx, d, dsn)

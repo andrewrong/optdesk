@@ -77,14 +77,14 @@ func TestRecordRunZeroTimesAreNull(t *testing.T) {
 	lease := time.Date(2026, 11, 5, 21, 0, 0, 0, time.UTC)
 	r := store.Run{ID: "2026-11-05/obs.series_point/DGS10/1", Day: "2026-11-05",
 		Key:    contracts.ExpectedKey{DatasetID: "obs.series_point", SubjectKey: "DGS10"},
-		Status: store.RunRunning, LeaseUntil: lease, ReturnedN: 3, UsableN: 2, ErrorCode: "retryable", ReasonCode: "late"}
+		Status: store.RunRunning, LeaseUntil: lease, ReturnedN: 3, UsableN: 2, ErrorCode: "retryable", ReasonCode: "late", ErrorLine: "dial failed"}
 	if err := l.RecordRun(context.Background(), r); err != nil {
 		t.Fatal(err)
 	}
 	a := f.execArgs[0]
-	// run_id, session_day, dataset_id, subject_key, status, lease_until, heartbeat_at, finished_at, returned_n, usable_n, error_code, reason_code
+	// run_id, session_day, dataset_id, subject_key, status, lease_until, heartbeat_at, finished_at, returned_n, usable_n, error_code, reason_code, error_line
 	if a[0] != r.ID || a[4] != "running" || a[5] != lease || a[6] != nil || a[7] != nil ||
-		a[8] != 3 || a[9] != 2 || a[10] != "retryable" || a[11] != "late" {
+		a[8] != 3 || a[9] != 2 || a[10] != "retryable" || a[11] != "late" || a[12] != "dial failed" {
 		t.Errorf("args = %v", a)
 	}
 }
@@ -93,13 +93,13 @@ func TestRunsReadsNullAsZeroTime(t *testing.T) {
 	t.Parallel()
 	lease := time.Date(2026, 11, 5, 21, 0, 0, 0, time.UTC)
 	var none *time.Time
-	f := &fakeDB{rows: [][]any{{"r1", "obs.series_point", "DGS10", "running", &lease, none, none, 0, 0, "", ""}}}
+	f := &fakeDB{rows: [][]any{{"r1", "obs.series_point", "DGS10", "running", &lease, none, none, 0, 0, "", "", "line"}}}
 	got, err := (&ledger{db: f}).Runs(context.Background(), "2026-11-05")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := store.Run{ID: "r1", Day: "2026-11-05", Key: contracts.ExpectedKey{DatasetID: "obs.series_point", SubjectKey: "DGS10"},
-		Status: store.RunRunning, LeaseUntil: lease}
+		Status: store.RunRunning, LeaseUntil: lease, ErrorLine: "line"}
 	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}

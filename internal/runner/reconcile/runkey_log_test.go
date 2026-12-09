@@ -121,7 +121,7 @@ func TestRunKeyLogsFailedRun(t *testing.T) {
 		t.Fatalf("%d lines, want 1: %q", n, out)
 	}
 	wantAttrs(t, out[:len(out)-1], "job=j1", "day=2026-11-04", "dataset=ds", "outcome=failed",
-		"error_code=permanent", "returned=2", "usable=0", "duration=3s")
+		"error_code=fault", "returned=2", "usable=0", "duration=3s")
 	if !strings.Contains(out, "error=") || !strings.Contains(out, "dial tcp 10.0.0.9: hunter2 refused") {
 		t.Fatalf("the error text is missing from the line: %q", out)
 	}
