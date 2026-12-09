@@ -305,9 +305,6 @@ func (p *jpPull) run(ctx context.Context, day contracts.Day, keys []contracts.Ex
 				planned++
 			}
 		}
-		if mins := p.d.Clock.Now().In(p.loc); mins.Hour()*60+mins.Minute() >= p.stop && p.d.Log != nil {
-			p.d.Log.Warn(fmt.Sprintf("key %s started after stop_after %s", k.SubjectKey, p.m.StopAfter))
-		}
 		rows, prior, terr := p.runKey(ctx, b)
 		if terr != nil {
 			return withErr(res, terr)

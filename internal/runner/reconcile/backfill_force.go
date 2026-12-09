@@ -276,10 +276,10 @@ func (r *reconciler) backfillOne(
 	if errors.Is(err, errJobBusy) {
 		return busy()
 	}
-	line.Group = runner.GroupRan
-	line.Mark = string(status)
-	line.Status, line.ErrorCode, line.ReasonCode = string(rec.Status), rec.ErrorCode, rec.ReasonCode
-	line.Returned, line.Usable, line.Attempt = rec.ReturnedN, rec.UsableN, len(runs)+1
+	line = ranLine(line, rec, status, len(runs)+1)
+	if line.Group == runner.GroupUnfillable {
+		return line, end, err // the job was not run: no run of it ended
+	}
 	if err == nil {
 		end.add(rec)
 	}
@@ -331,4 +331,17 @@ func (r *reconciler) runMissingKey(
 	}
 	defer unlock()
 	return r.backfillKey(ctx, job, day, k, seq, closeAt, r.clk.Now().Add(runBound(job)), reason)
+}
+
+// ranLine fills the line of a key that went through the key runner: ran, or unfillable (not run, so no stop count
+// reads it as a ran line).
+func ranLine(line runner.KeyRun, rec store.Run, status store.PresentStatus, attempt int) runner.KeyRun {
+	line.Group = runner.GroupRan
+	if unfillableReason(rec.ReasonCode) {
+		line.Group = runner.GroupUnfillable
+	}
+	line.Mark = string(status)
+	line.Status, line.ErrorCode, line.ReasonCode = string(rec.Status), rec.ErrorCode, rec.ReasonCode
+	line.Returned, line.Usable, line.Attempt = rec.ReturnedN, rec.UsableN, attempt
+	return line
 }

@@ -87,6 +87,9 @@ const (
 	GroupLeaseHeld = "lease_held"
 	// GroupNotReached: the call ended (a hold, a cancel or an error) before the key.
 	GroupNotReached = "not_reached"
+	// GroupUnfillable: the key can no longer be filled (ReasonCode window_passed or outage); it was not run
+	// and is not counted by the stop of retryable keys in a row.
+	GroupUnfillable = "unfillable"
 )
 
 // KeyRun is the line of one key in BackfillResult.Keys. Status is the string form of
@@ -166,6 +169,14 @@ type NewBackfillerWithRuleFunc func(store.OpsLedger, clock.Calendar, clock.Clock
 // the reconciler was built with.
 type Windowed interface {
 	Window() (calendarID string, openOffset, closeOffset time.Duration)
+}
+
+// Live is the optional method of a job that reads live quotes, so that a key can be filled only while its
+// window is open and the gateway is up: ok true and until is the instant after which the key of subjectKey on
+// day can no longer be filled. The runner ends such a key unfillable (window_passed after until, outage while
+// the gateway is down) and does not run the job for it. A key it does not know (ok false) is not decided.
+type Live interface {
+	LiveUntil(day, subjectKey string) (until time.Time, ok bool)
 }
 
 // Slot is the plain schedule of one job with the job id: the values of
