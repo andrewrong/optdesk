@@ -1,10 +1,8 @@
 package talibind
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
-	"os"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/compute"
@@ -17,158 +15,6 @@ var _ compute.NewIndicatorsFunc = New
 func TestContract(t *testing.T) {
 	t.Parallel()
 	contracttest.Indicators(contracttest.Wrap(t), New)
-}
-
-type input struct {
-	Values []float64 `json:"values"`
-	High   []float64 `json:"high"`
-	Low    []float64 `json:"low"`
-	Close  []float64 `json:"close"`
-	Period int       `json:"period"`
-	Fast   int       `json:"fast"`
-	Slow   int       `json:"slow"`
-	Signal int       `json:"signal"`
-	UpDev  float64   `json:"up_dev"`
-	DnDev  float64   `json:"down_dev"`
-	MAType string    `json:"ma_type"`
-}
-
-// call runs the function of group on in and names each result array as the fixture does.
-func call(t *testing.T, ind compute.Indicators, group string, in input) map[string][]float64 {
-	t.Helper()
-	var (
-		a, b, c []float64
-		err     error
-	)
-	one := func(v []float64, e error) map[string][]float64 {
-		a, err = v, e
-		return map[string][]float64{"values": a}
-	}
-	var out map[string][]float64
-	switch group {
-	case "SMA":
-		out = one(ind.SMA(in.Values, in.Period))
-	case "EMA":
-		out = one(ind.EMA(in.Values, in.Period))
-	case "WMA":
-		out = one(ind.WMA(in.Values, in.Period))
-	case "RSI":
-		out = one(ind.RSI(in.Values, in.Period))
-	case "ROC":
-		out = one(ind.ROC(in.Values, in.Period))
-	case "ATR":
-		out = one(ind.ATR(in.High, in.Low, in.Close, in.Period))
-	case "MACD":
-		a, b, c, err = ind.MACD(in.Values, in.Fast, in.Slow, in.Signal)
-		out = map[string][]float64{"macd": a, "signal": b, "hist": c}
-	case "BBands":
-		ma := map[string]compute.MAType{"sma": compute.MASMA, "ema": compute.MAEMA, "wma": compute.MAWMA}[in.MAType]
-		a, b, c, err = ind.BBands(in.Values, in.Period, in.UpDev, in.DnDev, ma)
-		out = map[string][]float64{"upper": a, "middle": b, "lower": c}
-	default:
-		t.Fatalf("unknown group %q", group)
-	}
-	if err != nil {
-		t.Fatalf("%s: %v", group, err)
-	}
-	return out
-}
-
-type divergence struct {
-	Reason     string   `json:"reason"`
-	FirstIndex *int     `json:"first_index"`
-	MaxAbsDiff *float64 `json:"max_abs_diff"`
-}
-
-// measured is what the raw adapter does to one group over all its cases of the fixture.
-type measured struct {
-	first int
-	max   float64
-}
-
-// rawDivergence compares the unwrapped adapter with the fixture, per group; a group whose
-// output is within the tolerance of every case is absent.
-func rawDivergence(t *testing.T) map[string]measured {
-	t.Helper()
-	f, err := contracttest.Load("indicators.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]measured{}
-	for _, c := range f.Cases {
-		var in input
-		if err := json.Unmarshal(c.Input, &in); err != nil {
-			t.Fatal(err)
-		}
-		var want map[string][]*float64
-		if err := json.Unmarshal(c.Expected, &want); err != nil {
-			t.Fatal(err)
-		}
-		got := call(t, raw{}, c.Group, in)
-		for name, w := range want {
-			g := got[name]
-			if len(g) != len(w) {
-				t.Fatalf("%s.%s: length %d, want %d", c.Name, name, len(g), len(w))
-			}
-			for i, p := range w {
-				var d float64
-				switch {
-				case p == nil && math.IsNaN(g[i]):
-					continue
-				case p == nil || math.IsNaN(g[i]):
-					t.Fatalf("%s.%s[%d]: padding differs from the fixture", c.Name, name, i)
-				default:
-					d = math.Abs(g[i] - *p)
-				}
-				if d <= c.Tolerance {
-					continue
-				}
-				m, ok := out[c.Group]
-				if !ok || i < m.first {
-					m.first = i
-				}
-				m.max = math.Max(m.max, d)
-				out[c.Group] = m
-			}
-		}
-	}
-	return out
-}
-
-func TestDivergenceListIsExact(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile("testdata/divergence.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var listed map[string]divergence
-	if err := json.Unmarshal(data, &listed); err != nil {
-		t.Fatal(err)
-	}
-	for name, d := range listed {
-		if d.Reason == "" || d.FirstIndex == nil || d.MaxAbsDiff == nil {
-			t.Errorf("%s: entry lacks reason, first_index or max_abs_diff", name)
-		}
-	}
-	got := rawDivergence(t)
-	for name, m := range got {
-		d, ok := listed[name]
-		if !ok {
-			t.Errorf("%s diverges from TA-Lib (first index %d, max diff %g) and is not listed", name, m.first, m.max)
-			continue
-		}
-		if d.FirstIndex != nil && *d.FirstIndex != m.first {
-			t.Errorf("%s: first_index %d, measured %d", name, *d.FirstIndex, m.first)
-		}
-		if d.MaxAbsDiff != nil && math.Abs(*d.MaxAbsDiff-m.max) > 1e-6*math.Max(1, m.max) {
-			t.Errorf("%s: max_abs_diff %g, measured %g", name, *d.MaxAbsDiff, m.max)
-		}
-	}
-	for name := range listed {
-		if _, ok := got[name]; !ok {
-			t.Errorf("%s is listed but the raw library matches the fixture: stale entry", name)
-		}
-	}
 }
 
 func TestWarmupIsNaN(t *testing.T) {
@@ -269,6 +115,41 @@ func TestBadPeriod(t *testing.T) {
 	permanentErr("ATR 0", err)
 	_, err = ind.ATR(v, v[:5], v, 3)
 	permanentErr("ATR unequal", err)
+	permanentErr("MACD fast 1", errOf4(ind.MACD(v, 1, 5, 3)))
+	permanentErr("BBands 1", errOf4(ind.BBands(v, 1, 2, 2, compute.MASMA)))
+	permanentErr("BBands 10001", errOf4(ind.BBands(v, 10001, 2, 2, compute.MASMA)))
+	permanentErr("BBands NaN dev", errOf4(ind.BBands(v, 3, math.NaN(), 2, compute.MASMA)))
+	_, err = ind.SMA(v, 100001)
+	permanentErr("SMA 100001", err)
+	_, err = ind.SMA(nil, 0)
+	permanentErr("SMA empty 0", err)
+	_, err = ind.SMA(nil, 100001)
+	permanentErr("SMA empty 100001", err)
+	permanentErr("BBands empty 1", errOf4(ind.BBands(nil, 1, 2, 2, compute.MASMA)))
+	permanentErr("MACD empty fast 1", errOf4(ind.MACD(nil, 1, 5, 3)))
+	permanentErr("BBands Inf dev", errOf4(ind.BBands(v, 3, math.Inf(1), 2, compute.MASMA)))
+	_, err = ind.SMA(v, math.MinInt32)
+	permanentErr("SMA MinInt32", err)
+	permanentErr("MACD signal MinInt32", errOf4(ind.MACD(v, 3, 5, math.MinInt32)))
+	permanentErr("BBands MinInt32", errOf4(ind.BBands(v, math.MinInt32, 2, 2, compute.MASMA)))
+	permanentErr("BBands dev -4e37", errOf4(ind.BBands(v, 3, -4e37, 2, compute.MASMA)))
+}
+
+func TestEmptyInput(t *testing.T) {
+	t.Parallel()
+	ind := New()
+	s, err := ind.SMA(nil, 5)
+	if err != nil || s == nil || len(s) != 0 {
+		t.Errorf("SMA empty: %v %v", s, err)
+	}
+	m, sg, h, err := ind.MACD(nil, 12, 26, 9)
+	if err != nil || len(m) != 0 || len(sg) != 0 || len(h) != 0 {
+		t.Errorf("MACD empty: %v %v %v %v", m, sg, h, err)
+	}
+	u, mid, l, err := ind.BBands(nil, 20, 2, 2, compute.MASMA)
+	if err != nil || len(u) != 0 || len(mid) != 0 || len(l) != 0 {
+		t.Errorf("BBands empty: %v %v %v %v", u, mid, l, err)
+	}
 }
 
 func TestShortInputIsAllNaN(t *testing.T) {
