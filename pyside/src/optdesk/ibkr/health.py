@@ -2,7 +2,9 @@
 
 The probes run on every request, all at once, under one deadline; a probe that
 raises or has not answered by the deadline counts as not connected. The body
-is {"gateways": {"<name>": true|false}} and holds nothing else.
+is {"gateways": {"<name>": true|false}}; when history probes are given it also holds
+{"history": {"<name>": true|false}}, false from the detection of a history hang until
+a history request succeeds, and nothing else.
 """
 
 from __future__ import annotations
@@ -29,10 +31,20 @@ Wait = Callable[
 ]
 
 
-def render(states: Mapping[str, bool], required: Collection[str]) -> tuple[int, bytes]:
-    """Return the status code and the body: 200 when every name in required is up."""
+def render(
+    states: Mapping[str, bool],
+    required: Collection[str],
+    history: Mapping[str, bool] | None = None,
+) -> tuple[int, bytes]:
+    """Return the status code and the body: 200 when every name in required is up.
+
+    history only adds its field to the body; it never changes the code.
+    """
     ok = all(states.get(name, False) for name in required)
-    body = json.dumps({"gateways": dict(states)}).encode()
+    fields: dict[str, Any] = {"gateways": dict(states)}
+    if history is not None:
+        fields["history"] = dict(history)
+    body = json.dumps(fields).encode()
     code = HTTPStatus.OK if ok else HTTPStatus.SERVICE_UNAVAILABLE
     return int(code), body
 
@@ -60,6 +72,7 @@ class _Server(ThreadingHTTPServer):
 
     probes: Probes
     wait: Wait
+    history: Mapping[str, Callable[[], bool]]
 
     def server_bind(self) -> None:
         socketserver.TCPServer.server_bind(self)
@@ -86,7 +99,8 @@ class _Handler(BaseHTTPRequestHandler):
         probes = self.server.probes
         states = _read(probes, self.server.wait)
         required = [name for name, (needed, _) in probes.items() if needed]
-        self._reply(*render(states, required))
+        history = {name: read() for name, read in self.server.history.items()}
+        self._reply(*render(states, required, history or None))
 
     def _not_allowed(self) -> None:
         self._reply(int(HTTPStatus.METHOD_NOT_ALLOWED), b"{}")
@@ -122,15 +136,18 @@ def start_health(
     probes: Probes,
     port: int,
     wait: Wait = concurrent.futures.wait,
+    history: Mapping[str, Callable[[], bool]] | None = None,
 ) -> HealthServer:
     """Listen on localhost:port (0 lets the OS choose) and serve GET /health.
 
-    probes maps a gateway name to (required, probe). wait is the seam a test
+    probes maps a gateway name to (required, probe); history maps a name to a
+    plain read of its history flag. wait is the seam a test
     replaces; it is never set outside tests. A bind failure raises OSError.
     """
     server = _Server((HOST, port), _Handler)
     server.probes = probes
     server.wait = wait
+    server.history = history or {}
     thread = threading.Thread(target=server.serve_forever, name="health", daemon=True)
     thread.start()
     return HealthServer(server, thread)

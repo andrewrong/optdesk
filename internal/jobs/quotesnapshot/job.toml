@@ -23,10 +23,13 @@ calendar_id = "XNYS"
 price_increment = "0.01"
 lot_size = "1"
 
-# Proposed slot: 30 minutes before the close; the bound is 8 minutes plus the job's own budget_minutes.
+# Started at the first slot and then every 15 minutes up to the last (the greatest step that lands on every slot),
+# so each slot is started inside its window of grace_minutes; a key is collected only inside that window. The
+# bound is 8 minutes plus the job's own budget_minutes. A rerun is idempotent, so a restart does no harm.
 [schedule]
 calendar = "XNYS"
-anchor = "session_close"
-offset = "-30m"
+anchor = "time"
+zone = "America/New_York"
+offset = "9h45m"
 run_bound = "16m"
-restart_sensitive = true
+restart_sensitive = false

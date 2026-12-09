@@ -79,10 +79,23 @@ func captureID(day contracts.Day, subject string) jobs.CaptureID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(string(day)+"|"+datasetID+"|"+subject))
 }
 
-// Run collects every slot key of keys in sequence and stops at the first error.
+// Run collects the keys of keys whose slot is in its window and stops at the first error. A key whose slot
+// has not come is left out without a broker call, so it stays missing for its own time. A key whose window is
+// over, or of an earlier day, is left out too and answers no_value when no other key was collected.
 func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	var total contracts.JobResult
+	var passed contracts.TypedError
 	for _, k := range keys {
+		due, late, err := j.dueState(day, k.SubjectKey)
+		if err != nil {
+			return contracts.JobResult{Err: err}
+		}
+		if late != nil && passed == nil {
+			passed = late
+		}
+		if !due {
+			continue
+		}
 		r := j.runSlot(ctx, day, k.SubjectKey)
 		total.Returned += r.Returned
 		total.Usable += r.Usable
@@ -91,12 +104,30 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 			return total
 		}
 	}
+	if total.Returned == 0 && passed != nil {
+		total.Err = passed
+	}
 	return total
 }
 
-func (j *job) runSlot(ctx context.Context, _ contracts.Day, slot string) contracts.JobResult {
-	// Development mode: a run outside its slot or on another day stores the clock's session day.
-	day := contracts.Day(j.clk.Now().In(j.m.loc).Format(time.DateOnly))
+// dueState tells whether the slot of the key of day is inside [slot, slot+grace] on the clock; late is a
+// no_value error when the window is over.
+func (j *job) dueState(day contracts.Day, slot string) (due bool, late, err contracts.TypedError) {
+	at, ok := j.m.slotAt(string(day), slot)
+	if !ok {
+		return false, nil, fail(contracts.Permanent, fmt.Sprintf("bad key %q of day %q", slot, day))
+	}
+	now := j.clk.Now()
+	if now.Before(at) {
+		return false, nil, nil
+	}
+	if now.After(at.Add(j.m.grace())) {
+		return false, fail(contracts.NoValue, fmt.Sprintf("slot %s of %s is over", slot, day)), nil
+	}
+	return true, nil, nil
+}
+
+func (j *job) runSlot(ctx context.Context, day contracts.Day, slot string) contracts.JobResult {
 	sessionDay, err := time.Parse(time.DateOnly, string(day))
 	if err != nil {
 		return contracts.JobResult{Err: fail(contracts.Permanent, fmt.Sprintf("bad day %q", day))}

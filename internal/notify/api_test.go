@@ -398,7 +398,8 @@ func TestFactOf(t *testing.T) {
 	}{
 		{"broken", true, "farm_broken", notify.GatewayFact{Gateway: "a", Farm: "us", Since: since, Down: true}},
 		{"unanswered", false, "farm_broken", notify.GatewayFact{Gateway: "a"}},
-		{"up", true, "up", notify.GatewayFact{Gateway: "a"}},
+		{"up", true, "up", notify.GatewayFact{Gateway: "a", Up: true}},
+		{"soft_lost", true, "soft_lost", notify.GatewayFact{Gateway: "a"}},
 		{"down", true, "down", notify.GatewayFact{Gateway: "a"}},
 	}
 	for _, c := range cases {

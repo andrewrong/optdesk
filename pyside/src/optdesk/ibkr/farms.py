@@ -86,6 +86,12 @@ class Farms:
             self._farms[farm] = Farm(farm, True, self.now_ms())
         self._note()
 
+    def history_up(self, farm: str) -> None:
+        """The history farm answers again after a recovery: it is up since now."""
+        self._probe = None
+        self._farms[farm] = Farm(farm, True, self.now_ms())
+        self._note()
+
     def state(self, connected: bool, soft_lost: bool) -> str:
         """Return up, soft_lost, down or farm_broken for a session with these flags."""
         broken = self._note()

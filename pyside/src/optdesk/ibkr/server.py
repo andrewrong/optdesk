@@ -34,6 +34,7 @@ from optdesk.ibkr.gateways import (
     positive_int,
 )
 from optdesk.ibkr.health import PROBE_DEADLINE_S, HealthServer, Probe, start_health
+from optdesk.ibkr.history_hang import ids_of_others
 from optdesk.ibkr.model import Gateway, SessionState
 from optdesk.ibkr.session_probe import ProbedGateway, StateLog, watch_for
 from optdesk.ibkr.timing import Clock, SystemClock
@@ -205,6 +206,7 @@ def gateway_factory(
             snapshots=config.snapshots,
             clock=clock,
             name=spec.name,
+            avoid_ids=ids_of_others(spec, config.gateways),
         )
 
     return make
@@ -281,7 +283,12 @@ async def serve(
                 spec.name: (spec.required, _probe(gateways[spec.name], loop))
                 for spec in config.gateways
             }
-            health = start_health(probes, config.health_port)
+            history = {
+                name: lambda gateway=gateway: gateway.history_ok
+                for name, gateway in gateways.items()
+                if name == config.default and hasattr(gateway, "history_ok")
+            }
+            health = start_health(probes, config.health_port, history=history)
         stopping = stop
         if stopping is None:
             stopping = asyncio.Event()

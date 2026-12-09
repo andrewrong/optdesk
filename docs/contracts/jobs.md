@@ -37,7 +37,7 @@ Each of the three jobs holds a `[schedule]` table in its embedded `job.toml`, re
 
 A manifest without the table has no schedule: `Schedule()` returns empty strings and `RunBound()` 0. A table that is present needs `calendar` and a valid `anchor`. `New` fails on a bad table; the error names the key (`schedule.anchor`, `schedule.zone`, `schedule.offset`, `schedule.run_bound`, `schedule.calendar`) and no value.
 
-Proposed slots, confirmed by the owner at review: `option_eod` `session_close` `0s`, bound 16m (8 minutes plus its budget), restart-sensitive; `fred_series` `time` 07:30 in `America/New_York`, bound 5m, not restart-sensitive; `quote_snapshot` `session_close` `-30m`, bound 16m, restart-sensitive.
+Proposed slots, confirmed by the owner at review: `option_eod` `session_close` `0s`, bound 16m (8 minutes plus its budget), restart-sensitive; `fred_series` `time` 07:30 in `America/New_York`, bound 5m, not restart-sensitive; `quote_snapshot` `time` 09:45 in `America/New_York` repeated every 15 minutes up to 15:30 (`runner.Repeated`; each slot instant is a start, and the keys fall due at their slot through `runner.KeyDue`), bound 16m, not restart-sensitive.
 
 ## Contract tests
 
