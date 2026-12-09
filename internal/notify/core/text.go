@@ -15,7 +15,7 @@ const (
 
 func reason(r string) string {
 	switch r {
-	case "expired", "crashed_repeatedly", "preflight_failed":
+	case "expired", "crashed_repeatedly", "preflight_failed", "window_passed", "outage":
 		return r
 	}
 	return "unknown"

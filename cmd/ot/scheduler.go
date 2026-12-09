@@ -205,6 +205,7 @@ func runScheduler(
 	disabled := schedulerDisabled(cfg, w)
 	enabled := logLeftOut(a.log, w.jobs, disabled)
 	kr := d.newKeyRunner(w.ledger, sl, fw)
+	withGatewayOutage(ctx, a, cfg.pagesDSN, kr)
 	syncers := gapSyncersOf(d)
 	host, closeConsole := openConsoleHost(ctx, a, cfg.runnerDSN, cfg.pagesDSN, syncers.Keys, w.ledger, sl, fw)
 	defer closeConsole()

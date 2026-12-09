@@ -21,8 +21,8 @@ func covDay(s string) time.Time {
 func TestCellsFromRows(t *testing.T) {
 	t.Parallel()
 	db := &recDB{rows: [][]any{
-		{covDay("2026-11-12"), "obs.series_point", 3, 1, 1, 0, 1, []string{"DGS10"}, 4, 0, []string{}},
-		{covDay("2026-11-12"), "obs.bar", 2, 0, 0, 2, 0, []string{}, 0, 0, []string{}},
+		{covDay("2026-11-12"), "obs.series_point", 3, 1, 1, 0, 1, []string{"DGS10"}, 4, 0, []string{}, 0, []string{}},
+		{covDay("2026-11-12"), "obs.bar", 2, 0, 0, 2, 0, []string{}, 0, 0, []string{}, 0, []string{}},
 	}}
 	got, err := (&coverageReader{db: db}).Cells(context.Background(), "2026-11-01", "2026-11-12")
 	if err != nil {
@@ -30,8 +30,8 @@ func TestCellsFromRows(t *testing.T) {
 	}
 	want := []coverage.Cell{
 		{Day: "2026-11-12", Dataset: "obs.series_point", Keys: 3, OK: 1, NoValue: 1, Missing: 1, MissingKeys: []string{"DGS10"},
-			NotApplicable: 4, MissedKeys: []string{}},
-		{Day: "2026-11-12", Dataset: "obs.bar", Keys: 2, Expired: 2, MissingKeys: []string{}, MissedKeys: []string{}},
+			NotApplicable: 4, MissedKeys: []string{}, UnfillableKeys: []string{}},
+		{Day: "2026-11-12", Dataset: "obs.bar", Keys: 2, Expired: 2, MissingKeys: []string{}, MissedKeys: []string{}, UnfillableKeys: []string{}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
@@ -45,18 +45,19 @@ func TestCellsFromRows(t *testing.T) {
 func TestCellsCarryPartialAndMissedKeys(t *testing.T) {
 	t.Parallel()
 	db := &recDB{rows: [][]any{
-		{covDay("2026-12-07"), "obs.option_open.jp", 70, 5, 0, 0, 0, []string{}, 0, 65, []string{}},
-		{covDay("2026-12-07"), "obs.quote_snapshot", 3, 1, 2, 0, 0, []string{}, 0, 0, []string{"0945", "1230"}},
-		{covDay("2026-12-07"), "obs.bar", 1, 1, 0, 0, 0, []string{}, 0, 0, []string(nil)},
+		{covDay("2026-12-07"), "obs.option_open.jp", 70, 5, 0, 0, 0, []string{}, 0, 65, []string{}, 0, []string{}},
+		{covDay("2026-12-07"), "obs.quote_snapshot", 3, 1, 2, 0, 0, []string{}, 0, 0, []string{"0945", "1230"}, 0, []string{}},
+		{covDay("2026-12-07"), "obs.bar", 1, 1, 0, 0, 0, []string{}, 0, 0, []string(nil), 0, []string{}},
 	}}
 	got, err := (&coverageReader{db: db}).Cells(context.Background(), "2026-12-07", "2026-12-07")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []coverage.Cell{
-		{Day: "2026-12-07", Dataset: "obs.option_open.jp", Keys: 70, OK: 5, Partial: 65, MissingKeys: []string{}, MissedKeys: []string{}},
-		{Day: "2026-12-07", Dataset: "obs.quote_snapshot", Keys: 3, OK: 1, NoValue: 2, MissingKeys: []string{}, MissedKeys: []string{"0945", "1230"}},
-		{Day: "2026-12-07", Dataset: "obs.bar", Keys: 1, OK: 1, MissingKeys: []string{}, MissedKeys: []string{}},
+		{Day: "2026-12-07", Dataset: "obs.option_open.jp", Keys: 70, OK: 5, Partial: 65, MissingKeys: []string{}, MissedKeys: []string{}, UnfillableKeys: []string{}},
+		{Day: "2026-12-07", Dataset: "obs.quote_snapshot", Keys: 3, OK: 1, NoValue: 2, MissingKeys: []string{},
+			MissedKeys: []string{"0945", "1230"}, UnfillableKeys: []string{}},
+		{Day: "2026-12-07", Dataset: "obs.bar", Keys: 1, OK: 1, MissingKeys: []string{}, MissedKeys: []string{}, UnfillableKeys: []string{}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
@@ -115,5 +116,21 @@ func TestNewestObservations(t *testing.T) {
 	empty, err := (&coverageReader{db: &recDB{}}).NewestObservations(context.Background())
 	if err != nil || empty == nil {
 		t.Fatalf("empty = %#v, %v", empty, err)
+	}
+}
+
+func TestCellsCarryUnfillable(t *testing.T) {
+	t.Parallel()
+	db := &recDB{rows: [][]any{
+		{covDay("2026-12-09"), "obs.option_open.jp", 3, 1, 0, 0, 0, []string{}, 0, 0, []string{}, 2, []string{"batch-001", "batch-002"}},
+	}}
+	got, err := (&coverageReader{db: db}).Cells(context.Background(), "2026-12-09", "2026-12-09")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []coverage.Cell{{Day: "2026-12-09", Dataset: "obs.option_open.jp", Keys: 3, OK: 1, Unfillable: 2,
+		MissingKeys: []string{}, MissedKeys: []string{}, UnfillableKeys: []string{"batch-001", "batch-002"}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }

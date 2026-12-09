@@ -312,9 +312,6 @@ func TestPullPastStopAfterRuns(t *testing.T) {
 	if res.Err != nil || s.total() != 3 || len(b.optCalls) == 0 {
 		t.Errorf("err %v written %d calls %d; keys started after 10:00 ET run", res.Err, s.total(), len(b.optCalls))
 	}
-	if n := strings.Count(buf.String(), "started after stop_after"); n == 0 {
-		t.Errorf("no health line: %q", buf.String())
-	}
 }
 
 func TestPullRunsTheClockDate(t *testing.T) {

@@ -21,13 +21,14 @@ func contractsDay(s string) contracts.Day { return contracts.Day(s) }
 
 const covDayPG = "2026-11-12"
 
-// newCoverageDatabase is newDatabase plus the Up sections of 0051, 0076 and 0095.
+// newCoverageDatabase is newDatabase plus the Up sections of 0051, 0076, 0095 and 0097.
 func newCoverageDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0051_coverage_view.sql")
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0076_coverage_before_enable.sql")
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0095_coverage_partial.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0097_coverage_unfillable.sql")
 	return name
 }
 
@@ -283,4 +284,38 @@ func missedOrNil(keys []string) []string {
 		return nil
 	}
 	return keys
+}
+
+// covers: A2
+func TestCoverageViewWindowPassedUnfillable(t *testing.T) {
+	t.Parallel()
+	name := newCoverageDatabase(t)
+	c := connectAs(t, name, "")
+	ds := "obs.option_open"
+	covExpect(t, c, ds, "A", "B", "C")
+	for _, k := range []string{"A", "B"} {
+		covPresent(t, c, ds, k, "no_value")
+	}
+	covRun(t, c, "r-a", ds, "A", "done", "", "window_passed", 0)
+	covRun(t, c, "r-b", ds, "B", "done", "", "outage", 0)
+	r, err := OpenCoverage(context.Background(), pgtest.ConnURL(t, name, "ot_ro_pages"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	cells, err := r.Cells(context.Background(), covDayPG, covDayPG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cell := range cells {
+		if cell.Dataset != ds {
+			continue
+		}
+		if cell.Keys != 3 || cell.Unfillable != 2 || cell.Missing != 1 || cell.NoValue != 0 ||
+			!reflect.DeepEqual(cell.UnfillableKeys, []string{"A", "B"}) || !reflect.DeepEqual(cell.MissingKeys, []string{"C"}) {
+			t.Fatalf("cell = %+v, want keys 3, unfillable 2 (A, B), missing 1 (C)", cell)
+		}
+		return
+	}
+	t.Fatal("no cell for " + ds)
 }
