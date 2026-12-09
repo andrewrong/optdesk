@@ -27,6 +27,10 @@ type Input struct {
 
 	Checks finding.Reader // the newest data check run; nil: data_check is null and there is no gap
 
+	// ReportLines say per market the day of its last daily report and whether it was sent and why not; they follow
+	// the note of the data_check block.
+	ReportLines []string
+
 	OptionOpen runview.Reader // the run records of the option-open datasets; nil: no option_open block and no gap
 }
 

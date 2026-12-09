@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"sort"
 
 	"github.com/andrewrong/optdesk/internal/clock"
@@ -77,6 +78,9 @@ type dataCheckOpeners struct {
 	cov    coverage.OpenFunc
 	sender func() (notify.Sender, error)
 	mk     func(datacheck.Stores, clock.Clock) (contracts.Job, error)
+	// quality reads the quote quality of the daily report; reportLog keeps the state of the reports.
+	quality   func(ctx context.Context, dsn string) (datacheck.QualityReader, error)
+	reportLog func() datacheck.ReportLog
 }
 
 func init() {
@@ -106,6 +110,10 @@ func dataCheckFamily(m shared.Market, order int) jobFamily {
 			j, err := f.dataCheck(ctx, jc, dataCheckOpeners{
 				writer: findingpg.OpenWriter, probe: findingpg.OpenProbe, cov: ops.OpenCoverage,
 				sender: func() (notify.Sender, error) { return telegramSender(a) }, mk: datacheck.New,
+				quality: func(ctx context.Context, dsn string) (datacheck.QualityReader, error) {
+					return openReportQuality(ctx, dsn)
+				},
+				reportLog: func() datacheck.ReportLog { return reportLogOf(a) },
 			})
 			if err != nil {
 				return nil, "", err
@@ -143,6 +151,18 @@ func (f jobFactory) dataCheck(ctx context.Context, jc *jobCtx, o dataCheckOpener
 	}
 	if s, err := o.sender(); err == nil && s != nil {
 		st.Announce = senderAnnouncer{s}
+	}
+	if rm, ok := reportMarkets[f.market.Calendar]; ok && o.quality != nil && o.reportLog != nil {
+		q, err := o.quality(ctx, dsn)
+		if err != nil {
+			return nil, causef(err, "open data_check quality reader with %s failed", finding.DSNEnvDataCheck)
+		}
+		if c, ok := q.(io.Closer); ok {
+			jc.extra.addCloser(c)
+		}
+		st.Report = &datacheck.ReportStores{
+			Log: o.reportLog(), Quality: q, Label: datacheck.MarketLabel(f.market.Calendar), Currency: rm.currency, ExpectedDataType: rm.expectedType,
+		}
 	}
 	j, err := o.mk(st, f.clk)
 	if err != nil {
