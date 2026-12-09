@@ -159,8 +159,9 @@ func (c *Core) addedTargets(ctx context.Context, ts []Target, want []openquote.O
 		case conID[r.InstrumentID] == 0:
 			t.Problem = "NO_INSTRUMENT"
 		default:
-			t.Option = broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: tpl.Symbol, Exchange: r.Exchange, Currency: r.Currency,
-				Expiry: strings.ReplaceAll(string(r.Expiry), "-", ""), Strike: r.Strike, Right: r.Right,
+			t.Option = broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: tpl.Symbol, Exchange: QuoteExchange(r.Currency, r.Exchange),
+				Currency: r.Currency,
+				Expiry:   strings.ReplaceAll(string(r.Expiry), "-", ""), Strike: r.Strike, Right: r.Right,
 				Multiplier: r.Multiplier, TradingClass: r.TradingClass, ConID: conID[r.InstrumentID]}
 		}
 		out = append(out, t)

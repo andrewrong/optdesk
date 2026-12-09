@@ -165,8 +165,9 @@ func liveTarget(m liveMarket, it contracts.OptionOpenItem, us store.InstrumentSp
 	return optionopen.Target{
 		Item: it, Symbol: us.Name, Currency: ccy, Expiry: exp, Strike: strike, Right: optionopen.Right(ref.Right),
 		Under: broker.Contract{SecType: instrumentclass.SecTypeStock, Symbol: us.Name, Exchange: m.exchange, Currency: ccy, ConID: uCon},
-		Option: broker.Contract{SecType: instrumentclass.SecTypeOption, Symbol: us.Name, Exchange: ref.Exchange, Currency: ref.Currency,
-			Expiry: strings.ReplaceAll(string(ref.Expiry), "-", ""), Strike: ref.Strike, Right: ref.Right,
+		Option: broker.Contract{SecType: instrumentclass.SecTypeOption, Symbol: us.Name, Exchange: optionopen.QuoteExchange(ref.Currency, ref.Exchange),
+			Currency: ref.Currency,
+			Expiry:   strings.ReplaceAll(string(ref.Expiry), "-", ""), Strike: ref.Strike, Right: ref.Right,
 			Multiplier: ref.Multiplier, TradingClass: ref.TradingClass, ConID: oCon},
 	}, true
 }

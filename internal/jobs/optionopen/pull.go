@@ -470,8 +470,9 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 			}
 			t.Symbol, t.Expiry, t.Strike, t.Right = us.Name, exp, strike, Right(ref.Right)
 			t.Under = broker.Contract{SecType: secOf(instrumentclass.KindStock), Symbol: us.Name, Exchange: p.m.Exchange, Currency: t.Currency, ConID: conID[u]}
-			t.Option = broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: us.Name, Exchange: ref.Exchange, Currency: ref.Currency,
-				Expiry: strings.ReplaceAll(string(ref.Expiry), "-", ""), Strike: ref.Strike, Right: ref.Right,
+			t.Option = broker.Contract{SecType: secOf(instrumentclass.KindOption), Symbol: us.Name, Exchange: QuoteExchange(ref.Currency, ref.Exchange),
+				Currency: ref.Currency,
+				Expiry:   strings.ReplaceAll(string(ref.Expiry), "-", ""), Strike: ref.Strike, Right: ref.Right,
 				Multiplier: ref.Multiplier, TradingClass: ref.TradingClass, ConID: conID[o]}
 		}
 		if t.Symbol == "" {
