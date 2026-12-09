@@ -121,7 +121,7 @@ func (r *reconciler) backfillWith(
 		}
 		noteKey(ctx, k)
 		fillLists(&res, k, line)
-		if quiet.note(id, line) {
+		if quiet.note(id, line, end.missing) {
 			r.logSilent(id, day, len(keysOfJob(keys[i+1:], p, id)))
 		}
 		order = mergeEnd(ends, order, id, end)
@@ -241,14 +241,15 @@ func (r *reconciler) backfillOne(
 	}
 	if isPresent {
 		line.Group = runner.GroupRerun
-		if !r.bareRun(kctx, job, day, k, &line) {
+		missing, ok := r.bareRun(kctx, job, day, k, &line)
+		if !ok {
 			return busy()
 		}
 		switch line.ReasonCode {
 		case reasonStopped, reasonBareCut:
 			end = jobEnd{ran: true, cut: true}
 		default:
-			end = jobEnd{ran: true, failed: line.ErrorCode != ""}
+			end = jobEnd{ran: true, failed: line.ErrorCode != "", missing: missing}
 		}
 		if upMark != "" {
 			line.ReasonCode = upMark
@@ -288,11 +289,14 @@ func (r *reconciler) backfillOne(
 // bareRun re-runs a present key through job.Run under the job's try-lock and a timeout of the job's run
 // bound and writes nothing: no run row, no mark. The line takes the counts, the kind of the job's error (a
 // NoValue error is the reason no_value) and, for a cut at the bound, the reason cut_at_bound. It reports
-// false, having run nothing, when the job is locked.
-func (r *reconciler) bareRun(ctx context.Context, job contracts.Job, day contracts.Day, k contracts.ExpectedKey, line *runner.KeyRun) bool {
+// false as its second result, having run nothing, when the job is locked; the first result tells that the
+// job's error is a retryable one of a missing input.
+func (r *reconciler) bareRun(
+	ctx context.Context, job contracts.Job, day contracts.Day, k contracts.ExpectedKey, line *runner.KeyRun,
+) (missing, ran bool) {
 	unlock, ok := r.locks.TryLock(job.ID())
 	if !ok {
-		return false
+		return false, false
 	}
 	defer unlock()
 	bctx, cancel := context.WithCancel(ctx)
@@ -310,8 +314,9 @@ func (r *reconciler) bareRun(ctx context.Context, job contracts.Job, day contrac
 		line.ReasonCode = reasonNoValue
 	case out.Err != nil:
 		line.ErrorCode = errorCodeOf(out.Err)
+		missing = isMissingInput(out.Err)
 	}
-	return true
+	return missing, true
 }
 
 // runMissingKey is the ordinary run of a missing key under the job's try-lock (errJobBusy when it is

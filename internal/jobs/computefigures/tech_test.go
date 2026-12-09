@@ -292,3 +292,18 @@ func TestTechRowsHashIsTheCloses(t *testing.T) {
 		t.Fatalf("rows_sha256 %s, want %s", got, hashLines(lines))
 	}
 }
+
+func TestRunMissingInputErrorIsMarked(t *testing.T) {
+	t.Parallel()
+	// covers: A6
+	fake := &techFake{res: blockapi.TechResult{Reason: compute.ShortHistory, DataDay: dayD, State: "LEADING", Rank: 1}}
+	j, _, _ := techWorld(t, fake, newIndexes())
+	res := runTech(j)
+	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
+		t.Fatalf("err %v, want Retryable", res.Err)
+	}
+	var m interface{ MissingInput() bool }
+	if !errors.As(res.Err, &m) || !m.MissingInput() {
+		t.Fatalf("err %v carries no missing-input marker", res.Err)
+	}
+}

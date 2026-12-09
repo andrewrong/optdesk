@@ -89,11 +89,14 @@ type job struct {
 type typedError struct {
 	kind contracts.ErrorKind
 	err  error
+	// missing marks the error of a key whose input is missing (contracts.MissingInputError).
+	missing bool
 }
 
 func (e *typedError) Error() string             { return e.err.Error() }
 func (e *typedError) Unwrap() error             { return e.err }
 func (e *typedError) Kind() contracts.ErrorKind { return e.kind }
+func (e *typedError) MissingInput() bool        { return e.missing }
 
 // needUpserter is a Retryable error when the readings store lacks UpsertReadings.
 func needUpserter(s ComputeStores) *typedError {

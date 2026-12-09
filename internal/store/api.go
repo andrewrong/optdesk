@@ -281,14 +281,14 @@ const (
 // A zero time.Time in LeaseUntil, HeartbeatAt or FinishedAt is stored as NULL and read back as the zero value.
 // ErrorCode holds a contracts.ErrorKind string or "fault", ReasonCode a runner reason, ErrorLine the redacted first error line.
 type Run struct {
-	// ID is minted by the runner: a deterministic string from the day, the expected key and the attempt number.
-	ID                                  string
+	ID                                  string // minted by the runner: from the day, the key and the attempt number
 	Day                                 contracts.Day
 	Key                                 contracts.ExpectedKey
 	Status                              RunStatus
 	LeaseUntil, HeartbeatAt, FinishedAt time.Time
 	ReturnedN, UsableN                  int
 	ErrorCode, ReasonCode, ErrorLine    string
+	MissingInput                        bool // set by the runner on a returned Run whose key ended for a missing input; never stored
 }
 
 // RunCloser is the optional method of the OpsLedger value the scheduler is given (asserted like runner.ConsoleClaimer).
