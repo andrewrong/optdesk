@@ -62,6 +62,8 @@ type Config struct {
 	// price and distance from the price comes from the cache and nothing is taken from the stored rows. nil keeps the
 	// stored spot of the rows.
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
+	// Recapture reads the state of the manual re-capture requests; nil leaves the page without them.
+	Recapture func(ctx context.Context) []RecaptureState
 }
 
 // NewPage is the option_candidates_page page for c.

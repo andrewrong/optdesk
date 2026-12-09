@@ -9,7 +9,7 @@ import { CompanyBlock } from '@/pages/candidates/CompanyBlock'
 import { TierHead, TierSection } from '@/pages/candidates/TierRows'
 import type { TierView as TierViewPayload } from '@/generated/option_candidates_page.v2'
 
-export function TierView({ tiers }: { tiers: TierViewPayload }) {
+export function TierView({ tiers, market }: { tiers: TierViewPayload; market?: 'us' | 'jp' }) {
   const by = tiers.by_company
   return (
     <TooltipProvider>
@@ -52,8 +52,8 @@ export function TierView({ tiers }: { tiers: TierViewPayload }) {
         ) : null}
         {by ? <TierHead columns={by.columns} fit /> : null}
         {by
-          ? by.blocks.map((block) => <CompanyBlock key={block.company} block={block} tiers={tiers} />)
-          : tiers.companies.map((company) => <CompanyStrip key={company.key} company={company} labels={tiers.strip_labels} />)}
+          ? by.blocks.map((block) => <CompanyBlock key={block.company} block={block} tiers={tiers} market={market} />)
+          : tiers.companies.map((company) => <CompanyStrip key={company.key} company={company} labels={tiers.strip_labels} market={market} />)}
         {typeof tiers.card_note === 'string' ? (
           <p className="text-sm text-muted-foreground" data-card-note>
             {tiers.card_note}
