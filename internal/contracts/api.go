@@ -105,3 +105,6 @@ type OptionOpenItem = gen.OptionOpenItem
 
 // OptionNotListed is the record of dataset master.option_not_listed r1, generated from contracts/datasets.
 type OptionNotListed = gen.OptionNotListed
+
+// SpotPrice is the record of dataset obs.spot_price r1, generated from contracts/datasets.
+type SpotPrice = gen.SpotPrice

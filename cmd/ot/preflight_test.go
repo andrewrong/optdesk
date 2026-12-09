@@ -51,7 +51,8 @@ func TestMissingKeyDisablesOnlyEarnings(t *testing.T) {
 			r := newSchedRig(t, tc.env)
 			done := r.start()
 			r.waitStarted(t, done)
-			want := []string{jobCalendarRefresh, jobComputeFigures, jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot}
+			want := []string{jobCalendarRefresh, jobComputeFigures, jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot,
+				"spot_refresh_jp", "spot_refresh_us"}
 			if got := r.lastBuild(); !slices.Equal(got, want) {
 				t.Fatalf("reconciler jobs %v, want %v", got, want)
 			}

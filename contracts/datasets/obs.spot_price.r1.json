@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://optdesk.invalid/datasets/obs.spot_price.r1.json",
+  "title": "SpotPrice",
+  "description": "obs.spot_price r1: the latest traded price of one instrument, one row per instrument, overwritten by each refresh; no history.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instrument_id", "price", "currency", "event_ts", "received_at", "session_day"],
+  "x-dataset": "obs.spot_price",
+  "x-revision": "r1",
+  "x-primary-key": ["instrument_id"],
+  "properties": {
+    "instrument_id": {"type": "integer", "description": "Identifier of the instrument."},
+    "price": {"type": "number", "minimum": 0, "description": "Last trade price, in the currency of the row."},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "Currency of the price, three upper-case letters."},
+    "event_ts": {"type": ["string", "null"], "format": "date-time", "description": "Instant of the quote at the venue, UTC; null when the broker gave none."},
+    "received_at": {"type": "string", "format": "date-time", "description": "Instant the refresh received the price, UTC."},
+    "session_day": {"type": "string", "format": "date", "description": "Market-zone session date of the refresh round."}
+  }
+}

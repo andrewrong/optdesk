@@ -323,8 +323,6 @@ func (r *schedRig) stop(t *testing.T, done <-chan error) error {
 
 // jobComputeFigures and jobCalendarRefresh are the ids of the fourth and fifth job; scheduler.go and preflight.go
 // never name them.
-var allUSJobs = []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobFredSeries, jobOptionEod, jobOptionEodIndex, jobQuoteSnapshot}
-
 // allUSJPJobs is allUSJobs with option_eod_jp, in id order.
 var allUSJPJobs = slices.Sorted(slices.Values(append(slices.Clone(allUSJobs), jobOptionEodJP)))
 
@@ -538,11 +536,11 @@ func TestSchedulerDisablesBrokerJobsOnDialFailure(t *testing.T) {
 	if got := r.lastBuild(); !slices.Equal(got, []string{jobCalendarRefresh, jobComputeFigures, jobEarningsRefresh, jobFredSeries}) {
 		t.Fatalf("reconciler jobs %v", got)
 	}
-	if got := ids(r.sched.jobs); len(got) != 8 {
+	if got := ids(r.sched.jobs); len(got) != 10 {
 		t.Fatalf("scheduler jobs %v", got)
 	}
 	d := r.sched.disabled
-	if len(d) != 6 || d["calendar_hours_us"] == "" || d["calendar_hours_jp"] == "" ||
+	if len(d) != 8 || d["calendar_hours_us"] == "" || d["calendar_hours_jp"] == "" ||
 		d[jobOptionEodIndex] == "" || d[jobOptionEodJP] == "" || d[jobOptionEod] == "" || d[jobQuoteSnapshot] == "" || d[jobFredSeries] != "" {
 		t.Fatalf("disabled %v", d)
 	}
@@ -563,7 +561,7 @@ func TestSchedulerReprobesBrokerJobsEachTick(t *testing.T) {
 	}
 	done := r.start()
 	r.waitStarted(t, done)
-	if d := r.sched.disabled; len(d) != 6 {
+	if d := r.sched.disabled; len(d) != 8 {
 		t.Fatalf("disabled after start %v", d)
 	}
 	r.tick()
@@ -590,7 +588,7 @@ func TestSchedulerReprobesBrokerJobsEachTick(t *testing.T) {
 		t.Fatalf("a second tick dialed: %d", r.dials.Load())
 	}
 	_ = r.stop(t, done)
-	if n := strings.Count(r.errb.String(), "job back in the schedule"); n != 6 {
+	if n := strings.Count(r.errb.String(), "job back in the schedule"); n != 8 {
 		t.Fatalf("re-enabled lines %d: %q", n, r.errb.String())
 	}
 }

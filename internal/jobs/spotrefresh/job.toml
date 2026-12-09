@@ -1,0 +1,31 @@
+# Manifest of the spot_refresh jobs: one job per [[market]], each refreshing the latest price of the stocks and
+# indices of the watch list that instrumentclass places in that market. The calendar, the zone and the lunch break
+# are the only market differences; the exchange of a contract is the route instrumentclass gives its market.
+version = 1
+# The distance of two refresh slots.
+interval_minutes = 1
+# The most market-data lines a round holds at once (pyside has 70; the rest stays for a scheduled option pull).
+# A round asks chunk contracts per Snapshot call, line_cap / chunk calls at a time.
+line_cap = 20
+chunk = 5
+# A round stops asking after this many seconds, so a symbol that never answers (an index without bid and ask)
+# cannot carry a round into the next slot.
+round_seconds = 50
+# The round that stores the closing price runs this many minutes after the session close.
+close_delay_minutes = 1
+
+[[market]]
+market = "US"
+calendar = "XNYS"
+zone = "America/New_York"
+# The scheduler starts the job every interval from the session open for this long (the longest session and the
+# close round).
+span_minutes = 391
+
+[[market]]
+market = "JP"
+calendar = "XTKS"
+zone = "Asia/Tokyo"
+# The TSE lunch break as HHMM: no slot is inside [from, to).
+lunch_break = ["1130", "1230"]
+span_minutes = 391

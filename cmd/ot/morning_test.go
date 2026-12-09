@@ -62,6 +62,7 @@ func (noMorning) NotifyMorning(context.Context) (bool, error) { return false, ni
 
 // morningFakes gives a rig empty readers and a morning notifier that does nothing; a test overrides what it checks.
 func morningFakes(d *deps) {
+	d.newSpotRefresh = idSpotJobs // not a morning fake: every scheduler rig calls this one place
 	d.openGapHistory = func(context.Context, string) (gaphistory.Reader, error) { return emptyHistory{}, nil }
 	d.openGapReader = func(context.Context, string) (store.GapReader, error) { return emptyExpect{}, nil }
 	d.newMorningNotifier = func(notify.MorningDeps, notify.Sender, clockwork.Clock, notify.Config) (notify.MorningNotifier, error) {

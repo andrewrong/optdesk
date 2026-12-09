@@ -84,6 +84,8 @@ var jobTable = withMarketRows([]jobRow{
 	todayOnly("option_list_zone", "not_proved", job_console.ZhForceNotProved),
 	{ID: "option_list_preopen_jp", Kind: kindTodayOnly, Zone: "Asia/Tokyo", ForceReason: "not_proved", ForceText: job_console.ZhForceNotProved},
 	{ID: "bars_refresh", Kind: kindAnyDay, Force: true},
+	todayOnly("spot_refresh_us", "not_proved", job_console.ZhForceNotProved),
+	{ID: "spot_refresh_jp", Kind: kindTodayOnly, Zone: "Asia/Tokyo", ForceReason: "not_proved", ForceText: job_console.ZhForceNotProved},
 	listedOnly("option_open", "no_lower_time_bound", job_console.ZhWhyNoLowerBound, job_console.ZhNeedsLowerBound),
 	listedOnly("option_open_jp", "no_lower_time_bound", job_console.ZhWhyNoLowerBound, job_console.ZhNeedsLowerBound),
 	listedOnly("option_open_plan", "no_day_guard", job_console.ZhWhyNoDayGuard, job_console.ZhNeedsDayGuard),
