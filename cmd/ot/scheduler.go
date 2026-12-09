@@ -210,6 +210,7 @@ func runScheduler(
 	defer closeConsole()
 	locks := shared.NewJobLocks() // one set for every build, so a swap keeps the locks of a run in flight
 	giveHostLocks(host, locks)
+	defer openRecapture(ctx, a, host, w.cal, cfg.pagesDSN)()
 	runs, closeRuns := startJobRuns(ctx, a, cfg.runnerDSN, fw) // the ledger of job runs, built once beside the lock set
 	defer closeRuns()
 	obs, closeObs := startGapSource(ctx, a, cfg.runnerDSN) // the store the gaps are read from, beside the ledger of runs

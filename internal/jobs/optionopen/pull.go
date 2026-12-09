@@ -177,6 +177,7 @@ var errNoPlan = errors.New("no plan")
 type batch struct {
 	subject string
 	items   []contracts.OptionOpenItem
+	fresh   bool // a re-capture: every item is asked again, whatever final row is stored
 }
 
 // batches reads the plan of the day and cuts it into keys, in the order of the underlying ids.
@@ -188,6 +189,12 @@ func (p *pull) batches(ctx context.Context, day contracts.Day) ([]batch, error) 
 	if len(items) == 0 {
 		return nil, errNoPlan
 	}
+	return p.cutBatches(items), nil
+}
+
+// cutBatches cuts the items, ordered by underlying, into batches of at most max_per_key items (a single stock over it
+// is a batch alone).
+func (p *pull) cutBatches(items []contracts.OptionOpenItem) []batch {
 	var out []batch
 	for i := 0; i < len(items); {
 		j := i
@@ -201,7 +208,7 @@ func (p *pull) batches(ctx context.Context, day contracts.Day) ([]batch, error) 
 		}
 		i = j
 	}
-	return out, nil
+	return out
 }
 
 // Plan returns one key per batch of the stored plan and a hash of the batches and their plan ids. Before the plan of
@@ -389,6 +396,9 @@ func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, 
 	final, ask, prior, err := p.resume(ctx, b.items, chain)
 	if err != nil {
 		return nil, prior.counts, nil, nil, asTyped(err, contracts.Retryable)
+	}
+	if b.fresh {
+		final, ask = nil, b.items
 	}
 	if len(ask) == 0 {
 		return final, prior.counts, nil, nil, nil

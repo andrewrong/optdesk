@@ -341,6 +341,9 @@ func (p *jpPull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, s
 	if err != nil {
 		return nil, prior.counts, asTyped(err, contracts.Retryable)
 	}
+	if b.fresh {
+		final, ask = nil, b.items
+	}
 	if len(ask) == 0 {
 		return final, prior.counts, nil
 	}

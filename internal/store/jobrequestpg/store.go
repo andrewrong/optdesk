@@ -30,7 +30,7 @@ func (s *Store) Close() error {
 }
 
 const viewColumns = `id, job_id, to_char(session_day, 'YYYY-MM-DD'), force, requested_at, state, started_at,
-	finished_at, reason, hold_job, hold_at, withdrawn_at, keys`
+	finished_at, reason, hold_job, hold_at, withdrawn_at, keys, scope`
 
 func scanRow(r pgx.Row) (jobrequest.Row, error) {
 	var (
@@ -40,7 +40,7 @@ func scanRow(r pgx.Row) (jobrequest.Row, error) {
 		keys                         []byte
 	)
 	err := r.Scan(&row.ID, &row.Request.JobID, &row.Request.Day, &row.Request.Force, &row.RequestedAt, &state,
-		&started, &finished, &row.Reason, &row.HoldJob, &hold, &wdr, &keys)
+		&started, &finished, &row.Reason, &row.HoldJob, &hold, &wdr, &keys, &row.Request.Scope)
 	if err != nil {
 		return jobrequest.Row{}, err
 	}
@@ -98,14 +98,14 @@ func (s *Store) Queued(ctx context.Context, limit int) ([]jobrequest.Row, error)
 	return s.selectRows(ctx, `WHERE state = 'queued' ORDER BY id LIMIT $1`, limit)
 }
 
-const insertRequest = `INSERT INTO settings.job_request (job_id, session_day, force) VALUES ($1, $2::date, $3)
+const insertRequest = `INSERT INTO settings.job_request (job_id, session_day, force, scope) VALUES ($1, $2::date, $3, $4)
 	ON CONFLICT DO NOTHING RETURNING id`
 
-// Enqueue stores the request unless an open one of the same job, day and force exists.
+// Enqueue stores the request unless an open one of the same job, day, force and scope exists.
 func (s *Store) Enqueue(ctx context.Context, r jobrequest.Request) (jobrequest.Enqueued, error) {
 	for attempt := range 2 {
 		var id int64
-		err := s.pool.QueryRow(ctx, insertRequest, r.JobID, r.Day, r.Force).Scan(&id)
+		err := s.pool.QueryRow(ctx, insertRequest, r.JobID, r.Day, r.Force, r.Scope).Scan(&id)
 		if err == nil {
 			row, _, err := s.Get(ctx, id)
 			if err != nil {
@@ -140,7 +140,7 @@ func (s *Store) Enqueue(ctx context.Context, r jobrequest.Request) (jobrequest.E
 	return jobrequest.Enqueued{Outcome: jobrequest.EnqueueBusy}, nil
 }
 
-// readOpen reads the open row of the request's job, day and force with its withdrawal in one transaction.
+// readOpen reads the open row of the request's job, day, force and scope with its withdrawal in one transaction.
 func (s *Store) readOpen(ctx context.Context, r jobrequest.Request) (jobrequest.Row, bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -148,8 +148,8 @@ func (s *Store) readOpen(ctx context.Context, r jobrequest.Request) (jobrequest.
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	row, err := scanRow(tx.QueryRow(ctx, `SELECT `+viewColumns+` FROM rd.job_request_r1
-		WHERE job_id = $1 AND session_day = $2::date AND force = $3 AND state IN ('queued', 'running')`,
-		r.JobID, r.Day, r.Force))
+		WHERE job_id = $1 AND session_day = $2::date AND force = $3 AND scope = $4 AND state IN ('queued', 'running')`,
+		r.JobID, r.Day, r.Force, r.Scope))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return jobrequest.Row{}, false, nil
 	}
