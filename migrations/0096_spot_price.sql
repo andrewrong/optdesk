@@ -1,7 +1,7 @@
 -- +goose Up
 -- obs.spot_price r1 (the latest traded price of one instrument) and its view rd.spot_price_r1. One row per
 -- instrument, overwritten by every refresh of the spot_refresh jobs; no history. The writer is the role
--- ot_w_quote_snapshot (the line of the other quote jobs): INSERT and UPDATE, and no SELECT is needed.
+-- ot_w_quote_snapshot (the line of the other quote jobs): INSERT and UPDATE, plus SELECT (the registry makes a written table readable by its writer).
 CREATE TABLE obs.spot_price (
     instrument_id bigint      NOT NULL PRIMARY KEY,
     price         numeric     NOT NULL,
@@ -21,7 +21,7 @@ ALTER TABLE obs.spot_price OWNER TO ot_owner;
 ALTER VIEW rd.spot_price_r1 OWNER TO ot_owner;
 
 GRANT USAGE ON SCHEMA obs TO ot_w_quote_snapshot;
-GRANT INSERT, UPDATE ON obs.spot_price TO ot_w_quote_snapshot;
+GRANT SELECT, INSERT, UPDATE ON obs.spot_price TO ot_w_quote_snapshot;
 
 -- Read-only: the pages read the view and nothing else.
 GRANT SELECT ON rd.spot_price_r1 TO ot_ro_pages;
