@@ -22,28 +22,32 @@ type gapSyncers struct {
 	keys   runner.NewKeyGapSyncerFunc
 	reader reconcile.GapReader // a *lateGapReader; held as the interface so no concrete type of ot is handed to sched
 	late   *lateGapReader
+	fault  *faultSlot // the immediate error alert both syncers run after a sync; SetFaultAlerter fills it
 }
 
 func newGapSyncers(full func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.GapSyncer, keys runner.NewKeyGapSyncerFunc) *gapSyncers {
 	l := &lateGapReader{}
-	return &gapSyncers{full: full, keys: keys, reader: l, late: l}
+	return &gapSyncers{full: full, keys: keys, reader: l, late: l, fault: &faultSlot{}}
 }
 
 // SetReader gives every syncer built by g, before or after this call, the reader. A nil reader leaves them on the ledger.
 func (g *gapSyncers) SetReader(r reconcile.GapReader) { g.late.set(r) }
 
+// SetFaultAlerter gives every syncer built by g, before or after this call, the alerter of failed runs.
+func (g *gapSyncers) SetFaultAlerter(f *faultAlerter) { g.fault.set(f) }
+
 // Full builds the scheduler's syncer.
 func (g *gapSyncers) Full(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.GapSyncer {
 	s := g.full(ops, sl, clk)
 	sched.WithGapReader(s, g.reader)
-	return s
+	return faultSyncer{full: s, ops: ops, alert: g.fault}
 }
 
 // Keys builds the key syncer of the job console; its type is runner.NewKeyGapSyncerFunc.
 func (g *gapSyncers) Keys(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.KeyGapSyncer {
 	s := g.keys(ops, sl, clk)
 	sched.WithGapReader(s, g.reader)
-	return s
+	return faultSyncer{keys: s, ops: ops, alert: g.fault}
 }
 
 // lateGapReader reads through the reader set last; until one is set it knows no contract, so every key keeps the

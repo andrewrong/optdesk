@@ -497,8 +497,9 @@ func TestSchedulerPassesGapSyncer(t *testing.T) {
 	done := r.start()
 	r.waitStarted(t, done)
 	r.tick()
-	// The scheduler gets the gap syncer wrapped by the notify pass (#550); the wrapper holds it as it is.
-	if w, ok := r.sched.gaps.(notifyingGaps); !ok || w.inner != runner.GapSyncer(r.gaps) {
+	// The scheduler gets the gap syncer wrapped by the notify pass (#550) and the kit's fault alert pass (R-optdesk-191).
+	w, _ := r.sched.gaps.(notifyingGaps)
+	if f, ok := w.inner.(faultSyncer); !ok || f.full != runner.GapSyncer(r.gaps) {
 		t.Fatal("the scheduler did not get the gap syncer")
 	}
 	if len(r.gaps.seen) != 1 || len(r.gaps.seen[0]) != 0 {
