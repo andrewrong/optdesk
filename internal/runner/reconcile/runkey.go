@@ -83,8 +83,8 @@ func (k *keyRunner) RunKey(
 	// The row is written after a cut (a drain cancels ctx), so the writes outlive ctx.
 	wctx := context.WithoutCancel(ctx)
 	now := k.clk.Now()
-	if why := k.unfillable(ctx, job, day, key, now); why != "" {
-		return k.endUnfillable(wctx, job, day, key, attempt, why)
+	if rec, done, err := k.preflight(ctx, wctx, job, day, key, attempt, now); done {
+		return rec, err
 	}
 	rec := store.Run{
 		ID:          runID(day, key, attempt),
