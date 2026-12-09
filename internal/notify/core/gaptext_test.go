@@ -27,7 +27,7 @@ func TestGapAlertCarriesErrorLine(t *testing.T) {
 	if !strings.Contains(sent[0], want) {
 		t.Fatalf("text %q lacks %q", sent[0], want)
 	}
-	if !strings.Contains(sent[0], "dataset obs.bar day 2026-11-06 expired\n") && !strings.HasSuffix(sent[0], "dataset obs.bar day 2026-11-06 expired") {
-		t.Fatalf("a gap without an error line must print unchanged: %q", sent[0])
+	if !strings.Contains(sent[0], "dataset obs.bar day 2026-11-06 expired (manual action needed)") {
+		t.Fatalf("a gap without an error line must print without a colon: %q", sent[0])
 	}
 }
