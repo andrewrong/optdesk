@@ -175,6 +175,7 @@ var accessRegistry = map[string]roleAccess{
 			"rd.coverage_day_r1", "rd.session_day_r1", "rd.reading_r1", "rd.option_open_r1", "rd.option_candidate_r1",
 			"rd.rule_param_r1", "rd.option_exclusion_r1", "rd.job_gap_r1", "rd.data_check_run_r1", "rd.data_finding_r1",
 			"rd.price_bar_r1", "rd.earnings_date_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1",
+			"rd.quote_snapshot_r1",
 		},
 	},
 }
