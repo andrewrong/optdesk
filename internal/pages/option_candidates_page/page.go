@@ -64,6 +64,8 @@ type Config struct {
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 	// Recapture reads the state of the manual re-capture requests; nil leaves the page without them.
 	Recapture func(ctx context.Context) []RecaptureState
+	// ScanProgress reads the open scan progress of each market (scanprogress.go); nil leaves the page without bars.
+	ScanProgress func(ctx context.Context) []ScanProgressRead
 }
 
 // NewPage is the option_candidates_page page for c.

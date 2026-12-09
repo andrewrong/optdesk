@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CandidateGroup } from '@/pages/candidates/CandidateGroup'
 import { ShortList } from '@/pages/candidates/ShortList'
 import { RecaptureButton, RecaptureProvider } from '@/pages/candidates/Recapture'
+import { ScanProgressBars } from '@/pages/candidates/ScanProgress'
 import { TierView } from '@/pages/candidates/TierView'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/option_candidates_page'
@@ -97,6 +98,7 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
               {payload.source_counts.none === undefined ? null : `，无数据 ${payload.source_counts.none} 只`}
             </p>
           ) : null}
+          <ScanProgressBars entries={payload.scan_progress ?? []} />
           <div className="flex flex-wrap gap-2" data-recapture-markets>
             <RecaptureButton market="us" symbol="" />
             {payload.short_put_tiers_jpy ? <RecaptureButton market="jp" symbol="" /> : null}
