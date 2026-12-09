@@ -23,3 +23,14 @@ func calendarOf(k instrumentclass.Kind, currency string) string {
 	}
 	return c.Calendar
 }
+
+// QuoteExchange is the exchange to ask an option's quote on: SMART for an option of the US market, whatever
+// exchange the stored contract holds (IBUSOPT and ISE rows get no quotes), and the stored exchange for every other
+// option. instrumentclass decides what is a US option.
+func QuoteExchange(currency, stored string) string {
+	c, err := instrumentclass.Classify(instrumentclass.Input{Kind: string(instrumentclass.KindOption), Currency: currency, Exchange: stored})
+	if err != nil || c.Market != instrumentclass.MarketUS {
+		return stored
+	}
+	return c.Exchange
+}
