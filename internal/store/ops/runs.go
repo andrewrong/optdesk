@@ -14,7 +14,7 @@ var (
 )
 
 const (
-	selectRunViewSQL = `SELECT dataset_id, subject_key, status, finished_at, returned_n, usable_n, error_code, reason_code ` +
+	selectRunViewSQL = `SELECT dataset_id, subject_key, status, finished_at, returned_n, usable_n, error_code, reason_code, error_line ` +
 		`FROM rd.capture_run_r1 WHERE session_day = $1 ORDER BY dataset_id, subject_key, finished_at NULLS LAST`
 	selectReasonViewSQL = `SELECT dataset_id, subject_key, scope, code, detail, at FROM rd.option_run_reason_r1 ` +
 		`WHERE session_day = $1 ORDER BY dataset_id, subject_key, scope, code`
@@ -58,7 +58,7 @@ func (r *runs) RunsOn(ctx context.Context, day contracts.Day) ([]runview.Row, er
 	err = r.db.Select(ctx, selectRunViewSQL, []any{d}, func(s scanner) error {
 		row := runview.Row{SessionDay: day}
 		var fin *time.Time
-		if err := s.Scan(&row.Dataset, &row.Key, &row.Status, &fin, &row.Returned, &row.Usable, &row.ErrorCode, &row.ReasonCode); err != nil {
+		if err := s.Scan(&row.Dataset, &row.Key, &row.Status, &fin, &row.Returned, &row.Usable, &row.ErrorCode, &row.ReasonCode, &row.ErrorLine); err != nil {
 			return err
 		}
 		row.FinishedAt = fromNullable(fin)

@@ -18,6 +18,7 @@ func newSchedulerDatabase(t *testing.T) string {
 	t.Helper()
 	name := newDatabase(t)
 	applyMigration(t, pgtest.ConnURL(t, name, ""), "0012_scheduler.sql")
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0094_job_gap_error_view.sql")
 	return name
 }
 

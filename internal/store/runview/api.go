@@ -28,6 +28,8 @@ type Row struct {
 	Usable     int
 	ErrorCode  string
 	ReasonCode string
+	// ErrorLine is the first line of the error of a failed run, empty when it did not fail.
+	ErrorLine string
 }
 
 // Reason is one reason row of a run (ops.option_run_reason through rd.option_run_reason_r1). Scope names the

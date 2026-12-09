@@ -328,8 +328,8 @@ func TestOpenQuotesRecomputeCandidates(t *testing.T) {
 		rig := newRecomputeRig(t, map[string][]contracts.ErrorKind{"US:XOM": {contracts.Permanent}})
 		rig.pass(t, "2026-12-03T15:13:00Z")
 		if got := rig.ops.runsOf(recDay, contracts.ExpectedKey{DatasetID: "option.open_quote", SubjectKey: "US:XOM"}); len(got) != 1 ||
-			got[0].ErrorCode != string(contracts.Permanent) {
-			t.Fatalf("option_open XOM runs %+v, want one Permanent failure", got)
+			got[0].ErrorCode != "fault" {
+			t.Fatalf("option_open XOM runs %+v, want one fault (permanent, no data fact) failure", got)
 		}
 		got := writeSources(t, rig.cs.writes())
 		if !slices.Equal(got, []string{"eod", "open"}) {

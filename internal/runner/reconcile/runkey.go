@@ -200,7 +200,8 @@ func (k *keyRunner) verdict(
 	case res.Err != nil && res.Err.Kind() == contracts.NoValue:
 		return store.StatusNoValue, nil
 	case res.Err != nil:
-		rec.ErrorCode = string(res.Err.Kind())
+		rec.ErrorCode = errorCodeOf(res.Err)
+		rec.ErrorLine = errorLineOf(res.Err)
 		return "", nil
 	}
 	if st, handled := k.emptyVerdict(ctx, job, day, key, res, rec); handled {

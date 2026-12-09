@@ -125,7 +125,7 @@ func TestRepairTakesBackStatementMark(t *testing.T) {
 	// covers: A3
 	ctx := context.Background()
 	logs := stmtLogs(t)
-	name := pgtest.NewDatabase(t, stmtRoles, "0002_series.sql", "0003_ops_ledger.sql", "0019_account.sql")
+	name := pgtest.NewDatabase(t, stmtRoles, "0002_series.sql", "0003_ops_ledger.sql", "0092_run_error_line.sql", "0019_account.sql")
 	led, err := ops.Open(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestRepairTakesBackStatementMark(t *testing.T) {
 func TestMissingStatementKeyIsDispatched(t *testing.T) {
 	// covers: A6
 	ctx := context.Background()
-	name := pgtest.NewDatabase(t, stmtRoles, "0002_series.sql", "0003_ops_ledger.sql", "0019_account.sql")
+	name := pgtest.NewDatabase(t, stmtRoles, "0002_series.sql", "0003_ops_ledger.sql", "0092_run_error_line.sql", "0019_account.sql")
 	l, err := openLedgerWithPresence(ctx, pgtest.ConnURL(t, name, ""), ops.Open)
 	if err != nil {
 		t.Fatal(err)

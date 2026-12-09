@@ -1,0 +1,74 @@
+package main
+
+import (
+	"context"
+	"sync"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/reconcile"
+	"github.com/andrewrong/optdesk/internal/runner/sched"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
+	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/jonboulle/clockwork"
+)
+
+// gapSyncers is the one constructor of every production gap syncer. The scheduler's syncer and the job console's
+// key syncer both read the store through the same reader, so over unchanged facts they agree and neither opens or
+// clears a gap the other would undo. The reader is known only after the console host is built (the catch-up
+// contracts need the host), so the syncers hold a late reader that SetReader fills.
+type gapSyncers struct {
+	full   func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.GapSyncer
+	keys   runner.NewKeyGapSyncerFunc
+	reader reconcile.GapReader // a *lateGapReader; held as the interface so no concrete type of ot is handed to sched
+	late   *lateGapReader
+}
+
+func newGapSyncers(full func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.GapSyncer, keys runner.NewKeyGapSyncerFunc) *gapSyncers {
+	l := &lateGapReader{}
+	return &gapSyncers{full: full, keys: keys, reader: l, late: l}
+}
+
+// SetReader gives every syncer built by g, before or after this call, the reader. A nil reader leaves them on the ledger.
+func (g *gapSyncers) SetReader(r reconcile.GapReader) { g.late.set(r) }
+
+// Full builds the scheduler's syncer.
+func (g *gapSyncers) Full(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.GapSyncer {
+	s := g.full(ops, sl, clk)
+	sched.WithGapReader(s, g.reader)
+	return s
+}
+
+// Keys builds the key syncer of the job console; its type is runner.NewKeyGapSyncerFunc.
+func (g *gapSyncers) Keys(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.KeyGapSyncer {
+	s := g.keys(ops, sl, clk)
+	sched.WithGapReader(s, g.reader)
+	return s
+}
+
+// lateGapReader reads through the reader set last; until one is set it knows no contract, so every key keeps the
+// ledger's answer.
+type lateGapReader struct {
+	mu sync.RWMutex
+	r  shared.GapReader
+}
+
+func (l *lateGapReader) set(r shared.GapReader) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.r = r
+}
+
+// KeyStates implements shared.GapReader.
+func (l *lateGapReader) KeyStates(ctx context.Context, day contracts.Day) (map[contracts.ExpectedKey]shared.KeyState, error) {
+	l.mu.RLock()
+	r := l.r
+	l.mu.RUnlock()
+	if r == nil {
+		return nil, nil
+	}
+	return r.KeyStates(ctx, day)
+}
+
+// gapSyncersOf is the kit over the constructors of the deps; the production assembly builds it once per run.
+func gapSyncersOf(d deps) *gapSyncers { return newGapSyncers(d.newGapSyncer, d.newKeyGapSyncer) }

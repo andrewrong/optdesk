@@ -279,7 +279,7 @@ const (
 
 // Run is one attempt of the runner on a day and an expected key.
 // A zero time.Time in LeaseUntil, HeartbeatAt or FinishedAt is stored as NULL and read back as the zero value.
-// ErrorCode holds a contracts.ErrorKind string and ReasonCode a reason string of the runner.
+// ErrorCode holds a contracts.ErrorKind string or "fault", ReasonCode a runner reason, ErrorLine the redacted first error line.
 type Run struct {
 	// ID is minted by the runner: a deterministic string from the day, the expected key and the attempt number.
 	ID                                  string
@@ -288,7 +288,7 @@ type Run struct {
 	Status                              RunStatus
 	LeaseUntil, HeartbeatAt, FinishedAt time.Time
 	ReturnedN, UsableN                  int
-	ErrorCode, ReasonCode               string
+	ErrorCode, ReasonCode, ErrorLine    string
 }
 
 // RunCloser is the optional method of the OpsLedger value the scheduler is given (asserted like runner.ConsoleClaimer).
@@ -390,12 +390,12 @@ type InstanceFence interface {
 // a preflight_failed gap carries JobID and no DatasetID. A zero time.Time in ReportedAt or ClearedAt is NULL.
 // ReportedAt has one owner, the notify module; no page sets it.
 type Gap struct {
-	JobID, DatasetID string
-	Day              contracts.Day
-	Reason           string
-	FirstSeenAt      time.Time
-	ReportedAt       time.Time
-	ClearedAt        time.Time
+	JobID, DatasetID      string
+	Day                   contracts.Day
+	Reason                string
+	FirstSeenAt           time.Time
+	ReportedAt, ClearedAt time.Time
+	ErrorCode, ErrorLine  string // of the latest failed run of the dataset and day (rd.job_gap_r1); read, never written
 }
 
 // JobState is one row of ops.scheduler_job: the state of a job as the ticker last saw it.

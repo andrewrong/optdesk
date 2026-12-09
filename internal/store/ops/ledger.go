@@ -34,18 +34,18 @@ const (
 		`open_at = EXCLUDED.open_at, close_at = EXCLUDED.close_at`
 	selectWindowSQL = `SELECT open_at, close_at FROM ops.dataset_window WHERE dataset_id = $1 AND session_day = $2`
 	recordRunSQL    = `INSERT INTO ops.capture_run (run_id, session_day, dataset_id, subject_key, status, lease_until, ` +
-		`heartbeat_at, finished_at, returned_n, usable_n, error_code, reason_code) ` +
-		`VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ` +
+		`heartbeat_at, finished_at, returned_n, usable_n, error_code, reason_code, error_line) ` +
+		`VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ` +
 		`ON CONFLICT (run_id) DO UPDATE SET status = EXCLUDED.status, lease_until = EXCLUDED.lease_until, ` +
 		`heartbeat_at = EXCLUDED.heartbeat_at, finished_at = EXCLUDED.finished_at, returned_n = EXCLUDED.returned_n, ` +
-		`usable_n = EXCLUDED.usable_n, error_code = EXCLUDED.error_code, reason_code = EXCLUDED.reason_code ` +
+		`usable_n = EXCLUDED.usable_n, error_code = EXCLUDED.error_code, reason_code = EXCLUDED.reason_code, error_line = EXCLUDED.error_line ` +
 		// A closed row changes only by a rewrite that keeps its status and finish (a reason rewrite), never by a write
 		// that reopens it or finishes it later: the old process cannot undo CloseRunning.
 		`WHERE ops.capture_run.status = 'running' OR (EXCLUDED.status = ops.capture_run.status AND ` +
 		`EXCLUDED.finished_at IS NOT DISTINCT FROM ops.capture_run.finished_at)`
 	closeRunningSQL = `UPDATE ops.capture_run SET status = 'done', finished_at = $1, reason_code = $2 WHERE status = 'running'`
 	selectRunsSQL   = `SELECT run_id, dataset_id, subject_key, status, lease_until, heartbeat_at, finished_at, ` +
-		`returned_n, usable_n, error_code, reason_code FROM ops.capture_run WHERE session_day = $1 ORDER BY run_id`
+		`returned_n, usable_n, error_code, reason_code, error_line FROM ops.capture_run WHERE session_day = $1 ORDER BY run_id`
 	setCursorSQL    = `INSERT INTO ops.reconcile_cursor (id, session_day) VALUES (true, $1) ON CONFLICT (id) DO UPDATE SET session_day = EXCLUDED.session_day`
 	selectCursorSQL = `SELECT session_day FROM ops.reconcile_cursor WHERE id`
 	// acquireSQL takes the lease when it is free, expired or already ours; it returns no row while another owner holds it.
@@ -216,7 +216,7 @@ func (l *ledger) RecordRun(ctx context.Context, r store.Run) error {
 	}
 	err = l.db.Exec(ctx, recordRunSQL, r.ID, d, r.Key.DatasetID, r.Key.SubjectKey, string(r.Status),
 		nullable(r.LeaseUntil), nullable(r.HeartbeatAt), nullable(r.FinishedAt),
-		r.ReturnedN, r.UsableN, r.ErrorCode, r.ReasonCode)
+		r.ReturnedN, r.UsableN, r.ErrorCode, r.ReasonCode, r.ErrorLine)
 	return wrap("record run", err)
 }
 
@@ -241,7 +241,7 @@ func (l *ledger) Runs(ctx context.Context, day contracts.Day) ([]store.Run, erro
 		var status string
 		var lease, hb, fin *time.Time
 		if err := s.Scan(&r.ID, &r.Key.DatasetID, &r.Key.SubjectKey, &status, &lease, &hb, &fin,
-			&r.ReturnedN, &r.UsableN, &r.ErrorCode, &r.ReasonCode); err != nil {
+			&r.ReturnedN, &r.UsableN, &r.ErrorCode, &r.ReasonCode, &r.ErrorLine); err != nil {
 			return err
 		}
 		r.Status = store.RunStatus(status)

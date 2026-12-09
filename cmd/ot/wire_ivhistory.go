@@ -88,6 +88,9 @@ type notListedError struct{ symbol string }
 func (e notListedError) Error() string           { return "iv_history: " + e.symbol + " is not listed" }
 func (notListedError) Kind() contracts.ErrorKind { return contracts.Permanent }
 
+// DataFact marks the answer as a confirmed data fact: the broker does not list the contract.
+func (notListedError) DataFact() bool { return true }
+
 // Bars reads the bars of q, with the con_id of its contract resolved when it has none.
 func (r *resolvingHistory) Bars(ctx context.Context, q broker.BarQuery) ([]broker.Bar, error) {
 	if q.Contract.ConID == 0 {

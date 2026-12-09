@@ -42,6 +42,7 @@ func newRunsDatabase(t *testing.T) string {
 	if _, err := c.Exec(ctx, up); err != nil {
 		t.Fatalf("apply 0036: %v", err)
 	}
+	applyMigration(t, pgtest.ConnURL(t, name, ""), "0093_capture_run_error_line_view.sql")
 	return name
 }
 

@@ -15,7 +15,7 @@ var _ gaphistory.OpenFunc = OpenGapHistory
 var _ gaphistory.Reader = (*gapReader)(nil)
 
 const (
-	selectOpenGapsViewSQL = `SELECT job_id, dataset_id, day, reason, first_seen_at, reported_at, cleared_at ` +
+	selectOpenGapsViewSQL = `SELECT job_id, dataset_id, day, reason, first_seen_at, reported_at, cleared_at, error_code, error_line ` +
 		`FROM rd.job_gap_r1 WHERE cleared_at IS NULL ORDER BY first_seen_at, day, job_id, dataset_id`
 	selectGapsSinceViewSQL = `SELECT job_id, dataset_id, day, reason, first_seen_at, reported_at, cleared_at ` +
 		`FROM rd.job_gap_r1 WHERE first_seen_at >= $1 OR cleared_at >= $1 ORDER BY first_seen_at, day, job_id, dataset_id`
@@ -45,12 +45,21 @@ func OpenGapHistory(ctx context.Context, dsn string) (gaphistory.Reader, error) 
 
 // readGaps runs a query of the seven gap columns (job_id, dataset_id, day, reason, first_seen_at, reported_at, cleared_at).
 func readGaps(ctx context.Context, q querier, sql string, args ...any) ([]store.Gap, error) {
+	return readGapsWith(ctx, q, sql, false, args...)
+}
+
+// readGapsWith is readGaps; withError says the query has two more columns, error_code and error_line.
+func readGapsWith(ctx context.Context, q querier, sql string, withError bool, args ...any) ([]store.Gap, error) {
 	out := []store.Gap{}
 	err := q.Select(ctx, sql, args, func(s scanner) error {
 		var g store.Gap
 		var day, first time.Time
 		var reported, cleared *time.Time
-		if err := s.Scan(&g.JobID, &g.DatasetID, &day, &g.Reason, &first, &reported, &cleared); err != nil {
+		dest := []any{&g.JobID, &g.DatasetID, &day, &g.Reason, &first, &reported, &cleared}
+		if withError {
+			dest = append(dest, &g.ErrorCode, &g.ErrorLine)
+		}
+		if err := s.Scan(dest...); err != nil {
 			return err
 		}
 		g.Day = contracts.Day(day.Format(time.DateOnly))
@@ -63,7 +72,7 @@ func readGaps(ctx context.Context, q querier, sql string, args ...any) ([]store.
 }
 
 func (r *gapReader) OpenGaps(ctx context.Context) ([]store.Gap, error) {
-	g, err := readGaps(ctx, r.db, selectOpenGapsViewSQL)
+	g, err := readGapsWith(ctx, r.db, selectOpenGapsViewSQL, true)
 	return g, wrap("open gaps", err)
 }
 

@@ -16,15 +16,16 @@ func TestRunsOnReadsView(t *testing.T) {
 	fin := time.Date(2026, 11, 12, 21, 5, 0, 0, time.UTC)
 	var none *time.Time
 	f := &fakeDB{rows: [][]any{
-		{"obs.option_open", "AAPL", "ok", &fin, 10, 9, "", ""},
-		{"obs.option_open", "MSFT", "running", none, 0, 0, "", ""},
+		{"obs.option_open", "AAPL", "ok", &fin, 10, 9, "fault", "", "symbol has a dot"},
+		{"obs.option_open", "MSFT", "running", none, 0, 0, "", "", ""},
 	}}
 	got, err := (&runs{db: f}).RunsOn(context.Background(), "2026-11-12")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []runview.Row{
-		{SessionDay: "2026-11-12", Dataset: "obs.option_open", Key: "AAPL", Status: "ok", FinishedAt: fin, Returned: 10, Usable: 9},
+		{SessionDay: "2026-11-12", Dataset: "obs.option_open", Key: "AAPL", Status: "ok", FinishedAt: fin, Returned: 10, Usable: 9,
+			ErrorCode: "fault", ErrorLine: "symbol has a dot"},
 		{SessionDay: "2026-11-12", Dataset: "obs.option_open", Key: "MSFT", Status: "running"},
 	}
 	if !reflect.DeepEqual(got, want) {

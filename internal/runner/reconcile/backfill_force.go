@@ -309,7 +309,7 @@ func (r *reconciler) bareRun(ctx context.Context, job contracts.Job, day contrac
 	case out.Err != nil && out.Err.Kind() == contracts.NoValue:
 		line.ReasonCode = reasonNoValue
 	case out.Err != nil:
-		line.ErrorCode = string(out.Err.Kind())
+		line.ErrorCode = errorCodeOf(out.Err)
 	}
 	return true
 }

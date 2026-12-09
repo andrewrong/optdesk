@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
+	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
@@ -258,7 +259,7 @@ func (p *contractPass) due(rows []jobrequest.Row, job, day string, now time.Time
 
 func (p *contractPass) waitAfter(last *jobrequest.Row, count int) time.Duration {
 	for _, l := range last.Lines {
-		if l.ErrorCode == string(contracts.Permanent) {
+		if l.ErrorCode == string(contracts.Permanent) || l.ErrorCode == reconcile.FaultCode {
 			return p.permanentEvery
 		}
 	}

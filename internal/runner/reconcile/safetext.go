@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -10,6 +11,7 @@ var (
 	reUserinfoURL  = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s/@]*@\S*`)
 	reSecretPair   = regexp.MustCompile(`(?i)\b(password|passwd|pwd|token|secret|apikey|api_key|key)=[^\s&;]*`)
 	reAuthzHeader  = regexp.MustCompile(`(?i)(authorization:\s*)(?:bearer|basic)\s+[^\s;]+`)
+	rePath         = regexp.MustCompile(`(^|[\s"'(=])/[\w.\-]+(?:/[\w.\-]+)+`)
 	reControlChars = regexp.MustCompile(`[\p{Cc}]+`)
 )
 
@@ -32,6 +34,20 @@ func safeErrText(s string) string {
 			n--
 		}
 		s = s[:n]
+	}
+	return s
+}
+
+// maxErrLine is the length, in characters, of the error line a run stores.
+const maxErrLine = 200
+
+// errorLineOf is the first line of a job error as a run stores it: redacted by safeErrText and cut to 200 characters.
+func errorLineOf(err error) string {
+	s, _, _ := strings.Cut(err.Error(), "\n")
+	s = safeErrText(strings.TrimSpace(s))
+	s = rePath.ReplaceAllString(s, "${1}[path]") // a local path says where the process runs
+	if r := []rune(s); len(r) > maxErrLine {
+		s = string(r[:maxErrLine])
 	}
 	return s
 }
