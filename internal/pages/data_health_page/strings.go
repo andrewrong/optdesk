@@ -15,6 +15,7 @@ func glossary() []GlossaryRow {
 		{"ok", zhGlossOK},
 		{"no_value", zhGlossNoValue},
 		{"expired", zhGlossExpired},
+		{"partial", zhGlossPartial},
 		{"missing", zhGlossMissing},
 		{"not_run", zhGlossNotRun},
 		{"none", zhGlossNone},

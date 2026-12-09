@@ -21,22 +21,45 @@ func covDay(s string) time.Time {
 func TestCellsFromRows(t *testing.T) {
 	t.Parallel()
 	db := &recDB{rows: [][]any{
-		{covDay("2026-11-12"), "obs.series_point", 3, 1, 1, 0, 1, []string{"DGS10"}, 4},
-		{covDay("2026-11-12"), "obs.bar", 2, 0, 0, 2, 0, []string{}, 0},
+		{covDay("2026-11-12"), "obs.series_point", 3, 1, 1, 0, 1, []string{"DGS10"}, 4, 0, []string{}},
+		{covDay("2026-11-12"), "obs.bar", 2, 0, 0, 2, 0, []string{}, 0, 0, []string{}},
 	}}
 	got, err := (&coverageReader{db: db}).Cells(context.Background(), "2026-11-01", "2026-11-12")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []coverage.Cell{
-		{Day: "2026-11-12", Dataset: "obs.series_point", Keys: 3, OK: 1, NoValue: 1, Missing: 1, MissingKeys: []string{"DGS10"}, NotApplicable: 4},
-		{Day: "2026-11-12", Dataset: "obs.bar", Keys: 2, Expired: 2, MissingKeys: []string{}},
+		{Day: "2026-11-12", Dataset: "obs.series_point", Keys: 3, OK: 1, NoValue: 1, Missing: 1, MissingKeys: []string{"DGS10"},
+			NotApplicable: 4, MissedKeys: []string{}},
+		{Day: "2026-11-12", Dataset: "obs.bar", Keys: 2, Expired: 2, MissingKeys: []string{}, MissedKeys: []string{}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	if len(db.selArgs[0]) != 2 {
 		t.Errorf("args = %v, want the two days", db.selArgs[0])
+	}
+}
+
+// covers: A2
+func TestCellsCarryPartialAndMissedKeys(t *testing.T) {
+	t.Parallel()
+	db := &recDB{rows: [][]any{
+		{covDay("2026-12-07"), "obs.option_open.jp", 70, 5, 0, 0, 0, []string{}, 0, 65, []string{}},
+		{covDay("2026-12-07"), "obs.quote_snapshot", 3, 1, 2, 0, 0, []string{}, 0, 0, []string{"0945", "1230"}},
+		{covDay("2026-12-07"), "obs.bar", 1, 1, 0, 0, 0, []string{}, 0, 0, []string(nil)},
+	}}
+	got, err := (&coverageReader{db: db}).Cells(context.Background(), "2026-12-07", "2026-12-07")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []coverage.Cell{
+		{Day: "2026-12-07", Dataset: "obs.option_open.jp", Keys: 70, OK: 5, Partial: 65, MissingKeys: []string{}, MissedKeys: []string{}},
+		{Day: "2026-12-07", Dataset: "obs.quote_snapshot", Keys: 3, OK: 1, NoValue: 2, MissingKeys: []string{}, MissedKeys: []string{"0945", "1230"}},
+		{Day: "2026-12-07", Dataset: "obs.bar", Keys: 1, OK: 1, MissingKeys: []string{}, MissedKeys: []string{}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
 

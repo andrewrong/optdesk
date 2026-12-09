@@ -21,6 +21,7 @@ type Cell struct {
 	OK          int           `json:"ok"`
 	NoValue     int           `json:"no_value"`
 	Expired     int           `json:"expired"`
+	Partial     int           `json:"partial"`
 	Missing     int           `json:"missing"`
 	MissingKeys []string      `json:"missing_keys"`
 	Repair      string        `json:"repair"`
@@ -53,13 +54,15 @@ func WindowDays(sessions []coverage.Session, today contracts.Day) []contracts.Da
 	return days
 }
 
-// stateOf is the one precedence of a cell with keys in several states: missing > expired > no_value > ok.
+// stateOf is the one precedence of a cell with keys in several states: missing > expired > partial > no_value > ok.
 func stateOf(r coverage.Cell) string {
 	switch {
 	case r.Missing > 0:
 		return string(coverage.StateMissing)
 	case r.Expired > 0:
 		return string(coverage.StateExpired)
+	case r.Partial > 0:
+		return string(coverage.StatePartial)
 	case r.NoValue > 0:
 		return string(coverage.StateNoValue)
 	}
@@ -85,7 +88,7 @@ func DatasetCells(rows []coverage.Cell, dataset string, days []contracts.Day) []
 		keys := append([]string{}, r.MissingKeys...)
 		cells = append(cells, Cell{
 			Day: d, State: stateOf(r), Keys: r.Keys, OK: r.OK, NoValue: r.NoValue,
-			Expired: r.Expired, Missing: r.Missing, MissingKeys: keys, Repair: RepairNone,
+			Expired: r.Expired, Partial: r.Partial, Missing: r.Missing, MissingKeys: keys, Repair: RepairNone,
 		})
 	}
 	return cells

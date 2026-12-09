@@ -198,6 +198,7 @@ func (k *keyRunner) verdict(
 ) (store.PresentStatus, error) {
 	switch {
 	case res.Err != nil && res.Err.Kind() == contracts.NoValue:
+		rec.ReasonCode = noValueReason(res.Err, rec.ReasonCode)
 		return store.StatusNoValue, nil
 	case res.Err != nil:
 		rec.ErrorCode = errorCodeOf(res.Err)

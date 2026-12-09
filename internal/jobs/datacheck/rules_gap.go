@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 )
 
@@ -29,7 +30,9 @@ func windowDays(in Input, dataset string) map[contracts.Day]bool {
 	return days
 }
 
-// ruleCaptureGap: a ledger cell of a window day with missing or expired keys.
+// ruleCaptureGap: a ledger cell of a window day with missing, expired or partial keys (one finding per cell), and one
+// finding per key whose collection time had passed when it was asked for (Subject is the slot, the evidence name
+// missed_window is the reason). A no_value the source itself answered is not reported.
 func ruleCaptureGap(ctx context.Context, in Input) ([]finding.Finding, error) {
 	out := []finding.Finding{}
 	from, to, ok := span(in, allCalendars...)
@@ -41,15 +44,31 @@ func ruleCaptureGap(ctx context.Context, in Input) ([]finding.Finding, error) {
 		return nil, err
 	}
 	for _, c := range cells {
-		if c.Dataset == datasetID || c.Missing+c.Expired == 0 || !windowDays(in, c.Dataset)[c.Day] {
+		if c.Dataset == datasetID || !windowDays(in, c.Dataset)[c.Day] {
 			continue
 		}
-		out = append(out, finding.Finding{
-			Rule: finding.RuleCaptureGap, Dataset: c.Dataset, Day: c.Day, Severity: finding.SeverityWarn,
-			Evidence: []finding.Count{{Name: "keys", N: c.Keys}, {Name: "missing", N: c.Missing}, {Name: "expired", N: c.Expired}},
-		})
+		if c.Missing+c.Expired+c.Partial > 0 {
+			out = append(out, gapFinding(c))
+		}
+		for _, slot := range c.MissedKeys {
+			out = append(out, finding.Finding{
+				Rule: finding.RuleCaptureGap, Dataset: c.Dataset, Day: c.Day, Subject: slot, Severity: finding.SeverityWarn,
+				Evidence: []finding.Count{{Name: "missed_window", N: 1}},
+			})
+		}
 	}
 	return out, nil
+}
+
+// gapFinding is the finding of one cell; partial is named only when the cell has partial keys.
+func gapFinding(c coverage.Cell) finding.Finding {
+	ev := []finding.Count{{Name: "keys", N: c.Keys}, {Name: "missing", N: c.Missing}, {Name: "expired", N: c.Expired}}
+	if c.Partial > 0 {
+		ev = append(ev, finding.Count{Name: "partial", N: c.Partial})
+	}
+	return finding.Finding{
+		Rule: finding.RuleCaptureGap, Dataset: c.Dataset, Day: c.Day, Severity: finding.SeverityWarn, Evidence: ev,
+	}
 }
 
 // rulePlanAbsent: an expected dataset with no cell on a session day of its calendar's window. A dataset may be

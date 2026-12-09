@@ -256,13 +256,13 @@ func (g *gapSyncer) keyKind(runs []store.Run, mark store.PresentStatus, closed b
 		case r.ReasonCode == reasonEmptyBefore:
 		case r.Status == store.RunDone && r.ErrorCode == string(contracts.Retryable):
 			retryableLast = true
-			expired = expired || r.ReasonCode == gapExpired
+			expired = expired || closedByRunner(r.ReasonCode)
 		case r.Status == store.RunDone && r.ErrorCode == "":
 			latest = i // a verdict run: it decides expired, so a later one resets it
-			expired = r.ReasonCode == gapExpired
+			expired = closedByRunner(r.ReasonCode)
 		default:
 			latest = i
-			expired = expired || r.ReasonCode == gapExpired
+			expired = expired || closedByRunner(r.ReasonCode)
 		}
 	}
 	if proof || crashes >= crashBrake {
@@ -276,6 +276,10 @@ func (g *gapSyncer) keyKind(runs []store.Run, mark store.PresentStatus, closed b
 	}
 	return runnerKind(true, latest, retryableLast, runs)
 }
+
+// closedByRunner reports whether code is a reason the reconciler writes when it closes an unfinished key: expired
+// (no usable row) or partial (some usable rows).
+func closedByRunner(code string) bool { return code == gapExpired || code == gapPartial }
 
 // dropConsoleStop is runs without the console_stop and ordered_stop ones: such a run is no run for a reader, so it hides no
 // earlier one.

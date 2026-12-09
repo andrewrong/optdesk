@@ -63,6 +63,8 @@ func repairCellOf(dataset string, day contracts.Day, state coverage.State) cover
 		c.NoValue = 1
 	case coverage.StateExpired:
 		c.Expired = 1
+	case coverage.StatePartial:
+		c.Partial = 1
 	case coverage.StateMissing:
 		c.Missing = 1
 	}
