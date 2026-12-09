@@ -155,6 +155,8 @@ func withoutRecon(disabled map[string]string) map[string]string {
 	for _, id := range marketIDsOf(jobReconBars) {
 		delete(out, id)
 	}
-	delete(out, jobDataCheck)
+	for _, id := range marketIDsOf(jobDataCheck) {
+		delete(out, id)
+	}
 	return out
 }

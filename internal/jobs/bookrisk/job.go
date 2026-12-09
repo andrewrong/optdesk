@@ -102,6 +102,8 @@ type job struct {
 	paramHash              string
 	st                     Stores
 	clk                    clock.Clock
+	// calendars and after are set for the run that follows one market's close (WithMarket).
+	calendars, after []string
 }
 
 type typedError struct {
@@ -173,7 +175,12 @@ func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration)
 // and position_marks (the share valuations). Naming position_marks is what makes the reconciler run this job once
 // more when the marks of the day end after its run (rerunMarked, finishedBeforeUpstream): the valuation is written
 // forty minutes after the close with a ten minute bound, so it can end after the run at forty-five.
-func (j *job) After() []string { return []string{"option_candidates", "position_marks"} }
+func (j *job) After() []string {
+	if len(j.after) > 0 {
+		return slices.Clone(j.after)
+	}
+	return []string{"option_candidates", "position_marks"}
+}
 
 // RunBound is the longest time one run may take.
 func (j *job) RunBound() time.Duration { return j.bound }

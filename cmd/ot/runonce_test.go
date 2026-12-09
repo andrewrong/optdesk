@@ -20,10 +20,13 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/reconapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/bookrisk"
 	"github.com/andrewrong/optdesk/internal/jobs/calendarrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/jobs/datacheck"
 	"github.com/andrewrong/optdesk/internal/jobs/earningsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
+	"github.com/andrewrong/optdesk/internal/jobs/positionmarks"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/sources/fred"
@@ -233,6 +236,8 @@ func runOnceFakes(a *app, opened, closed *atomic.Int32, day *contracts.Day) {
 		},
 		newAlphaVantage:    func(sources.EarningsConfig) (sources.EarningsSource, error) { return nil, nil },
 		withEarningsMarket: testEarningsMarket,
+		withComputeMarket:  testMarket(computefigures.WithMarket), withMarksMarket: testMarket(positionmarks.WithMarket),
+		withBookRiskMarket: testMarket(bookrisk.WithMarket), withDataCheckMarket: testMarket(datacheck.WithMarket),
 		newEarningsRefresh: func(
 			map[string]sources.EarningsSource, store.EarningsDateWriter, store.EarningsDateReader, []jobs.WatchEntry, clock.Clock, symbol.Translator,
 		) (contracts.Job, error) {

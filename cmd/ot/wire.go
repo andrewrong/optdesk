@@ -43,8 +43,10 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/accountcapture"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
+	"github.com/andrewrong/optdesk/internal/jobs/bookrisk"
 	"github.com/andrewrong/optdesk/internal/jobs/calendarrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/jobs/datacheck"
 	"github.com/andrewrong/optdesk/internal/jobs/dividendcapture"
 	"github.com/andrewrong/optdesk/internal/jobs/earningsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
@@ -52,6 +54,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
 	optionledgerjob "github.com/andrewrong/optdesk/internal/jobs/optionledger"
+	"github.com/andrewrong/optdesk/internal/jobs/positionmarks"
 	"github.com/andrewrong/optdesk/internal/jobs/quotesnapshot"
 	"github.com/andrewrong/optdesk/internal/jobs/reconbars"
 	"github.com/andrewrong/optdesk/internal/jobs/serieshistory"
@@ -241,9 +244,12 @@ type deps struct {
 	withFxCalendars func(contracts.Job, clock.Calendar, []string) (contracts.Job, error)
 	// withEarningsMarket and withDividendMarket do the same for earnings_refresh and dividend_capture.
 	withEarningsMarket, withDividendMarket marketFunc
-	newFxRefresh                           fxrefresh.NewFxRefreshFunc
-	newFxIntraday                          fxrefresh.NewFxIntradayFunc
-	newHistory                             broker.NewHistoryFunc
+	// withComputeMarket, withMarksMarket, withBookRiskMarket and withDataCheckMarket do the same for compute_figures,
+	// position_marks, book_risk and data_check.
+	withComputeMarket, withMarksMarket, withBookRiskMarket, withDataCheckMarket marketFunc
+	newFxRefresh                                                                fxrefresh.NewFxRefreshFunc
+	newFxIntraday                                                               fxrefresh.NewFxIntradayFunc
+	newHistory                                                                  broker.NewHistoryFunc
 	// readFile reads watch.toml; nil means os.ReadFile.
 	readFile func(string) ([]byte, error)
 	// ext holds the deps of each command by name, filled from extDeps; read it with depsOf.
@@ -285,6 +291,8 @@ func newDeps() deps {
 	d.withBarsMarket, d.withReconMarket, d.withResolveMarket = barsrefresh.WithMarket, reconbars.WithMarket, underlyingresolve.WithMarket
 	d.withFxCalendars = fxrefresh.WithCalendars
 	d.withEarningsMarket, d.withDividendMarket = earningsrefresh.WithMarket, dividendcapture.WithMarket
+	d.withComputeMarket, d.withMarksMarket = computefigures.WithMarket, positionmarks.WithMarket
+	d.withBookRiskMarket, d.withDataCheckMarket = bookrisk.WithMarket, datacheck.WithMarket
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	d.openCaptureExclusion = instrument.OpenCaptureExclusion
@@ -610,11 +618,20 @@ var jobSteps = []jobStep{
 		return js, err
 	}},
 	{after: 100, run: func(ctx context.Context, a *app, jc *jobCtx, _ *wiring) ([]contracts.Job, error) {
-		j, err := a.positionMarks(ctx, *jc.f, jc.brk, jc.extra)
-		if j == nil || err != nil {
-			return nil, err
+		// One instance per market of position_marks (market_instances.go).
+		var out []contracts.Job
+		for _, m := range marketsOf("position_marks") {
+			f := *jc.f
+			f.market = m
+			j, err := a.positionMarks(ctx, f, jc.brk, jc.extra)
+			if err != nil {
+				return nil, err
+			}
+			if j != nil {
+				out = append(out, j)
+			}
 		}
-		return []contracts.Job{j}, nil
+		return out, nil
 	}},
 }
 

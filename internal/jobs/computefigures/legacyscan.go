@@ -90,7 +90,7 @@ func (j *job) scanLegacy(ctx context.Context) bool {
 func (j *job) recomputeLegacyDay(ctx context.Context, day contracts.Day, ms []readingkey.MissingKey) (recomputed int, ok bool) {
 	keys := make([]contracts.ExpectedKey, 0, len(ms))
 	for _, m := range ms {
-		if _, known := j.rule[m.Name]; known {
+		if _, known := j.rule[m.Name]; known && (j.takesMarketWide() || !j.marketWideKey(m.Name, m.SubjectKind, m.Subject)) {
 			keys = append(keys, keyOf(m.Name, m.SubjectKind, m.Subject))
 		}
 	}

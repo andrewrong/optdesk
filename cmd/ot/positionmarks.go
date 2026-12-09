@@ -48,7 +48,7 @@ func (a *app) positionMarks(ctx context.Context, f jobFactory, brk broker.Broker
 	if err != nil {
 		return nil, fmt.Errorf("build position_marks job failed: %w", err)
 	}
-	return j, nil
+	return forMarket(f.d.withMarksMarket, j, f.market)
 }
 
 // realMarkDeps sets the real constructors of position_marks: markpg.Open and positionmarks.New.

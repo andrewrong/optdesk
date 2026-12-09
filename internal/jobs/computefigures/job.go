@@ -86,6 +86,8 @@ type job struct {
 	rule   map[string]compute.Rule
 	rv     *rvDirty
 	legacy *legacyScan
+	// scope is set for the instance of one market (WithMarket); nil: the job of every market.
+	scope *marketScope
 }
 
 type typedError struct {
@@ -250,6 +252,23 @@ func (j *job) Plan(ctx context.Context, day contracts.Day) ([]contracts.Expected
 			}
 		}
 	}
+	if j.takesMarketWide() {
+		keys = append(keys, j.marketWideKeys()...)
+	}
+	sort.Slice(keys, func(a, b int) bool { return keys[a].SubjectKey < keys[b].SubjectKey })
+	h := sha256.New()
+	fmt.Fprintf(h, "%s\n%s\n", j.m.ID, day)
+	for _, k := range keys {
+		name, _, _, _ := parseKey(k.SubjectKey)
+		fmt.Fprintf(h, "%s|%s\n", k.SubjectKey, j.rule[name].Hash)
+	}
+	return keys, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// marketWideKeys are the keys of the figures that belong to no market: the RV20 and IV-RV20 of the US indices, the
+// market series, the ease and the tech state.
+func (j *job) marketWideKeys() []contracts.ExpectedKey {
+	var keys []contracts.ExpectedKey
 	for _, n := range j.m.Rv20Indices {
 		keys = append(keys, keyOf(j.m.Rv20, kindUnderlying, n))
 	}
@@ -265,14 +284,7 @@ func (j *job) Plan(ctx context.Context, day contracts.Day) ([]contracts.Expected
 	if j.tech != nil {
 		keys = append(keys, keyOf(j.m.Tech, kindMarket, j.techSubject()))
 	}
-	sort.Slice(keys, func(a, b int) bool { return keys[a].SubjectKey < keys[b].SubjectKey })
-	h := sha256.New()
-	fmt.Fprintf(h, "%s\n%s\n", j.m.ID, day)
-	for _, k := range keys {
-		name, _, _, _ := parseKey(k.SubjectKey)
-		fmt.Fprintf(h, "%s|%s\n", k.SubjectKey, j.rule[name].Hash)
-	}
-	return keys, hex.EncodeToString(h.Sum(nil)), nil
+	return keys
 }
 
 // target is one planned key that Run resolved.

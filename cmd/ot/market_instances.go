@@ -56,6 +56,37 @@ var marketJobs = map[string][]marketDecl{
 		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, ""},
 		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, ""},
 	},
+	// The compute and check jobs follow the close of their market: compute_figures 20 minutes after it, position_marks 40,
+	// book_risk 45 (one whole-book result, rewritten after each market's close) and data_check 120. Only compute_figures
+	// shows a due time on the pages, the first market's slot as before.
+	"compute_figures": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 20 * time.Minute, "1620"},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 20 * time.Minute, "1550"},
+	},
+	"position_marks": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 40 * time.Minute, "1640"},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 40 * time.Minute, "1610"},
+	},
+	"book_risk": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, ""},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 45 * time.Minute, ""},
+	},
+	"data_check": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 120 * time.Minute, ""},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 120 * time.Minute, ""},
+	},
+}
+
+// marketAfter are the upstream jobs of an instance, by instance id: the jobs of its own market that it reads. The
+// account job runs after the US close only, so the Tokyo position_marks follows none.
+var marketAfter = map[string][]string{
+	"compute_figures":    {"option_eod", "quote_snapshot"},
+	"compute_figures_jp": {"option_eod_jp"},
+	"position_marks":     {"account_capture"},
+	"book_risk":          {"option_candidates", "position_marks"},
+	"book_risk_jp":       {"option_candidates_jp", "position_marks_jp"},
+	"data_check":         {"book_risk", "recon_bars"},
+	"data_check_jp":      {"book_risk_jp", "recon_bars_jp"},
 }
 
 // fxCalendars are the market calendars the exchange rate follows: one rate per day any of them has a session (the
@@ -76,7 +107,7 @@ func marketsOf(base string) []shared.Market {
 	out := make([]shared.Market, 0, len(decls))
 	for i, d := range decls {
 		out = append(out, shared.Market{ID: base + d.suffix, Calendar: d.calendar, Zone: d.zone, Offset: d.offset,
-			Calendars: cals, Rest: i == 0})
+			Calendars: cals, After: slices.Clone(marketAfter[base+d.suffix]), Rest: i == 0})
 	}
 	return out
 }
@@ -157,7 +188,7 @@ func withMarketManifests(m map[string]dataHealthManifest) map[string]dataHealthM
 			if d.suffix == "" {
 				continue
 			}
-			m[base+d.suffix] = dataHealthManifest{calendar: d.calendar, datasets: slices.Clone(b.datasets), slot: b.slot}
+			m[base+d.suffix] = dataHealthManifest{calendar: d.calendar, datasets: slices.Clone(b.datasets), slot: d.slot}
 		}
 	}
 	return m
@@ -178,9 +209,9 @@ func withMarketSlots(m map[string]dataHealthTimeSlot) map[string]dataHealthTimeS
 // siblings).
 type marketFunc func(contracts.Job, shared.Market) (contracts.Job, error)
 
-// forMarket applies with to j. A nil with leaves j as built, for a test that fakes the constructor.
+// forMarket applies with to j. A nil with, or a market without an id (a factory built for no market), leaves j as built.
 func forMarket(with marketFunc, j contracts.Job, m shared.Market) (contracts.Job, error) {
-	if with == nil {
+	if with == nil || m.ID == "" {
 		return j, nil
 	}
 	out, err := with(j, m)

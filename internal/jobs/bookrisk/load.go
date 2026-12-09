@@ -141,16 +141,21 @@ func (j *job) sessionDays(ctx context.Context, day contracts.Day) ([]contracts.D
 		return nil, fmt.Errorf("bad day %q: %w", day, err)
 	}
 	from := contracts.Day(d.AddDate(0, 0, -sessionLookback).Format(dayLayout))
-	rows, err := j.st.SessionDays.SessionDays(ctx, usCalendar(), from, day)
-	if err != nil {
-		return nil, fmt.Errorf("read session days: %w", err)
-	}
-	out := make([]contracts.Day, 0, len(rows))
-	for _, r := range rows {
-		if r.IsSession {
-			out = append(out, contracts.Day(r.SessionDay.Format(dayLayout)))
+	seen := map[contracts.Day]bool{}
+	out := []contracts.Day{}
+	for _, cal := range j.sessionCalendars() {
+		rows, err := j.st.SessionDays.SessionDays(ctx, cal, from, day)
+		if err != nil {
+			return nil, fmt.Errorf("read session days: %w", err)
+		}
+		for _, r := range rows {
+			if d := contracts.Day(r.SessionDay.Format(dayLayout)); r.IsSession && !seen[d] {
+				seen[d] = true
+				out = append(out, d)
+			}
 		}
 	}
+	slices.Sort(out)
 	return out, nil
 }
 

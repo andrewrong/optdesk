@@ -14,14 +14,17 @@ var allCalendars = []string{calUS, calJP}
 // windowDays returns the set of days a dataset is judged on: the window of its calendar when the dataset
 // is in the expected list, else the days of every window.
 func windowDays(in Input, dataset string) map[contracts.Day]bool {
-	cals := allCalendars
+	cals, mine := allCalendars, in.ownsUnlisted()
 	for _, e := range in.Expected {
 		if e.Dataset == dataset {
-			cals = []string{e.Calendar}
+			cals, mine = []string{e.Calendar}, in.owns(e.Calendar)
 			break
 		}
 	}
 	days := map[contracts.Day]bool{}
+	if !mine {
+		return days
+	}
 	for _, c := range cals {
 		for _, d := range in.Windows[c] {
 			days[d] = true
@@ -89,7 +92,7 @@ func rulePlanAbsent(ctx context.Context, in Input) ([]finding.Finding, error) {
 	}
 	seen := map[ExpectedDataset]bool{}
 	for _, e := range in.Expected {
-		if e.Dataset == datasetID || seen[e] {
+		if e.Dataset == datasetID || seen[e] || !in.owns(e.Calendar) {
 			continue
 		}
 		seen[e] = true

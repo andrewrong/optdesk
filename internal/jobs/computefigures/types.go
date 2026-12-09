@@ -29,6 +29,9 @@ type ComputeStores struct {
 	// Vol is optional: set, the VIX, VXN, RVX and VIX3M series are read per day from the preferred source of the
 	// priority table, and the source used is part of the input hash and of the reading; nil reads Series (FRED).
 	Vol vol.Reader
+	// Instruments is optional: it places an underlying in a market (its currency and exchange), for the instance of
+	// one market. Without it only the instance that takes the rest plans underlyings.
+	Instruments store.InstrumentReader
 	// IndexIDs is optional and declared for the rv20 step, which no code uses yet: it maps the index names of
 	// the manifest to instrument ids.
 	IndexIDs IndexIDReader

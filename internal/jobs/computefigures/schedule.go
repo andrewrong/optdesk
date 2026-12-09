@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -51,7 +52,12 @@ func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration)
 }
 
 // After is the ids of the jobs of the same day that compute_figures reads.
-func (j *job) After() []string { return []string{"option_eod", "option_eod_jp", "quote_snapshot"} }
+func (j *job) After() []string {
+	if j.scope != nil && len(j.scope.after) > 0 {
+		return slices.Clone(j.scope.after)
+	}
+	return []string{"option_eod", "option_eod_jp", "quote_snapshot"}
+}
 
 // Inputs gives the keys the figure of key reads: for each dataset of its [inputs] entry in job.toml, the key of the
 // same subject. The reconciler ignores one the plan of the day does not have, and never runs key while one is

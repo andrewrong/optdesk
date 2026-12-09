@@ -11,11 +11,20 @@ import (
 
 // Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
 func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.m.sched.Schedule()
+	cal, anchor, zone, off := j.m.sched.Schedule()
+	if j.scope != nil {
+		cal, off = j.scope.Calendar, j.scope.Offset
+	}
+	return cal, anchor, zone, off
 }
 
 // After is the ids of the jobs of the same day that position_marks reads.
-func (j *job) After() []string { return []string{"account_capture"} }
+func (j *job) After() []string {
+	if j.scope != nil {
+		return append([]string(nil), j.scope.After...)
+	}
+	return []string{"account_capture"}
+}
 
 // RunBound is the longest time one run may take; 0 when the table gives none.
 func (j *job) RunBound() time.Duration { return j.m.sched.RunBound() }
