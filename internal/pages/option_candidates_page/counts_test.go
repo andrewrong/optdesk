@@ -8,6 +8,16 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
+// covers: A2
+func TestCountsLineChinese(t *testing.T) {
+	t.Parallel()
+	got := sourceCounts{Open: 3, EodFallback: 2}.line()
+	want := "开盘盘口 3 只，收盘估计 2 只。" + countsGloss
+	if got != want {
+		t.Errorf("line = %q, want %q", got, want)
+	}
+}
+
 func TestSourceCountsFromMarks(t *testing.T) {
 	t.Parallel()
 	var rows []store.Candidate
@@ -29,7 +39,7 @@ func TestSourceCountsFromMarks(t *testing.T) {
 	if len(p.SourceCounts) != 2 || p.SourceCounts["open"] != 3 || p.SourceCounts["eod_fallback"] != 2 {
 		t.Errorf("source_counts = %v", p.SourceCounts)
 	}
-	want := "Open chain: 3 names, last close: 2 names. " + countsGloss
+	want := "开盘盘口 3 只，收盘估计 2 只。" + countsGloss
 	if !slices.Contains(p.Notes, want) {
 		t.Errorf("notes = %v", p.Notes)
 	}

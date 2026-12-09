@@ -69,7 +69,7 @@ export function RecaptureButton({ market, symbol }: { market: string; symbol: st
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-xs" data-recapture-box={key}>
       <Button type="button" size="xs" variant="outline" disabled={busy} onClick={click} data-recapture={key}>
-        {symbol === '' ? '重抓整个市场' : '重抓'}
+        {symbol === '' ? `重抓${market === 'jp' ? '日股' : '美股'}整个市场` : '重抓'}
       </Button>
       {state && isOpen(state) ? (
         <span data-recapture-progress={key} className="num text-muted-foreground">

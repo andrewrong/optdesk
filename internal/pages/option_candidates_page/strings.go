@@ -29,9 +29,9 @@ const (
 	markSpotChain       = "spot_chain"
 	markChainDayPrefix  = "chain_day:"
 
-	countsLineOpen  = "Open chain: "
-	countsLineClose = " names, last close: "
-	countsLineTail  = " names. "
+	countsLineOpen  = zhCountsLineOpen
+	countsLineClose = zhCountsLineClose
+	countsLineTail  = zhCountsLineTail
 	countsGloss     = "Last close: the open pull had no usable quote, so the price is from the previous close."
 )
 

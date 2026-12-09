@@ -79,6 +79,6 @@
     {"path": "page.company_data_page.v2.ok.json", "sha256": "bbbb38cf57dae7b67e6f1fb9546281e114236dcd916a82e72d74a626f0b239e8"},
     {"path": "page.positions_page.v4.ok.json", "sha256": "479bd8d1de0af43ed63cf5fce340a1455ca641961a8401d50cc27bbd810a8c42"},
     {"path": "page.spread_legs_page.v1.ok.json", "sha256": "fcfedf55a96c5e2a0e70cbb5e2e0ad06b59b314073b24da314a196752421ba91"},
-    {"path": "page.option_candidates_page.v2.ok.json", "sha256": "561991b62d549c06403757214854a83b728d02900fe98534ce7f536d3590465b"}
+    {"path": "page.option_candidates_page.v2.ok.json", "sha256": "ce270d610467f22fe466928e4fb32cb2361f4e7dd831b6227f8649539126f292"}
   ]
 }

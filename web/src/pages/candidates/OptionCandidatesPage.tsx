@@ -93,8 +93,8 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
           ) : null}
           {payload.source_counts ? (
             <p data-source-counts className="text-muted-foreground">
-              Open chain: {payload.source_counts.open} names, last close: {payload.source_counts.eod_fallback} names
-              {payload.source_counts.none === undefined ? null : `, none: ${payload.source_counts.none}`}
+              {`开盘盘口 ${payload.source_counts.open} 只，收盘估计 ${payload.source_counts.eod_fallback} 只`}
+              {payload.source_counts.none === undefined ? null : `，无数据 ${payload.source_counts.none} 只`}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2" data-recapture-markets>

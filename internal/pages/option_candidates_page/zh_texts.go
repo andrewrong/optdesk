@@ -166,13 +166,16 @@ const (
 
 // Chinese texts of the tier view, the company cards, the page head and the page (candidates-zh.md Decisions 3 and 5).
 const (
-	zhPageTitle    = "期权候选"
-	zhGroupPut     = "先卖出看跌"
-	zhGroupCall    = "备兑看涨"
-	zhGroupGuard   = "持仓看涨保护"
-	zhEstimateNote = "bid（收盘估计）是收盘时的 bid，按下一个交易日卖出来估计，不是成交价。"
-	zhJPNote       = "日本期权候选单独成组；设置了日元数据源时，金额以日元计。"
-	zhTrialNote    = "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。"
+	zhCountsLineOpen  = "开盘盘口 "
+	zhCountsLineClose = " 只，收盘估计 "
+	zhCountsLineTail  = " 只。"
+	zhPageTitle       = "期权候选"
+	zhGroupPut        = "先卖出看跌"
+	zhGroupCall       = "备兑看涨"
+	zhGroupGuard      = "持仓看涨保护"
+	zhEstimateNote    = "bid（收盘估计）是收盘时的 bid，按下一个交易日卖出来估计，不是成交价。"
+	zhJPNote          = "日本期权候选单独成组；设置了日元数据源时，金额以日元计。"
+	zhTrialNote       = "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。"
 
 	zhWordFits  = "适合"
 	zhWordCheck = "待查"
