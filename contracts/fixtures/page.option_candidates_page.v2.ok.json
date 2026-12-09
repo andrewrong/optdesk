@@ -18,7 +18,7 @@
   "notes": [
     "日本期权候选单独成组；设置了日元数据源时，金额以日元计。",
     "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。",
-    "Open chain: 4 names, last close: 0 names. Last close: the open pull had no usable quote, so the price is from the previous close."
+    "开盘盘口 4 只，收盘估计 0 只。Last close: the open pull had no usable quote, so the price is from the previous close."
   ],
   "gaps": [],
   "chain_day": "2026-11-09",

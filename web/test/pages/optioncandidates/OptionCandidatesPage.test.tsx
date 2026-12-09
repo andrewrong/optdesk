@@ -229,14 +229,16 @@ describe('OptionCandidatesPage tiers', () => {
     expect(page.querySelector('h1')!.textContent).toBe(ok.title)
   })
 
+  // covers: A3
   it('prints the source counts line from source_counts, with none when present', async () => {
     const page = await show({ ...ok, source_counts: { open: 3, eod_fallback: 2, none: 1 } } as never)
-    expect(page.querySelector('[data-source-counts]')!.textContent).toBe('Open chain: 3 names, last close: 2 names, none: 1')
+    expect(page.querySelector('[data-source-counts]')!.textContent).toBe('开盘盘口 3 只，收盘估计 2 只，无数据 1 只')
+    expect(page.textContent).not.toMatch(/Open chain|names/)
   })
 
   it('prints the source counts line without none when source_counts leaves it out', async () => {
     const page = await show({ ...ok, source_counts: { open: 3, eod_fallback: 2 } } as never)
-    expect(page.querySelector('[data-source-counts]')!.textContent).toBe('Open chain: 3 names, last close: 2 names')
+    expect(page.querySelector('[data-source-counts]')!.textContent).toBe('开盘盘口 3 只，收盘估计 2 只')
   })
 
   it('prints no source counts line when the payload has no source_counts', async () => {

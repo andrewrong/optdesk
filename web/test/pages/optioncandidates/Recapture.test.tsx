@@ -87,3 +87,24 @@ describe('re-capture buttons', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('whole-market button label', () => {
+  // covers: A1
+  it('names the market on each whole-market button and keeps 重抓 on a symbol button', async () => {
+    host = document.createElement('div')
+    document.body.append(host)
+    await act(async () => {
+      root = createRoot(host)
+      root.render(
+        <RecaptureProvider states={[]} post={async () => {}} refetch={() => {}}>
+          <RecaptureButton market="us" symbol="" />
+          <RecaptureButton market="jp" symbol="" />
+          <RecaptureButton market="us" symbol="AAPL" />
+        </RecaptureProvider>,
+      )
+    })
+    expect(host.querySelector('[data-recapture="us:"]')!.textContent).toBe('重抓美股整个市场')
+    expect(host.querySelector('[data-recapture="jp:"]')!.textContent).toBe('重抓日股整个市场')
+    expect(host.querySelector('[data-recapture="us:AAPL"]')!.textContent).toBe('重抓')
+  })
+})
