@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -32,4 +33,7 @@ type companiesInputs struct {
 	Terms   store.OptionTermsReader
 	Stocks  market_state_page.StockIDReader
 	Bars    bar.PriceBarReader
+	// Price is the one current price reader; nil leaves the Spot of the page unset, a gap. Daily bars are never a
+	// current price.
+	Price *shared.PriceReader
 }

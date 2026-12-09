@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/option_boards"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -34,11 +35,18 @@ func stockBuild(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	if err != nil {
 		return nil, err
 	}
-	return option_boards.NewStockPage(option_boards.StockConfig{
+	cfg := stockConfig(a, rd, key, sitePrice(a, rd, clk.Now))
+	cfg.Refresh = rd.live.state(ctx, stockSymbols(ctx, rd, day, key))
+	return option_boards.NewStockPage(cfg).Build(ctx, nil, day, clk.Now().UTC())
+}
+
+// stockConfig is the config of stock_option_page from the readers of the site and the one current price reader.
+func stockConfig(a *app, rd siteReaders, key string, price *shared.PriceReader) option_boards.StockConfig {
+	return option_boards.StockConfig{
 		RunID: "ot-serve", BuildID: buildIDOf(version), Scope: "stock", Zone: a.profile.Zone,
 		Candidates: rd.cands, Eod: rd.eod, Names: rd.names, Readings: rd.view, Key: key,
-		Quotes: rd.openQuotes(), Refresh: rd.live.state(ctx, stockSymbols(ctx, rd, day, key)),
-	}).Build(ctx, nil, day, clk.Now().UTC())
+		Quotes: rd.openQuotes(), CurrentPrice: currentPriceFunc(price),
+	}
 }
 
 // stockSymbols is the ticker of the company the page shows: the underlying of the first ok short put whose ticker

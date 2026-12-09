@@ -19,7 +19,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/store"
-	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/runview"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 	"github.com/atombender/go-jsonschema/pkg/types"
@@ -133,9 +132,6 @@ func isZeroQuantity(q string) bool {
 // quoteLookbackDays is how far before the page day a quote or an option_eod row is looked for.
 const quoteLookbackDays = 7
 
-// spotLookbackDays is how far before the page day a daily close is looked for.
-const spotLookbackDays = 14
-
 // nameBatch is the most ids one InstrumentNames call takes.
 const nameBatch = 500
 
@@ -229,28 +225,6 @@ func dayBefore(day contracts.Day, n int) (contracts.Day, error) {
 		return "", err
 	}
 	return contracts.Day(t.AddDate(0, 0, -n).Format(dayLayout)), nil
-}
-
-// spotOf returns the Spot function: the newest daily close (basis trades) in the two weeks up to the day, as the
-// decimal text the bar stores, with the session day of that bar. A symbol with no instrument or no bar gives ok
-// false, a gap.
-func spotOf(res *symbolIDs, bars bar.PriceBarReader) func(context.Context, string, contracts.Day) (shared.Spot, bool, error) {
-	return func(ctx context.Context, symbol string, day contracts.Day) (shared.Spot, bool, error) {
-		id, ok, err := res.ID(ctx, symbol)
-		if err != nil || !ok {
-			return shared.Spot{}, false, err
-		}
-		from, err := dayBefore(day, spotLookbackDays)
-		if err != nil {
-			return shared.Spot{}, false, err
-		}
-		rows, err := bars.PriceBars(ctx, id, "trades", from, day)
-		if err != nil || len(rows) == 0 {
-			return shared.Spot{}, false, err
-		}
-		last := rows[len(rows)-1]
-		return shared.Spot{Price: last.Close, Day: contracts.Day(last.SessionDay.Format(dayLayout))}, true, nil
-	}
 }
 
 // offersOf returns the Offers function: the strikes of the puts of the latest option_eod session in the week up

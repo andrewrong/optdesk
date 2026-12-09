@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/settingsapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -57,6 +58,10 @@ type Config struct {
 	OpenRows openquote.OptionOpenReader
 	NameOpen optioncandapi.NewNameOpenRuleFunc
 	JPNames  []string
+	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); with it every displayed
+	// price and distance from the price comes from the cache and nothing is taken from the stored rows. nil keeps the
+	// stored spot of the rows.
+	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 }
 
 // NewPage is the option_candidates_page page for c.

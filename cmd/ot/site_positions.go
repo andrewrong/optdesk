@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_result_page"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/pages/structures_page"
 )
 
@@ -107,10 +108,7 @@ func buildPositions(ctx context.Context, a *app, clk clock.Clock, dayFlag string
 		aliases = []string{alias}
 	}
 	buildID := buildIDOf(version)
-	st := structures_page.Config{RunID: "ot-serve", BuildID: buildID, Zone: a.profile.Zone, Aliases: aliases,
-		Ledger: rd.ledger, Account: rd.account, Eod: rd.eod, Sessions: rd.sessions, Terms: rd.terms,
-		Ledgers: rd.ledgers, Structures: rd.structures, Bars: rd.bars, Dividends: rd.dividends,
-		StockIDs: structuresStockIDs(rd)}
+	st := structuresConfig(a, rd, aliases, buildID, sitePrice(a, rd, clk.Now))
 	page := a.deps.structuresListPage(st, alias)
 	switch kind {
 	case kindList:
@@ -153,4 +151,13 @@ func structuresStockIDs(rd siteReaders) structures_page.StockIDReader {
 		return ids
 	}
 	return nil
+}
+
+// structuresConfig is the config of the structures pages from the readers of the site and the one current price
+// reader.
+func structuresConfig(a *app, rd siteReaders, aliases []string, buildID string, price *shared.PriceReader) structures_page.Config {
+	return structures_page.Config{RunID: "ot-serve", BuildID: buildID, Zone: a.profile.Zone, Aliases: aliases,
+		Ledger: rd.ledger, Account: rd.account, Eod: rd.eod, Sessions: rd.sessions, Terms: rd.terms,
+		Ledgers: rd.ledgers, Structures: rd.structures, Bars: rd.bars, Dividends: rd.dividends,
+		StockIDs: structuresStockIDs(rd), CurrentPrice: currentPriceFunc(price)}
 }

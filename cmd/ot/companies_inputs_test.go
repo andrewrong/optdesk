@@ -235,10 +235,24 @@ func fixtureStores(t *testing.T, in fixtureInput) (view fxFakeView, inputs compa
 		last := q.Last
 		quotes = append(quotes, contracts.QuoteSnapshot{SessionDay: fixtureDay(t, q.SessionDay), InstrumentID: q.InstrumentID, Last: &last})
 	}
-	return view, companiesInputs{
+	// the cache row of an instrument is its newest quote, received after the close of 2026-11-10 (market closed, so fresh).
+	rows, newest := spotRowsFake{}, map[int]contracts.Day{}
+	for _, q := range quotes {
+		if d := contracts.Day(q.SessionDay.Format(dayLayout)); d >= newest[q.InstrumentID] {
+			newest[q.InstrumentID] = d
+			rows[int64(q.InstrumentID)] = contracts.SpotPrice{InstrumentID: q.InstrumentID, Price: *q.Last,
+				ReceivedAt: time.Date(2026, 11, 10, 20, 1, 0, 0, time.UTC)}
+		}
+	}
+	inputs = companiesInputs{
 		Facts: fxFakeFacts(in.Facts), Series: fxFakePoints(in.Series), Catalog: catalog, Names: names, Eod: eod, Terms: terms,
 		Bars: fxFakeBars{quotes: quotes},
 	}
+	res := &symbolIDs{catalog: catalog, names: names}
+	p := newCurrentPrice(res.ID, rows, sessionCal{}, func(context.Context, string) (string, error) { return "XNYS", nil },
+		fakeClock{time.Date(2026, 11, 10, 22, 0, 0, 0, time.UTC)})
+	inputs.Price = &p
+	return view, inputs
 }
 
 func fxFourLines(costs []string, stays, earns string) []valuationapi.ReturnLine {
@@ -352,6 +366,14 @@ func TestPageOverFixtureInputs(t *testing.T) {
 	}
 }
 
+// priceFor is the current price reader over the symbols of inputs and the cache rows given, in session at 15:00 UTC.
+func priceFor(inputs companiesInputs, rows spotRowsFake) *shared.PriceReader {
+	res := &symbolIDs{catalog: inputs.Catalog, names: inputs.Names, stocks: inputs.Stocks}
+	p := newCurrentPrice(res.ID, rows, sessionCal{}, func(context.Context, string) (string, error) { return "XNYS", nil },
+		fakeClock{time.Date(2026, 11, 9, 15, 0, 30, 0, time.UTC)})
+	return &p
+}
+
 func TestSymbolResolvedViaCatalog(t *testing.T) {
 	t.Parallel()
 	in := loadFixtureInput(t)
@@ -359,6 +381,7 @@ func TestSymbolResolvedViaCatalog(t *testing.T) {
 	// a non-stock instrument of the same name and an id the catalog lists but that has no name do not match first.
 	inputs.Catalog = append(inputs.Catalog.(fxFakeCatalog), 900001, 900002)
 	inputs.Names = append(inputs.Names.(fxFakeNames), store.InstrumentName{InstrumentID: 900001, Type: "index", Name: "SYN1"})
+	inputs.Price = priceFor(inputs, spotRowsFake{800101: {InstrumentID: 800101, Price: 128.4, ReceivedAt: time.Date(2026, 11, 9, 15, 0, 0, 0, time.UTC)}})
 	cfg := newCompaniesPage(companies_page.Config{}, inputs, valuationFuncs{})
 	day := contracts.Day(in.Today)
 	spot, ok, err := cfg.Spot(t.Context(), "SYN1", day)
@@ -379,6 +402,7 @@ func TestUnknownSymbolGivesGap(t *testing.T) {
 	t.Parallel()
 	in := loadFixtureInput(t)
 	_, inputs := fixtureStores(t, in)
+	inputs.Price = priceFor(inputs, spotRowsFake{})
 	cfg := newCompaniesPage(companies_page.Config{}, inputs, valuationFuncs{})
 	spot, ok, err := cfg.Spot(t.Context(), "NOPE", contracts.Day(in.Today))
 	if err != nil || ok || spot.Price != "" {
@@ -398,12 +422,13 @@ func TestSymbolResolvedViaStockReader(t *testing.T) {
 	t.Parallel()
 	in := loadFixtureInput(t)
 	_, inputs := fixtureStores(t, in)
-	// 7203 has no option_eod row: only the stock reader knows it, and the bars of its id give the price.
+	// 7203 has no option_eod row: only the stock reader knows it, and the cache row of its id gives the price.
 	inputs.Stocks = fxFakeStocks{{InstrumentID: 7203, Type: "stock", Name: "7203"}}
-	inputs.Bars = fxFakeBars{quotes: []contracts.QuoteSnapshot{
-		{SessionDay: fixtureDay(t, "2026-11-06"), InstrumentID: 7203, Last: new(2500.5)},
-		{SessionDay: fixtureDay(t, "2026-11-09"), InstrumentID: 7203, Last: new(2512.5)},
-	}}
+	res := &symbolIDs{catalog: inputs.Catalog, names: inputs.Names, stocks: inputs.Stocks}
+	rows := spotRowsFake{7203: {InstrumentID: 7203, Price: 2512.5, ReceivedAt: time.Date(2026, 11, 9, 6, 1, 0, 0, time.UTC)}}
+	p := newCurrentPrice(res.ID, rows, sessionCal{}, func(context.Context, string) (string, error) { return "XTKS", nil },
+		fakeClock{time.Date(2026, 11, 9, 6, 2, 0, 0, time.UTC)})
+	inputs.Price = &p
 	cfg := newCompaniesPage(companies_page.Config{}, inputs, valuationFuncs{})
 	spot, ok, err := cfg.Spot(t.Context(), "7203", contracts.Day(in.Today))
 	if err != nil || !ok || spot.Price != "2512.5" {
@@ -419,26 +444,15 @@ func TestSharedSymbolStaysAGap(t *testing.T) {
 		{InstrumentID: 8001, Type: "stock", Name: "DUP"},
 		{InstrumentID: 8002, Type: "stock", Name: "DUP"},
 	}
+	res := &symbolIDs{catalog: inputs.Catalog, names: inputs.Names, stocks: inputs.Stocks}
+	rows := spotRowsFake{8001: {InstrumentID: 8001, Price: 1}, 8002: {InstrumentID: 8002, Price: 2}}
+	p := newCurrentPrice(res.ID, rows, sessionCal{}, func(context.Context, string) (string, error) { return "XNYS", nil },
+		fakeClock{time.Date(2026, 11, 6, 15, 0, 0, 0, time.UTC)})
+	inputs.Price = &p
 	cfg := newCompaniesPage(companies_page.Config{}, inputs, valuationFuncs{})
 	spot, ok, err := cfg.Spot(t.Context(), "DUP", contracts.Day(in.Today))
 	if err != nil || ok || spot.Price != "" {
-		t.Errorf("two stock rows must stay a gap: %q %v %v", spot, ok, err)
-	}
-}
-
-func TestSpotCarriesBarDay(t *testing.T) {
-	t.Parallel()
-	in := loadFixtureInput(t)
-	_, inputs := fixtureStores(t, in)
-	inputs.Stocks = fxFakeStocks{{InstrumentID: 7203, Type: "stock", Name: "7203"}}
-	inputs.Bars = fxFakeBars{quotes: []contracts.QuoteSnapshot{
-		{SessionDay: fixtureDay(t, "2026-11-04"), InstrumentID: 7203, Last: new(2500.5)},
-		{SessionDay: fixtureDay(t, "2026-11-06"), InstrumentID: 7203, Last: new(2512.5)},
-	}}
-	cfg := newCompaniesPage(companies_page.Config{}, inputs, valuationFuncs{})
-	spot, ok, err := cfg.Spot(t.Context(), "7203", contracts.Day(in.Today))
-	if err != nil || !ok || spot.Price != "2512.5" || spot.Day != "2026-11-06" {
-		t.Errorf("spot %+v %v %v, want 2512.5 on 2026-11-06 (page day %s)", spot, ok, err, in.Today)
+		t.Errorf("two stock rows must stay a gap: %+v %v %v", spot, ok, err)
 	}
 }
 

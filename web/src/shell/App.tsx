@@ -2,6 +2,7 @@ import { CircleCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { pages } from '@/shell/pages'
+import { useRefetchedPayload } from '@/shell/refetch'
 import { SampleBanner } from '@/shell/SampleBanner'
 import { TopNav } from '@/shell/TopNav'
 import { sampleOf } from '@/types/sample_page'
@@ -38,7 +39,8 @@ function schemaOf(payload: unknown): unknown {
     : undefined
 }
 
-export function App({ payload }: { payload?: unknown }) {
+export function App({ payload: first }: { payload?: unknown }) {
+  const payload = useRefetchedPayload(first)
   const sample = schemaOf(payload) === 'sample_page'
   const shown = sample ? sampleOf(payload) : payload
   const schema = schemaOf(shown)

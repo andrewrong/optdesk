@@ -778,8 +778,8 @@ func newCompaniesPage(base companies_page.Config, in companiesInputs, fn valuati
 	cfg.ReturnAtPrice, cfg.Diagnosis = fn.ReturnAtPrice, fn.Diagnosis
 	if in.Catalog != nil && in.Names != nil {
 		res := &symbolIDs{catalog: in.Catalog, names: in.Names, stocks: in.Stocks}
-		if in.Bars != nil {
-			cfg.Spot = spotOf(res, in.Bars)
+		if in.Price != nil {
+			cfg.Spot = companiesSpot(*in.Price)
 		}
 		if in.Eod != nil && in.Terms != nil {
 			cfg.Offers = offersOf(res, in.Eod, in.Terms)

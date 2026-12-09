@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/atombender/go-jsonschema/pkg/types"
 )
 
@@ -130,13 +131,60 @@ func (twoDayEod) OptionEod(context.Context, int64, contracts.Day, contracts.Day)
 	}, nil
 }
 
-func TestPayoffSpotIsPickedClose(t *testing.T) {
+// covers: A1
+func TestStructuresSpotFromCurrentPrice(t *testing.T) {
 	t.Parallel()
+	at := time.Date(2026, 11, 10, 6, 5, 0, 0, time.UTC)
 	fx := readFixture(t, "detail_spread")
 	c := fx.config(true)
+	c.Eod = twoDayEod{} // stored closes 318.25 must not be shown
+	c.CurrentPrice = func(context.Context, string) (shared.CurrentPrice, bool, error) {
+		return shared.CurrentPrice{Price: "331.5", At: at, Stale: true}, true, nil
+	}
+	m := buildWith(t, c, spreadID)
+	p := obj(t, m["payoff"])
+	if spot := obj(t, p["spot"]); spot["text"] != "331.5" {
+		t.Errorf("spot = %v, want the cached 331.5", spot)
+	}
+	var found bool
+	for _, d := range list(t, m["data_times"]) {
+		if o := obj(t, d); o["source"] == "spot_cache" && o["data_time"] == "2026-11-10T14:05:00+08:00" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("data_times = %v, want the price time", m["data_times"])
+	}
+	if aria := obj(t, m["payoff"])["aria_text"].(string); !strings.Contains(aria, "stale") {
+		t.Errorf("aria_text = %q, want the stale mark", aria)
+	}
+}
+
+// covers: A3
+func TestStructuresNoCachedPriceNoSpot(t *testing.T) {
+	t.Parallel()
+	c := readFixture(t, "detail_spread").config(true)
 	c.Eod = twoDayEod{}
+	c.CurrentPrice = nil
 	p := obj(t, buildWith(t, c, spreadID)["payoff"])
-	if spot := obj(t, p["spot"]); spot["text"] != "318.25" {
-		t.Errorf("spot = %v, want the picked print 318.25", spot)
+	if p["reason"] == nil {
+		t.Errorf("payoff = %v, want a gap: no cached price, no other source", p)
+	}
+}
+
+// covers: A1
+func TestStructuresLevelDistanceFromCurrentPrice(t *testing.T) {
+	t.Parallel()
+	c := readFixture(t, "detail_spread").config(true)
+	c.CurrentPrice = func(context.Context, string) (shared.CurrentPrice, bool, error) {
+		return shared.CurrentPrice{Price: "330", At: time.Date(2026, 11, 10, 6, 5, 0, 0, time.UTC)}, true, nil
+	}
+	var got []string
+	for _, l := range list(t, buildWith(t, c, spreadID)["key_levels"]) {
+		got = append(got, obj(t, l)["distance"].(string))
+	}
+	want := []string{"-9.0909%", "-6.0606%", "-6.5152%"}
+	if len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Errorf("distances = %v, want %v from the cached 330", got, want)
 	}
 }

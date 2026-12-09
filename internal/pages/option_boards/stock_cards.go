@@ -1,6 +1,10 @@
 package option_boards
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+)
 
 // The schema limit of the cards.
 const maxStockCards = 10
@@ -47,22 +51,20 @@ func buildCards(rows []stockRow, chosen int, cells []matrixCell) ([]chosenCard, 
 	return cards, nil
 }
 
-// buildMaps is one price map per matrix expiry: the stored spot and the break-even and strike of its ok rows.
-func buildMaps(rows []stockRow, expiries []matrixExpiry) ([]priceMap, error) {
+// buildMaps is one price map per matrix expiry: the cached spot and the break-even and strike of its ok rows.
+func buildMaps(rows []stockRow, expiries []matrixExpiry, spot *shared.CurrentPrice) ([]priceMap, error) {
 	maps := make([]priceMap, 0, len(expiries))
 	for _, e := range expiries {
 		pm := priceMap{Expiry: e.Expiry, Heading: e.Text, Description: "Move range n/a (compute has none yet)", Marks: []mapMark{}, Bands: []mapBand{}}
-		spotDone := false
+		if spot != nil {
+			if _, ok := numberLiteral(spot.Price); ok {
+				pm.Marks = append(pm.Marks, mapMark{Kind: "spot", Price: spot.Price, Text: "Last price " + spot.Price})
+			}
+		}
 		for _, r := range rows {
 			c := r.C
 			if string(c.Expiry) != e.Expiry {
 				continue
-			}
-			if !spotDone && c.Spot != nil {
-				if _, ok := numberLiteral(*c.Spot); ok {
-					pm.Marks = append(pm.Marks, mapMark{Kind: "spot", Price: *c.Spot, Text: "Last price " + *c.Spot})
-					spotDone = true
-				}
 			}
 			if !r.ok() {
 				continue

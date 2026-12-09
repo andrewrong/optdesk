@@ -33,6 +33,9 @@ type companyView struct {
 	PriceNote    *string    `json:"price_note"`
 	EarningsText string     `json:"earnings_text"`
 	SourceBadge  *badgeView `json:"source_badge"`
+	SpotAt       *string    `json:"spot_at,omitempty"`    // the time of the cached price
+	SpotStale    bool       `json:"spot_stale,omitempty"` // the cached price is past its age
+	QuoteAt      *string    `json:"quote_at,omitempty"`   // when the option quotes of the stored rows were taken
 	source       string     // the buySourceCode of the company, kept as a value before any badge is made
 }
 
@@ -182,8 +185,9 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 		ChainDay: string(gr.day), Common: commonOf(res.Common),
 		Kept: keptLine(res.Kept), StoredTitle: storedTitle, Columns: columnsOf(string(gr.day)), Tiers: make([]tierView, 0, len(buckets)),
 	}
+	env.spots = spotsOf(ctx, c, gr.rows)
 	n := v.addTiers(buckets, res, f, env, verdicts, rowOf, posOf, gr.rows)
-	fillStrips(ctx, c, v, companiesOf(res, gr.rows, gr.day, day, gr.cur), gr.cur)
+	fillStrips(ctx, c, v, companiesOf(res, gr.rows, gr.day, day, gr.cur, env.spots, c.Zone), gr.cur)
 	v.Legend = legendOf(res, f, n)
 	v.KeptNote = keptNoteOf(v.Kept)
 	v.ByCompany = byCompanyOf(v, res, f, n, string(gr.day), gr.cur)
@@ -356,10 +360,12 @@ func tierOf(b bucket, res optiontierapi.Result, f tierFacts) tierView {
 	return t
 }
 
-// companiesOf is the strip of the answer's companies: ticker, stored spot and its day, buy price or "not judged", its source
-// and the next earnings, from the first row of the company. SpotDay is the day the spot note names, the day of the stored rows when there is no spot; an
+// companiesOf is the strip of the answer's companies: ticker, spot (the cached price when spots is set, else the
+// stored one) and its day, buy price or "not judged", its source and the next earnings, from the first row of the
+// company. SpotDay is the day the spot note names, the day of the stored rows when there is no spot; an
 // earnings date before day, the data day, is shown as unknown.
-func companiesOf(res optiontierapi.Result, rows []store.Candidate, rowsDay, day contracts.Day, cur string) []companyView {
+func companiesOf(res optiontierapi.Result, rows []store.Candidate, rowsDay, day contracts.Day, cur string,
+	spots map[string]spotRead, zone *time.Location) []companyView {
 	out := make([]companyView, 0, len(res.Companies))
 	for _, cc := range res.Companies {
 		i := slices.IndexFunc(rows, func(r store.Candidate) bool { return strconv.Itoa(r.UnderlyingID) == cc.Company })
@@ -374,7 +380,9 @@ func companiesOf(res optiontierapi.Result, rows []store.Candidate, rowsDay, day 
 			Counts:     strconv.Itoa(cc.Fits) + countFit + strconv.Itoa(cc.Check) + countCheck + strconv.Itoa(cc.Grey) + countCollapsed,
 		}
 		v.SpotDay = string(rowsDay) // no spot: the day of the stored rows
-		if m, ok := moneyText(deref(r.Spot), cur); deref(r.Spot) != "" && ok {
+		if spots != nil {
+			v.applyCached(spots[cc.Company], r, cur, zone)
+		} else if m, ok := moneyText(deref(r.Spot), cur); deref(r.Spot) != "" && ok {
 			v.Spot = m
 			marks, _ := parseMarks(pricedOf(rows, cc.Company, r).Marks) // unreadable marks: the note as before
 			note := spotNoteOf(string(rowsDay), marks)

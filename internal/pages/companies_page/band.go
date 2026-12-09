@@ -179,6 +179,13 @@ func lastText(market string, q Spot) string {
 	if d, err := decimal.NewFromString(q.Price); err == nil {
 		price = signed(currencySigns[currency], d)
 	}
+	if !q.At.IsZero() {
+		text := price + " · " + q.At.UTC().Format("2006-01-02 15:04") + " UTC"
+		if q.Stale {
+			text += " · stale"
+		}
+		return text
+	}
 	return price + " · close " + string(q.Day)
 }
 
