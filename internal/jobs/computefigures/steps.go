@@ -274,7 +274,10 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 func (r *runState) counted(t target, rec contracts.ReadingRecord) {
 	if rec.State == "missing_input" && r.openMissing {
 		if r.missingErr == nil {
-			r.missingErr = &typedError{kind: contracts.Retryable, err: fmt.Errorf("computefigures: %s of %s on %s: %w", t.rule.ID, t.subj.name, r.day, errMissingInput)}
+			r.missingErr = &typedError{
+				kind: contracts.Retryable, missing: true,
+				err: fmt.Errorf("computefigures: %s of %s on %s: %w", t.rule.ID, t.subj.name, r.day, errMissingInput),
+			}
 		}
 	}
 	r.usable++

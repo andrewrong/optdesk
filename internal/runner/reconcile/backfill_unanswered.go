@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -24,13 +25,14 @@ type unanswered map[string]int
 func (u unanswered) silent(id string) bool { return u[id] >= unansweredStop }
 
 // note reads the line of a key of the job: a ran or rerun line that ended retryable adds one, one with any other
-// ending resets the count, a line of another group changes nothing. It reports true when this line made the job
-// reach the stop count.
-func (u unanswered) note(id string, line runner.KeyRun) bool {
+// ending resets the count, a line of another group changes nothing. A key that ended retryable only because its
+// input is missing (missing) is no sign of a silent broker: it resets the count like any other ending. It reports
+// true when this line made the job reach the stop count.
+func (u unanswered) note(id string, line runner.KeyRun, missing bool) bool {
 	if line.Group != runner.GroupRan && line.Group != runner.GroupRerun {
 		return false
 	}
-	if line.ErrorCode != string(contracts.Retryable) {
+	if line.ErrorCode != string(contracts.Retryable) || missing {
 		u[id] = 0
 		return false
 	}
@@ -55,4 +57,10 @@ func (r *reconciler) skipSilent(
 	r.notReached(res, []contracts.ExpectedKey{k}, present, reasonBrokerSilent)
 	fillLists(res, k, res.Keys[len(res.Keys)-1])
 	return true
+}
+
+// isMissingInput reports whether err is a retryable ending marked as a missing input.
+func isMissingInput(err error) bool {
+	var m contracts.MissingInputError
+	return errors.As(err, &m) && m.Kind() == contracts.Retryable && m.MissingInput()
 }

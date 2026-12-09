@@ -54,6 +54,14 @@ type TypedError interface {
 	Kind() ErrorKind
 }
 
+// MissingInputError is the optional marker of a TypedError of kind Retryable: its key ended because an input it
+// needs does not exist yet. The key stays open and a rerun makes it once the input is there, so a backfill does not
+// take such an ending for a silent broker. Readers find it with errors.As.
+type MissingInputError interface {
+	TypedError
+	MissingInput() bool
+}
+
 // ExpectedKey names one record a job is expected to deliver; runner treats both fields as opaque.
 type ExpectedKey struct {
 	DatasetID  string

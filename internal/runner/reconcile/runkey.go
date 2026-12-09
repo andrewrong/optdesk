@@ -202,6 +202,7 @@ func (k *keyRunner) verdict(
 	case res.Err != nil:
 		rec.ErrorCode = errorCodeOf(res.Err)
 		rec.ErrorLine = errorLineOf(res.Err)
+		rec.MissingInput = isMissingInput(res.Err)
 		return "", nil
 	}
 	if st, handled := k.emptyVerdict(ctx, job, day, key, res, rec); handled {
@@ -403,10 +404,12 @@ func (dc *dayCtx) keysOf(id string) []contracts.ExpectedKey {
 }
 
 // jobEnd is how the runs of one job in one call ended.
-type jobEnd struct{ ran, cut, failed bool }
+// missing is set for the one key just run: it ended retryable because its input is missing; merge ignores it.
+type jobEnd struct{ ran, cut, failed, missing bool }
 
 func (e *jobEnd) add(rec store.Run) {
 	e.ran = true
+	e.missing = rec.MissingInput
 	switch {
 	case rec.Status != store.RunDone:
 		e.cut = true
