@@ -34,8 +34,9 @@ func TestEmbeddedPgPinnedToMajor15(t *testing.T) {
 }
 
 // covers: A2
+// Not parallel: writing an executable while parallel tests fork leaks the write fd into a child
+// and exec fails with ETXTBSY. Sequential tests run before parallel ones resume.
 func TestPrebuiltBinariesMajorMismatchRejected(t *testing.T) {
-	t.Parallel()
 	err := CheckBinariesMajor("postgres (PostgreSQL) 16.4", 15)
 	if err == nil {
 		t.Fatal("major 16 accepted, want error")
@@ -52,8 +53,9 @@ func TestPrebuiltBinariesMajorMismatchRejected(t *testing.T) {
 }
 
 // covers: A3
+// Not parallel: writing an executable while parallel tests fork leaks the write fd into a child
+// and exec fails with ETXTBSY. Sequential tests run before parallel ones resume.
 func TestPrebuiltBinariesMajor15Accepted(t *testing.T) {
-	t.Parallel()
 	if err := CheckBinariesMajor("postgres (PostgreSQL) 15.13", 15); err != nil {
 		t.Fatal(err)
 	}
