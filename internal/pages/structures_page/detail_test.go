@@ -15,6 +15,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/pages/structures_page"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -112,6 +113,9 @@ func (fx fixture) config(quotes bool) structures_page.Config {
 	if quotes {
 		c.Eod, c.Terms = stubEod{}, stubTerms{}
 		c.StockIDs = stubIDs{}
+		c.CurrentPrice = func(context.Context, string) (shared.CurrentPrice, bool, error) {
+			return shared.CurrentPrice{Price: "320", At: time.Date(2026, 11, 10, 6, 0, 0, 0, time.UTC)}, true, nil
+		}
 	}
 	return c
 }
@@ -224,8 +228,10 @@ func TestLevelsDistance(t *testing.T) {
 	if len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Fatalf("levels = %v, want %v", got, want)
 	}
-	// without a quote the distance is a gap, never a zero
-	g := readFixture(t, "detail_gaps").build(t, gapsID, true)
+	// without a cached price the distance is a gap, never a zero
+	gc := readFixture(t, "detail_gaps").config(true)
+	gc.CurrentPrice = nil
+	g := buildWith(t, gc, gapsID)
 	if d := obj(t, obj(t, list(t, g["key_levels"])[0])["distance"]); d["reason"] != "missing_quote" {
 		t.Errorf("distance = %v", d)
 	}

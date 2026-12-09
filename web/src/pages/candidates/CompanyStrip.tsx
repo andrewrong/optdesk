@@ -88,6 +88,8 @@ export function CompanyStrip({ company, labels, verdict }: { company: Company; l
               {labels ? <span className="text-muted-foreground">{labels.spot} </span> : null}
               <span className="num">{company.spot_text}</span>
               {company.spot_note ? <span className="text-muted-foreground"> {company.spot_note}</span> : null}
+              {company.spot_stale ? <span data-spot-stale className="text-destructive"> stale</span> : null}
+              {company.quote_at ? <span data-quote-at className="text-muted-foreground"> quotes {company.quote_at}</span> : null}
             </span>
           ) : null}
           <span data-earnings>

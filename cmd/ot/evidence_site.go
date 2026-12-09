@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/option_candidates_page"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -60,6 +61,8 @@ type candidateReaders struct {
 	OpenRows openquote.OptionOpenReader
 	NameOpen optioncandapi.NewNameOpenRuleFunc
 	JPNames  []string
+	// Price is the one current price reader; nil leaves the candidates page without a cached price.
+	Price *shared.PriceReader
 }
 
 // bsmValuer adapts the Black-Scholes pricer to optionevidenceapi.Valuer, so cmd/ot is the place that joins the
@@ -95,7 +98,16 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		Valuation: r.Valuation, Buy: newBuyPriceResolver(),
 		Shortlist: r.Shortlist,
 		OpenRows:  r.OpenRows, NameOpen: r.NameOpen, JPNames: r.JPNames,
+		CurrentPrice: currentPriceFunc(r.Price),
 	}
+}
+
+// currentPriceFunc is the Current method of the reader, nil for no reader.
+func currentPriceFunc(p *shared.PriceReader) func(context.Context, string) (shared.CurrentPrice, bool, error) {
+	if p == nil {
+		return nil
+	}
+	return p.Current
 }
 
 type chainKey struct {

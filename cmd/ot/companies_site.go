@@ -98,7 +98,7 @@ func buildCompaniesAt(ctx context.Context, a *app, rd siteReaders, day contracts
 		stocks, _ := siteReaderOf[market_state_page.StockIDReader](rd, siteMarketStateIDsKey)
 		in := companiesInputs{
 			Facts: facts, Series: rd.series, Catalog: rd.catalog, Names: rd.names, Eod: rd.eod, Terms: rd.terms,
-			Bars: rd.bars, Stocks: stocks,
+			Bars: rd.bars, Stocks: stocks, Price: sitePrice(a, rd, func() time.Time { return now }),
 		}
 		cfg = withCompaniesPepb(newCompaniesPage(cfg, in, fd.fn), in)
 	}

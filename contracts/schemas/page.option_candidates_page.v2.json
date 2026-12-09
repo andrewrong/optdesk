@@ -1243,6 +1243,29 @@
               "type": "null"
             }
           ]
+        },
+        "spot_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quote_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spot_stale": {
+          "type": "boolean"
         }
       }
     },

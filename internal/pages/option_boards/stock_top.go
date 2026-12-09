@@ -1,6 +1,17 @@
 package option_boards
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+
+	"github.com/andrewrong/optdesk/internal/pages/shared"
+)
+
+// staleMark is the word after the time of a cached price that is stale.
+// spotTimeLayout is the layout of the price time in the top bar text.
+const spotTimeLayout = "2006-01-02 15:04"
+
+const staleMark = " · stale"
 
 const (
 	ivMissing = "IV n/a"
@@ -9,10 +20,9 @@ const (
 
 // fillTop writes the stored parts of the top bar; the day change, quote and refresh fields have no source and
 // stay null.
-func fillTop(t *topBar, rows []stockRow) error {
-	first := rows[0].C
-	if first.Spot != nil {
-		t.Spot = new("Last price " + *first.Spot)
+func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, zone *time.Location) error {
+	if spot != nil {
+		t.Spot = new("Last price " + spot.Price + " · " + spot.At.In(zone).Format(spotTimeLayout) + staleIf(spot.Stale))
 	}
 	t.IV = new(ivMissing)
 	for _, r := range rows {
@@ -34,6 +44,13 @@ func fillTop(t *topBar, rows []stockRow) error {
 	}
 	t.Earnings = new("Earnings " + e)
 	return nil
+}
+
+func staleIf(stale bool) string {
+	if stale {
+		return staleMark
+	}
+	return ""
 }
 
 // earningsWord is "MM-DD" for a listed date, "none" for absent and "n/a" otherwise.

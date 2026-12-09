@@ -9,6 +9,10 @@
     {
       "source": "candidates",
       "data_time": "2026-11-10T14:30:00+08:00"
+    },
+    {
+      "source": "spot_cache",
+      "data_time": "2026-11-10T14:00:00+08:00"
     }
   ],
   "run_status": "ok",
@@ -17,7 +21,7 @@
   "top": {
     "symbol": "AAPL",
     "name": "AAPL",
-    "spot": "Last price 68",
+    "spot": "Last price 68 · 2026-11-10 14:00",
     "day_change": null,
     "day_tone": null,
     "quote": null,

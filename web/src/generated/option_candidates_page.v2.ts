@@ -503,6 +503,9 @@ export interface Company {
   price_note?: Text1 | null;
   earnings_text?: Text1;
   source_badge?: Badge | null;
+  spot_at?: Text1 | null;
+  quote_at?: Text1 | null;
+  spot_stale?: boolean;
 }
 /**
  * The valuation line and the gate buy price of a strip, from docs/design/candidates-valuation-line.md#Interface.

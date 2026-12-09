@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -34,6 +35,8 @@ type StockConfig struct {
 	Refresh               RefreshState
 	Key                   string
 	Readings              store.ReadingViewReader // nil: every row of the volatility view is a gap
+	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil shows no price.
+	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 }
 
 // NewStockPage is the stock_option_page page for c; its Build ignores the series reader and reads those of c.

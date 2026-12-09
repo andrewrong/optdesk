@@ -121,7 +121,14 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 		return nil, "", err
 	}
 	p.Top.Name = names.ticker(mine[0].UnderlyingID)
-	if err := fillTop(&p.Top, rows); err != nil {
+	spot, err := cachedSpot(ctx, c, names.of(mine[0]))
+	if err != nil {
+		return nil, "", err
+	}
+	if spot != nil {
+		p.DataTimes = append(p.DataTimes, sourceTime{Source: spotSource, DataTime: zoneTime(spot.At, c.Zone)})
+	}
+	if err := fillTop(&p.Top, rows, spot, c.Zone); err != nil {
 		return nil, "", err
 	}
 	if ld.Stale {
@@ -142,7 +149,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 	if p.Cards, err = buildCards(rows, chosen, matrix.Cells); err != nil {
 		return nil, "", err
 	}
-	if p.Maps, err = buildMaps(rows, matrix.Expiries); err != nil {
+	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot); err != nil {
 		return nil, "", err
 	}
 	if noYieldAnywhere(matrix.Cells) {
@@ -222,4 +229,23 @@ func chosenIndex(rows []stockRow) int {
 		}
 	}
 	return best
+}
+
+// spotSource is the source name of the price time in data_times.
+const spotSource = "spot_cache"
+
+// cachedSpot is the current price of symbol from the one reader; nil without a reader or a cached price. A reader
+// error is an error of the build.
+func cachedSpot(ctx context.Context, c StockConfig, symbol string) (*shared.CurrentPrice, error) {
+	if c.CurrentPrice == nil {
+		return nil, nil
+	}
+	p, ok, err := c.CurrentPrice(ctx, symbol)
+	if err != nil {
+		return nil, fmt.Errorf("option_boards: current price of %s: %w", symbol, err)
+	}
+	if !ok {
+		return nil, nil
+	}
+	return &p, nil
 }
