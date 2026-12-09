@@ -40,6 +40,8 @@ type Stores struct {
 	// RuleVersions is the version each dataset's writer has now; cmd/ot fills it.
 	RuleVersions map[string]string
 	Announce     Announcer
+	// Report, when set on the instance of a market, replaces the new-findings message with the daily report.
+	Report *ReportStores
 }
 
 type typedError struct {
@@ -163,6 +165,13 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 		return fail(contracts.Retryable, "insert_run", err)
 	}
 	res := contracts.JobResult{Returned: len(j.rules), Usable: len(j.rules) - unknown}
+	if j.st.Report != nil && j.scope != nil && j.st.Announce != nil {
+		r := j.deliverReport(ctx, day, run.RunID)
+		if r.Err != nil {
+			return r
+		}
+		return res
+	}
 	if j.st.Announce == nil {
 		slog.Info("datacheck: no announcer, findings are stored only", "run_id", run.RunID)
 		return res

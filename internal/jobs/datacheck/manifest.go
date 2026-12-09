@@ -22,11 +22,21 @@ type Schedule struct {
 	RestartSensitive bool
 }
 
+// Report is the [report] table: the thresholds of the anomaly rules and the lines of a section.
+type Report struct {
+	MaxLines               int
+	BidAskMissingPct       int
+	IdenticalPct           int
+	IdenticalMinInstrument int
+	StaleBatchPct          int
+}
+
 // Manifest is the job.toml of data_check.
 type Manifest struct {
 	Version  int
 	ID       string
 	Schedule Schedule
+	Report   Report
 }
 
 type rawManifest struct {
@@ -40,6 +50,13 @@ type rawManifest struct {
 		RunBound         string `toml:"run_bound"`
 		RestartSensitive bool   `toml:"restart_sensitive"`
 	} `toml:"schedule"`
+	Report struct {
+		MaxLines               int `toml:"max_lines"`
+		BidAskMissingPct       int `toml:"bid_ask_missing_pct"`
+		IdenticalPct           int `toml:"identical_pct"`
+		IdenticalMinInstrument int `toml:"identical_min_instruments"`
+		StaleBatchPct          int `toml:"stale_batch_pct"`
+	} `toml:"report"`
 }
 
 func refuse(key, why string) error {
@@ -81,5 +98,9 @@ func LoadManifest(data []byte) (Manifest, error) {
 	if s.RunBound, err = time.ParseDuration(r.Schedule.RunBound); err != nil || s.RunBound <= 0 {
 		return Manifest{}, refuse("schedule.run_bound", "is not a positive duration")
 	}
-	return Manifest{Version: r.Version, ID: r.ID, Schedule: s}, nil
+	rep := Report(r.Report)
+	if rep.MaxLines <= 0 {
+		return Manifest{}, refuse("report.max_lines", "is not a positive number")
+	}
+	return Manifest{Version: r.Version, ID: r.ID, Schedule: s, Report: rep}, nil
 }

@@ -198,6 +198,10 @@ func newMorningNotifier(
 		return nil, nil, causefDSN(err, pagesDSN, "open gap reader with %s failed", store.DSNEnvPages)
 	}
 	closeAll := func() { _ = hist.Close(); _ = expect.Close() }
+	if a.getenv("OT_HOME") != "" {
+		// The morning report names the daily reports still unsent after 2 hours; its own content stays as it was.
+		s = morningSender{inner: s, log: reportLogOf(a), now: clk.Now}
+	}
 	n, err := a.deps.newMorningNotifier(notify.MorningDeps{History: hist, Expect: expect, Sent: sent}, s, clk, notifyConfig(a, quiet))
 	if err != nil {
 		closeAll()

@@ -57,7 +57,7 @@ func dataCheckBlock(ctx context.Context, in Input) (*DataCheckVM, *Gap) {
 	if err != nil {
 		return nil, &Gap{Kind: "gap", Reason: gapDataCheck, Text: zhDataCheckGapText}
 	}
-	vm := &DataCheckVM{Title: zhDataCheckTitle, Note: zhDataCheckNote, Findings: []DataCheckRow{}}
+	vm := &DataCheckVM{Title: zhDataCheckTitle, Note: noteWithReports(zhDataCheckNote, in.ReportLines), Findings: []DataCheckRow{}}
 	if run.RunID == 0 && run.CheckDay == "" {
 		vm.NoneText = zhDataCheckNone
 		return vm, nil
@@ -183,4 +183,19 @@ func evidenceText(ev []finding.Count) string {
 		return zhEvNone
 	}
 	return strings.Join(parts, zhEvSep)
+}
+
+// noteMax is the length the schema allows for a note, in characters.
+const noteMax = 600
+
+// noteWithReports follows the note by the report lines, one per line, as many as fit in the schema length.
+func noteWithReports(note string, lines []string) string {
+	for _, l := range lines {
+		next := note + "\n" + l
+		if len([]rune(next)) > noteMax {
+			break
+		}
+		note = next
+	}
+	return note
 }

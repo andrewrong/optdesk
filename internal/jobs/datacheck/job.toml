@@ -11,3 +11,11 @@ zone = "America/New_York"
 offset = "120m"
 run_bound = "10m"
 restart_sensitive = false
+
+# The daily report and its anomaly rules (percent of rows or instruments, counts, lines per section).
+[report]
+max_lines = 10
+bid_ask_missing_pct = 10
+identical_pct = 50
+identical_min_instruments = 5
+stale_batch_pct = 50
