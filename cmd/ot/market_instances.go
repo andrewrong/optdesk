@@ -80,7 +80,7 @@ var marketJobs = map[string][]marketDecl{
 // marketAfter are the upstream jobs of an instance, by instance id: the jobs of its own market that it reads. The
 // account job runs after the US close only, so the Tokyo position_marks follows none.
 var marketAfter = map[string][]string{
-	"compute_figures":    {"option_eod", "quote_snapshot"},
+	"compute_figures":    {"iv_history", "option_eod", "quote_snapshot"},
 	"compute_figures_jp": {"option_eod_jp"},
 	"position_marks":     {"account_capture"},
 	"book_risk":          {"option_candidates", "position_marks"},

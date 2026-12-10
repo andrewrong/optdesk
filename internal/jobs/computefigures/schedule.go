@@ -51,12 +51,13 @@ func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration)
 	return j.sched.calendar, j.sched.anchor, j.sched.zone, j.sched.offset
 }
 
-// After is the ids of the jobs of the same day that compute_figures reads.
+// After is the ids of the jobs of the same day that compute_figures reads; iv_history stores the IBKR series the IV rank
+// and percentile are computed from.
 func (j *job) After() []string {
 	if j.scope != nil && len(j.scope.after) > 0 {
 		return slices.Clone(j.scope.after)
 	}
-	return []string{"option_eod", "option_eod_jp", "quote_snapshot"}
+	return []string{"iv_history", "option_eod", "option_eod_jp", "quote_snapshot"}
 }
 
 // Inputs gives the keys the figure of key reads: for each dataset of its [inputs] entry in job.toml, the key of the

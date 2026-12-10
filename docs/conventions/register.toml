@@ -1884,10 +1884,56 @@ Fewer than 252 valid sessions: missing, short_history. No IBKR IV reading of the
 implemented_by = [
   "internal/compute/figures.(*calc).IvPercentile",
 ]
-source_hash = "8e0632b7d20339448b1da6ea78babdac305cf507b1a64b38039a8110765899c3"
+source_hash = "pending-recompute"
 agreed_on = "2026-11-10"
 agreed_in = "docs/design/compute-stage2.md"
 history = ["2026-11-10 v1: registered by docs/design/compute-stage2.md Decisions 3 and 12; no page reads it yet."]
+
+[[figure]]
+id = "market.ivp_ibkr"
+version = 2
+title_zh = "IBKR 序列 IV 百分位"
+pages = []
+formula = """
+Convention ivp_v2: on the stored IBKR IV series (market.iv_ibkr), the share of the past 252 valid sessions whose value is at or below today's, today excluded (compare AtOrBelow). 0 to 1. Synthetic: window 0.10, 0.20, 0.30, 0.40 (shorter than 252, for the arithmetic) and today 0.30 give 0.75."""
+inputs = """
+The stored readings of market.iv_ibkr, the newest 252 before the as-of day and the value of the day; the newest point no older than 4 calendar days."""
+period_date = "The as-of day of the stored IBKR IV reading."
+currency = "Unit decimal, stored as decimal text, rounded half-even to 6 places. A share of sessions, 0 to 1."
+excludes = """
+Today's value in the window; a window mixed with any series that is not the stored IBKR one."""
+gap_text = """
+Fewer than 252 valid sessions: missing, short_history. No IBKR IV reading of the day: missing, no_input. A missing input is stored as missing with a reason code (no_input, short_history, stale_input, zero_range or bad_input), never as a zero."""
+implemented_by = [
+  "internal/compute/figures.(*calc).IvPercentile",
+]
+source_hash = "62dddf5c06a403c03b386189ee755152f0f29835ef8043b9f05e7068318815e0"
+agreed_on = "2026-12-10"
+agreed_in = "R-optdesk-207"
+history = ["2026-12-10 v2: the one IV percentile (the own series is retired); the convention is ivp_v2 so no ok value of an older convention is kept against a missing IBKR input."]
+
+[[figure]]
+id = "market.ivr_ibkr"
+version = 1
+title_zh = "IBKR 序列 IV 排名"
+pages = []
+formula = """
+Convention ivr_v2: (today - min) / (max - min) of the stored IBKR IV series (market.iv_ibkr) over the past 252 valid sessions, today excluded. 0 to 1. Synthetic: window minimum 0.10, maximum 0.30 and today 0.20 give 0.5."""
+inputs = """
+The stored readings of market.iv_ibkr, the newest 252 before the as-of day and the value of the day; the newest point no older than 4 calendar days."""
+period_date = "The as-of day of the stored IBKR IV reading."
+currency = "Unit decimal, stored as decimal text, rounded half-even to 6 places. (x - min) / (max - min), 0 to 1."
+excludes = """
+Today's value in the window; a window mixed with any series that is not the stored IBKR one."""
+gap_text = """
+Fewer than 252 valid sessions: missing, short_history. A range of 0: missing, zero_range. No IBKR IV reading of the day: missing, no_input. A missing input is stored as missing with a reason code (no_input, short_history, stale_input, zero_range or bad_input), never as a zero."""
+implemented_by = [
+  "internal/compute/figures.(*calc).IvRank",
+]
+source_hash = "e9eb894cc6f13f0dcd16a72e16cc3fd4dddb5e4e13743ae9dd4749c47ecafee7"
+agreed_on = "2026-12-10"
+agreed_in = "R-optdesk-207"
+history = ["2026-12-10 v1: registered by R-optdesk-207: the IV rank on the stored IBKR series, which replaces market.ivr_own."]
 
 [[figure]]
 id = "market.ivr_own"

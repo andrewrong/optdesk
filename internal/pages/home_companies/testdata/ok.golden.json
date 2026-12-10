@@ -77,7 +77,7 @@
         },
         "volatility": {
           "source": "own",
-          "label": "own · hv30_v1 / iv30_v1 · market.ivp_ibkr · data day 11-10",
+          "label": "IV from IBKR · market.iv_ibkr / market.ivr_ibkr / market.ivp_ibkr · HV30 hv30_v1 · IV Rank 50.00% · data day 11-10",
           "data_day": "2026-11-10",
           "hv30": {
             "kind": "value",
@@ -89,7 +89,7 @@
           "iv30": {
             "kind": "value",
             "value": 40.10,
-            "text": "40.10%",
+            "text": "40.10% · IBKR series",
             "unit": "percent",
             "tone": "none"
           },

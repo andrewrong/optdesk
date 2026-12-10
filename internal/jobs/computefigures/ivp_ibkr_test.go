@@ -3,7 +3,6 @@ package computefigures
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -12,7 +11,6 @@ import (
 const (
 	ibkrName = "market.iv_ibkr"
 	ivpIbkr  = "market.ivp_ibkr"
-	ivpOwn   = "market.ivp_own"
 )
 
 // addIv stores `prior` ok readings of series name on the days before dayD (prior day k holds 0.100 + k/1000)
@@ -78,38 +76,10 @@ func TestIvpIbkrReadsOnlyIbkrSeries(t *testing.T) {
 	t.Parallel()
 	f := world()
 	addIv(f, "market.iv30_own", 252, "0.2255") // a full own series, no IBKR series at all
-	runKeys(t, newJob(t, f, realFigs()), ivpIbkr, ivpOwn)
+	runKeys(t, newJob(t, f, realFigs()), ivpIbkr)
 	r := reading(t, f, ivpIbkr, "underlying", "SPY")
 	if r.State != "missing_input" || r.ReasonCode == nil || *r.ReasonCode != 1 {
 		t.Fatalf("ivp_ibkr %+v, want missing no_input: the own series must not be read", r)
-	}
-	if own := reading(t, f, ivpOwn, "underlying", "SPY"); own.State != "ok" {
-		t.Fatalf("ivp_own %+v, want ok", own)
-	}
-}
-
-func TestIvpOwnIgnoresIbkrSeries(t *testing.T) {
-	t.Parallel()
-	run := func(withIbkr bool) contracts.ReadingRecord {
-		f := world()
-		addIv(f, "market.iv30_own", 252, "0.2255")
-		if withIbkr {
-			for k := 1; k <= 252; k++ { // a different series, so a read of it would change the figure
-				f.readings = append(f.readings, contracts.ReadingRecord{Name: ibkrName, SubjectKind: "underlying", Subject: "SPY",
-					Day: dateOf(shiftDay(dayD, -k)), State: "ok", Value: new("0.900000"), Rev: 1})
-			}
-			f.readings = append(f.readings, contracts.ReadingRecord{Name: ibkrName, SubjectKind: "underlying", Subject: "SPY",
-				Day: dateOf(dayD), State: "ok", Value: new("0.100000"), Rev: 1})
-		}
-		runKeys(t, newJob(t, f, realFigs()), ivpOwn)
-		return reading(t, f, ivpOwn, "underlying", "SPY")
-	}
-	without, with := run(false), run(true)
-	if without.Value == nil || *without.Value != "0.496032" {
-		t.Fatalf("ivp_own without IBKR %+v, want 0.496032", without)
-	}
-	if with.State != without.State || with.Value == nil || *with.Value != *without.Value || with.RowsSha256 != without.RowsSha256 {
-		t.Fatalf("ivp_own with IBKR series %+v differs from %+v", with, without)
 	}
 }
 
@@ -126,15 +96,15 @@ func TestIvpIbkrKeyPlanned(t *testing.T) {
 	}
 }
 
-func TestIvrNotPlannedForIbkr(t *testing.T) {
+func TestIvrIbkrKeyPlanned(t *testing.T) {
 	t.Parallel()
-	var ivr []string
+	n := 0
 	for _, k := range plan(t, newJob(t, world(), realFigs())) {
-		if strings.Contains(k.SubjectKey, "ivr") {
-			ivr = append(ivr, k.SubjectKey)
+		if k.SubjectKey == "market.ivr_ibkr|underlying|SPY" {
+			n++
 		}
 	}
-	if len(ivr) != 1 || ivr[0] != "market.ivr_own|underlying|SPY" {
-		t.Fatalf("IVR keys %v, want only market.ivr_own|underlying|SPY", ivr)
+	if n != 1 {
+		t.Fatalf("%d keys of market.ivr_ibkr for SPY, want 1", n)
 	}
 }

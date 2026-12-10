@@ -282,8 +282,8 @@ func TestMarketFiguresUnchanged(t *testing.T) {
 		}
 		return strings.Join(n, ",")
 	}
-	if got := names(reading(t, a, "market.iv30_own", "underlying", "SPY")); got != "data_day,observations,stale_rate" {
-		t.Fatalf("iv30 parameters %q", got)
+	if got := names(reading(t, a, "market.ivr_ibkr", "underlying", "SPY")); got != "observations,window" {
+		t.Fatalf("ivr parameters %q", got)
 	}
 	if got := names(reading(t, a, "market.vix_pctile_3y", "market", "VIXCLS")); got != "data_day,observations,years" {
 		t.Fatalf("market parameters %q", got)

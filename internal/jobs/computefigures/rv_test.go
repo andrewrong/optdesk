@@ -283,7 +283,7 @@ func wantRvFailure(t *testing.T, f *fx, res contracts.JobResult, kind contracts.
 	if stored != 3-failed {
 		t.Fatalf("%d rv20 readings stored, want %d", stored, 3-failed)
 	}
-	if r := reading(t, f, "market.iv30_own", "underlying", "SPY"); r.State == "" {
+	if r := reading(t, f, ivrIbkr, "underlying", "SPY"); r.State == "" {
 		t.Fatal("the other keys are stored")
 	}
 }

@@ -34,9 +34,9 @@ const (
 
 	bandName = "valuation.buy_band"
 	hvName   = "market.hv30_own"
-	ivName   = "market.iv30_own"
-	ivpName  = "market.ivp_own"
-	ibkrName = "market.ivp_ibkr"
+	ivName   = "market.iv_ibkr"
+	ivrName  = "market.ivr_ibkr"
+	ivpName  = "market.ivp_ibkr"
 
 	// lookbackDays is how far before the day a reading is looked for.
 	lookbackDays = 10
@@ -186,10 +186,7 @@ const (
 	reasonNotConfigured = "not_configured"
 )
 
-const (
-	ownSource  = "own series"
-	ibkrSource = "IBKR series"
-)
+const ibkrSource = "IBKR series"
 
 // Build returns the page.held_companies_summary.v3 JSON read through cfg. Each row has the buy band
 // reading (valuation.buy_band) as its price with the owner's hand price beside it, and the owner's own
@@ -338,31 +335,44 @@ func (c Config) rowOf(ctx context.Context, r Row, currency string, day time.Time
 	if !seen.IsZero() {
 		dataDay = seen
 	}
-	label := "own · hv30_v1 / iv30_v1 / ivp_v1 · data day " + dataDay.Format("01-02")
-	ivpFig := c.percent(ivp, day, "IV percentile", "")
-	if ivp != nil {
-		ivpFig = c.percent(ivp, day, "IV percentile", ivp.source)
-		if ivp.source == ibkrSource {
-			label = "own · hv30_v1 / iv30_v1 · " + ibkrName + " · data day " + dataDay.Format("01-02")
-		}
-	} else if c.Read != nil {
+	label, err := c.volatilityLabel(ctx, r, day, dataDay)
+	if err != nil {
+		return out, false, nil, err
+	}
+	ivpFig := c.percent(ivp, day, "IV percentile", ibkrSource)
+	if ivp == nil && c.Read != nil {
 		ivpFig = ivpGap
 	}
 	out.Volatility = volatility{
 		Source: "own", Label: label,
 		DataDay: dataDay.Format(dayLayout), Reconciliation: "not shown",
-		HV30: c.volatilityFigure(hv, hvReason, day, "HV30"), IV30: c.volatilityFigure(iv, ivReason, day, "IV30"), IVP: ivpFig,
+		HV30: c.volatilityFigure(hv, hvReason, day, "HV30", ""), IV30: c.volatilityFigure(iv, ivReason, day, "IV30", ibkrSource), IVP: ivpFig,
 	}
 	return out, hasPrice, days, nil
 }
 
+// volatilityLabel names the IBKR source of the IV cells and carries the IV rank, which the page has no cell of its own for.
+func (c Config) volatilityLabel(ctx context.Context, r Row, day, dataDay time.Time) (string, error) {
+	label := "IV from IBKR · " + ivName + " / " + ivrName + " / " + ivpName + " · HV30 hv30_v1"
+	ivr, _, err := c.newest(ctx, ivrName, r.Symbol, day, r.VolatilityOff)
+	if err != nil {
+		return "", err
+	}
+	if ivr != nil {
+		if v, perr := decimal.NewFromString(ivr.value); perr == nil {
+			label += " · IV Rank " + v.Shift(2).RoundBank(2).StringFixed(2) + "%"
+		}
+	}
+	return label + " · data day " + dataDay.Format("01-02"), nil
+}
+
 // volatilityFigure is the percent figure of an own HV30 or IV30 reading, or the gap that says why it is
 // absent.
-func (c Config) volatilityFigure(rd *reading, reason string, day time.Time, label string) any {
+func (c Config) volatilityFigure(rd *reading, reason string, day time.Time, label, source string) any {
 	if c.Read != nil && rd == nil {
 		return mkGap("no_data", missingText(label, reason))
 	}
-	f := c.percent(rd, day, label, "")
+	f := c.percent(rd, day, label, source)
 	if fig, ok := f.(figure); ok && rd.lapsed {
 		fig.Text += " · " + fmt.Sprintf(missingInputText, strings.ReplaceAll(rd.lapsedWhy, "_", " "))
 		return fig
@@ -472,29 +482,20 @@ func newestOK(rows []contracts.ReadingRecord) *reading {
 	return nil
 }
 
-// ivpOf applies the IVP rule of compute-stage2 Decision 3: market.ivp_own when ok, else
-// market.ivp_ibkr when ok, else a gap that carries the reason of the stored market.ivp_own row.
+// ivpOf is the newest ok market.ivp_ibkr reading, else a gap that carries the reason of the stored row.
 func (c Config) ivpOf(ctx context.Context, symbol string, day time.Time) (*reading, gap, error) {
-	own, err := c.rowsOf(ctx, ivpName, symbol, day)
+	rows, err := c.rowsOf(ctx, ivpName, symbol, day)
 	if err != nil {
 		return nil, gap{}, err
 	}
-	if rd := newestOK(own); rd != nil {
-		rd.source = ownSource
-		return rd, gap{}, nil
-	}
-	ibkr, err := c.rowsOf(ctx, ibkrName, symbol, day)
-	if err != nil {
-		return nil, gap{}, err
-	}
-	if rd := newestOK(ibkr); rd != nil {
+	if rd := newestOK(rows); rd != nil {
 		rd.source = ibkrSource
 		return rd, gap{}, nil
 	}
-	return nil, ivpGapOf(own), nil
+	return nil, ivpGapOf(rows), nil
 }
 
-// ivpGapOf names why the own IVP is not ok from its newest stored row.
+// ivpGapOf names why the IBKR IVP is not ok from its newest stored row.
 func ivpGapOf(own []contracts.ReadingRecord) gap {
 	const label = "IV percentile: "
 	if len(own) == 0 {

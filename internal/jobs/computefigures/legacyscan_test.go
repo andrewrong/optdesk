@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sort"
@@ -11,11 +12,10 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
 )
 
-const ivName = "market.iv30_own"
+const ivName = "market.ivr_ibkr"
 
 // MissingReadings lists the newest rev of every missing_input reading from since on, whatever its name and subject.
 func (f *fx) MissingReadings(_ context.Context, since contracts.Day) ([]readingkey.MissingKey, error) {
@@ -51,43 +51,22 @@ const (
 	todayDay  = contracts.Day("2026-12-07")
 )
 
-// legacyHarness is the reconciler over a world whose SPY has option rows on days, the rate of each of days
-// stored (the input that "arrived since"), and the clock at the slot of todayDay.
+// legacyHarness is the reconciler over a world whose SPY and QQQ have a stored IBKR IV series on every calendar day
+// from 2026-03-01 to todayDay, with sessions on days, and the clock at the slot of todayDay.
 func legacyHarness(t *testing.T, days ...contracts.Day) (*fx, *recHarness) {
 	t.Helper()
 	f := world()
 	f.sessions = nil
-	at := closeD.Add(time.Minute)
-	// two expiries around thirty days from the legacy days, so IV30 is a value
-	for i, exp := range []contracts.Day{"2026-12-24", "2027-01-29"} {
-		tm, _ := parseDay(exp)
-		f.addSession(exp, true, tm.Add(14*time.Hour+30*time.Minute), tm.Add(21*time.Hour))
-		f.addOption(200+2*i, "C", "500", exp, eodRow(200+2*i, new(float64(9)), new(float64(11)), new(0.21), at))
-		f.addOption(201+2*i, "P", "500", exp, eodRow(201+2*i, new(float64(8)), new(float64(10)), new(0.19), at))
-	}
-	base := f.eod[1]
-	f.eod[1] = nil
 	all := append([]contracts.Day{todayDay}, days...)
 	for _, d := range all {
 		tm, _ := parseDay(d)
 		f.addSession(d, true, tm.Add(14*time.Hour+30*time.Minute), tm.Add(21*time.Hour))
-		for _, row := range base {
-			row.SessionDay = dateOf(d)
-			f.eod[1] = append(f.eod[1], row)
+	}
+	for i, d := 0, contracts.Day("2026-03-01"); d <= todayDay; i, d = i+1, shiftDay(d, 1) {
+		for _, subj := range []string{"SPY", "QQQ"} {
+			f.readings = append(f.readings, contracts.ReadingRecord{Name: ibkrName, SubjectKind: kindUnderlying, Subject: subj,
+				Day: dateOf(d), State: "ok", Value: new(fmt.Sprintf("%.6f", 0.1+float64(i)/1000)), Rev: 1})
 		}
-	}
-	f.names[2] = "QQQ"
-	f.latest = append(f.latest, store.OptionEodLatest{UnderlyingID: 2, SessionDay: dayD})
-	for _, row := range slices.Clone(f.eod[1]) { // QQQ has the same chains under instrument ids of its own
-		row.InstrumentID += 1000
-		row.UnderlyingID = 2
-		f.eod[2] = append(f.eod[2], row)
-		tm := f.terms[int64(row.InstrumentID-1000)]
-		tm.InstrumentID = int64(row.InstrumentID)
-		f.terms[tm.InstrumentID] = tm
-	}
-	for _, d := range days {
-		f.addRate(d, 4)
 	}
 	h := newRecHarnessAt(t, f.stores(), sessionOf(todayDay).CloseAt.Add(30*time.Minute), all...)
 	return f, h
@@ -98,6 +77,19 @@ func addLegacy(f *fx, name, kind, subj string, day contracts.Day) {
 	r, _ := newFigs().rules.Rule(name)
 	f.readings = append(f.readings, contracts.ReadingRecord{Name: name, Version: r.Version, SubjectKind: kind, Subject: subj,
 		Day: dateOf(day), State: "missing_input", ReasonCode: new(1), Rev: 1, Origin: "compute_figures", Cutoff: slotName})
+}
+
+// addStillMissing stores a missing_input reading of SPY as the job itself would store it for a day whose IBKR value
+// is not in: the same rows hash, so a run of the key again changes nothing. The IBKR value of that day is removed.
+func addStillMissing(f *fx, name string, day contracts.Day) {
+	f.readings = slices.DeleteFunc(f.readings, func(r contracts.ReadingRecord) bool { return r.Name == ibkrName && dayOf(r.Day) == day })
+	rows, _ := f.LatestReadings(context.Background(), ibkrName, kindUnderlying, "SPY", shiftDay(day, -518), day)
+	var lines []string
+	for _, r := range rows {
+		lines = append(lines, string(dayOf(r.Day))+"|"+*r.Value)
+	}
+	addLegacy(f, name, kindUnderlying, "SPY", day)
+	f.readings[len(f.readings)-1].RowsSha256 = hashLines(lines)
 }
 
 func newestOf(t *testing.T, f *fx, name, kind, subj string, day contracts.Day) contracts.ReadingRecord {
@@ -151,12 +143,9 @@ func TestLegacyMissingScanSecondRunRecomputesNothing(t *testing.T) {
 
 func TestLegacyMissingScanLeavesReadingWithoutInput(t *testing.T) {
 	t.Parallel()
-	noRows := contracts.Day("2026-12-02") // the option rows of this day never arrived
-	f, h := legacyHarness(t, legacyDay, noRows)
-	for _, id := range []int64{1, 2} {
-		f.eod[id] = slices.DeleteFunc(f.eod[id], func(r contracts.OptionEod) bool { return dayOf(r.SessionDay) == noRows })
-	}
-	addLegacy(f, ivName, kindUnderlying, "SPY", noRows)
+	noRows := contracts.Day("2026-12-02") // the IBKR value of this day never arrived
+	f, h := legacyHarness(t, legacyDay)
+	addStillMissing(f, ivName, noRows)
 	h.reconcile(t, todayDay)
 	got := newestOf(t, f, ivName, kindUnderlying, "SPY", noRows)
 	if got.State != "missing_input" || got.Rev != 1 || rowsOf(f, ivName, "SPY", noRows) != 1 {
@@ -170,7 +159,7 @@ func TestLegacyMissingScanLeavesReadingWithoutInput(t *testing.T) {
 func TestLegacyMissingScanHonorsSinceDay(t *testing.T) {
 	t.Parallel()
 	before := contracts.Day("2026-11-26") // the day before the default since day, 2026-11-27
-	f, h := legacyHarness(t, before, legacyDay)
+	f, h := legacyHarness(t, legacyDay)
 	addLegacy(f, ivName, kindUnderlying, "SPY", before)
 	addLegacy(f, ivName, kindUnderlying, "SPY", legacyDay)
 	h.reconcile(t, todayDay)
@@ -185,8 +174,8 @@ func TestLegacyMissingScanHonorsSinceDay(t *testing.T) {
 func TestLegacyMissingScanCoversEveryReadingName(t *testing.T) {
 	t.Parallel()
 	f, h := legacyHarness(t, legacyDay)
-	addLegacy(f, ivName, kindUnderlying, "QQQ", legacyDay) // an underlying that is no index
-	addLegacy(f, ivpOwn, kindUnderlying, "QQQ", legacyDay) // another figure name on it
+	addLegacy(f, ivName, kindUnderlying, "QQQ", legacyDay)  // an underlying that is no index
+	addLegacy(f, ivpIbkr, kindUnderlying, "QQQ", legacyDay) // another figure name on it
 	addLegacy(f, ivName, kindUnderlying, "SPY", legacyDay)
 	h.reconcile(t, todayDay)
 	for _, subj := range []string{"QQQ", "SPY"} {
@@ -194,7 +183,7 @@ func TestLegacyMissingScanCoversEveryReadingName(t *testing.T) {
 			t.Fatalf("iv30 of %s: %+v, want ok at rev 2", subj, got)
 		}
 	}
-	if got := newestOf(t, f, ivpOwn, kindUnderlying, "QQQ", legacyDay); got.Rev < 2 {
+	if got := newestOf(t, f, ivpIbkr, kindUnderlying, "QQQ", legacyDay); got.Rev < 2 {
 		t.Fatalf("ivp of QQQ: %+v, want it selected and run again (a new rev)", got)
 	}
 }
@@ -221,13 +210,10 @@ func scanLogs(t *testing.T, fn func()) []map[string]any {
 func TestLegacyMissingScanLogsCountsAndDayRange(t *testing.T) {
 	// covers: A6
 	noRows := contracts.Day("2026-12-02")
-	f, h := legacyHarness(t, legacyDay, noRows)
-	for _, id := range []int64{1, 2} {
-		f.eod[id] = slices.DeleteFunc(f.eod[id], func(r contracts.OptionEod) bool { return dayOf(r.SessionDay) == noRows })
-	}
+	f, h := legacyHarness(t, legacyDay)
 	addLegacy(f, ivName, kindUnderlying, "SPY", legacyDay) // recomputed
 	addLegacy(f, ivName, kindUnderlying, "QQQ", legacyDay) // recomputed
-	addLegacy(f, ivName, kindUnderlying, "SPY", noRows)    // left: its option rows are not in
+	addStillMissing(f, ivName, noRows)                     // left: its IBKR value is not in
 	logs := scanLogs(t, func() { h.reconcile(t, todayDay) })
 	if len(logs) != 1 {
 		t.Fatalf("%d scan log lines, want 1: %v", len(logs), logs)
