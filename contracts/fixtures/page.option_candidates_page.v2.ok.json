@@ -3373,7 +3373,8 @@
       "captured": 37,
       "percent": 92,
       "state": "ended",
-      "missing": 3
+      "missing": 3,
+      "health": "ok"
     }
   ]
 }

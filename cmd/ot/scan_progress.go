@@ -20,6 +20,9 @@ import (
 // runningStatus is the status of a capture run that has not finished.
 const runningStatus = "running"
 
+// openRowOK is the status of an obs.option_open row with a usable quote (the status the open capture treats as ok).
+const openRowOK = 1
+
 // scanProgressReader is the reader the candidates page gets. A missing plan or open reader gives no reader; a missing
 // run reader means no market is running; a market whose reads fail is left out.
 func scanProgressReader(plan openquote.OptionOpenPlanStore, open openquote.OptionOpenReader, runs runview.Reader,
@@ -62,13 +65,17 @@ func marketScan(ctx context.Context, plan openquote.OptionOpenPlanStore, open op
 	if err != nil {
 		return r, false
 	}
-	stored := map[int]bool{}
+	stored, usable := map[int]bool{}, map[int]bool{}
 	for _, row := range rows {
-		if planned[row.InstrumentID] {
-			stored[row.InstrumentID] = true
+		if !planned[row.InstrumentID] {
+			continue
+		}
+		stored[row.InstrumentID] = true
+		if row.Status == openRowOK {
+			usable[row.InstrumentID] = true
 		}
 	}
-	r.Captured = len(stored)
+	r.Captured, r.Usable = len(stored), len(usable)
 	r.Running = marketRunning(ctx, runs, day, pullDatasetOf(m))
 	return r, true
 }

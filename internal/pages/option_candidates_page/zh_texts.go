@@ -332,3 +332,12 @@ const (
 	zhRecapturePlanFailed   = "抓取计划读取失败，请稍后再试"
 	zhRecaptureDefault      = "重新抓取没有完成，请稍后再试"
 )
+
+// The stale notice: each stale market group with its own latest row day.
+const (
+	staleTextMid  = "候选行是 "
+	staleTextTail = "，不是今天"
+	staleTextSep  = "；"
+	marketUS      = "美股"
+	marketJP      = "日股"
+)
