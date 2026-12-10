@@ -94,6 +94,13 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 	for _, f := range files {
 		applyUp(t, ctx, c, f)
 	}
+	if captures {
+		// 0047 compresses chunks older than 7 days in the background; the fixed 2026-11-11 rows age into that and a
+		// compressed chunk has no xmin to read (SQLSTATE 42P10). The tests need plain heap chunks.
+		if _, err := c.Exec(ctx, `SELECT public.remove_compression_policy('obs.option_open', if_exists => true)`); err != nil {
+			t.Fatalf("remove compression policy: %v", err)
+		}
+	}
 	applyListingTables(t, ctx, c)
 	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_w_option_open, ot_ro_pages`); err != nil {
 		t.Fatal(err)

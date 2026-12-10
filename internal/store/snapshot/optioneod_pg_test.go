@@ -110,6 +110,12 @@ func newDatabaseAt(t *testing.T, captures bool) string {
 			applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 		}
 	}
+	// Background compression would make the xmin reads of these tests depend on the date; the tests that need a
+	// compressed chunk call compress_chunk themselves.
+	policies := connectAs(t, name, "")
+	if _, err := policies.Exec(ctx, `SELECT public.remove_compression_policy('obs.option_eod', if_exists => true)`); err != nil {
+		t.Fatalf("remove compression policy: %v", err)
+	}
 	for _, r := range []string{"ot_runner", "ot_ro_pages", "ot_w_option_eod"} {
 		if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO `+r); err != nil {
 			t.Fatal(err)
