@@ -260,9 +260,21 @@ type stored struct {
 func readOpen(t *testing.T, c *pgx.Conn, inst int) stored {
 	t.Helper()
 	var s stored
-	err := c.QueryRow(context.Background(), `SELECT count(*), coalesce(max(status), 0), coalesce(max(bid::text), ''), coalesce(max(delta::text), ''), `+
-		`coalesce(max(xmin::text), '') FROM obs.option_open WHERE instrument_id = $1`, inst).
-		Scan(&s.n, &s.status, &s.bid, &s.delta, &s.xmin)
+	err := c.QueryRow(context.Background(), `SELECT count(*), coalesce(max(status), 0), coalesce(max(bid::text), ''), coalesce(max(delta::text), '') `+
+		`FROM obs.option_open WHERE instrument_id = $1`, inst).
+		Scan(&s.n, &s.status, &s.bid, &s.delta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// readOpenXmin is readOpen plus the row version. Only a test that must tell a rewritten row
+// from an untouched one asks for it: a compressed chunk refuses the xmin system column.
+func readOpenXmin(t *testing.T, c *pgx.Conn, inst int) stored {
+	t.Helper()
+	s := readOpen(t, c, inst)
+	err := c.QueryRow(context.Background(), `SELECT coalesce(max(xmin::text), '') FROM obs.option_open WHERE instrument_id = $1`, inst).Scan(&s.xmin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,17 +313,17 @@ func TestOptionOpenRerunReplacesRow(t *testing.T) {
 	if err := w.InsertOptionOpen(ctx, []contracts.OptionOpen{openRow("0945", 2, t0, 1.1)}); err != nil {
 		t.Fatal(err)
 	}
-	first := readOpen(t, c, 2)
+	first := readOpenXmin(t, c, 2)
 	if err := w.InsertOptionOpen(ctx, []contracts.OptionOpen{openRow("0945", 2, t0, 1.1)}); err != nil {
 		t.Fatal(err)
 	}
-	if again := readOpen(t, c, 2); again != first {
+	if again := readOpenXmin(t, c, 2); again != first {
 		t.Fatalf("an equal row was rewritten: %+v then %+v", first, again)
 	}
 	if err := w.InsertOptionOpen(ctx, []contracts.OptionOpen{openRow("0945", 2, t0.Add(time.Minute), 2.2)}); err != nil {
 		t.Fatal(err)
 	}
-	got := readOpen(t, c, 2)
+	got := readOpenXmin(t, c, 2)
 	if got.n != 1 || got.bid != "2.2" || got.xmin == first.xmin {
 		t.Fatalf("a re-run must replace the row: %+v", got)
 	}
