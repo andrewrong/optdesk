@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -99,7 +100,8 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 		Notes: []string{jpNote}, Gaps: []gap{}, EstimateNote: estimateNote,
 		Groups: make([]group, 0, len(groupSpecs)),
 	}
-	var chainDay, oldestStale contracts.Day
+	var chainDay contracts.Day
+	var stale staleDays
 	var first *store.Candidate
 	tally := newMarkTally()
 	if c.Candidates == nil {
@@ -129,8 +131,8 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 			if gd > chainDay {
 				chainDay, first = gd, &rows[0]
 			}
-			if g.Stale && (oldestStale == "" || gd < oldestStale) {
-				oldestStale = gd
+			if g.Stale {
+				stale.add(s, gd)
 			}
 		}
 		if chainDay == "" {
@@ -139,7 +141,7 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 	}
 	vm.fillCounts(tally)
 	if chainDay != "" {
-		if err := fillRun(&vm, c.Zone, chainDay, oldestStale, first); err != nil {
+		if err := fillRun(&vm, c.Zone, chainDay, first, stale); err != nil {
 			return viewModel{}, err
 		}
 	}
@@ -248,7 +250,7 @@ func fillShortPut(ctx context.Context, c Config, vm *viewModel, s groupSpec, gr 
 }
 
 // fillRun writes the fields that exist only when some group has rows.
-func fillRun(vm *viewModel, zone *time.Location, chainDay, oldestStale contracts.Day, first *store.Candidate) error {
+func fillRun(vm *viewModel, zone *time.Location, chainDay contracts.Day, first *store.Candidate, stale staleDays) error {
 	cd := string(chainDay)
 	vm.ChainDay = &cd
 	at, err := midnight(chainDay, zone)
@@ -263,12 +265,12 @@ func fillRun(vm *viewModel, zone *time.Location, chainDay, oldestStale contracts
 		ca := first.ComputedAt.In(zone).Format(timeLayout)
 		vm.ComputedAt = &ca
 	}
-	if oldestStale != "" {
+	if oldestStale := stale.oldest; oldestStale != "" {
 		st, err := midnight(oldestStale, zone)
 		if err != nil {
 			return fmt.Errorf("option_candidates_page: bad day %q: %w", oldestStale, err)
 		}
-		vm.Stale = &staleLabel{DataTime: st, IsStale: true, Text: staleTextHead + string(oldestStale) + staleTextTail}
+		vm.Stale = &staleLabel{DataTime: st, IsStale: true, Text: staleNotice(stale.us, stale.jp)}
 	}
 	return nil
 }
@@ -279,4 +281,31 @@ func withTrialNote(notes []string, g group) []string {
 		return append(notes, trialRateNote)
 	}
 	return notes
+}
+
+// staleTextOf names each stale market with its own latest row day; a market that is not stale (empty day) is left out.
+func staleNotice(us, jp contracts.Day) string {
+	var parts []string
+	if us != "" {
+		parts = append(parts, marketUS+staleTextMid+string(us)+staleTextTail)
+	}
+	if jp != "" {
+		parts = append(parts, marketJP+staleTextMid+string(jp)+staleTextTail)
+	}
+	return strings.Join(parts, staleTextSep)
+}
+
+// staleDays collects the stale groups: the latest row day of each market and the oldest day of all.
+type staleDays struct{ us, jp, oldest contracts.Day }
+
+func (s *staleDays) add(spec groupSpec, day contracts.Day) {
+	if s.oldest == "" || day < s.oldest {
+		s.oldest = day
+	}
+	if spec.currency == "" && day > s.us {
+		s.us = day
+	}
+	if spec.currency != "" && day > s.jp {
+		s.jp = day
+	}
 }

@@ -48,6 +48,20 @@ describe('scan progress bars', () => {
     expect(text('jp')).toContain('已结束，缺 3 只')
   })
 
+  it('says 正常 for health ok, 需要看一下 for check, and neither without health', async () => {
+    const ended = { state: 'ended' as const, planned: 40, captured: 40, percent: 100 }
+    await show(
+      [entry({ ...ended, health: 'ok' }), entry({ ...ended, market: 'jp', health: 'check' }), entry({})],
+      () => {},
+    )
+    const rows = host.querySelectorAll('[data-scan-progress]')
+    expect(rows[0]?.textContent).toContain('正常')
+    expect(rows[0]?.textContent).not.toContain('需要看一下')
+    expect(rows[1]?.textContent).toContain('需要看一下')
+    expect(rows[1]?.textContent).not.toContain('正常')
+    expect(rows[2]?.textContent).not.toMatch(/正常|需要看一下/)
+  })
+
   it('shows nothing without entries', async () => {
     await show([], () => {})
     expect(host.querySelector('[data-scan-progress]')).toBeNull()

@@ -48,7 +48,7 @@ func TestStaleWhenOlderDay(t *testing.T) {
 	if p.Groups[0].Stale || !p.Groups[1].Stale {
 		t.Errorf("stale flags = %v, %v", p.Groups[0].Stale, p.Groups[1].Stale)
 	}
-	if p.Stale == nil || p.Stale.Text != "Candidate rows are from 2026-11-07, not the current day" {
+	if p.Stale == nil || p.Stale.Text != "美股候选行是 2026-11-07，不是今天" {
 		t.Errorf("stale label = %+v", p.Stale)
 	}
 	fresh := buildPage(t, map[string][]store.Candidate{"2026-11-09/short_put": {cand("short_put", 1, "ok")}}, buildDay)

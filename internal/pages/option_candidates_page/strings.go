@@ -18,8 +18,6 @@ const (
 	gapNoReader   = "No candidate reader: cannot show"
 	gapNoRun      = "No candidate run in the last 7 days"
 	gapNoRows     = "No candidates of this kind in the last 7 days"
-	staleTextHead = "Candidate rows are from "
-	staleTextTail = ", not the current day"
 	fitSeparator  = " "
 	listSeparator = ";"
 

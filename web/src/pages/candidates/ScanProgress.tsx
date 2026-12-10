@@ -11,6 +11,8 @@ const POLL_MS = 5000
 const marketName = (market: string) => (market === 'jp' ? '日股' : '美股')
 const stateText = (e: ScanProgress) => (e.state === 'scanning' ? '扫描中' : e.missing > 0 ? `已结束，缺 ${e.missing} 只` : '已结束')
 
+const healthText = (e: ScanProgress) => (e.health === 'ok' ? '正常' : e.health === 'check' ? '需要看一下' : '')
+
 export function ScanProgressBars({
   entries,
   refetch = requestRefetch,
@@ -39,6 +41,7 @@ export function ScanProgressBars({
             </span>
             <span>{e.percent}%</span>
             <span>{stateText(e)}</span>
+            {e.health ? <span data-scan-health={e.health}>{healthText(e)}</span> : null}
           </div>
           <Progress value={e.percent} />
         </div>

@@ -691,4 +691,8 @@ export interface ScanProgress {
    * Planned minus captured when ended; 0 while scanning.
    */
   missing: number;
+  /**
+   * Set once the scan has ended: ok when at least 80% of the planned contracts have a usable open quote, else check. Absent while scanning.
+   */
+  health?: "ok" | "check";
 }

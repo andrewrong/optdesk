@@ -11,12 +11,13 @@ import (
 )
 
 type scanEntry struct {
-	Market   string `json:"market"`
-	Planned  int    `json:"planned"`
-	Captured int    `json:"captured"`
-	Percent  int    `json:"percent"`
-	State    string `json:"state"`
-	Missing  int    `json:"missing"`
+	Market   string  `json:"market"`
+	Planned  int     `json:"planned"`
+	Captured int     `json:"captured"`
+	Percent  int     `json:"percent"`
+	State    string  `json:"state"`
+	Missing  int     `json:"missing"`
+	Health   *string `json:"health"`
 }
 
 // scanProgressOf builds the page with the reader and returns the scan_progress entries and the raw page.

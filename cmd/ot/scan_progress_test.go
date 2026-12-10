@@ -78,3 +78,29 @@ func TestCandidatesSiteWiresScanProgress(t *testing.T) {
 		t.Fatalf("reads = %+v", got)
 	}
 }
+
+type spStatusOpen struct{ status map[int]int }
+
+func (o spStatusOpen) OptionOpen(context.Context, contracts.Day) ([]contracts.OptionOpen, error) {
+	var out []contracts.OptionOpen
+	for id, st := range o.status {
+		out = append(out, contracts.OptionOpen{InstrumentID: id, Status: st})
+	}
+	return out, nil
+}
+
+// covers: A4
+func TestScanProgressUsableCountsOkRowsOnly(t *testing.T) {
+	t.Parallel()
+	// Planned 11, 12, 13; row 11 is ok (status 1), 12 has no data (3), 99 is not planned.
+	rd := scanProgressReader(spPlan{bySlot: map[string][]int{"0945": {11, 12, 13}}},
+		spStatusOpen{status: map[int]int{11: 1, 12: 3, 99: 1}}, nil, candidatesClock.Now())
+	if rd == nil {
+		t.Fatal("no reader")
+	}
+	for _, r := range rd(context.Background()) {
+		if r.Market == "us" && (r.Captured != 2 || r.Usable != 1) {
+			t.Fatalf("us = %+v", r)
+		}
+	}
+}
