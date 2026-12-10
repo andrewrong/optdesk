@@ -76,8 +76,8 @@ func TestMarketInstancePlansOnlyItsNames(t *testing.T) {
 		t.Fatal("the Tokyo instance plans no key")
 	}
 	for _, k := range jp {
-		if !strings.HasSuffix(k.SubjectKey, "|underlying|7203") {
-			t.Errorf("the Tokyo instance plans %q, want only keys of 7203", k.SubjectKey)
+		if !strings.HasSuffix(k.SubjectKey, "|underlying|7203") && !strings.HasSuffix(k.SubjectKey, "|underlying|N225") {
+			t.Errorf("the Tokyo instance plans %q, want only keys of 7203 and N225", k.SubjectKey)
 		}
 	}
 	for _, s := range subjectsOf(us) {
@@ -100,8 +100,8 @@ func TestMarketInstanceRunLeavesOtherMarketAlone(t *testing.T) {
 		t.Fatalf("run: %+v", res)
 	}
 	for _, r := range f.readings {
-		if r.Subject != "7203" {
-			t.Errorf("the Tokyo instance stored %s of %s, want only 7203", r.Name, r.Subject)
+		if r.Subject != "7203" && r.Subject != "N225" {
+			t.Errorf("the Tokyo instance stored %s of %s, want only 7203 and N225", r.Name, r.Subject)
 		}
 	}
 	if len(f.readings) == 0 {

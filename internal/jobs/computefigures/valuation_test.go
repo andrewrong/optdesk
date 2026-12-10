@@ -207,8 +207,8 @@ func TestValuationKeepsOtherKeys(t *testing.T) {
 	f := world()
 	f.addPoint("VIXCLS", dayD, 20)
 	j := valuationJobOf(t, f, fk.deps(&vFacts{}, []jobs.WatchEntry{entry(vIssuer, vSymbol)}))
-	if keys := plan(t, j); len(keys) != 4+1+6+3+3+len(marketIDs)+3 {
-		t.Fatalf("keys %d, want the 20 of the plain job (with bars) and 3 valuation keys", len(keys))
+	if keys := plan(t, j); len(keys) != 2*10+1+6+3+3+len(marketIDs)+3 {
+		t.Fatalf("keys %d, want the 36 of the plain job (with bars) and 3 valuation keys", len(keys))
 	}
 	found := false
 	for _, k := range plan(t, j) {
@@ -218,8 +218,8 @@ func TestValuationKeepsOtherKeys(t *testing.T) {
 		t.Fatal("plan has no market.rv60 key of SPY")
 	}
 	runAll(t, j)
-	if r := reading(t, f, "market.iv30_own", "underlying", "SPY"); r.State == "" {
-		t.Fatalf("iv30 reading missing: %+v", r)
+	if r := reading(t, f, ivrIbkr, "underlying", "SPY"); r.State == "" {
+		t.Fatalf("ivr_ibkr reading missing: %+v", r)
 	}
 }
 

@@ -6,7 +6,7 @@ public_subjects = ["SPY", "VIXCLS", "VXNCLS", "RVXCLS", "SP500"]
 [[rule]]
 id = "spy_ivr_high"
 title = "SPY IV rank high"
-figure = "market.ivr_own"
+figure = "market.ivr_ibkr"
 figure_version = 1
 subject_kind = "underlying"
 subject = "SPY"
@@ -19,7 +19,7 @@ max_data_age_days = 4
 [[rule]]
 id = "spy_ivr_low"
 title = "SPY IV rank low"
-figure = "market.ivr_own"
+figure = "market.ivr_ibkr"
 figure_version = 1
 subject_kind = "underlying"
 subject = "SPY"
@@ -32,8 +32,8 @@ max_data_age_days = 4
 [[rule]]
 id = "spy_ivp_high"
 title = "SPY IV percentile high"
-figure = "market.ivp_own"
-figure_version = 1
+figure = "market.ivp_ibkr"
+figure_version = 2
 subject_kind = "underlying"
 subject = "SPY"
 unit = "decimal"
@@ -45,8 +45,8 @@ max_data_age_days = 4
 [[rule]]
 id = "spy_ivp_low"
 title = "SPY IV percentile low"
-figure = "market.ivp_own"
-figure_version = 1
+figure = "market.ivp_ibkr"
+figure_version = 2
 subject_kind = "underlying"
 subject = "SPY"
 unit = "decimal"

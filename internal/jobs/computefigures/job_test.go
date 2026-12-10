@@ -139,8 +139,8 @@ func TestPlanKeys(t *testing.T) {
 	t.Parallel()
 	j := newJob(t, world(), newFigs())
 	keys := plan(t, j)
-	if len(keys) != 4+3+3+len(marketIDs) {
-		t.Fatalf("keys %d, want 16 (4 per underlying, 3 rv20, 3 iv_rv20, 6 market)", len(keys))
+	if len(keys) != 2*10+3+3+len(marketIDs) {
+		t.Fatalf("keys %d, want 32 (2 per name of the ten: SPY and the nine ETFs and indexes, 3 rv20, 3 iv_rv20, 6 market)", len(keys))
 	}
 	if !sort.SliceIsSorted(keys, func(a, b int) bool { return keys[a].SubjectKey < keys[b].SubjectKey }) {
 		t.Fatalf("keys not sorted: %+v", keys)
@@ -152,7 +152,7 @@ func TestPlanKeys(t *testing.T) {
 		}
 		seen[k.SubjectKey] = true
 	}
-	for _, want := range []string{"market.iv30_own|underlying|SPY", "market.ivp_own|underlying|SPY", "market.ivr_own|underlying|SPY",
+	for _, want := range []string{"market.ivp_ibkr|underlying|SPY", "market.ivr_ibkr|underlying|SPY", "market.ivr_ibkr|underlying|N225",
 		"market.vix_term_ratio|market|VIXCLS", "market.sp500_vs_200d|market|SP500",
 		"market.rv20|underlying|SPX", "market.rv20|underlying|NDX", "market.rv20|underlying|RUT"} {
 		if !seen[want] {
@@ -170,12 +170,12 @@ func TestRunStoresOkAndMissing(t *testing.T) {
 	j := rvJob(t, f, newFigs())
 	res := runAll(t, j)
 	// rv60, hv30 and sp500 are stored missing, so the run ends with the retryable error of a key that is not done.
-	if hardErr(res) != nil || res.Err == nil || res.Returned != 23 || res.Usable != 23 {
-		t.Fatalf("result %+v, want 23 of 23 and the missing-input retry", res)
+	if hardErr(res) != nil || res.Err == nil || res.Returned != 39 || res.Usable != 39 {
+		t.Fatalf("result %+v, want 39 of 39 and the missing-input retry", res)
 	}
-	iv := reading(t, f, "market.iv30_own", "underlying", "SPY")
-	if iv.State != "ok" || iv.Value == nil || *iv.Value != "0.200000" || iv.Rev != 1 {
-		t.Fatalf("iv30 %+v", iv)
+	iv := reading(t, f, ivrIbkr, "underlying", "SPY")
+	if iv.State != "missing_input" || iv.ReasonCode == nil || *iv.ReasonCode != 1 || iv.Rev != 1 {
+		t.Fatalf("ivr_ibkr %+v, want missing no_input (no IBKR value stored)", iv)
 	}
 	vr := reading(t, f, "market.vix_term_ratio", "market", "VIXCLS")
 	if vr.State != "ok" || tagOf(vr, "data_day") != string(dayD) {
@@ -220,28 +220,26 @@ func TestChangedInputWritesNextRev(t *testing.T) {
 	}
 }
 
-func TestIvpReadsStoredIv30(t *testing.T) {
+func TestIvpReadsStoredIbkrIv(t *testing.T) {
 	t.Parallel()
 	f := world()
 	g := newFigs()
 	j := newJob(t, f, g)
-	for _, d := range []contracts.Day{"2026-11-04", "2026-11-05"} {
-		f.readings = append(f.readings, contracts.ReadingRecord{Name: "market.iv30_own", SubjectKind: "underlying", Subject: "SPY",
+	for _, d := range []contracts.Day{"2026-11-04", "2026-11-05", dayD} {
+		f.readings = append(f.readings, contracts.ReadingRecord{Name: ibkrName, SubjectKind: "underlying", Subject: "SPY",
 			Day: dateOf(d), State: "ok", Value: new("0.25"), Rev: 1})
 	}
 	runAll(t, j)
-	if ivp := reading(t, f, "market.ivp_own", "underlying", "SPY"); ivp.State != "ok" {
-		t.Fatalf("ivp %+v, want ok from the stored IV30", ivp)
+	if ivp := reading(t, f, ivpIbkr, "underlying", "SPY"); ivp.State != "ok" {
+		t.Fatalf("ivp %+v, want ok from the stored IBKR IV", ivp)
 	}
 	if len(g.ivSeries) != 3 || g.ivSeries[2].Day != dayD || g.ivSeries[0].Value != 0.25 {
 		t.Fatalf("series given to IVP %+v, want the two stored days and today's", g.ivSeries)
 	}
-	// a missing IV30 gives a missing IVP with no_input
+	// no IBKR IV of the day gives a missing IVP with no_input
 	f2 := world()
-	f2.series["DGS3MO"] = nil
-	f2.addRate("2026-10-01", 4)
 	runAll(t, newJob(t, f2, newFigs()))
-	ivp := reading(t, f2, "market.ivp_own", "underlying", "SPY")
+	ivp := reading(t, f2, ivpIbkr, "underlying", "SPY")
 	if ivp.State != "missing_input" || ivp.ReasonCode == nil || *ivp.ReasonCode != 1 {
 		t.Fatalf("ivp %+v, want missing no_input", ivp)
 	}
@@ -264,8 +262,8 @@ func TestFirstRunOnEmptyStores(t *testing.T) {
 			t.Fatalf("%s: %+v, want missing with reason 1 or 2", k.SubjectKey, r)
 		}
 	}
-	if len(keys) != len(marketIDs)+3+3 {
-		t.Fatalf("keys %d, want only the market, the three rv20 and the three iv_rv20 keys on empty stores", len(keys))
+	if len(keys) != len(marketIDs)+3+3+2*10 {
+		t.Fatalf("keys %d, want the market, the three rv20, the three iv_rv20 and the rank and percentile of the ten ETFs and indexes on empty stores", len(keys))
 	}
 }
 
@@ -361,11 +359,12 @@ func TestMarketInputBehindOnHolidayIsDone(t *testing.T) {
 func TestPostconditionRowPerKey(t *testing.T) {
 	t.Parallel()
 	f := world()
-	j := newJob(t, f, newFigs()).(interface {
+	addIv(f, ibkrName, 252, "0.2255")
+	j := newJob(t, f, realFigs()).(interface {
 		Postcondition(ctx context.Context, day, datasetID, subjectKey string) (bool, error)
 	})
 	ctx := context.Background()
-	key := "market.iv30_own|underlying|SPY"
+	key := ivrIbkr + "|underlying|SPY"
 	if ok, err := j.Postcondition(ctx, string(dayD), "readings.reading", key); ok || err != nil {
 		t.Fatalf("before the run: %v %v, want false", ok, err)
 	}
@@ -437,9 +436,10 @@ func TestManifestHasNoNumbers(t *testing.T) {
 func TestReadingCarriesBothHashes(t *testing.T) {
 	t.Parallel()
 	f := world()
-	runAll(t, newJob(t, f, newFigs()))
-	iv := reading(t, f, "market.iv30_own", "underlying", "SPY")
-	rule, _ := rules.New().Rule("market.iv30_own")
+	addIv(f, ibkrName, 252, "0.2255")
+	runAll(t, newJob(t, f, realFigs()))
+	iv := reading(t, f, ivrIbkr, "underlying", "SPY")
+	rule, _ := rules.New().Rule(ivrIbkr)
 	if len(iv.Inputs) == 0 {
 		t.Fatal("no inputs")
 	}
@@ -485,7 +485,7 @@ func TestPlanKeysUniqueWhenNamesCollide(t *testing.T) {
 		}
 		seen[k.SubjectKey] = true
 	}
-	for _, want := range []string{"market.iv30_own|underlying|underlying:1", "market.iv30_own|underlying|underlying:2"} {
+	for _, want := range []string{"market.ivr_ibkr|underlying|underlying:1", "market.ivr_ibkr|underlying|underlying:2"} {
 		if !seen[want] {
 			t.Fatalf("missing key %s", want)
 		}
@@ -494,7 +494,7 @@ func TestPlanKeysUniqueWhenNamesCollide(t *testing.T) {
 
 func TestUnknownMethodRejected(t *testing.T) {
 	t.Parallel()
-	j := &job{m: manifest{Iv30: "market.iv30_own", Ivp: "market.ivp_own", Ivr: "market.ivr_own",
+	j := &job{m: manifest{IvrIbkr: "market.ivr_ibkr", IvpIbkr: "market.ivp_ibkr",
 		Market: []marketSpec{{ID: "market.vix_pctile_3y", Method: "typo", Series: []string{"VIXCLS"}}}},
 		rules: rules.New(), rule: map[string]compute.Rule{}}
 	if err := j.findRules(); err == nil {
@@ -505,11 +505,6 @@ func TestUnknownMethodRejected(t *testing.T) {
 func TestDroppedRowsAreCounted(t *testing.T) {
 	t.Parallel()
 	f := world()
-	delete(f.terms, 101) // a row without a current terms version
-	_, _, n, err := ivInputCounted(context.Background(), testInputs(f), 1, dayD)
-	if err != nil || n != 1 {
-		t.Fatalf("no-terms count %d err %v, want 1", n, err)
-	}
 	f.latest = append(f.latest, store.OptionEodLatest{UnderlyingID: 3, SessionDay: "2026-11-09"})
 	_, dropped, err := listSubjects(context.Background(), f.stores(), dayD)
 	if err != nil || dropped != 1 {
@@ -533,13 +528,13 @@ func TestNewWithEaseNilPlansLikeNew(t *testing.T) {
 	}
 }
 
-func TestAfterIsTheThreeUpstreams(t *testing.T) {
+func TestAfterIsTheFourUpstreams(t *testing.T) {
 	t.Parallel()
 	d, ok := newJob(t, world(), newFigs()).(interface{ After() []string })
 	if !ok {
 		t.Fatal("compute_figures has no After")
 	}
-	if got := d.After(); !reflect.DeepEqual(got, []string{"option_eod", "option_eod_jp", "quote_snapshot"}) {
+	if got := d.After(); !reflect.DeepEqual(got, []string{"iv_history", "option_eod", "option_eod_jp", "quote_snapshot"}) {
 		t.Fatalf("After() = %v", got)
 	}
 }

@@ -23,10 +23,7 @@ func TestInputsDeclaredInToml(t *testing.T) {
 		key  contracts.ExpectedKey
 		want []contracts.ExpectedKey
 	}{
-		{"iv30 of a JP stock", keyOf("market.iv30_own", kindUnderlying, "4063"), []contracts.ExpectedKey{
-			{DatasetID: "obs.option_eod", SubjectKey: "4063"}, {DatasetID: "obs.option_eod_jp", SubjectKey: "4063"},
-			{DatasetID: "obs.option_eod_index", SubjectKey: "4063"}, {DatasetID: "obs.quote_snapshot", SubjectKey: "4063"},
-		}},
+		{"ivr of a JP stock", keyOf("market.ivr_ibkr", kindUnderlying, "4063"), nil},
 		{"hv30 of XSP", keyOf("market.hv30_own", kindUnderlying, "XSP"), []contracts.ExpectedKey{{DatasetID: "obs.price_bar", SubjectKey: "XSP"}}},
 		{"a market figure", keyOf("market.vix_term_ratio", kindMarket, "VIXCLS"), nil},
 	} {

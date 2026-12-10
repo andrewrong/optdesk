@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	tableOptionEod   = "obs.option_eod"
 	tableSeriesPoint = "obs.series_point"
 	tableReadings    = "readings.reading"
 )
@@ -34,7 +33,6 @@ type runState struct {
 	returned int
 	usable   int
 	failed   int
-	noTerms  int // option rows dropped for want of a current terms version
 	// openMissing is set on the state of a Run: a key whose reading is stored as missing_input is not done, so it
 	// ends as a Retryable failure. The throwaway states of earlier days leave it unset.
 	openMissing bool
@@ -53,48 +51,6 @@ func (r *runState) fail(kind contracts.ErrorKind, err error) {
 
 // failStore records a failed read or write: a store error is retryable, a cancelled context too.
 func (r *runState) failStore(err error) { r.fail(contracts.Retryable, err) }
-
-// runIv30 computes the IV30 of each underlying from the stored option rows.
-func (r *runState) runIv30(ts []target) {
-	for _, t := range ts {
-		if r.ctx.Err() != nil {
-			r.failStore(r.ctx.Err())
-			return
-		}
-		in := inputs{ComputeStores: r.j.stores, ops: r.j.ops, units: r.j.units, rateSeries: r.j.m.RateSeries,
-			rateMaxAge: t.rule.MaxAgeDays}
-		chain, rate, noTerms, err := ivInputCounted(r.ctx, in, t.subj.id, r.day)
-		r.noTerms += noTerms
-		var f compute.Figure
-		switch {
-		case errors.Is(err, errNoRate), errors.Is(err, errNoSession):
-			f = r.missing(t, compute.NoInput, "")
-		case errors.Is(err, errStaleRate):
-			f = r.missing(t, compute.StaleInput, rate.Day)
-		case err != nil:
-			r.failStore(err)
-			continue
-		default:
-			f = r.j.figs.Iv30(t.rule.ID, chain, rate, r.day)
-		}
-		inputsOf := []input{
-			{table: tableOptionEod, keys: []string{strconv.FormatInt(t.subj.id, 10) + "|" + string(r.day)}},
-			{table: tableSeriesPoint, keys: []string{r.j.m.RateSeries}},
-		}
-		r.store(t, f, hashLines(chainLines(chain, rate)), inputsOf, figureParams(t.rule, true))
-	}
-}
-
-func chainLines(chain []compute.ExpiryQuotes, rate compute.Point) []string {
-	lines := []string{"rate|" + string(rate.Day) + "|" + fnum(rate.Value)}
-	for _, e := range chain {
-		for _, q := range e.Strikes {
-			lines = append(lines, fmt.Sprintf("chain|%d|%s|%s|%s|%s|%s|%t|%t", e.MinutesToExpiry, fnum(q.Strike),
-				fnum(q.CallIV), fnum(q.PutIV), fnum(q.CallMid), fnum(q.PutMid), q.HasCall, q.HasPut))
-		}
-	}
-	return lines
-}
 
 func fnum(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 
@@ -159,19 +115,17 @@ func (r *runState) marketDay(t target) {
 		withSource(figureParams(t.rule, false), sourceTag(reads)))
 }
 
-// runIvStats computes IVP and IVR from the stored IV30 readings, and the IVP of market.ivp_ibkr from the stored
-// market.iv_ibkr readings (never mixed with the own series); no ok IV30 reading of the as-of day gives no_input.
+// runIvStats computes the IV rank and the IV percentile of each subject from the stored market.iv_ibkr readings: the
+// newest 252 valid values before the as-of day and the value of the day. No ok reading of the as-of day gives no_input,
+// so a value of an older source or an older day is never kept.
 func (r *runState) runIvStats(ts []target) {
+	src := r.j.m.IvIbkr
 	for _, t := range ts {
 		if r.ctx.Err() != nil {
 			r.failStore(r.ctx.Err())
 			return
 		}
 		from := shiftDay(r.day, -lookbackDays(t.rule))
-		src := r.j.m.Iv30
-		if t.rule.ID == r.j.m.IvpIbkr {
-			src = r.j.m.IvIbkr
-		}
 		rows, err := r.j.stores.Readings.LatestReadings(r.ctx, src, kindUnderlying, t.subj.name, from, r.day)
 		if err != nil {
 			r.failStore(fmt.Errorf("computefigures: %s readings: %w", src, err))
@@ -199,7 +153,7 @@ func (r *runState) runIvStats(ts []target) {
 		switch {
 		case !todayOK:
 			f = r.missing(t, compute.NoInput, "")
-		case t.rule.ID == r.j.m.Ivp || t.rule.ID == r.j.m.IvpIbkr:
+		case t.rule.ID == r.j.m.IvpIbkr:
 			f = r.j.figs.IvPercentile(t.rule.ID, series, r.day)
 		default:
 			f = r.j.figs.IvRank(t.rule.ID, series, r.day)

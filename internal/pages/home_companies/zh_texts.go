@@ -19,14 +19,14 @@ const (
 	noCurrencyText = "%s: 市场 %s 无币种"
 	sharpGapText   = "暂无急剧波动读数"
 
-	ivpNoHistoryText = "没有已存的自有 IV30 历史"
-	ivpNoInputText   = "无输入，当日没有 IV30 读数"
+	ivpNoHistoryText = "没有已存的 IBKR IV 历史"
+	ivpNoInputText   = "无输入，当日没有 IBKR IV 读数"
 	// ivpShortText takes the observation count.
-	ivpShortText = "历史不足，自有 IV30 交易日 %d/252"
-	ivpStaleText = "输入过期，自有 IV30 已过时"
-	ivpBadText   = "输入有误，自有 IV30 历史不可用"
+	ivpShortText = "历史不足，IBKR IV 交易日 %d/252"
+	ivpStaleText = "输入过期，IBKR IV 已过时"
+	ivpBadText   = "输入有误，IBKR IV 历史不可用"
 	// ivpOtherText takes the reason code.
-	ivpOtherText = "自有读数缺失（原因 %d）"
+	ivpOtherText = "IBKR 读数缺失（原因 %d）"
 
 	earningsNoIssuerText   = "无发行人"
 	earningsNoneListedText = "暂无列出的日期"

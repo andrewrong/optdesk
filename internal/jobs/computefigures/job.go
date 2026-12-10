@@ -44,28 +44,28 @@ type easeSpec struct {
 }
 
 type manifest struct {
-	ID             string            `toml:"id"`
-	RateSeries     string            `toml:"rate_series"`
-	Iv30           string            `toml:"iv30"`
-	IvIbkr         string            `toml:"iv_ibkr"`
-	Ivp            string            `toml:"ivp"`
-	IvpIbkr        string            `toml:"ivp_ibkr"`
-	Ivr            string            `toml:"ivr"`
-	Hv30           string            `toml:"hv30"`
-	Rv20           string            `toml:"rv20"`
-	Rv20Indices    []string          `toml:"rv20_indices"`
-	IvRv20         string            `toml:"iv_rv20"`
-	IvRv20Series   map[string]string `toml:"iv_rv20_series"`
-	Rv60           string            `toml:"rv60"`
-	Rv120          string            `toml:"rv120"`
-	VolForecast    string            `toml:"vol_forecast"`
-	VolEdge        string            `toml:"vol_edge"`
-	VolForecastErr string            `toml:"vol_forecast_err"`
-	Tech           string            `toml:"tech"`
-	TechIndices    []string          `toml:"tech_indices"`
-	Market         []marketSpec      `toml:"market"`
-	Ease           easeSpec          `toml:"ease"`
-	Schedule       scheduleTable     `toml:"schedule"`
+	ID      string `toml:"id"`
+	IvIbkr  string `toml:"iv_ibkr"`
+	IvpIbkr string `toml:"ivp_ibkr"`
+	IvrIbkr string `toml:"ivr_ibkr"`
+	// IvSubjects are the subjects whose IV rank and percentile are computed besides the underlyings with option rows:
+	// the names iv_history collects as ETFs and indexes, by the calendar of the market they trade in.
+	IvSubjects     map[string][]string `toml:"iv_subjects"`
+	Hv30           string              `toml:"hv30"`
+	Rv20           string              `toml:"rv20"`
+	Rv20Indices    []string            `toml:"rv20_indices"`
+	IvRv20         string              `toml:"iv_rv20"`
+	IvRv20Series   map[string]string   `toml:"iv_rv20_series"`
+	Rv60           string              `toml:"rv60"`
+	Rv120          string              `toml:"rv120"`
+	VolForecast    string              `toml:"vol_forecast"`
+	VolEdge        string              `toml:"vol_edge"`
+	VolForecastErr string              `toml:"vol_forecast_err"`
+	Tech           string              `toml:"tech"`
+	TechIndices    []string            `toml:"tech_indices"`
+	Market         []marketSpec        `toml:"market"`
+	Ease           easeSpec            `toml:"ease"`
+	Schedule       scheduleTable       `toml:"schedule"`
 	// LegacySince is the first day the scan of old missing_input readings looks at; empty means defaultLegacySince.
 	LegacySince string `toml:"legacy_since"`
 	// Inputs is the [inputs] table: a figure id to the datasets whose keys of the same subject and day it reads.
@@ -141,8 +141,8 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 	if err := toml.Unmarshal(manifestBytes, &m); err != nil {
 		return nil, fmt.Errorf("computefigures: manifest: %w", err)
 	}
-	if m.ID == "" || m.RateSeries == "" || len(m.Market) == 0 {
-		return nil, errors.New("computefigures: manifest needs an id, a rate series and market figures")
+	if m.ID == "" || len(m.Market) == 0 {
+		return nil, errors.New("computefigures: manifest needs an id and market figures")
 	}
 	sched, err := scheduleOf(m.Schedule)
 	if err != nil {
@@ -158,7 +158,7 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 
 // findRules looks up every rule the manifest names and checks the series of each market figure.
 func (j *job) findRules() error {
-	ids := []string{j.m.Iv30, j.m.Ivp, j.m.Ivr, j.m.IvpIbkr}
+	ids := []string{j.m.IvrIbkr, j.m.IvpIbkr}
 	for _, ms := range j.m.Market {
 		if len(ms.Series) == 0 || (ms.Method == methodRatio && len(ms.Series) != 2) {
 			return fmt.Errorf("computefigures: manifest: bad series of %s", ms.ID)
@@ -239,9 +239,9 @@ func (j *job) Plan(ctx context.Context, day contracts.Day) ([]contracts.Expected
 		slog.Info("computefigures: underlyings dropped for having only later rows", "day", string(day), "count", dropped)
 	}
 	var keys []contracts.ExpectedKey
-	for _, s := range subs {
-		for _, id := range []string{j.m.Iv30, j.m.Ivp, j.m.Ivr, j.m.IvpIbkr} {
-			keys = append(keys, keyOf(id, kindUnderlying, s.name))
+	for _, name := range j.ivStatNames(subs) {
+		for _, id := range []string{j.m.IvrIbkr, j.m.IvpIbkr} {
+			keys = append(keys, keyOf(id, kindUnderlying, name))
 		}
 	}
 	if j.hvOn() {
@@ -339,22 +339,15 @@ func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.E
 			rvs = append(rvs, subj)
 		case known && j.isIvRv20Key(name, kind, subj):
 			ivrvs = append(ivrvs, subj)
+		case j.isIvStatKey(name, kind):
+			l.ivs = append(l.ivs, j.ivStatTarget(name, subj))
 		case known && kind == kindUnderlying:
-			if under == nil {
-				under = r.underlyings()
-			}
-			s, found := under[subj]
-			if !found {
-				r.fail(contracts.Retryable, fmt.Errorf("computefigures: %s has no option rows on %s", subj, day))
-				continue
-			}
-			l.add(j, target{rule: rule, subj: s})
+			under = r.addUnderlying(&l, under, rule, subj)
 		default:
 			r.fail(contracts.Permanent, fmt.Errorf("computefigures: unknown key %q", k.SubjectKey))
 		}
 	}
 	r.returned = len(keys)
-	r.runIv30(l.iv30)
 	r.runHv30(l.hvs)
 	r.runVol(l.vols)
 	r.runRv20(rvs)
@@ -370,11 +363,8 @@ func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.E
 	return r.result()
 }
 
-// result is the JobResult of the run so far; it logs the option rows dropped for want of current terms.
+// result is the JobResult of the run so far.
 func (r *runState) result() contracts.JobResult {
-	if r.noTerms > 0 {
-		slog.Info("computefigures: option rows dropped for want of current terms", "day", string(r.day), "count", r.noTerms)
-	}
 	res := contracts.JobResult{Returned: r.returned, Usable: r.usable}
 	switch {
 	case r.firstErr != nil:
@@ -386,13 +376,11 @@ func (r *runState) result() contracts.JobResult {
 }
 
 // underlyingLists are the underlying targets of a Run by step.
-type underlyingLists struct{ iv30, hvs, vols, ivs []target }
+type underlyingLists struct{ hvs, vols, ivs []target }
 
-// add puts t in the list of its step: IV30, HV30 (only with PriceBars), else IVP and IVR.
+// add puts t in the list of its step: HV30 (only with PriceBars), the vol step, else IVP and IVR.
 func (l *underlyingLists) add(j *job, t target) {
 	switch name := t.rule.ID; {
-	case name == j.m.Iv30:
-		l.iv30 = append(l.iv30, t)
 	case j.hvOn() && name == j.m.Hv30:
 		l.hvs = append(l.hvs, t)
 	case j.hvOn() && j.isVolID(name):
@@ -400,6 +388,21 @@ func (l *underlyingLists) add(j *job, t target) {
 	default:
 		l.ivs = append(l.ivs, t)
 	}
+}
+
+// addUnderlying puts the key of an underlying with option rows in the list of its step; the map of subjects is read
+// once and returned. A name without option rows is a retryable failure.
+func (r *runState) addUnderlying(l *underlyingLists, under map[string]subject, rule compute.Rule, name string) map[string]subject {
+	if under == nil {
+		under = r.underlyings()
+	}
+	s, found := under[name]
+	if !found {
+		r.fail(contracts.Retryable, fmt.Errorf("computefigures: %s has no option rows on %s", name, r.day))
+		return under
+	}
+	l.add(r.j, target{rule: rule, subj: s})
+	return under
 }
 
 // underlyings lists the subjects of the as-of day by name; a failed listing is a retryable failure and an empty map.

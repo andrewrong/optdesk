@@ -97,8 +97,8 @@ func TestVolIndexRv20Once(t *testing.T) {
 			n[strings.SplitN(k.SubjectKey, "|", 2)[0]]++
 		}
 	}
-	if n["market.rv20"] != 1 || n["market.iv_rv20"] != 1 || len(n) != 12 {
-		t.Fatalf("SPX keys %v, want one market.rv20, one market.iv_rv20 and twelve ids", n)
+	if n["market.rv20"] != 1 || n["market.iv_rv20"] != 1 || len(n) != 10 {
+		t.Fatalf("SPX keys %v, want one market.rv20, one market.iv_rv20 and ten ids", n)
 	}
 	res := j.Run(t.Context(), dayD, keys)
 	if hardErr(res) != nil || res.Returned != res.Usable {
@@ -130,8 +130,8 @@ func TestVolRoutesRv20OfStock(t *testing.T) {
 	if rec.State != "ok" || !hasWindow {
 		t.Fatalf("rv20 of SPY %+v, want the realised volatility of 20 sessions", rec)
 	}
-	ivp := reading(t, f, "market.ivp_own", "underlying", "SPY")
-	if ivp.Name != "market.ivp_own" || len(ivp.Inputs) != 1 {
+	ivp := reading(t, f, "market.ivp_ibkr", "underlying", "SPY")
+	if ivp.Name != "market.ivp_ibkr" || len(ivp.Inputs) != 1 {
 		t.Fatalf("ivp reading %+v", ivp)
 	}
 }

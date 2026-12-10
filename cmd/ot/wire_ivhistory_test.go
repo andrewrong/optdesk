@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -80,7 +81,9 @@ func TestIvHistoryFamilyPlans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(keys) != 1 || keys[0].SubjectKey != "market.iv_ibkr|underlying|AAPL" {
+	if len(keys) != 1+len(indexSubjects) || !slices.ContainsFunc(keys, func(k contracts.ExpectedKey) bool {
+		return k.SubjectKey == "market.iv_ibkr|underlying|AAPL"
+	}) {
 		t.Fatalf("keys %+v", keys)
 	}
 }
@@ -90,7 +93,7 @@ func TestIvHistoryFamilyStores(t *testing.T) {
 	rd := &ivHistoryReadings{}
 	h := &ivHistoryHistory{}
 	f := ivHistoryFactory(t, rd)
-	j, err := f.ivHistory(h, nil)
+	j, err := f.ivHistory(h, listedBroker())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,11 +104,12 @@ func TestIvHistoryFamilyStores(t *testing.T) {
 	if res := j.Run(context.Background(), "2026-11-09", keys); res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if len(h.kinds) != 1 || h.kinds[0] != broker.BarOptionImpliedVol {
+	if len(h.kinds) != 1+len(indexSubjects) || h.kinds[0] != broker.BarOptionImpliedVol {
 		t.Fatalf("kinds %v", h.kinds)
 	}
-	if len(rd.rows) != 1 || rd.rows[0].Name != "market.iv_ibkr" || rd.rows[0].Subject != "AAPL" ||
-		rd.rows[0].Value == nil || *rd.rows[0].Value != "0.281000" {
+	i := slices.IndexFunc(rd.rows, func(r contracts.ReadingRecord) bool { return r.Subject == "AAPL" })
+	if len(rd.rows) != 1+len(indexSubjects) || i < 0 || rd.rows[i].Name != "market.iv_ibkr" ||
+		rd.rows[i].Value == nil || *rd.rows[i].Value != "0.281000" {
 		t.Fatalf("rows %+v", rd.rows)
 	}
 }
@@ -205,7 +209,8 @@ func TestIvHistoryJobResolvesJPEntry(t *testing.T) {
 	if res := j.Run(context.Background(), "2026-11-09", keys); res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if len(h.conIDs) != 1 || h.conIDs[0] != 4321 {
+	// the JP entry and the ten index and ETF subjects, each resolved to the one con_id the broker names
+	if len(h.conIDs) != 1+len(indexSubjects) || slices.Contains(h.conIDs, 0) || h.conIDs[0] != 4321 {
 		t.Fatalf("con ids %v", h.conIDs)
 	}
 }

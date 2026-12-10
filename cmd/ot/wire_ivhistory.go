@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/compute/ivbar"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/ivhistory"
 )
@@ -61,12 +63,44 @@ func ivHistoryClient(ctx context.Context, jc *jobCtx) broker.HistoryClient {
 // options names of the stored list; the close of a bar becomes the stored text through the ivbar package.
 func (f jobFactory) ivHistory(h broker.HistoryClient, b broker.Broker) (contracts.Job, error) {
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
+		entries = withIndexSubjects(entries)
 		j, err := ivhistory.New(ivHistoryResolving(h, b), f.compute.Readings, f.compute.Readings, entries, ivbar.FromClose, f.clk)
 		if err != nil {
 			return nil, fmt.Errorf("build iv_history job failed: %w", err)
 		}
 		return j, nil
 	})
+}
+
+// indexSubjects are the ETFs and indexes iv_history collects besides the stored list: they are no rows of
+// settings.underlying (it allows stock and etf only) and no other job reads them as the option list. N225 is
+// collected on the Japanese session.
+var indexSubjects = []jobs.WatchEntry{
+	etfSubject("SPY"), etfSubject("QQQ"), etfSubject("IWM"), etfSubject("DIA"),
+	indexSubject("SPX", "CBOE", "USD", "US"), indexSubject("XSP", "CBOE", "USD", "US"),
+	indexSubject("NDX", "NASDAQ", "USD", "US"), indexSubject("RUT", "RUSSELL", "USD", "US"),
+	indexSubject("DJX", "CBOE", "USD", "US"), indexSubject("N225", "OSE.JPN", "JPY", "JP"),
+}
+
+func etfSubject(symbol string) jobs.WatchEntry {
+	sec, _ := instrumentclass.SecTypeOfKind(string(instrumentclass.KindETF)) // a known kind has no error
+	return jobs.WatchEntry{Market: "US", Contract: broker.Contract{SecType: sec, Symbol: symbol, Exchange: "SMART", Currency: "USD"}}
+}
+
+func indexSubject(symbol, exchange, currency, market string) jobs.WatchEntry {
+	sec, _ := instrumentclass.SecTypeOfKind(string(instrumentclass.KindIndex)) // a known kind has no error
+	return jobs.WatchEntry{Market: market, Contract: broker.Contract{SecType: sec, Symbol: symbol, Exchange: exchange, Currency: currency}}
+}
+
+// withIndexSubjects is entries plus the subjects of indexSubjects whose symbol the list does not hold already.
+func withIndexSubjects(entries []jobs.WatchEntry) []jobs.WatchEntry {
+	out := slices.Clone(entries)
+	for _, e := range indexSubjects {
+		if !slices.ContainsFunc(out, func(x jobs.WatchEntry) bool { return x.Contract.Symbol == e.Contract.Symbol }) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // resolvingHistory gives a query whose contract has no con_id the one the broker names, as bars_refresh does:

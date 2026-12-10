@@ -94,8 +94,8 @@ func okView() fakeView {
 	return fakeView{rows: map[key][]contracts.ReadingRecord{
 		{"valuation.buy_band", "DEMOA"}: {rec("valuation.buy_band", "DEMOA", "2026-11-10", "142.500000", "ok")},
 		{"market.hv30_own", "DEMOA"}:    {rec("market.hv30_own", "DEMOA", "2026-11-10", "0.3125", "ok")},
-		{"market.iv30_own", "DEMOA"}:    {rec("market.iv30_own", "DEMOA", "2026-11-10", "0.401", "ok")},
-		{"market.ivp_own", "DEMOA"}:     {missingOwn("DEMOA", "2026-11-10", 2, 100)},
+		{"market.iv_ibkr", "DEMOA"}:     {rec("market.iv_ibkr", "DEMOA", "2026-11-10", "0.401", "ok")},
+		{"market.ivr_ibkr", "DEMOA"}:    {rec("market.ivr_ibkr", "DEMOA", "2026-11-10", "0.5", "ok")},
 		{"market.ivp_ibkr", "DEMOA"}:    {rec("market.ivp_ibkr", "DEMOA", "2026-11-09", "0.730159", "ok")},
 	}}
 }
@@ -215,8 +215,8 @@ func TestOlderReadingCarriesItsDay(t *testing.T) {
 	}
 }
 
-func missingOwn(subject, day string, code int, observations float64) contracts.ReadingRecord {
-	r := rec("market.ivp_own", subject, day, "", "missing_input")
+func missingIbkr(subject, day string, code int, observations float64) contracts.ReadingRecord {
+	r := rec("market.ivp_ibkr", subject, day, "", "missing_input")
 	r.ReasonCode = &code
 	r.Parameters = []gen.ReadingRecordParametersElem{{Param: "observations", ValueNum: &observations}}
 	return r
@@ -232,55 +232,34 @@ func ivpOf(t *testing.T, view fakeView) map[string]any {
 	return row
 }
 
-func TestIVPSourceOrder(t *testing.T) {
+func TestIVPFromIbkr(t *testing.T) {
 	t.Parallel()
-	ibkr := rec("market.ivp_ibkr", "DEMOA", "2026-11-10", "0.5", "ok")
 	cases := []struct {
 		name      string
-		own       []contracts.ReadingRecord
 		ibkr      []contracts.ReadingRecord
 		wantKind  string
 		wantValue float64
 		wantText  string
-		wantLabel string
 	}{
-		{"own wins over ibkr", []contracts.ReadingRecord{rec("market.ivp_own", "DEMOA", "2026-11-10", "0.7", "ok")}, []contracts.ReadingRecord{ibkr},
-			"value", 70, "70.00% · own series", "ivp_v1"},
-		{"ibkr when own is missing", []contracts.ReadingRecord{missingOwn("DEMOA", "2026-11-10", 2, 100)}, []contracts.ReadingRecord{ibkr},
-			"value", 50, "50.00% · IBKR series", "market.ivp_ibkr"},
-		{"ibkr when own is not stored", nil, []contracts.ReadingRecord{ibkr},
-			"value", 50, "50.00% · IBKR series", "market.ivp_ibkr"},
-		{"both missing names own reason", []contracts.ReadingRecord{missingOwn("DEMOA", "2026-11-10", 2, 100)},
-			[]contracts.ReadingRecord{rec("market.ivp_ibkr", "DEMOA", "2026-11-10", "", "missing_input")},
-			"gap", 0, "IV percentile: 历史不足，自有 IV30 交易日 100/252", ""},
-		{"stale input", []contracts.ReadingRecord{missingOwn("DEMOA", "2026-11-10", 3, 0)}, nil,
-			"gap", 0, "IV percentile: 输入过期，自有 IV30 已过时", ""},
-		{"no input", []contracts.ReadingRecord{missingOwn("DEMOA", "2026-11-10", 1, 0)}, nil,
-			"gap", 0, "IV percentile: 无输入，当日没有 IV30 读数", ""},
-		{"bad input", []contracts.ReadingRecord{missingOwn("DEMOA", "2026-11-10", 5, 0)}, nil,
-			"gap", 0, "IV percentile: 输入有误，自有 IV30 历史不可用", ""},
-		{"no own row", nil, nil,
-			"gap", 0, "IV percentile: 没有已存的自有 IV30 历史", ""},
+		{"ok", []contracts.ReadingRecord{rec("market.ivp_ibkr", "DEMOA", "2026-11-10", "0.5", "ok")}, "value", 50, "50.00% · IBKR series"},
+		{"older day is dated", []contracts.ReadingRecord{rec("market.ivp_ibkr", "DEMOA", "2026-11-09", "0.5", "ok")}, "value", 50, "50.00% · IBKR series · 11-09"},
+		{"short history", []contracts.ReadingRecord{missingIbkr("DEMOA", "2026-11-10", 2, 100)}, "gap", 0, "IV percentile: 历史不足，IBKR IV 交易日 100/252"},
+		{"stale input", []contracts.ReadingRecord{missingIbkr("DEMOA", "2026-11-10", 3, 0)}, "gap", 0, "IV percentile: 输入过期，IBKR IV 已过时"},
+		{"no input", []contracts.ReadingRecord{missingIbkr("DEMOA", "2026-11-10", 1, 0)}, "gap", 0, "IV percentile: 无输入，当日没有 IBKR IV 读数"},
+		{"bad input", []contracts.ReadingRecord{missingIbkr("DEMOA", "2026-11-10", 5, 0)}, "gap", 0, "IV percentile: 输入有误，IBKR IV 历史不可用"},
+		{"no row", nil, "gap", 0, "IV percentile: 没有已存的 IBKR IV 历史"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			v := okView()
-			v.rows[key{"market.ivp_own", "DEMOA"}] = tc.own
 			v.rows[key{"market.ivp_ibkr", "DEMOA"}] = tc.ibkr
-			row := ivpOf(t, v)
-			vol := row["volatility"].(map[string]any)
-			ivp := vol["ivp"].(map[string]any)
+			ivp := ivpOf(t, v)["volatility"].(map[string]any)["ivp"].(map[string]any)
 			if ivp["kind"] != tc.wantKind || ivp["text"] != tc.wantText {
 				t.Fatalf("ivp = %v, want kind %s text %q", ivp, tc.wantKind, tc.wantText)
 			}
-			if tc.wantKind == "value" {
-				if ivp["value"].(float64) != tc.wantValue {
-					t.Errorf("value = %v, want %v", ivp["value"], tc.wantValue)
-				}
-				if !strings.Contains(vol["label"].(string), tc.wantLabel) {
-					t.Errorf("label = %q, want it to name %s", vol["label"], tc.wantLabel)
-				}
+			if tc.wantKind == "value" && ivp["value"].(float64) != tc.wantValue {
+				t.Errorf("value = %v, want %v", ivp["value"], tc.wantValue)
 			}
 		})
 	}
@@ -622,7 +601,7 @@ func TestCompaniesCardGapsAreChinese(t *testing.T) {
 	t.Parallel()
 	rows := []home_companies.Row{{Issuer: "cik:0000000003", Market: "US", Symbol: "DEMOB"}}
 	bad := okView()
-	for _, n := range []string{"valuation.buy_band", "market.hv30_own", "market.iv30_own"} {
+	for _, n := range []string{"valuation.buy_band", "market.hv30_own", "market.iv_ibkr"} {
 		bad.rows[key{n, "DEMOB"}] = []contracts.ReadingRecord{rec(n, "DEMOB", "2026-11-10", "abc", "ok")}
 	}
 	cases := []struct {
@@ -754,9 +733,9 @@ func TestCompaniesMissingIvMarksOnlyRow(t *testing.T) {
 	t.Parallel()
 	view := fakeView{rows: map[key][]contracts.ReadingRecord{
 		{"market.hv30_own", "DEMOJ"}: {rec("market.hv30_own", "DEMOJ", "2026-11-10", "0.31", "ok")},
-		{"market.iv30_own", "DEMOJ"}: {
-			rec("market.iv30_own", "DEMOJ", "2026-11-03", "0.401", "ok"),
-			notOkRow("market.iv30_own", "DEMOJ", "2026-11-10", "short_history"),
+		{"market.iv_ibkr", "DEMOJ"}: {
+			rec("market.iv_ibkr", "DEMOJ", "2026-11-03", "0.401", "ok"),
+			notOkRow("market.iv_ibkr", "DEMOJ", "2026-11-10", "short_history"),
 		},
 	}}
 	m, _ := build(t, config(home_companies.Config{

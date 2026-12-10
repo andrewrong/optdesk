@@ -1,11 +1,8 @@
 # Manifest of the compute_figures job: figure ids and FRED series names only; every number is in the rules table.
 id = "compute_figures"
-rate_series = "DGS3MO"
-iv30 = "market.iv30_own"
 iv_ibkr = "market.iv_ibkr"
-ivp = "market.ivp_own"
 ivp_ibkr = "market.ivp_ibkr"
-ivr = "market.ivr_own"
+ivr_ibkr = "market.ivr_ibkr"
 hv30 = "market.hv30_own"
 rv20 = "market.rv20"
 rv20_indices = ["SPX", "NDX", "RUT"]
@@ -23,10 +20,15 @@ tech_indices = ["NDX", "SPX"]
 # Readings stored missing_input from this day on are looked up once after a start and recomputed when their inputs arrived.
 legacy_since = "2026-11-27"
 
+# The ETFs and indexes iv_history collects besides the option list (cmd/ot, wire_ivhistory.go): their IV rank and
+# percentile are computed too, by the calendar of the market they trade in.
+[iv_subjects]
+XNYS = ["SPY", "QQQ", "IWM", "DIA", "SPX", "XSP", "NDX", "RUT", "DJX"]
+XTKS = ["N225"]
+
 # The datasets a figure reads, by figure id; the reconciler checks the input keys of the same subject and day before it
 # runs a key: an unfillable input ends the key unfillable, an input not marked yet makes it wait. The ids follow After().
 [inputs]
-"market.iv30_own" = ["obs.option_eod", "obs.option_eod_jp", "obs.option_eod_index", "obs.quote_snapshot"]
 "market.hv30_own" = ["obs.price_bar"]
 
 [[market]]
