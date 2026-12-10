@@ -591,3 +591,34 @@ func applyListingTables(t *testing.T, ctx context.Context, c *pgx.Conn) {
 		t.Fatalf("apply 0084: %v", err)
 	}
 }
+
+// TestOptionOpenUpsertOnCompressedChunk writes a row, compresses its chunk by hand (the background policy is removed in
+// newDatabase) and runs the production upsert for the same key and for a new key.
+// covers: A1
+func TestOptionOpenUpsertOnCompressedChunk(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	w, c := openWriter(t, name), adminConn(t, name)
+	t0 := time.Date(2026, 11, 11, 14, 45, 0, 0, time.UTC)
+	if err := w.InsertOptionOpen(ctx, []contracts.OptionOpen{openRow("0945", 2, t0, 1.1)}); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := c.QueryRow(ctx, `SELECT count(public.compress_chunk(ch, if_not_compressed => true)) FROM public.show_chunks('obs.option_open') ch`).Scan(&n); err != nil || n == 0 {
+		t.Fatalf("compress chunks: %d, %v", n, err)
+	}
+	var compressed bool
+	if err := c.QueryRow(ctx, `SELECT bool_and(is_compressed) FROM timescaledb_information.chunks WHERE hypertable_schema = 'obs' AND hypertable_name = 'option_open'`).Scan(&compressed); err != nil || !compressed {
+		t.Fatalf("chunk is not compressed: %v, %v", compressed, err)
+	}
+	if err := w.InsertOptionOpen(ctx, []contracts.OptionOpen{openRow("0945", 2, t0.Add(time.Minute), 2.2), openRow("0945", 3, t0, 3.3)}); err != nil {
+		t.Fatalf("upsert on a compressed chunk: %v", err)
+	}
+	if got := readOpen(t, c, 2); got.n != 1 || got.bid != "2.2" {
+		t.Fatalf("existing key not updated: %+v", got)
+	}
+	if got := readOpen(t, c, 3); got.n != 1 || got.bid != "3.3" {
+		t.Fatalf("new key not written: %+v", got)
+	}
+}
