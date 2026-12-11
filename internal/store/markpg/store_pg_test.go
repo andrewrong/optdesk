@@ -63,9 +63,7 @@ func newDatabase(t *testing.T) string {
 	}
 	t.Cleanup(func() {
 		defer func() { _ = admin.Close(ctx) }()
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop database %s: %v", name, err)
-		}
+		pgtest.DropDatabase(ctx, t, admin, name)
 	})
 	raw, err := os.ReadFile("../../../migrations/0026_position_mark.sql")
 	if err != nil {

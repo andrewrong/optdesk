@@ -51,9 +51,7 @@ func NewDatabase(t testing.TB, roles []string, files ...string) string {
 	}
 	t.Cleanup(func() {
 		defer func() { _ = admin.Close(ctx) }()
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop database %s: %v", name, err)
-		}
+		DropDatabase(ctx, t, admin, name)
 	})
 	c, err := pgx.Connect(ctx, ConnURL(t, name, ""))
 	if err != nil {
