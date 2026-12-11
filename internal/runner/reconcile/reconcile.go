@@ -369,21 +369,31 @@ func (r *reconciler) runJobs(
 	return complete, nil
 }
 
-// putWindows puts the window of every dataset of the plan, from the session of the calendar of the job
-// that planned it, and returns the close of each.
+// putWindows puts the window of every dataset of the plan and returns the close of each. A dataset that keys of
+// several calendars share gets the open of its first key and the latest close among its keys, whatever the order
+// of the keys; each window is read from the session of the calendar of the job that planned the key.
 func (r *reconciler) putWindows(ctx context.Context, p plan, sess daySessions) (map[string]time.Time, error) {
-	closes := map[string]time.Time{}
-	seen := map[string]bool{}
+	byDataset := map[string]store.Window{}
+	var order []string
 	for _, k := range p.keys {
-		if seen[k.DatasetID] {
-			continue
-		}
-		seen[k.DatasetID] = true
 		w, ok := windowFor(ruleOf(p.job[k], r.rule), k.DatasetID, sess[r.jobCalendar(p.job[k])])
 		if !ok {
 			continue
 		}
-		closes[k.DatasetID] = w.CloseAt
+		have, seen := byDataset[k.DatasetID]
+		if !seen {
+			order = append(order, k.DatasetID)
+		} else if !w.CloseAt.After(have.CloseAt) {
+			continue
+		} else {
+			w.OpenAt = have.OpenAt
+		}
+		byDataset[k.DatasetID] = w
+	}
+	closes := map[string]time.Time{}
+	for _, id := range order {
+		w := byDataset[id]
+		closes[id] = w.CloseAt
 		if err := r.ledger.PutWindow(ctx, w); err != nil {
 			return nil, err
 		}

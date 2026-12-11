@@ -224,18 +224,19 @@ func (r *reconciler) addedKeys(stored []contracts.ExpectedKey, pDay plan, sess d
 // putMissingWindows puts the window of every dataset of p that has none stored and has a window
 // rule on the day.
 func (r *reconciler) putMissingWindows(ctx context.Context, day contracts.Day, p plan, sess daySessions) error {
-	seen := map[string]bool{}
+	stored := map[string]bool{}
 	var need []contracts.ExpectedKey
 	for _, k := range p.keys {
-		if seen[k.DatasetID] {
-			continue
+		has, checked := stored[k.DatasetID]
+		if !checked {
+			closeAt, err := r.closeOf(ctx, k.DatasetID, day)
+			if err != nil {
+				return err
+			}
+			has = !closeAt.IsZero()
+			stored[k.DatasetID] = has
 		}
-		seen[k.DatasetID] = true
-		closeAt, err := r.closeOf(ctx, k.DatasetID, day)
-		if err != nil {
-			return err
-		}
-		if closeAt.IsZero() {
+		if !has {
 			need = append(need, k)
 		}
 	}
