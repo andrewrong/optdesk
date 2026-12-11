@@ -16,7 +16,7 @@ Measured on the scheduler log (times in KL): `option_open` of 2026-11-16 ran 22:
 ## Today
 
 - `option_candidates` is `session_close` plus 30 minutes (`job.toml`), `After()` is `compute_figures` (which is after `option_eod`). It reads `obs.option_eod` only: the chain day from the catalog (`OptionEodLatest`), the rows of that day through `OptionEod`, per instrument the row with the greatest generation and then the greatest `CaptureID` (`input.go:157-163`, and the same loop in `calls.go` `chainQuotes`).
-- `option_open` (job id, manifest `job_pull.toml`) runs at `session_open` plus 5 minutes (09:35 ET), `After()` `option_open_plan`, 40 keys of at most 120 plan rows in chunks of 30, `run_bound` 25 minutes, `stop_after` 10:00 ET, `min_ok_share` 0.5. It writes `obs.option_open`. `openquote.OptionOpenReader.OptionOpen(ctx, day)` returns the newest row of each instrument of the day (greatest `received_at`, ties by slot and capture id).
+- `option_open` (job id, manifest `job_pull.toml`) runs at `session_open` plus 5 minutes (09:35 ET), `After()` `option_open_plan`, 40 keys of at most 120 plan rows in chunks of 30, `run_bound` 25 minutes, `stop_after` 10:30 ET (was 10:00 until 2026-12-11), `min_ok_share` 0.5. It writes `obs.option_open`. `openquote.OptionOpenReader.OptionOpen(ctx, day)` returns the newest row of each instrument of the day (greatest `received_at`, ties by slot and capture id).
 - The plan (`job_plan.toml`): puts and held calls, 20 to 45 days to expiry, every listed strike in the band `spot * exp(-1.4 * sigma * sqrt(T))` up to the spot (at least 6 puts per expiry, at most 25 per expiry on a 1 dollar grid), ceilings 350 around the spot, 1400 puts, 1200 calls, 60 per stock; contracts over a ceiling or outside the band at the open spot are planned and stored with status `deferred` and not asked. The stored (resolved) band reaches `exp(-1.75 * sigma * sqrt(T))` or 25 percent below the close, whichever is nearer.
 - `option_eod` is the in-session chain snapshot at `session_open` plus 90 minutes (`option-chain-daily.md`), with open interest and the model values; its strikes are the buy-price band (0.80 times the buy price up to the larger of 1.05 times the buy price and the spot, at most 24 strikes), and it resolves every contract itself, one `ResolveContract` at a time (`run.go` `listed`).
 - Decision 7 of `option-open-pull.md` kept the open rows out of `option_eod` because the candidates job takes the newest capture by comparing random uuids. That is still the reason the open rows have their own table.
@@ -70,7 +70,7 @@ Measured on the scheduler log (times in KL): `option_open` of 2026-11-16 ran 22:
 | 21:00 (08:00) | `option_open_resolve_gap` (unchanged) |
 | 21:45 (08:45) | `option_open_plan`, 1 second (unchanged) |
 | 22:30 (09:30) | US open |
-| 22:35 (09:35) | `option_open` pulls, about 21 minutes, bound 25 minutes (`stop_after` 10:00 ET = 23:00 KL) |
+| 22:35 (09:35) | `option_open` pulls, about 21 minutes, bound 25 minutes (`stop_after` 10:30 ET = 23:30 KL) |
 | about 22:57 (09:57) | `option_open` ends; `option_candidates` starts at once, 25 seconds plus the open-interest join |
 | about 22:58 (09:58) | candidates on the page, 28 minutes after the open |
 | 00:00 to 01:16 (11:00 to 12:16) | `option_eod` (unchanged) |

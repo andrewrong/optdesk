@@ -8,7 +8,7 @@ slot = "0945"
 chunk = 60
 max_per_key = 120
 budget_minutes = 8
-stop_after = "1000"
+stop_after = "1030"
 heartbeat_seconds = 30
 min_ok_share = 0.5
 # Largest share of the expected contracts (the plan items in the collection scope) that may be missing for the key to be present.

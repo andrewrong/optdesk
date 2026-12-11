@@ -255,7 +255,8 @@ func TestLiveRefreshInsidePullWindowAsksTenInOneChunk(t *testing.T) {
 	}
 }
 
-func TestLivePullWindowIs0934To1010Eastern(t *testing.T) {
+func TestLiveQuotesYieldUntil1040(t *testing.T) {
+	// covers: A4
 	t.Parallel()
 	r := newLiveRig(t, true, liveItems(1, 3), liveNoon)
 	cases := []struct {
@@ -264,8 +265,9 @@ func TestLivePullWindowIs0934To1010Eastern(t *testing.T) {
 	}{
 		{time.Date(2026, 11, 11, 14, 33, 0, 0, time.UTC), false},
 		{time.Date(2026, 11, 11, 14, 34, 0, 0, time.UTC), true},
-		{time.Date(2026, 11, 11, 15, 10, 0, 0, time.UTC), true},
-		{time.Date(2026, 11, 11, 15, 11, 0, 0, time.UTC), false},
+		{time.Date(2026, 11, 11, 15, 30, 0, 0, time.UTC), true},
+		{time.Date(2026, 11, 11, 15, 40, 0, 0, time.UTC), true},
+		{time.Date(2026, 11, 11, 15, 41, 0, 0, time.UTC), false},
 	}
 	for _, c := range cases {
 		r.clk.t = c.at
