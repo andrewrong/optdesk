@@ -24,6 +24,13 @@ currency = "USD"
 con_id = 0
 
 [[index]]
+symbol = "XSP"
+sec_type = "IND"
+exchange = "CBOE"
+currency = "USD"
+con_id = 0
+
+[[index]]
 symbol = "NDX"
 sec_type = "IND"
 exchange = "NASDAQ"
