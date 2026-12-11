@@ -205,6 +205,7 @@ func (p *pull) batches(ctx context.Context, day contracts.Day) ([]batch, error) 
 // cutBatches cuts the items, ordered by underlying, into batches of at most max_per_key items (a single stock over it
 // is a batch alone).
 func (p *pull) cutBatches(items []contracts.OptionOpenItem) []batch {
+	items = heldUnderlyingsFirst(items)
 	var out []batch
 	for i := 0; i < len(items); {
 		j := i
@@ -217,6 +218,29 @@ func (p *pull) cutBatches(items []contracts.OptionOpenItem) []batch {
 			out = append(out, batch{subject: fmt.Sprintf("batch-%03d", len(out)+1), items: items[i:j:j]})
 		}
 		i = j
+	}
+	return out
+}
+
+// heldUnderlyingsFirst moves every underlying with at least one held-class item to the front, keeping the order
+// inside the held group and inside the rest, so a late cutoff loses stocks without positions first.
+func heldUnderlyingsFirst(items []contracts.OptionOpenItem) []contracts.OptionOpenItem {
+	held := map[int]bool{}
+	for _, it := range items {
+		if string(it.Class) == string(ClassHeld) {
+			held[it.UnderlyingID] = true
+		}
+	}
+	if len(held) == 0 {
+		return items
+	}
+	out := make([]contracts.OptionOpenItem, 0, len(items))
+	for _, want := range []bool{true, false} {
+		for _, it := range items {
+			if held[it.UnderlyingID] == want {
+				out = append(out, it)
+			}
+		}
 	}
 	return out
 }

@@ -37,7 +37,7 @@ func TestOptionOpenLiveUntilIsStopAfterOfTheDay(t *testing.T) {
 		t.Fatal("option_open does not tell the runner until when a key can be filled")
 	}
 	until, known := j.LiveUntil("2026-11-06", "batch-001")
-	if !known || !until.Equal(time.Date(2026, 11, 6, 15, 0, 0, 0, time.UTC)) { // 10:00 ET
-		t.Fatalf("until = %v, %v, want 10:00 ET of the day", until, known)
+	if !known || !until.Equal(time.Date(2026, 11, 6, 15, 30, 0, 0, time.UTC)) { // 10:30 ET
+		t.Fatalf("until = %v, %v, want 10:30 ET of the day", until, known)
 	}
 }
