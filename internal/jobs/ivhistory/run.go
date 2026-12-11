@@ -118,7 +118,7 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 			newestOk = s.Day.Time
 		}
 	}
-	// A US name asked for today before the New York close cannot have today's reading: ask the days before
+	// A US or Japanese name asked for today before the close of its market cannot have today's reading: ask the days before
 	// it only, and only when there is a gap there.
 	last := day
 	if prev, skip, early := j.beforeClose(name, dayTime, newestOk); skip {
@@ -162,26 +162,48 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 	return keyRun{rows: rows, have: have}
 }
 
-// beforeUSClose reports a USD name asked for the New York date of the clock of the job while that clock is
-// before 16:00 there. A half day closes earlier, so the rule is late on it and never early.
-func (j *job) beforeUSClose(name string, dayTime time.Time) bool {
+// closeOf is the zone and the local close hour and minute of the market of a name; ok is false for a market
+// whose close the job does not wait for.
+func closeOf(m instrumentclass.Market) (zone string, hour, minute int, ok bool) {
+	switch m {
+	case instrumentclass.MarketUS:
+		return "America/New_York", 16, 0, true
+	case instrumentclass.MarketJP:
+		return "Asia/Tokyo", 15, 30, true
+	case instrumentclass.MarketEU, instrumentclass.MarketFX:
+		return "", 0, 0, false
+	}
+	return "", 0, 0, false
+}
+
+// beforeSessionClose reports a US or Japanese name asked for the date of the clock of the job in the zone of its
+// market while that clock is before the close there. A half day closes earlier, so the rule is late on it and
+// never early.
+func (j *job) beforeSessionClose(name string, dayTime time.Time) bool {
 	c := j.contract[name]
 	cl, err := instrumentclass.Classify(instrumentclass.Input{Kind: c.SecType, Currency: c.Currency, Exchange: c.Exchange, Symbol: c.Symbol})
-	if err != nil || cl.Market != instrumentclass.MarketUS {
-		return false
-	}
-	loc, err := time.LoadLocation("America/New_York")
 	if err != nil {
 		return false
 	}
-	ny := j.clk.Now().In(loc)
-	return dayTime.Format(dayLayout) == ny.Format(dayLayout) && ny.Hour() < 16
+	zone, hour, minute, ok := closeOf(cl.Market)
+	if !ok {
+		return false
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return false
+	}
+	now := j.clk.Now().In(loc)
+	if dayTime.Format(dayLayout) != now.Format(dayLayout) {
+		return false
+	}
+	return now.Hour()*60+now.Minute() < hour*60+minute
 }
 
-// beforeClose decides a US name asked for a day that is not over: early is set with prev, the day before, as the
+// beforeClose decides a US or Japanese name asked for a day that is not over: early is set with prev, the day before, as the
 // last day to ask; skip is set when the name has no gap before the day, so nothing is asked.
 func (j *job) beforeClose(name string, dayTime, newestOk time.Time) (prev time.Time, skip, early bool) {
-	if !j.beforeUSClose(name, dayTime) {
+	if !j.beforeSessionClose(name, dayTime) {
 		return dayTime, false, false
 	}
 	prev = dayTime.AddDate(0, 0, -1)

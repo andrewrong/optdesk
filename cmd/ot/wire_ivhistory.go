@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/ivhistory"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 )
 
 // Design: docs/design/compute-stage2.md#8-iv-history-wire (Decision 11).
@@ -20,20 +21,28 @@ import (
 const jobIvHistory = "iv_history"
 
 func init() {
-	registerJob(jobFamily{
-		id: jobIvHistory, order: 150,
+	// One family per market of iv_history (market_instances.go); the instance after the first takes order 151.
+	for i, m := range marketsOf(jobIvHistory) {
+		registerJob(ivHistoryFamily(m, 150+i))
+	}
+}
+
+// ivHistoryFamily is the family of the instance of market m.
+func ivHistoryFamily(m shared.Market, order int) jobFamily {
+	return jobFamily{
+		id: m.ID, order: order,
 		build: func(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, string, error) {
 			h := ivHistoryClient(ctx, jc)
 			if h == nil {
 				if jc.f.d.newHistory != nil && jc.f.compute.Readings != nil {
-					a.log.Warn("job left out", "component", "ot", "job", jobIvHistory, "status", reasonBrokerDown)
+					a.log.Warn("job left out", "component", "ot", "job", m.ID, "status", reasonBrokerDown)
 				}
 				return nil, "", nil
 			}
-			j, err := jc.f.ivHistory(h, jc.brk)
+			j, err := jc.f.ivHistoryFor(h, jc.brk, m)
 			return j, "", err
 		},
-	})
+	}
 }
 
 // ivHistoryClient is the history client the job gets, or nil when the job is left out. It is the client that
@@ -62,19 +71,24 @@ func ivHistoryClient(ctx context.Context, jc *jobCtx) broker.HistoryClient {
 // ivHistory builds iv_history over the history client, the reading store opened for compute_figures and the
 // options names of the stored list; the close of a bar becomes the stored text through the ivbar package.
 func (f jobFactory) ivHistory(h broker.HistoryClient, b broker.Broker) (contracts.Job, error) {
+	return f.ivHistoryFor(h, b, shared.Market{})
+}
+
+// ivHistoryFor is ivHistory as the instance of market m (market_instances.go); a zero m is the job of every market.
+func (f jobFactory) ivHistoryFor(h broker.HistoryClient, b broker.Broker, m shared.Market) (contracts.Job, error) {
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		entries = withIndexSubjects(entries)
 		j, err := ivhistory.New(ivHistoryResolving(h, b), f.compute.Readings, f.compute.Readings, entries, ivbar.FromClose, f.clk)
 		if err != nil {
 			return nil, fmt.Errorf("build iv_history job failed: %w", err)
 		}
-		return j, nil
+		return forMarket(f.d.withIvHistoryMarket, j, m)
 	})
 }
 
 // indexSubjects are the ETFs and indexes iv_history collects besides the stored list: they are no rows of
 // settings.underlying (it allows stock and etf only) and no other job reads them as the option list. N225 is
-// collected on the Japanese session.
+// collected by the Tokyo instance (iv_history_jp).
 var indexSubjects = []jobs.WatchEntry{
 	etfSubject("SPY"), etfSubject("QQQ"), etfSubject("IWM"), etfSubject("DIA"),
 	indexSubject("SPX", "CBOE", "USD", "US"), indexSubject("XSP", "CBOE", "USD", "US"),

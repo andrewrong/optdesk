@@ -31,8 +31,7 @@ type marketDecl struct {
 }
 
 // marketJobs are the jobs that run once per market, by base id. The first market of a job takes the subjects whose
-// calendar no market has. Account-level jobs (account_capture, option_ledger, statement_capture) and iv_history, which
-// handles US names only, are not here.
+// calendar no market has. Account-level jobs (account_capture, option_ledger, statement_capture) are not here.
 var marketJobs = map[string][]marketDecl{
 	"bars_refresh": {
 		{"", instrumentclass.CalendarUS, "America/New_York", 10 * time.Minute, "1610"},
@@ -41,6 +40,12 @@ var marketJobs = map[string][]marketDecl{
 	"recon_bars": {
 		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, "1630"},
 		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, "1600"},
+	},
+	// iv_history collects the day's IBKR implied volatility 10 minutes after the close of its market, so the Tokyo
+	// instance (Japanese stocks and N225) runs after the Tokyo close and never takes today's value earlier.
+	"iv_history": {
+		{"", instrumentclass.CalendarUS, "America/New_York", 10 * time.Minute, "1610"},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 10 * time.Minute, "1540"},
 	},
 	"underlying_resolve": {
 		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, "1645"},
@@ -81,7 +86,7 @@ var marketJobs = map[string][]marketDecl{
 // account job runs after the US close only, so the Tokyo position_marks follows none.
 var marketAfter = map[string][]string{
 	"compute_figures":    {"iv_history", "option_eod", "quote_snapshot"},
-	"compute_figures_jp": {"option_eod_jp"},
+	"compute_figures_jp": {"iv_history_jp", "option_eod_jp"},
 	"position_marks":     {"account_capture"},
 	"book_risk":          {"option_candidates", "position_marks"},
 	"book_risk_jp":       {"option_candidates_jp", "position_marks_jp"},

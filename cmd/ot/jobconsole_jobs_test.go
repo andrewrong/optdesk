@@ -32,6 +32,7 @@ var wantFourteen = map[string]string{
 	"underlying_resolve":     "America/New_York",
 	"underlying_resolve_jp":  "Asia/Tokyo",
 	"iv_history":             "America/New_York",
+	"iv_history_jp":          "Asia/Tokyo",
 	"option_list_preopen":    "America/New_York",
 	"option_list_zone":       "America/New_York",
 	"option_list_preopen_jp": "Asia/Tokyo",
@@ -63,7 +64,7 @@ func TestTableIsTheWiredJobSet(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
-	if !slices.Equal(got, want) || len(got) != 48 {
+	if !slices.Equal(got, want) || len(got) != 49 {
 		t.Fatalf("table %v\nwired %v", got, want)
 	}
 }
@@ -101,8 +102,8 @@ func TestEveryForceNoJobHasReason(t *testing.T) {
 			t.Errorf("%s: reason %q text %q", r.ID, r.ForceReason, r.ForceText)
 		}
 	}
-	if n != 15 {
-		t.Fatalf("%d force-no jobs, want 15", n)
+	if n != 16 {
+		t.Fatalf("%d force-no jobs, want 16", n)
 	}
 }
 
@@ -205,8 +206,8 @@ func TestOnlyOptionEodJpIsInTheTokyoZone(t *testing.T) {
 			tokyo = append(tokyo, r.ID)
 		}
 	}
-	want := []string{"position_marks_jp", "option_eod_jp", "option_candidates_jp", "calendar_hours_jp", "underlying_resolve_jp", "option_list_preopen_jp",
-		"spot_refresh_jp"}
+	want := []string{"position_marks_jp", "option_eod_jp", "option_candidates_jp", "calendar_hours_jp", "underlying_resolve_jp",
+		"iv_history_jp", "option_list_preopen_jp", "spot_refresh_jp"}
 	if !slices.Equal(tokyo, want) {
 		t.Fatalf("Tokyo jobs %v", tokyo)
 	}

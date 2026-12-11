@@ -53,6 +53,7 @@ type job struct {
 	clk      clock.Clock
 	names    []string // sorted
 	contract map[string]broker.Contract
+	calOf    map[string]string // session calendar of the market of each name
 }
 
 // New builds the iv_history job from the embedded job.toml: one key per watch entry, named by the symbol of
@@ -69,7 +70,7 @@ func New(
 	if err != nil {
 		return nil, err
 	}
-	j := &job{m: m, h: h, r: r, w: w, ivText: ivText, clk: clk, contract: map[string]broker.Contract{}}
+	j := &job{m: m, h: h, r: r, w: w, ivText: ivText, clk: clk, contract: map[string]broker.Contract{}, calOf: map[string]string{}}
 	for _, e := range entries {
 		name := e.Contract.Symbol
 		if name == "" || strings.ContainsAny(name, "|") {
@@ -79,6 +80,7 @@ func New(
 			return nil, fmt.Errorf("ivhistory: duplicate symbol %q", name)
 		}
 		j.contract[name] = e.Contract
+		j.calOf[name] = calendarOf(e.Market)
 		j.names = append(j.names, name)
 	}
 	sort.Strings(j.names)

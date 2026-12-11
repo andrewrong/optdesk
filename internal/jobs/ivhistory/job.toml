@@ -8,7 +8,8 @@ backfill_days = 400
 daily_days = 5
 lookback_days = 365
 
-# Proposed slot: 10 minutes after the close of the session, before compute_figures (20 minutes).
+# Proposed slot: 10 minutes after the close of the session, before compute_figures (20 minutes). This is the US
+# instance; cmd/ot adds the Tokyo one (iv_history_jp, XTKS) with the same offset, which takes the Japanese names and N225.
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"

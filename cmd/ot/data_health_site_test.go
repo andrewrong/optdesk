@@ -244,7 +244,7 @@ func pageKindOf(r jobRow) string {
 func TestEveryJobHasRowOrReason(t *testing.T) {
 	t.Parallel()
 	jobs := dataHealthJobs()
-	if len(jobTable) != 48 || len(jobs) != len(jobTable) {
+	if len(jobTable) != 49 || len(jobs) != len(jobTable) {
 		t.Fatalf("%d jobs for %d rows", len(jobs), len(jobTable))
 	}
 	for _, r := range jobTable {
@@ -343,7 +343,7 @@ func TestDueAtFromSlot(t *testing.T) {
 	for _, j := range jobs {
 		timed := []string{"option_eod", "option_eod_index", "option_eod_jp", "fred_series", "fundamentals", "macro_events",
 			"bars_refresh", "bars_refresh_jp", "recon_bars", "recon_bars_jp", "underlying_resolve", "underlying_resolve_jp",
-			"compute_figures", "compute_figures_jp", "iv_history", "account_capture", "position_marks", "position_marks_jp",
+			"compute_figures", "compute_figures_jp", "iv_history", "iv_history_jp", "account_capture", "position_marks", "position_marks_jp",
 			"option_open_resolve", "option_open_resolve_jp", "option_open_resolve_gap",
 			"option_open", "option_open_jp", "option_open_plan", "option_open_plan_jp", "option_ledger"}
 		if j.DueAt != "" && !slices.Contains(timed, j.ID) {
