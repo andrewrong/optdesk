@@ -330,7 +330,7 @@ var dueTextRE = regexp.MustCompile(`"due_text":\s*"[^"]`)
 func TestDueAtFromSlot(t *testing.T) {
 	t.Parallel()
 	jobs := dataHealthJobs()
-	for id, want := range map[string]string{"option_eod": "14:00", "option_eod_index": "15:45", "option_eod_jp": "15:15", "compute_figures": "16:20",
+	for id, want := range map[string]string{"option_eod": "13:00", "option_eod_index": "15:45", "option_eod_jp": "15:15", "compute_figures": "16:20",
 		"fx_refresh": "", "option_open_resolve": "17:00", "option_open_resolve_jp": "16:30", "option_open_resolve_gap": "08:00",
 		"option_open": "09:35", "option_open_jp": "09:05", "option_open_plan": "08:45", "option_open_plan_jp": "08:15",
 		"option_ledger": "05:00",
@@ -357,7 +357,7 @@ func TestDueAtFromSlot(t *testing.T) {
 
 func TestDataHealthTimeSlots(t *testing.T) {
 	t.Parallel()
-	want := map[string]string{"fred_series": "07:30", "fundamentals": "08:00", "macro_events": "06:00", "option_eod": "14:00"}
+	want := map[string]string{"fred_series": "07:30", "fundamentals": "08:00", "macro_events": "06:00", "option_eod": "13:00"}
 	got := map[string]data_health_page.Job{}
 	for _, j := range dataHealthJobs() {
 		got[j.ID] = j
@@ -468,7 +468,7 @@ func TestDataHealthOptionEodSlots(t *testing.T) {
 	t.Parallel()
 	jobs := dataHealthJobs()
 	for id, want := range map[string]struct{ dueAt, zone string }{
-		"option_eod":       {"14:00", "America/New_York"},
+		"option_eod":       {"13:00", "America/New_York"},
 		"option_eod_index": {"15:45", "America/New_York"},
 		"option_eod_jp":    {"15:15", "Asia/Tokyo"},
 

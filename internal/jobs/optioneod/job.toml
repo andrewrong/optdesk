@@ -2,7 +2,7 @@
 version = 1
 id = "option_eod"
 zone = "America/New_York"
-slot = "close-120m"
+slot = "close-180m"
 max_expiries = 3
 strike_band = 0.10
 max_strikes_per_side = 8
@@ -38,12 +38,13 @@ calendar_id = "XNYS"
 price_increment = "0.01"
 lot_size = "1"
 
-# Slot: 120 minutes before the calendar close (14:00 New York, 11:00 on a half day), inside the session. budget_minutes and
-# run_bound count for one key (one underlying), not for the whole run. A run of many names takes about 75 minutes and ends
-# about two hours after its start, inside the session.
+# Slot: 180 minutes before the calendar close (13:00 New York on an ordinary day; on a half day the close is 13:00 and the
+# window floor, open + 90 minutes, holds the start at 11:00), inside the session. The start was 14:00 (-120m) but 42 names
+# take 83-102 minutes, leaving only 14-34 minutes to the close; 13:00 leaves room for more names. budget_minutes and
+# run_bound count for one key (one underlying), not for the whole run.
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "-120m"
+offset = "-180m"
 run_bound = "14m"
 restart_sensitive = true
