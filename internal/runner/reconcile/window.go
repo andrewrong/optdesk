@@ -39,18 +39,41 @@ func windowFor(rule runner.WindowRule, datasetID string, s clock.Session) (store
 	}, true
 }
 
+// tokyoCloseOffset is the close offset of the default window of a Tokyo job: 15:30 JST + 14h30m is 06:00 JST on
+// the next day, not earlier than any New York close.
+const tokyoCloseOffset = 14*time.Hour + 30*time.Minute
+
 // ruleOf returns the window rule of the datasets job plans: the values of its Window method when it
 // has one (an empty calendar id means that of def), else def, the rule the reconciler was built with.
+// A job that names no window calendar and is scheduled on XTKS gets the default window on XTKS.
 func ruleOf(job contracts.Job, def runner.WindowRule) runner.WindowRule {
-	w, ok := job.(runner.Windowed)
+	rule := def
+	if w, ok := job.(runner.Windowed); ok {
+		cal, open, closeOff := w.Window()
+		rule = runner.WindowRule{CalendarID: cal, OpenOffset: open, CloseOffset: closeOff}
+	}
+	if rule.CalendarID != "" {
+		return rule
+	}
+	if tokyoScheduled(job) {
+		rule.CalendarID = instrumentclass.CalendarJP
+		if rule.CloseOffset == 0 {
+			rule.CloseOffset = tokyoCloseOffset
+		}
+		return rule
+	}
+	rule.CalendarID = def.CalendarID
+	return rule
+}
+
+// tokyoScheduled reports whether job declares its schedule on the Tokyo calendar.
+func tokyoScheduled(job contracts.Job) bool {
+	sc, ok := job.(runner.Scheduled)
 	if !ok {
-		return def
+		return false
 	}
-	cal, open, closeOff := w.Window()
-	if cal == "" {
-		cal = def.CalendarID
-	}
-	return runner.WindowRule{CalendarID: cal, OpenOffset: open, CloseOffset: closeOff}
+	cal, _, _, _ := sc.Schedule()
+	return cal == instrumentclass.CalendarJP
 }
 
 // answers reads one session of calendar id at start, when a reconciler is built: the constructors
