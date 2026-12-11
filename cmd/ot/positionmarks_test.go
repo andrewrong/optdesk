@@ -5,10 +5,12 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/positionmarks"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
@@ -121,5 +123,47 @@ func TestMarkAliasesLeaveStatementAlias(t *testing.T) {
 	}
 	if want := []string{"b", "a"}; !slices.Equal(al, want) {
 		t.Fatalf("aliases %v, want %v", al, want)
+	}
+}
+
+func TestAssembledPositionMarksDeclaresLiveUntil(t *testing.T) {
+	// covers: A3
+	t.Parallel()
+	r := newMarkRig(t, true)
+	r.a.deps.newPositionMarks = positionmarks.New
+	var jobs []contracts.Job
+	rec := r.a.deps.newReconciler
+	r.a.deps.newReconciler = func(
+		o store.OpsLedger, s store.SchedulerLedger, c clock.Calendar, k clockwork.Clock, js []contracts.Job, w runner.WindowRule, kr runner.KeyRunner,
+	) (runner.Reconciler, runner.Backfiller) {
+		jobs = js
+		return rec(o, s, c, k, js, w, kr)
+	}
+	if err := runWired(r.a, []string{"--day", "2026-03-04"}); err != nil {
+		t.Fatal(err)
+	}
+	// The last instant of 2026-03-04: 23:59:59.999999999 in the zone of the market.
+	want := map[string]time.Time{
+		"position_marks":    time.Date(2026, 3, 5, 4, 59, 59, 999999999, time.UTC),
+		"position_marks_jp": time.Date(2026, 3, 4, 14, 59, 59, 999999999, time.UTC),
+	}
+	seen := 0
+	for _, j := range jobs {
+		w, ok := want[j.ID()]
+		if !ok {
+			continue
+		}
+		seen++
+		lj, ok := j.(runner.Live)
+		if !ok {
+			t.Errorf("%s (%T) does not declare LiveUntil to the scheduler", j.ID(), j)
+			continue
+		}
+		if until, known := lj.LiveUntil("2026-03-04", "daily"); !known || !until.Equal(w) {
+			t.Errorf("%s: until = %v, %v, want %v", j.ID(), until, known, w)
+		}
+	}
+	if seen != len(want) {
+		t.Fatalf("assembled %d position_marks instances, want %d", seen, len(want))
 	}
 }

@@ -48,3 +48,14 @@ func calendarOfPosition(p store.Position) string {
 	}
 	return instrumentclass.CalendarOfMarket(c.Market)
 }
+
+// LiveUntil is the last instant of day in the zone of the instance: Run reads the quotes of this moment and marks
+// them under the day of the clock, so a key asked for after that day ended is not run and the runner records it
+// unfillable(window_passed) (runner.Live).
+func (j *job) LiveUntil(day, _ string) (time.Time, bool) {
+	d, err := time.ParseInLocation(time.DateOnly, day, j.loc)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, j.loc).Add(-time.Nanosecond), true
+}
