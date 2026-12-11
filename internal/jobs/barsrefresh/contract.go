@@ -34,17 +34,13 @@ func Contracts(entries []jobs.WatchEntry, cal func(calendarID string) completene
 		}
 	}
 	for _, e := range entries {
-		key := e.Issuer
-		if key == "" {
-			key = "sym:" + e.Contract.Symbol
-		}
-		add(key, e.Contract)
+		add(EntryKey(e), e.Contract)
 	}
 	for _, ix := range m.Indexes {
-		add(indexPrefix+ix.Symbol, broker.Contract{SecType: ix.SecType, Exchange: ix.Exchange, Currency: ix.Currency, Symbol: ix.Symbol})
+		add(IndexKey(ix.Symbol), broker.Contract{SecType: ix.SecType, Exchange: ix.Exchange, Currency: ix.Currency, Symbol: ix.Symbol})
 	}
 	for _, s := range m.Stocks {
-		add(stockPrefix+s.Symbol, broker.Contract{SecType: s.SecType, Exchange: s.Exchange, Currency: s.Currency, Symbol: s.Symbol})
+		add(StockKey(s.Symbol), broker.Contract{SecType: s.SecType, Exchange: s.Exchange, Currency: s.Currency, Symbol: s.Symbol})
 	}
 	var out []completeness.Contract
 	for _, mk := range []struct {

@@ -242,6 +242,16 @@ func (l *listedJob) After() []string {
 	return nil
 }
 
+// Inputs is the declaration of inputs of the newest inner job; empty when it has none.
+func (l *listedJob) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	if d, ok := l.current().(interface {
+		Inputs(contracts.ExpectedKey) []contracts.ExpectedKey
+	}); ok {
+		return d.Inputs(key)
+	}
+	return nil
+}
+
 // RunBound is the bound of the newest inner job.
 func (l *listedJob) RunBound() time.Duration {
 	if s, ok := l.current().(interface{ RunBound() time.Duration }); ok {
