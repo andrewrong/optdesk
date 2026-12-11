@@ -14,7 +14,8 @@ type inputsOf interface {
 func TestInputsDeclaredInToml(t *testing.T) {
 	// covers: A1
 	t.Parallel()
-	j, ok := newJob(t, world(), newFigs()).(inputsOf)
+	barKeyOf := func(symbol string) string { return "index:" + symbol }
+	j, ok := WithBarKeys(newJob(t, world(), newFigs()), barKeyOf).(inputsOf)
 	if !ok {
 		t.Fatal("compute_figures declares no inputs")
 	}
@@ -24,11 +25,22 @@ func TestInputsDeclaredInToml(t *testing.T) {
 		want []contracts.ExpectedKey
 	}{
 		{"ivr of a JP stock", keyOf("market.ivr_ibkr", kindUnderlying, "4063"), nil},
-		{"hv30 of XSP", keyOf("market.hv30_own", kindUnderlying, "XSP"), []contracts.ExpectedKey{{DatasetID: "obs.price_bar", SubjectKey: "XSP"}}},
+		{"hv30 of XSP", keyOf("market.hv30_own", kindUnderlying, "XSP"), []contracts.ExpectedKey{{DatasetID: "obs.price_bar", SubjectKey: "index:XSP"}}},
 		{"a market figure", keyOf("market.vix_term_ratio", kindMarket, "VIXCLS"), nil},
 	} {
 		if got := j.Inputs(tc.key); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: Inputs = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestInputsOnPriceBarNeedTheProducerKeys(t *testing.T) {
+	t.Parallel()
+	j, ok := newJob(t, world(), newFigs()).(inputsOf)
+	if !ok {
+		t.Fatal("compute_figures declares no inputs")
+	}
+	if got := j.Inputs(keyOf("market.hv30_own", kindUnderlying, "XSP")); len(got) != 0 {
+		t.Fatalf("Inputs without a bar key mapping = %v, want none", got)
 	}
 }

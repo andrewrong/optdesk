@@ -88,6 +88,8 @@ type job struct {
 	legacy *legacyScan
 	// scope is set for the instance of one market (WithMarket); nil: the job of every market.
 	scope *marketScope
+	// barKey maps an underlying name to the key of obs.price_bar for it (WithBarKeys); nil declares no such input.
+	barKey func(symbol string) string
 }
 
 type typedError struct {

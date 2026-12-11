@@ -70,9 +70,39 @@ func (j *job) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
 	}
 	var out []contracts.ExpectedKey
 	for _, ds := range j.m.Inputs[name] {
-		out = append(out, contracts.ExpectedKey{DatasetID: ds, SubjectKey: subj})
+		sub := subj
+		if ds == tablePriceBar {
+			// the bars of obs.price_bar are keyed by the producer's own scheme, not by the name of the underlying
+			if j.barKey == nil {
+				continue
+			}
+			sub = j.barKey(subj)
+		}
+		out = append(out, contracts.ExpectedKey{DatasetID: ds, SubjectKey: sub})
 	}
 	return out
+}
+
+// WithBarKeys tells a compute_figures job (or the valuation job that wraps one) the key under which the producer of
+// obs.price_bar plans the bars of an underlying, so that the inputs it declares name planned keys. Without it the job
+// declares no input on obs.price_bar. It returns j unchanged for a job of another type or a nil keyOf.
+func WithBarKeys(j contracts.Job, keyOf func(symbol string) string) contracts.Job {
+	if keyOf == nil {
+		return j
+	}
+	switch v := j.(type) {
+	case *job:
+		cp := *v
+		cp.barKey = keyOf
+		return &cp
+	case *valuationJob:
+		cp := *v
+		inner := *v.job
+		inner.barKey = keyOf
+		cp.job = &inner
+		return &cp
+	}
+	return j
 }
 
 // RunBound is the longest time one run may take.

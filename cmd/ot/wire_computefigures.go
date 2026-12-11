@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sort"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/techstate"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 )
@@ -58,7 +60,7 @@ func (f jobFactory) computeFiguresOf(entries []jobs.WatchEntry) (contracts.Job, 
 		return nil, fmt.Errorf("build compute_figures job failed: %w", err)
 	}
 	if f.facts == nil || f.fd.newFigures == nil {
-		return forMarket(f.d.withComputeMarket, computefigures.WithTech(ease, techDeps()), f.market)
+		return forMarket(f.d.withComputeMarket, f.withBarKeys(computefigures.WithTech(ease, techDeps())), f.market)
 	}
 	ease, err = forMarket(f.d.withComputeMarket, ease, f.market)
 	if err != nil {
@@ -73,11 +75,38 @@ func (f jobFactory) computeFiguresOf(entries []jobs.WatchEntry) (contracts.Job, 
 	if err != nil {
 		return nil, fmt.Errorf("build compute_figures job failed: %w", err)
 	}
-	val, err = forMarket(f.d.withComputeMarket, computefigures.WithTech(val, techDeps()), f.market)
+	val, err = forMarket(f.d.withComputeMarket, f.withBarKeys(computefigures.WithTech(val, techDeps())), f.market)
 	if err != nil {
 		return nil, err
 	}
 	return withEase(val, ease)
+}
+
+// barsListTimeout bounds the read of the stored list that withBarKeys makes at each build.
+const barsListTimeout = 30 * time.Second
+
+// withBarKeys gives j the mapping from an underlying to the key bars_refresh plans its bars under (the one mapping
+// of barsrefresh.KeyOf, over every name of the stored list, so that an issuer key is found), which the inputs of
+// compute_figures on obs.price_bar are built from. A list that cannot be read leaves the names without an issuer.
+func (f jobFactory) withBarKeys(j contracts.Job) contracts.Job {
+	var entries []jobs.WatchEntry
+	if f.list != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), barsListTimeout)
+		defer cancel()
+		rows, err := f.list.Current(ctx)
+		if err != nil {
+			slog.Warn("compute_figures: read of the underlying list for bar keys failed", "err", err)
+		}
+		for _, r := range rows {
+			entries = append(entries, watchEntry(r))
+		}
+	}
+	keyOf, err := barsrefresh.KeyOf(entries)
+	if err != nil {
+		slog.Warn("compute_figures: bar keys unavailable", "err", err)
+		return j
+	}
+	return computefigures.WithBarKeys(j, keyOf)
 }
 
 // techDeps is the tech step of compute_figures: the trial constants and the classifier. WithTech leaves the job
@@ -110,6 +139,24 @@ func withEase(val, ease contracts.Job) (contracts.Job, error) {
 		return nil, fmt.Errorf("build compute_figures job failed: %T has no schedule", val)
 	}
 	return easeJoined{scheduledJob: sj, ease: ease}, nil
+}
+
+// After is the upstream ids of the valuation job, which the joined job reads as well.
+func (e easeJoined) After() []string {
+	if d, ok := e.scheduledJob.(interface{ After() []string }); ok {
+		return slices.Clone(d.After())
+	}
+	return nil
+}
+
+// Inputs is the declaration of inputs of the valuation job.
+func (e easeJoined) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	if d, ok := e.scheduledJob.(interface {
+		Inputs(contracts.ExpectedKey) []contracts.ExpectedKey
+	}); ok {
+		return d.Inputs(key)
+	}
+	return nil
 }
 
 // easeOnly returns the keys only the ease job plans for day, and the plan hash of the ease job.
