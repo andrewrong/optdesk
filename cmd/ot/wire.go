@@ -51,6 +51,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/earningsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/fredseries"
 	"github.com/andrewrong/optdesk/internal/jobs/fxrefresh"
+	"github.com/andrewrong/optdesk/internal/jobs/ivhistory"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
 	optionledgerjob "github.com/andrewrong/optdesk/internal/jobs/optionledger"
@@ -244,6 +245,8 @@ type deps struct {
 	withFxCalendars func(contracts.Job, clock.Calendar, []string) (contracts.Job, error)
 	// withEarningsMarket and withDividendMarket do the same for earnings_refresh and dividend_capture.
 	withEarningsMarket, withDividendMarket marketFunc
+	// withIvHistoryMarket does the same for iv_history.
+	withIvHistoryMarket marketFunc
 	// withComputeMarket, withMarksMarket, withBookRiskMarket and withDataCheckMarket do the same for compute_figures,
 	// position_marks, book_risk and data_check.
 	withComputeMarket, withMarksMarket, withBookRiskMarket, withDataCheckMarket marketFunc
@@ -291,6 +294,7 @@ func newDeps() deps {
 	d.withBarsMarket, d.withReconMarket, d.withResolveMarket = barsrefresh.WithMarket, reconbars.WithMarket, underlyingresolve.WithMarket
 	d.withFxCalendars = fxrefresh.WithCalendars
 	d.withEarningsMarket, d.withDividendMarket = earningsrefresh.WithMarket, dividendcapture.WithMarket
+	d.withIvHistoryMarket = ivhistory.WithMarket
 	d.withComputeMarket, d.withMarksMarket = computefigures.WithMarket, positionmarks.WithMarket
 	d.withBookRiskMarket, d.withDataCheckMarket = bookrisk.WithMarket, datacheck.WithMarket
 	d.openOptionLedgerRO = openOptionLedgerStore
