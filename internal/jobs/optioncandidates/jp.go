@@ -21,6 +21,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 )
@@ -84,8 +85,8 @@ func NewJP(st JPStores, rule optioncandapi.CurrencyRule, entries []jobs.WatchEnt
 	return &jpJob{job: base, rule: rule, rows: st.Rows, after: extra.Schedule.After}, nil
 }
 
-// After is the JP open pull of the same day.
-func (j *jpJob) After() []string { return append([]string(nil), j.after...) }
+// Rules is the rules of the job with the JP open pull of the same day as its upstream.
+func (j *jpJob) Rules() runner.JobRules { return j.rulesAfter(append([]string(nil), j.after...)) }
 
 // jpEntries are the JP stock entries with an issuer, sorted by symbol.
 func (j *jpJob) jpEntries() []jobs.WatchEntry {

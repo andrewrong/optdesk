@@ -17,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/symbol"
 )
@@ -598,13 +599,11 @@ func TestNewRequiresPorts(t *testing.T) {
 	if err != nil || j.ID() != "option_eod" {
 		t.Fatal(j, err)
 	}
-	w, ok := j.(interface {
-		Window() (string, time.Duration, time.Duration)
-	})
-	if !ok {
+	w := runner.RulesOf(j).Window
+	if w == nil {
 		t.Fatal("job must carry Window")
 	}
-	if cal, open, closeOff := w.Window(); cal != "XNYS" || open != 90*time.Minute || closeOff != 0 {
+	if cal, open, closeOff := w.CalendarID, w.OpenOffset, w.CloseOffset; cal != "XNYS" || open != 90*time.Minute || closeOff != 0 {
 		t.Fatal(cal, open, closeOff)
 	}
 }

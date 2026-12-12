@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/optioncand"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -515,12 +516,8 @@ func TestAfterIsOptionOpen(t *testing.T) {
 		"NewWithCalls": buildCalls(t, f.stores(), &fakeDividends{}, f),
 	}
 	for name, j := range cases {
-		d, ok := j.(interface{ After() []string })
-		if !ok {
-			t.Fatalf("%s: option_candidates has no After", name)
-		}
-		if got := d.After(); len(got) != 1 || got[0] != "option_open" {
-			t.Fatalf("%s: After() = %v", name, got)
+		if got := runner.RulesOf(j).After; len(got) != 1 || got[0] != "option_open" {
+			t.Fatalf("%s: After = %v", name, got)
 		}
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 )
@@ -127,19 +128,15 @@ func (j *job) runParams(ctx context.Context) compute.CandidateParams {
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.slot.calendar, j.slot.anchor, j.slot.zone, j.slot.offset
+// Rules is the one declaration of the job's rules: the slot of the manifest, the run bound, the restart rule
+// (false: a rerun is a new run id and adds rows), and the id of the job of the same day that option_candidates
+// waits for: the open pull.
+func (j *job) Rules() runner.JobRules { return j.rulesAfter([]string{"option_open"}) }
+
+func (j *job) rulesAfter(after []string) runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.slot.calendar, Anchor: j.slot.anchor, Zone: j.slot.zone,
+		Offset: j.slot.offset, After: after, RunBound: j.slot.runBound, RestartSensitive: j.slot.restartSensitive}
 }
-
-// After is the id of the job of the same day that option_candidates waits for: the open pull.
-func (j *job) After() []string { return []string{"option_open"} }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.slot.runBound }
-
-// RestartSensitive is false: a rerun is a new run id and adds rows.
-func (j *job) RestartSensitive() bool { return j.slot.restartSensitive }
 
 // Skipped names, one line each, what the last run wrote no row for: a JP entry and a US entry with no chain.
 // JobResult has no text, so this is where a skipped entry is named and never silent.

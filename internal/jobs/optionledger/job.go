@@ -17,6 +17,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/pelletier/go-toml/v2"
@@ -123,19 +124,16 @@ func newJob(s OptionLedgerStores, cfg OptionLedgerConfig, clk clock.Clock, log *
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest: session_close plus 13 hours (06:00 New York the next morning).
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, "", j.offset
-}
-
 // EmptyRetryCap is the number of runs that return no row after which the day is recorded as empty (job.toml).
 func (j *job) EmptyRetryCap() int { return j.m.EmptyRetryCap }
 
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.runBound }
-
-// RestartSensitive is false: a rerun fetches the same windows and the store ignores rows it holds.
-func (j *job) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
+// Rules is the one declaration of the job's rules: the slot of the manifest (session_close plus 13 hours, 06:00 New
+// York the next morning), the run bound, and the restart rule (false: a rerun fetches the same windows and the store
+// ignores rows it holds).
+func (j *job) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.m.Schedule.Calendar, Anchor: j.m.Schedule.Anchor, Offset: j.offset,
+		RunBound: j.runBound, RestartSensitive: j.m.Schedule.RestartSensitive}
+}
 
 // Plan returns one key per alias of the allow-list, in alias order, and the hash of the plan. A key carries
 // an alias only.

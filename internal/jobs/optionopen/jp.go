@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/pelletier/go-toml/v2"
 )
@@ -275,8 +276,8 @@ type jpPull struct {
 	rules  jpRules
 }
 
-// After is the ids of the jobs of the same day that the JP pull reads.
-func (p *jpPull) After() []string { return []string{"option_open_plan_jp"} }
+// Rules is the rules of the pull, reading the JP plan job of the same day.
+func (p *jpPull) Rules() runner.JobRules { return p.rulesAfter("option_open_plan_jp") }
 
 // Run is pull.Run with runKey of jpPull.
 func (p *jpPull) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {

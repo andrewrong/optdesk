@@ -9,7 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
+
+	"github.com/andrewrong/optdesk/internal/runner"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/compute"
@@ -214,23 +215,18 @@ func TestNewJPPlanKeys(t *testing.T) {
 	if j.ID() != "option_candidates_jp" {
 		t.Fatalf("id %s", j.ID())
 	}
-	sj, ok := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		After() []string
-		RunBound() time.Duration
-	})
-	if !ok {
-		t.Fatal("the job has no schedule methods")
+	rules := runner.RulesOf(j)
+	if !rules.Scheduled {
+		t.Fatal("the job has no schedule")
 	}
-	cal, anchor, zone, off := sj.Schedule()
-	if cal != "XTKS" || anchor != "session_open" || zone != "Asia/Tokyo" || off.Minutes() != 5 {
-		t.Fatalf("schedule %s %s %s %s", cal, anchor, zone, off)
+	if rules.Calendar != "XTKS" || rules.Anchor != "session_open" || rules.Zone != "Asia/Tokyo" || rules.Offset.Minutes() != 5 {
+		t.Fatalf("schedule %s %s %s %s", rules.Calendar, rules.Anchor, rules.Zone, rules.Offset)
 	}
-	if a := sj.After(); len(a) != 1 || a[0] != "option_open_jp" {
+	if a := rules.After; len(a) != 1 || a[0] != "option_open_jp" {
 		t.Fatalf("after %v", a)
 	}
-	if sj.RunBound().Minutes() != 10 {
-		t.Fatalf("run bound %s", sj.RunBound())
+	if rules.RunBound.Minutes() != 10 {
+		t.Fatalf("run bound %s", rules.RunBound)
 	}
 	keys, hash, err := j.Plan(context.Background(), e.day)
 	if err != nil || len(keys) != 8 || hash == "" {

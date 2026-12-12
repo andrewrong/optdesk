@@ -12,15 +12,16 @@ func TestEmbeddedSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal, anchor, zone, offset := j.Schedule()
+	rules := j.Rules()
+	cal, anchor, zone, offset := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if cal != "XNYS" || anchor != "time" || zone != "America/New_York" || offset != 9*time.Hour+45*time.Minute {
 		t.Fatalf("Schedule() = (%q, %q, %q, %v)", cal, anchor, zone, offset)
 	}
-	if got := j.RunBound(); got != 16*time.Minute {
-		t.Fatalf("RunBound() = %v", got)
+	if got := rules.RunBound; got != 16*time.Minute {
+		t.Fatalf("RunBound = %v", got)
 	}
-	if got := j.RestartSensitive(); got != false {
-		t.Fatalf("RestartSensitive() = %v", got)
+	if got := rules.RestartSensitive; got != false {
+		t.Fatalf("RestartSensitive = %v", got)
 	}
 }
 
@@ -66,7 +67,8 @@ func TestEmbeddedRepeatAndKeyDue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	every, span := j.Repeat()
+	rules := j.Rules()
+	every, span := rules.Every, rules.Span
 	if every != 15*time.Minute || span != 5*time.Hour+45*time.Minute {
 		t.Fatalf("Repeat() = (%v, %v)", every, span)
 	}

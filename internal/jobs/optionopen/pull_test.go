@@ -160,16 +160,13 @@ func TestPullScheduleIsTheOpenPlusFiveMinutes(t *testing.T) {
 	t.Parallel()
 	s := seed(1, 1)
 	j := newPull(t, s, newFake(100))
-	sc, ok := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		RunBound() time.Duration
-	})
-	if !ok {
+	sc := runner.RulesOf(j)
+	if !sc.Scheduled {
 		t.Fatal("the job has no schedule")
 	}
-	cal, anchor, _, off := sc.Schedule()
-	if j.ID() != "option_open" || cal != "XNYS" || anchor != "session_open" || off != 5*time.Minute || sc.RunBound() != 25*time.Minute {
-		t.Errorf("id %s slot %s %s %v bound %v", j.ID(), cal, anchor, off, sc.RunBound())
+	cal, anchor, off := sc.Calendar, sc.Anchor, sc.Offset
+	if j.ID() != "option_open" || cal != "XNYS" || anchor != "session_open" || off != 5*time.Minute || sc.RunBound != 25*time.Minute {
+		t.Errorf("id %s slot %s %s %v bound %v", j.ID(), cal, anchor, off, sc.RunBound)
 	}
 }
 
@@ -377,7 +374,8 @@ func TestPullKeysCarryTheUSDataset(t *testing.T) {
 func TestPullWindowIsXNYS(t *testing.T) {
 	t.Parallel()
 	j := newPull(t, seed(1, 1), newFake(100))
-	cal, open, closeOff := j.(runner.Windowed).Window()
+	w := runner.RulesOf(j).Window
+	cal, open, closeOff := w.CalendarID, w.OpenOffset, w.CloseOffset
 	if cal != "XNYS" || open != 0 || closeOff != 0 {
 		t.Errorf("window %s %v %v", cal, open, closeOff)
 	}
@@ -432,12 +430,8 @@ func TestRunWithNoPlanIsRetryable(t *testing.T) {
 
 func TestPullAfterIsThePlan(t *testing.T) {
 	t.Parallel()
-	d, ok := newPull(t, seed(1, 1), newFake(100)).(runner.Dependent)
-	if !ok {
-		t.Fatal("option_open is not a runner.Dependent")
-	}
-	if got := d.After(); len(got) != 1 || got[0] != "option_open_plan" {
-		t.Fatalf("After() = %v", got)
+	if got := runner.RulesOf(newPull(t, seed(1, 1), newFake(100))).After; len(got) != 1 || got[0] != "option_open_plan" {
+		t.Fatalf("After = %v", got)
 	}
 }
 

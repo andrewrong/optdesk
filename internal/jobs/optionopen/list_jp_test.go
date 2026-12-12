@@ -136,12 +136,12 @@ func TestJPWindowIs14To90(t *testing.T) {
 func TestJPStartsAtSessionOpenBeforeStop(t *testing.T) {
 	t.Parallel()
 	j := newJPRig(t, nil).job()
-	cal, anchor, zone, off := j.Schedule()
+	rules := j.Rules()
+	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	require.Equal(t, []any{"XTKS", "session_open", "Asia/Tokyo", time.Duration(0)}, []any{cal, anchor, zone, off})
 	require.Equal(t, []int{9, 20}, []int{j.m.stopH, j.m.stopM})
 	require.Equal(t, "option_list_preopen_jp", j.ID())
-	wc, _, _ := j.Window()
-	require.Equal(t, "XTKS", wc)
+	require.Equal(t, "XTKS", rules.Window.CalendarID)
 	require.Equal(t, 7, j.m.TTLDays)
 	keys, _, err := j.Plan(context.Background(), "2026-11-12")
 	require.NoError(t, err)
@@ -154,7 +154,8 @@ func TestZoneSlotIsBeforePlanSlot(t *testing.T) {
 	require.NoError(t, err)
 	p, err := parseManifest(planManifest)
 	require.NoError(t, err)
-	cal, anchor, _, planOff := p.schedule()
+	rules := p.rules()
+	cal, anchor, planOff := rules.Calendar, rules.Anchor, rules.Offset
 	require.Equal(t, []string{"XNYS", "session_open"}, []string{cal, anchor})
 	require.Less(t, z.offset, planOff)
 	require.Equal(t, p.Schedule.Anchor, z.Schedule.Anchor)
@@ -171,7 +172,8 @@ func TestNewListZoneUsesZoneToml(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "option_list_zone", j.ID())
 	lj := j.(*zoneJob).listJob
-	cal, anchor, _, off := lj.Schedule()
+	rules := lj.Rules()
+	cal, anchor, off := rules.Calendar, rules.Anchor, rules.Offset
 	require.Equal(t, []string{"XNYS", "session_open"}, []string{cal, anchor})
 	require.Equal(t, -75*time.Minute, off)
 	keys, _, err := lj.Plan(context.Background(), g.day)

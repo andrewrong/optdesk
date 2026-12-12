@@ -9,6 +9,8 @@ import (
 	_ "time/tzdata"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 type windowTable struct {
@@ -157,11 +159,10 @@ func (t paramsTable) build() (PlanParams, error) {
 	return p, nil
 }
 
-// Schedule is the slot as plain values.
-func (m manifest) schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return m.Schedule.Calendar, m.Schedule.Anchor, "", m.offset
-}
-
-func (m manifest) window() (string, time.Duration, time.Duration) {
-	return m.Window.Calendar, 0, time.Duration(m.Window.LatenessHours) * time.Hour
+// rules is the JobRules of the plan and resolve jobs: the slot with no zone, the window of the manifest (the
+// close offset is the lateness), the run bound and the restart rule.
+func (m manifest) rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: m.Schedule.Calendar, Anchor: m.Schedule.Anchor, Offset: m.offset,
+		Window:   &runner.WindowRule{CalendarID: m.Window.Calendar, CloseOffset: time.Duration(m.Window.LatenessHours) * time.Hour},
+		RunBound: m.runBound, RestartSensitive: m.Schedule.RestartSensitive}
 }

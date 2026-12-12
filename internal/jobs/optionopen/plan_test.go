@@ -13,6 +13,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -215,9 +216,8 @@ func TestPlanSlotIsFortyFiveMinutesBeforeTheOpen(t *testing.T) {
 	t.Parallel()
 	r := newPlanRig()
 	j := r.job(t, "AAPL")
-	cal, anchor, _, off := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-	}).Schedule()
+	rules := runner.RulesOf(j)
+	cal, anchor, off := rules.Calendar, rules.Anchor, rules.Offset
 	if j.ID() != "option_open_plan" || cal != "XNYS" || anchor != "session_open" || off != -45*time.Minute {
 		t.Fatalf("%s %s %s %v", j.ID(), cal, anchor, off)
 	}
@@ -375,30 +375,22 @@ func TestFetchFailedBecomesPermanentAfterFourRuns(t *testing.T) {
 func TestPlanWindowsPerCalendar(t *testing.T) {
 	t.Parallel()
 	r := newPlanRig()
-	us := r.job(t, "AAPL").(interface {
-		Window() (string, time.Duration, time.Duration)
-	})
+	us := runner.RulesOf(r.job(t, "AAPL"))
 	_, jp := jpPlanRig(t, planManifestJP)
-	jpw := jp.(interface {
-		Window() (string, time.Duration, time.Duration)
-	})
-	if c, _, _ := us.Window(); c != "XNYS" {
+	jpw := runner.RulesOf(jp)
+	if c := us.Window.CalendarID; c != "XNYS" {
 		t.Errorf("US plan window %s", c)
 	}
-	if c, _, _ := jpw.Window(); c != "XTKS" {
+	if c := jpw.Window.CalendarID; c != "XTKS" {
 		t.Errorf("JP plan window %s", c)
 	}
 	rr := newRig(oneChain())
 	usR, _ := NewResolve(rr.deps("AAPL"), ResolveOptions{})
 	jpR, _ := NewResolveJP(rr.deps("AAPL"), ResolveOptions{})
-	if c, _, _ := usR.(interface {
-		Window() (string, time.Duration, time.Duration)
-	}).Window(); c != "XNYS" {
+	if c := runner.RulesOf(usR).Window.CalendarID; c != "XNYS" {
 		t.Errorf("US resolve window %s", c)
 	}
-	if c, _, _ := jpR.(interface {
-		Window() (string, time.Duration, time.Duration)
-	}).Window(); c != "XTKS" {
+	if c := runner.RulesOf(jpR).Window.CalendarID; c != "XTKS" {
 		t.Errorf("JP resolve window %s", c)
 	}
 }

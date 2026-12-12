@@ -50,11 +50,12 @@ func TestJPManifestSlotAndWindow(t *testing.T) {
 	if jj.m.Zone != "Asia/Tokyo" || j.ID() != "option_eod_jp" {
 		t.Fatalf("zone %q id %q", jj.m.Zone, j.ID())
 	}
-	cal, anchor, zone, off := jj.Schedule()
+	rules := jj.Rules()
+	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if cal != "XTKS" || anchor != "session_close" || zone != "" || off != -15*time.Minute {
 		t.Fatalf("schedule %s %s %s %s", cal, anchor, zone, off)
 	}
-	wc, open, closeOff := jj.Window()
+	wc, open, closeOff := rules.Window.CalendarID, rules.Window.OpenOffset, rules.Window.CloseOffset
 	if wc != "XTKS" || open != 90*time.Minute || closeOff != 0 {
 		t.Fatalf("window %s %s %s", wc, open, closeOff)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -101,17 +102,9 @@ func newListed(data []byte, dataset string, d ResolveDeps, o ResolveOptions) (co
 
 func (j *resolveJob) ID() string { return j.m.ID }
 
-// Schedule is the slot as plain values.
-func (j *resolveJob) Schedule() (string, string, string, time.Duration) { return j.m.schedule() }
-
-// Window is the window rule of the manifest.
-func (j *resolveJob) Window() (string, time.Duration, time.Duration) { return j.m.window() }
-
-// RunBound is the longest time one run of a key may take.
-func (j *resolveJob) RunBound() time.Duration { return j.m.runBound }
-
-// RestartSensitive is false: a restart resumes from the stored cache and marks.
-func (j *resolveJob) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
+// Rules is the one declaration of the job's rules: the slot and the window of the manifest, the run bound of one run
+// of a key, and the restart rule (false: a restart resumes from the stored cache and marks).
+func (j *resolveJob) Rules() runner.JobRules { return j.m.rules() }
 
 // Plan returns one key per stock and the hash of day, manifest id and symbols.
 func (j *resolveJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {
