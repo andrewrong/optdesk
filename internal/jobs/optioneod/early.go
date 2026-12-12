@@ -19,7 +19,8 @@ func (j *job) beforeSlot(ctx context.Context, day contracts.Day, now time.Time) 
 		if j.calendar == nil {
 			return false
 		}
-		calID, _, _, offset := j.m.sched.Schedule()
+		r := j.m.sched.Rules()
+		calID, offset := r.Calendar, r.Offset
 		s, err := j.calendar.Session(ctx, calID, day)
 		if err != nil || !s.IsSession || s.CloseAt.IsZero() {
 			return false

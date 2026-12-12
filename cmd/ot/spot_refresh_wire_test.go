@@ -46,10 +46,9 @@ func TestSpotRefreshScheduledEveryMinute(t *testing.T) {
 		if err != nil || j == nil {
 			t.Fatalf("%s: %v", id, err)
 		}
-		cal, anchor, _, _ := j.(runner.Scheduled).Schedule()
-		every, span := j.(runner.Repeated).Repeat()
-		if every != time.Minute || span < 6*time.Hour || anchor != "session_open" || cal == "" {
-			t.Errorf("%s: calendar %q anchor %q every %v span %v, want a start every minute from the session open", id, cal, anchor, every, span)
+		r := runner.RulesOf(j)
+		if r.Every != time.Minute || r.Span < 6*time.Hour || r.Anchor != "session_open" || r.Calendar == "" {
+			t.Errorf("%s: calendar %q anchor %q every %v span %v, want a start every minute from the session open", id, r.Calendar, r.Anchor, r.Every, r.Span)
 		}
 	}
 }

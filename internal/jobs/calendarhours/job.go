@@ -15,6 +15,8 @@ import (
 	"sort"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	// The zone database is embedded so that a zone name loads on every machine.
 	_ "time/tzdata"
 
@@ -145,16 +147,12 @@ func New(mkt string, b broker.Broker, src clock.SessionSource, hours clock.IBKRH
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, j.m.Schedule.Zone, j.offset
+// Rules is the one declaration of the job's rules: the slot of the manifest and the run bound. A run is one resolve
+// and one replace of the market's rows, so no restart sensitivity.
+func (j *job) Rules() runner.JobRules {
+	s := j.m.Schedule
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: s.Zone, Offset: j.offset, RunBound: j.runBound}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.runBound }
-
-// RestartSensitive is false: a run is one resolve and one replace of the market's rows.
-func (j *job) RestartSensitive() bool { return false }
 
 // Plan returns the one key {master.session_hours_notice, calendar}, never a master.session_day key.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

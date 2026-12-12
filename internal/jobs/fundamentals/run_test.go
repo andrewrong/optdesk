@@ -293,13 +293,12 @@ func TestEmbeddedManifest(t *testing.T) {
 	if fj.m.Version != 1 || fj.m.LookbackDays != 14 {
 		t.Fatalf("manifest %+v", fj.m)
 	}
-	cal, open, closeOff := fj.Window()
-	if cal != "XNYS" || open != 0 || closeOff != 96*time.Hour {
-		t.Fatalf("window %s %v %v", cal, open, closeOff)
+	r := fj.Rules()
+	if w := r.Window; w == nil || w.CalendarID != "XNYS" || w.OpenOffset != 0 || w.CloseOffset != 96*time.Hour {
+		t.Fatalf("window %+v", w)
 	}
-	c, anchor, zone, _ := fj.Schedule()
-	if c != "XNYS" || anchor != "time" || zone != "America/New_York" || fj.RunBound() <= 0 {
-		t.Fatalf("schedule %s %s %s", c, anchor, zone)
+	if r.Calendar != "XNYS" || r.Anchor != "time" || r.Zone != "America/New_York" || r.RunBound <= 0 {
+		t.Fatalf("schedule %+v", r)
 	}
 	if _, err := New(nil, &fakeWriter{}, nil, fakeClock{}); err == nil {
 		t.Fatal("nil source accepted")

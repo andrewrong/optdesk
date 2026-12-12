@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 const windowHead = "version = 1\nid = \"fred_series\"\nseries = [\"DGS10\"]\n"
@@ -80,15 +82,12 @@ func TestEmbeddedWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, ok := j.(interface {
-		Window() (string, time.Duration, time.Duration)
-	})
-	if !ok {
-		t.Fatal("job has no Window method")
+	w := runner.RulesOf(j).Window
+	if w == nil {
+		t.Fatal("job has no window rule")
 	}
-	cal, open, closeOff := w.Window()
-	if cal != "XNYS" || open != 0 || closeOff != 96*time.Hour {
-		t.Fatalf("got (%q, %v, %v)", cal, open, closeOff)
+	if w.CalendarID != "XNYS" || w.OpenOffset != 0 || w.CloseOffset != 96*time.Hour {
+		t.Fatalf("got %+v", w)
 	}
 }
 
@@ -102,13 +101,11 @@ func TestWindowCoversNextSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, ok := j.(interface {
-		Window() (string, time.Duration, time.Duration)
-	})
-	if !ok {
-		t.Fatal("job has no Window method")
+	w := runner.RulesOf(j).Window
+	if w == nil {
+		t.Fatal("job has no window rule")
 	}
-	_, _, off := w.Window()
+	off := w.CloseOffset
 	at := func(m time.Month, d, h int) time.Time { return time.Date(2026, m, d, h, 0, 0, 0, loc) }
 	cases := []struct {
 		name       string

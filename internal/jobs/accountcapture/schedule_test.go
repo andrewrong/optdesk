@@ -13,12 +13,12 @@ func TestEmbeddedSchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := &job{m: m}
-	cal, anchor, zone, offset := j.Schedule()
-	if cal != "XNYS" || anchor != "session_close" || zone != "" || offset != 30*time.Minute {
-		t.Fatalf("Schedule() = (%q, %q, %q, %v)", cal, anchor, zone, offset)
+	r := j.Rules()
+	if r.Calendar != "XNYS" || r.Anchor != "session_close" || r.Zone != "" || r.Offset != 30*time.Minute {
+		t.Fatalf("Rules() = %+v", r)
 	}
-	if j.RunBound() != 10*time.Minute || !j.RestartSensitive() {
-		t.Fatalf("RunBound %v RestartSensitive %v", j.RunBound(), j.RestartSensitive())
+	if r.RunBound != 10*time.Minute || !r.RestartSensitive {
+		t.Fatalf("RunBound %v RestartSensitive %v", r.RunBound, r.RestartSensitive)
 	}
 }
 
@@ -47,12 +47,12 @@ func TestWindowContainsFirstRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := &job{m: m}
-	cal, open, closeOff := j.Window()
-	_, _, _, offset := j.Schedule()
-	if cal != "XNYS" || open != 0 {
-		t.Fatalf("Window() = (%q, %v, %v)", cal, open, closeOff)
+	r := j.Rules()
+	w := r.Window
+	if w == nil || w.CalendarID != "XNYS" || w.OpenOffset != 0 {
+		t.Fatalf("Window = %+v", w)
 	}
-	if closeOff <= offset {
-		t.Fatalf("close offset %v does not contain the slot at close+%v", closeOff, offset)
+	if w.CloseOffset <= r.Offset {
+		t.Fatalf("close offset %v does not contain the slot at close+%v", w.CloseOffset, r.Offset)
 	}
 }

@@ -413,9 +413,9 @@ func TestManifestSlot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal, anchor, zone, off := j.Schedule()
-	if j.ID() != "statement_capture" || cal != "XNYS" || anchor != "session_close" || zone != "" || off != 840*time.Minute ||
-		j.RunBound() != 10*time.Minute || j.RestartSensitive() {
-		t.Fatalf("slot %s %s %s %v %v %v", cal, anchor, zone, off, j.RunBound(), j.RestartSensitive())
+	rules := j.Rules()
+	if j.ID() != "statement_capture" || rules.Calendar != "XNYS" || rules.Anchor != "session_close" || rules.Zone != "" || rules.Offset != 840*time.Minute ||
+		rules.RunBound != 10*time.Minute || rules.RestartSensitive {
+		t.Fatalf("slot %+v", rules)
 	}
 }

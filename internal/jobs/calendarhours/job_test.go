@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	"github.com/atombender/go-jsonschema/pkg/types"
 
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -237,14 +239,9 @@ func TestPlanIsOwnKeyAndManifests(t *testing.T) {
 		if r.j.ID() != id {
 			t.Fatalf("id = %s; want %s", r.j.ID(), id)
 		}
-		s := r.j.(interface {
-			Schedule() (string, string, string, time.Duration)
-			RunBound() time.Duration
-			RestartSensitive() bool
-		})
-		cal, anchor, _, off := s.Schedule()
-		if cal != mkt || anchor != "session_open" || off != -20*time.Minute || s.RunBound() != 5*time.Minute || s.RestartSensitive() {
-			t.Fatalf("%s schedule %s %s %v", mkt, cal, anchor, off)
+		s := runner.RulesOf(r.j)
+		if s.Calendar != mkt || s.Anchor != "session_open" || s.Offset != -20*time.Minute || s.RunBound != 5*time.Minute || s.RestartSensitive {
+			t.Fatalf("%s schedule %+v", mkt, s)
 		}
 	}
 	if _, err := New("XLON", nil, nil, nil, nil, nil, nil); err == nil {

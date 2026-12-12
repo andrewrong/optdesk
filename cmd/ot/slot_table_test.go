@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,128 +12,199 @@ import (
 	"github.com/andrewrong/optdesk/internal/runner/sched"
 )
 
-// refCal is Friday 2026-11-06 of both markets: New York 09:30-16:00 EST, Tokyo 09:00-15:30 JST.
-type refCal struct{}
+// refDay is the reference weekday.
+const refDay contracts.Day = "2026-11-09"
 
-func (refCal) Session(_ context.Context, id string, day contracts.Day) (clock.Session, error) {
-	s := clock.Session{CalendarID: id, Day: day}
-	if day != "2026-11-06" {
+// refDayCal is the calendar of the reference weekday, Monday 2026-11-09 (the one session day of both markets, New
+// York on standard time): XNYS 09:30-16:00 EST (14:30-21:00 UTC), XTKS 09:00-15:30 JST (00:00-06:30 UTC).
+type refDayCal struct{}
+
+func (refDayCal) Session(_ context.Context, id string, d contracts.Day) (clock.Session, error) {
+	t, _ := time.Parse(time.DateOnly, string(d))
+	s := clock.Session{CalendarID: id, Day: d, IsSession: d == refDay}
+	if !s.IsSession {
 		return s, nil
 	}
-	s.IsSession = true
-	if id == "XNYS" {
-		s.OpenAt, s.CloseAt = time.Date(2026, 11, 6, 14, 30, 0, 0, time.UTC), time.Date(2026, 11, 6, 21, 0, 0, 0, time.UTC)
-	} else {
-		s.OpenAt, s.CloseAt = time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 6, 6, 30, 0, 0, time.UTC)
+	switch id {
+	case "XNYS":
+		s.OpenAt, s.CloseAt = t.Add(14*time.Hour+30*time.Minute), t.Add(21*time.Hour)
+	case "XTKS":
+		s.OpenAt, s.CloseAt = t, t.Add(6*time.Hour+30*time.Minute)
+	default:
+		return clock.Session{}, fmt.Errorf("unknown calendar %q", id)
 	}
 	return s, nil
 }
 
-func (refCal) NextSession(context.Context, string, contracts.Day) (clock.Session, error) {
+func (refDayCal) NextSession(context.Context, string, contracts.Day) (clock.Session, error) {
 	return clock.Session{}, nil
 }
 
-// The slots of the market jobs on the reference weekday, local "HH:MM" by instance id. They are the run times before
-// the schedule and the pages shared one source; none of them may move.
-var refMarketSlots = map[string]string{
-	"bars_refresh": "16:10", "bars_refresh_jp": "15:40", "recon_bars": "16:30", "recon_bars_jp": "16:00",
-	"iv_history": "16:10", "iv_history_jp": "15:40", "underlying_resolve": "16:45", "underlying_resolve_jp": "16:15",
-	"earnings_refresh": "16:30", "earnings_refresh_jp": "16:00", "dividend_capture": "16:30", "dividend_capture_jp": "16:00",
-	"compute_figures": "16:20", "compute_figures_jp": "15:50", "position_marks": "16:40", "position_marks_jp": "16:10",
-	"book_risk": "16:45", "book_risk_jp": "16:15", "data_check": "18:00", "data_check_jp": "17:30",
-}
-
-// The due time and zone the data health page shows for each job that has one.
-var refPageSlots = map[string][2]string{
-	"fred_series": {"07:30", "America/New_York"}, "fundamentals": {"08:00", "America/New_York"},
-	"compute_figures": {"16:20", "America/New_York"}, "compute_figures_jp": {"15:50", "Asia/Tokyo"},
-	"account_capture": {"16:30", "America/New_York"}, "position_marks": {"16:40", "America/New_York"},
-	"position_marks_jp": {"16:10", "Asia/Tokyo"}, "option_eod": {"13:00", "America/New_York"},
-	"option_eod_jp": {"15:15", "Asia/Tokyo"}, "option_eod_index": {"15:45", "America/New_York"},
-	"underlying_resolve": {"16:45", "America/New_York"}, "underlying_resolve_jp": {"16:15", "Asia/Tokyo"},
-	"iv_history": {"16:10", "America/New_York"}, "iv_history_jp": {"15:40", "Asia/Tokyo"},
-	"bars_refresh": {"16:10", "America/New_York"}, "bars_refresh_jp": {"15:40", "Asia/Tokyo"},
-	"option_open": {"09:35", "America/New_York"}, "option_open_jp": {"09:05", "Asia/Tokyo"},
-	"option_open_plan": {"08:45", "America/New_York"}, "option_open_plan_jp": {"08:15", "Asia/Tokyo"},
-	"option_open_resolve": {"17:00", "America/New_York"}, "option_open_resolve_jp": {"16:30", "Asia/Tokyo"},
-	"option_open_resolve_gap": {"08:00", "America/New_York"}, "option_ledger": {"05:00", "America/New_York"},
-	"macro_events": {"06:00", "America/New_York"}, "recon_bars": {"16:30", "America/New_York"},
-	"recon_bars_jp": {"16:00", "Asia/Tokyo"},
-}
-
-// scheduledLocal is the local "HH:MM" of the start the scheduler gives the slot on the reference weekday.
-func scheduledLocal(t *testing.T, id, cal, zone string, offset time.Duration) string {
+// productionRuleJobs is every scheduled production job, one value per job id.
+func productionRuleJobs(t *testing.T) map[string]contracts.Job {
 	t.Helper()
-	slot := runner.Slot{JobID: id, CalendarID: cal, Anchor: "session_close", Offset: offset}
-	from := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
-	starts, err := sched.NextStarts(context.Background(), refCal{}, []runner.Slot{slot}, from, 1)
-	if err != nil || len(starts) != 1 {
-		t.Fatalf("%s: starts %v, err %v", id, starts, err)
+	out := map[string]contracts.Job{}
+	for _, j := range marketRuleJobs(t) {
+		out[j.ID()] = j
 	}
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		t.Fatal(err)
+	for _, j := range optionRuleJobs(t) {
+		out[j.ID()] = j
 	}
-	return starts[0].At.In(loc).Format("15:04")
+	for _, j := range remainingRuleJobs(t) {
+		out[j.ID()] = j
+	}
+	return out
 }
 
+// slotLine is the starts of a job on the reference day as "first last count", in UTC.
+func slotLine(t *testing.T, j contracts.Job) string {
+	t.Helper()
+	r := runner.RulesOf(j)
+	slot := runner.Slot{JobID: j.ID(), CalendarID: r.Calendar, Anchor: r.Anchor, Zone: r.Zone, Offset: r.Offset, Every: r.Every, Span: r.Span}
+	from := time.Date(2026, 11, 8, 0, 0, 0, 0, time.UTC)
+	starts, err := sched.NextStarts(t.Context(), refDayCal{}, []runner.Slot{slot}, from, 3)
+	if err != nil {
+		t.Fatalf("%s: %v", j.ID(), err)
+	}
+	if len(starts) == 0 {
+		return "none"
+	}
+	f := func(s sched.Start) string { return s.At.UTC().Format("01-02T15:04") }
+	return fmt.Sprintf("%s %s %d", f(starts[0]), f(starts[len(starts)-1]), len(starts))
+}
+
+// refSlots is, per production job, the first and the last start on the reference day (UTC, month-day and time) and the number of
+// starts, as the scheduler read them before the jobs declared their rules in one place: written out by hand.
+var refSlots = map[string]string{
+	"account_capture":         "11-09T21:30 11-09T21:30 1",
+	"bars_refresh":            "11-09T21:10 11-09T21:10 1",
+	"bars_refresh_jp":         "11-09T06:40 11-09T06:40 1",
+	"book_risk":               "11-09T21:45 11-09T21:45 1",
+	"book_risk_jp":            "11-09T07:15 11-09T07:15 1",
+	"calendar_hours_jp":       "11-08T23:40 11-08T23:40 1",
+	"calendar_hours_us":       "11-09T14:10 11-09T14:10 1",
+	"calendar_refresh":        "11-09T14:00 11-09T14:00 1",
+	"compute_figures":         "11-09T21:20 11-09T21:20 1",
+	"compute_figures_jp":      "11-09T06:50 11-09T06:50 1",
+	"data_check":              "11-09T23:00 11-09T23:00 1",
+	"data_check_jp":           "11-09T08:30 11-09T08:30 1",
+	"dividend_capture":        "11-09T21:30 11-09T21:30 1",
+	"dividend_capture_jp":     "11-09T07:00 11-09T07:00 1",
+	"earnings_refresh":        "11-09T21:30 11-09T21:30 1",
+	"earnings_refresh_jp":     "11-09T07:00 11-09T07:00 1",
+	"fred_series":             "11-09T12:30 11-09T12:30 1",
+	"fundamentals":            "11-09T13:00 11-09T13:00 1",
+	"fx_intraday":             "11-09T14:30 11-09T20:30 13",
+	"fx_refresh":              "11-09T21:15 11-09T21:15 1",
+	"iv_history":              "11-09T21:10 11-09T21:10 1",
+	"iv_history_jp":           "11-09T06:40 11-09T06:40 1",
+	"macro_events":            "11-09T11:00 11-09T11:00 1",
+	"option_candidates":       "11-09T14:35 11-09T14:35 1",
+	"option_candidates_jp":    "11-09T00:05 11-09T00:05 1",
+	"option_eod":              "11-09T18:00 11-09T18:00 1",
+	"option_eod_index":        "11-09T20:45 11-09T20:45 1",
+	"option_eod_jp":           "11-09T06:15 11-09T06:15 1",
+	"option_ledger":           "11-10T10:00 11-10T10:00 1",
+	"option_list_preopen":     "11-09T11:15 11-09T11:15 1",
+	"option_list_preopen_jp":  "11-09T00:00 11-09T00:00 1",
+	"option_list_zone":        "11-09T13:15 11-09T13:15 1",
+	"option_open":             "11-09T14:35 11-09T14:35 1",
+	"option_open_jp":          "11-09T00:05 11-09T00:05 1",
+	"option_open_plan":        "11-09T13:45 11-09T13:45 1",
+	"option_open_plan_jp":     "11-08T23:15 11-08T23:15 1",
+	"option_open_resolve":     "11-09T22:00 11-09T22:00 1",
+	"option_open_resolve_gap": "11-09T13:00 11-09T13:00 1",
+	"option_open_resolve_jp":  "11-09T07:30 11-09T07:30 1",
+	"position_marks":          "11-09T21:40 11-09T21:40 1",
+	"position_marks_jp":       "11-09T07:10 11-09T07:10 1",
+	"quote_snapshot":          "11-09T14:45 11-09T20:30 24",
+	"recon_bars":              "11-09T21:30 11-09T21:30 1",
+	"recon_bars_jp":           "11-09T07:00 11-09T07:00 1",
+	"spot_refresh_jp":         "11-09T00:00 11-09T06:31 392",
+	"spot_refresh_us":         "11-09T14:30 11-09T21:01 392",
+	"statement_capture":       "11-10T11:00 11-10T11:00 1",
+	"underlying_resolve":      "11-09T21:45 11-09T21:45 1",
+	"underlying_resolve_jp":   "11-09T07:15 11-09T07:15 1",
+}
+
+// refDueAt is the due time ("HH:MM", local) the data health page shows for each job of the table before the change.
+var refDueAt = map[string]string{
+	"fred_series":             "07:30",
+	"fundamentals":            "08:00",
+	"compute_figures":         "16:20",
+	"compute_figures_jp":      "15:50",
+	"option_candidates":       "",
+	"book_risk":               "",
+	"book_risk_jp":            "",
+	"account_capture":         "16:30",
+	"statement_capture":       "",
+	"position_marks":          "16:40",
+	"position_marks_jp":       "16:10",
+	"earnings_refresh":        "",
+	"earnings_refresh_jp":     "",
+	"dividend_capture":        "",
+	"dividend_capture_jp":     "",
+	"option_eod":              "13:00",
+	"option_eod_jp":           "15:15",
+	"option_eod_index":        "15:45",
+	"option_candidates_jp":    "",
+	"quote_snapshot":          "",
+	"calendar_refresh":        "",
+	"calendar_hours_us":       "",
+	"calendar_hours_jp":       "",
+	"underlying_resolve":      "16:45",
+	"underlying_resolve_jp":   "16:15",
+	"fx_refresh":              "",
+	"fx_intraday":             "",
+	"iv_history":              "16:10",
+	"iv_history_jp":           "15:40",
+	"option_list_preopen":     "",
+	"option_list_zone":        "",
+	"option_list_preopen_jp":  "",
+	"bars_refresh":            "16:10",
+	"bars_refresh_jp":         "15:40",
+	"spot_refresh_us":         "",
+	"spot_refresh_jp":         "",
+	"option_open":             "09:35",
+	"option_open_jp":          "09:05",
+	"option_open_plan":        "08:45",
+	"option_open_plan_jp":     "08:15",
+	"option_open_resolve":     "17:00",
+	"option_open_resolve_jp":  "16:30",
+	"option_open_resolve_gap": "08:00",
+	"option_ledger":           "05:00",
+	"macro_events":            "06:00",
+	"recon_bars":              "16:30",
+	"recon_bars_jp":           "16:00",
+	"data_check":              "",
+	"data_check_jp":           "",
+}
+
+// The start instants of every production job on the reference weekday and the due times of the pages are the
+// reference tables, whatever way the jobs declare their rules.
 func TestProductionSlotTableUnchanged(t *testing.T) {
 	t.Parallel()
-	got := map[string]string{}
-	for base := range marketJobs {
-		for _, m := range marketsOf(base) {
-			got[m.ID] = scheduledLocal(t, m.ID, m.Calendar, m.Zone, m.Offset)
+	jobs := productionRuleJobs(t)
+	for id, want := range refSlots {
+		j, ok := jobs[id]
+		if !ok {
+			t.Errorf("%s is not built", id)
+			continue
+		}
+		if got := slotLine(t, j); got != want {
+			t.Errorf("%s starts %q, want %q", id, got, want)
 		}
 	}
-	for id, want := range refMarketSlots {
-		if got[id] != want {
-			t.Errorf("%s runs at %s, want %s", id, got[id], want)
+	if len(jobs) != len(refSlots) {
+		t.Errorf("%d jobs built, the table has %d", len(jobs), len(refSlots))
+	}
+	pages := dataHealthJobs()
+	for _, d := range pages {
+		if want, ok := refDueAt[d.ID]; !ok || d.DueAt != want {
+			t.Errorf("page due time of %s is %q, want %q (listed %v)", d.ID, d.DueAt, want, ok)
 		}
 	}
-	if len(got) != len(refMarketSlots) {
-		t.Errorf("%d market instances, the table has %d", len(got), len(refMarketSlots))
-	}
-	pages := map[string][2]string{}
-	for _, j := range dataHealthJobs() {
-		if j.DueAt != "" {
-			pages[j.ID] = [2]string{j.DueAt, j.Zone}
-		}
-	}
-	for id, want := range refPageSlots {
-		if pages[id] != want {
-			t.Errorf("page slot of %s is %v, want %v", id, pages[id], want)
-		}
-	}
-	if len(pages) != len(refPageSlots) {
-		t.Errorf("%d jobs with a page slot, the table has %d", len(pages), len(refPageSlots))
-	}
-}
-
-// The due time of each market job on the data health page is the start the scheduler gives it, for the instances
-// the pages show a time for, and for position_marks as the production constructor assembles it.
-func TestDataHealthSlotsMatchScheduler(t *testing.T) {
-	t.Parallel()
-	pages := map[string]string{}
-	for _, j := range dataHealthJobs() {
-		pages[j.ID] = j.DueAt
-	}
-	shown := 0
-	for base := range marketJobs {
-		for _, m := range marketsOf(base) {
-			if pages[m.ID] == "" {
-				continue
-			}
-			shown++
-			if want := scheduledLocal(t, m.ID, m.Calendar, m.Zone, m.Offset); pages[m.ID] != want {
-				t.Errorf("%s: the page shows %s, the scheduler starts it at %s", m.ID, pages[m.ID], want)
-			}
-		}
-	}
-	if shown == 0 {
-		t.Fatal("no market job shows a due time")
-	}
-	rules := runner.RulesOf(assembledMarks(t))
-	if want := scheduledLocal(t, "position_marks", rules.Calendar, "America/New_York", rules.Offset); pages["position_marks"] != want {
-		t.Errorf("position_marks: the page shows %s, the assembled job starts at %s", pages["position_marks"], want)
+	if len(pages) != len(refDueAt) {
+		t.Errorf("%d jobs on the page, the table has %d", len(pages), len(refDueAt))
 	}
 }

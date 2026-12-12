@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	// The zone database is embedded so that a zone name loads on every machine.
 	_ "time/tzdata"
 )
@@ -87,13 +89,10 @@ func ParseSchedule(job string, t ScheduleTable) (Schedule, error) {
 	return s, nil
 }
 
-// Schedule returns the slot as plain values; the scheduler turns it into start instants.
-func (s Schedule) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return s.calendar, s.anchor, s.zone, s.offset
+// Rules is the slot, the run bound (0 when the table gives none) and the restart rule of the table as the
+// scheduling part of a job's JobRules; a job adds its window, upstream jobs and repeat. The zero Schedule gives
+// the zero value: not scheduled.
+func (s Schedule) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: s.calendar != "", Calendar: s.calendar, Anchor: s.anchor, Zone: s.zone, Offset: s.offset,
+		RunBound: s.runBound, RestartSensitive: s.restartSensitive}
 }
-
-// RunBound is the longest time one run may take; 0 when the table gives none.
-func (s Schedule) RunBound() time.Duration { return s.runBound }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (s Schedule) RestartSensitive() bool { return s.restartSensitive }

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	"github.com/atombender/go-jsonschema/pkg/types"
 	"github.com/pelletier/go-toml/v2"
 
@@ -103,21 +105,14 @@ func buildIntraday(raw []byte, b broker.Broker, w bar.FxRateIntradayUpserter, cl
 // ID is the job id of the manifest.
 func (j *intradayJob) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *intradayJob) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.sched.Schedule()
-}
-
-// RunBound is the longest time one run may take.
-func (j *intradayJob) RunBound() time.Duration { return j.sched.RunBound() }
-
-// RestartSensitive is false: a rerun is idempotent.
-func (j *intradayJob) RestartSensitive() bool { return false }
-
-// Repeat is the configured distance of two refresh slots and the span from the first slot to the last; the
-// scheduler starts the job at every slot (runner.Repeated).
-func (j *intradayJob) Repeat() (every, span time.Duration) {
-	return time.Duration(j.m.IntervalMinutes) * time.Minute, time.Duration(j.m.SpanMinutes) * time.Minute
+// Rules is the one declaration of the job's rules: the slot and the run bound of the manifest, the repeat (the
+// configured distance of two refresh slots and the span from the first slot to the last; the scheduler starts the
+// job at every slot) and no restart sensitivity: a rerun is idempotent.
+func (j *intradayJob) Rules() runner.JobRules {
+	r := j.sched.Rules()
+	r.RestartSensitive = false
+	r.Every, r.Span = time.Duration(j.m.IntervalMinutes)*time.Minute, time.Duration(j.m.SpanMinutes)*time.Minute
+	return r
 }
 
 // slots are the refresh instants of day: the slot of the schedule (midnight of day in the zone plus the
@@ -128,9 +123,10 @@ func (j *intradayJob) slots(day string) []time.Time {
 	if err != nil {
 		return nil
 	}
-	_, _, _, offset := j.sched.Schedule()
+	offset := j.sched.Rules().Offset
 	first := time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, int(offset), j.loc)
-	every, span := j.Repeat()
+	r := j.Rules()
+	every, span := r.Every, r.Span
 	out := []time.Time{first}
 	for s := every; s <= span; s += every {
 		out = append(out, first.Add(s))
@@ -166,7 +162,7 @@ func (j *intradayJob) daySlots(ctx context.Context, day string) ([]slotAt, error
 	if _, err := time.Parse(dayLayout, day); err != nil {
 		return nil, newErr(contracts.Permanent, "bad day %q", day)
 	}
-	every, _ := j.Repeat()
+	every := j.Rules().Every
 	var out []slotAt
 	for _, id := range j.calIDs {
 		s, err := j.cal.Session(ctx, id, contracts.Day(day))
@@ -213,7 +209,7 @@ func (j *intradayJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.
 			keys = append(keys, contracts.ExpectedKey{DatasetID: datasetID, SubjectKey: subject(p.Pair, j.slotLabel(s.at))})
 		}
 	}
-	_, _, _, offset := j.sched.Schedule()
+	offset := j.sched.Rules().Offset
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%d\n%s\n%s\n%d\n%d\n%s\n%s",
 		j.m.ID, j.m.Version, day, offset, j.m.IntervalMinutes, j.m.SpanMinutes, strings.Join(names, ","), strings.Join(j.calIDs, ","))))
 	return keys, hex.EncodeToString(sum[:]), nil

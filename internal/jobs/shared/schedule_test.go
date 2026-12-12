@@ -27,12 +27,12 @@ func TestParseScheduleValid(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cal, anc, zone, off := s.Schedule()
-			if cal != tc.cal || anc != tc.anc || zone != tc.zone || off != tc.off {
-				t.Fatalf("Schedule() = %q %q %q %v", cal, anc, zone, off)
+			r := s.Rules()
+			if r.Calendar != tc.cal || r.Anchor != tc.anc || r.Zone != tc.zone || r.Offset != tc.off {
+				t.Fatalf("Rules() = %+v", r)
 			}
-			if s.RunBound() != tc.bound || s.RestartSensitive() != tc.restart {
-				t.Fatalf("RunBound=%v RestartSensitive=%v", s.RunBound(), s.RestartSensitive())
+			if r.RunBound != tc.bound || r.RestartSensitive != tc.restart || r.Scheduled != (tc.cal != "") {
+				t.Fatalf("Rules() = %+v", r)
 			}
 		})
 	}
