@@ -16,7 +16,11 @@ type afterInner struct {
 	after []string
 }
 
-func (a afterInner) After() []string { return a.after }
+func (a afterInner) Rules() runner.JobRules {
+	r := a.fakeInner.Rules()
+	r.After = a.after
+	return r
+}
 
 // afterPostInner is an afterInner with a postcondition, so listed wraps it in listedPost.
 type afterPostInner struct{ afterInner }

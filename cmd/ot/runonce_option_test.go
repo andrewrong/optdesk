@@ -125,6 +125,9 @@ type brokerJob struct {
 	b broker.Broker
 }
 
+// Rules: the stub is not scheduled.
+func (brokerJob) Rules() runner.JobRules { return runner.JobRules{} }
+
 func (j brokerJob) Run(ctx context.Context, _ contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
 	_, err := j.b.Snapshot(ctx, broker.KindSnapshot, nil)
 	var te contracts.TypedError
@@ -140,6 +143,10 @@ type namedJob struct {
 }
 
 func (j namedJob) ID() string { return j.id }
+
+// Rules: the stubs namedJob and fakeJob are not scheduled.
+func (fakeJob) Rules() runner.JobRules  { return runner.JobRules{} }
+func (namedJob) Rules() runner.JobRules { return runner.JobRules{} }
 func (namedJob) Run(context.Context, contracts.Day, []contracts.ExpectedKey) contracts.JobResult {
 	return contracts.JobResult{}
 }

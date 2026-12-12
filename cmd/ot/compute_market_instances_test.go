@@ -24,8 +24,8 @@ type scheduledStub struct {
 }
 
 func (s scheduledStub) ID() string { return s.id }
-func (s scheduledStub) Schedule() (string, string, string, time.Duration) {
-	return s.cal, "session_close", "", s.offset
+func (s scheduledStub) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: s.cal, Anchor: "session_close", Offset: s.offset}
 }
 
 // computeInstances is one stub per instance of the four jobs, each on the slot the declaration gives it.

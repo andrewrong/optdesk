@@ -62,23 +62,5 @@ func TestAllProductionJobsDeclareJobRules(t *testing.T) {
 		if _, ok := j.(runner.Ruled); !ok {
 			t.Errorf("%s has no Rules()", id)
 		}
-		if _, ok := j.(runner.Scheduled); ok {
-			t.Errorf("%s still has Schedule()", id)
-		}
-		if _, ok := j.(runner.Repeated); ok {
-			t.Errorf("%s still has Repeat()", id)
-		}
-		if _, ok := j.(runner.Windowed); ok {
-			t.Errorf("%s still has Window()", id)
-		}
-		if _, ok := j.(runner.Dependent); ok {
-			t.Errorf("%s still has After()", id)
-		}
-		if _, ok := j.(runner.Bounded); ok {
-			t.Errorf("%s still has RunBound()", id)
-		}
-		if _, ok := j.(runner.RestartSensitive); ok {
-			t.Errorf("%s still has RestartSensitive()", id)
-		}
 	}
 }

@@ -103,11 +103,10 @@ func (j *heldFakeInner) Run(_ context.Context, _ contracts.Day, keys []contracts
 	}
 	return res
 }
-func (*heldFakeInner) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_close", "America/New_York", 45 * time.Minute
+func (*heldFakeInner) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_close", Zone: "America/New_York",
+		Offset: 45 * time.Minute, RunBound: 10 * time.Minute, RestartSensitive: true}
 }
-func (*heldFakeInner) RunBound() time.Duration { return 10 * time.Minute }
-func (*heldFakeInner) RestartSensitive() bool  { return true }
 
 type heldRig struct {
 	st    *heldFakeStore

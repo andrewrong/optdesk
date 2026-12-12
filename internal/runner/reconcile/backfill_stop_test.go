@@ -22,7 +22,7 @@ type boundBlock struct {
 	cause error
 }
 
-func (j *boundBlock) RunBound() time.Duration { return j.bound }
+func (j *boundBlock) Rules() runner.JobRules { return runner.JobRules{RunBound: j.bound} }
 
 func (j *boundBlock) Run(ctx context.Context, d contracts.Day, k []contracts.ExpectedKey) contracts.JobResult {
 	res := j.blockJob.Run(ctx, d, k)
@@ -42,7 +42,7 @@ type boundedFake struct {
 	bound time.Duration
 }
 
-func (j boundedFake) RunBound() time.Duration { return j.bound }
+func (j boundedFake) Rules() runner.JobRules { return runner.JobRules{RunBound: j.bound} }
 
 // spyKR records the deadline and the console mark of each RunKey call, then runs it.
 type spyKR struct {

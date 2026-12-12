@@ -145,7 +145,7 @@ type jcBounded struct {
 	bound time.Duration
 }
 
-func (j jcBounded) RunBound() time.Duration { return j.bound }
+func (j jcBounded) Rules() runner.JobRules { return runner.JobRules{RunBound: j.bound} }
 
 type jcTyped struct{ kind contracts.ErrorKind }
 

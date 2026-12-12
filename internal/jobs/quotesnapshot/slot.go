@@ -19,7 +19,7 @@ func (j *job) KeyDueAt(day, subjectKey string) (time.Time, bool) {
 	return j.m.slotAt(day, subjectKey)
 }
 
-// repeat is the distance of two starts and the span from the first slot to the last (runner.Repeated).
+// repeat is the distance of two starts and the span from the first slot to the last (JobRules.Every and Span).
 func (m manifest) repeat() (every, span time.Duration) {
 	var offs []time.Duration
 	for _, s := range m.Slots {

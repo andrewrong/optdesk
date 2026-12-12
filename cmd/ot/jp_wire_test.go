@@ -227,8 +227,8 @@ type slotJob struct {
 }
 
 func (j slotJob) ID() string { return j.id }
-func (j slotJob) Schedule() (string, string, string, time.Duration) {
-	return j.cal, j.anchor, j.zone, j.off
+func (j slotJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.cal, Anchor: j.anchor, Zone: j.zone, Offset: j.off}
 }
 
 // cursorLedger is an OpsLedger with an empty cursor.

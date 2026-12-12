@@ -38,9 +38,9 @@ type idJob struct {
 
 func (j idJob) ID() string { return j.id }
 
-// Schedule is the slot every listed family answers from its inner job; the stub has one at the XNYS close.
-func (idJob) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_close", "", 0
+// Rules is the slot every listed family answers from its inner job; the stub has one at the XNYS close.
+func (idJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_close"}
 }
 
 type fakeSchedLedger struct {

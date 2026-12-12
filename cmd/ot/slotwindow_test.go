@@ -23,10 +23,9 @@ type lateMarks struct {
 }
 
 func (j lateMarks) ID() string { return j.id }
-func (lateMarks) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_close", "", 40 * time.Minute
+func (lateMarks) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_close", Offset: 40 * time.Minute, RestartSensitive: true}
 }
-func (lateMarks) RestartSensitive() bool { return true }
 
 // covers: A1
 func TestAssemblyRejectsSlotAtOrAfterWindowEnd(t *testing.T) {

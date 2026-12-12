@@ -34,12 +34,9 @@ func (j tickerJob) Plan(context.Context, contracts.Day) ([]contracts.ExpectedKey
 func (j tickerJob) Run(context.Context, contracts.Day, []contracts.ExpectedKey) contracts.JobResult {
 	return contracts.JobResult{}
 }
-func (j tickerJob) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "time", "UTC", j.offset
-}
-func (j tickerJob) RestartSensitive() bool { return j.sensitive }
-func (j tickerJob) Window() (string, time.Duration, time.Duration) {
-	return "XNYS", 0, j.closeOff
+func (j tickerJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "time", Zone: "UTC", Offset: j.offset,
+		RestartSensitive: j.sensitive, Window: &runner.WindowRule{CalendarID: "XNYS", CloseOffset: j.closeOff}}
 }
 
 // fakeRec is a runner.Reconciler; block, when set, makes Reconcile wait for its context.

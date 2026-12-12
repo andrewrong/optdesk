@@ -144,45 +144,6 @@ func TestBackfillInWindowAndKeyGapSyncerContract(t *testing.T) {
 	}
 }
 
-// fakeWindowed is a job-side type: it declares its window with plain values.
-type fakeWindowed struct {
-	calendarID  string
-	openOffset  time.Duration
-	closeOffset time.Duration
-}
-
-func (f fakeWindowed) Window() (string, time.Duration, time.Duration) {
-	return f.calendarID, f.openOffset, f.closeOffset
-}
-
-var _ runner.Windowed = fakeWindowed{}
-
-func TestWindowedContract(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		job  fakeWindowed
-	}{
-		{"all set", fakeWindowed{"XNYS", time.Minute, 5 * time.Hour}},
-		{"empty calendar and negative open offset", fakeWindowed{"", -30 * time.Minute, 96 * time.Hour}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			var job any = tc.job
-			w, ok := job.(runner.Windowed)
-			if !ok {
-				t.Fatal("job does not satisfy runner.Windowed")
-			}
-			cal, open, closeOff := w.Window()
-			if cal != tc.job.calendarID || open != tc.job.openOffset || closeOff != tc.job.closeOffset {
-				t.Fatalf("Window() = %q %v %v, want %q %v %v", cal, open, closeOff,
-					tc.job.calendarID, tc.job.openOffset, tc.job.closeOffset)
-			}
-		})
-	}
-}
-
 // plainJob implements contracts.Job and nothing else.
 type plainJob struct{}
 
@@ -197,45 +158,17 @@ func (plainJob) Run(context.Context, contracts.Day, []contracts.ExpectedKey) con
 // fullJob implements every optional method with standard-library types only.
 type fullJob struct{ plainJob }
 
-func (fullJob) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_close", "America/New_York", time.Hour
-}
-func (fullJob) RunBound() time.Duration { return 10 * time.Minute }
 func (fullJob) Postcondition(_ context.Context, day, datasetID, subjectKey string) (bool, error) {
 	return day == "2026-11-06" && datasetID == "d" && subjectKey == "k", nil
 }
-func (fullJob) RestartSensitive() bool { return true }
 
 func TestOptionalMethods(t *testing.T) {
 	t.Parallel()
 	var plain any = plainJob{}
-	if _, ok := plain.(runner.Scheduled); ok {
-		t.Fatal("plain job must not satisfy Scheduled")
-	}
-	if _, ok := plain.(runner.Bounded); ok {
-		t.Fatal("plain job must not satisfy Bounded")
-	}
 	if _, ok := plain.(runner.Postcondition); ok {
 		t.Fatal("plain job must not satisfy Postcondition")
 	}
-	if _, ok := plain.(runner.RestartSensitive); ok {
-		t.Fatal("plain job must not satisfy RestartSensitive")
-	}
-
 	var full any = fullJob{}
-	s, ok := full.(runner.Scheduled)
-	if !ok {
-		t.Fatal("full job does not satisfy Scheduled")
-	}
-	cal, anchor, zone, off := s.Schedule()
-	slot := runner.Slot{JobID: "full", CalendarID: cal, Anchor: anchor, Zone: zone, Offset: off}
-	if slot.CalendarID != "XNYS" || slot.Anchor != "session_close" || slot.Zone != "America/New_York" || slot.Offset != time.Hour {
-		t.Fatalf("slot = %+v", slot)
-	}
-	b, ok := full.(runner.Bounded)
-	if !ok || b.RunBound() != 10*time.Minute {
-		t.Fatal("Bounded not satisfied or wrong bound")
-	}
 	p, ok := full.(runner.Postcondition)
 	if !ok {
 		t.Fatal("full job does not satisfy Postcondition")
@@ -245,10 +178,6 @@ func TestOptionalMethods(t *testing.T) {
 	}
 	if got, _ := p.Postcondition(context.Background(), "2026-11-06", "d", "other"); got {
 		t.Fatal("Postcondition true for a missing key")
-	}
-	r, ok := full.(runner.RestartSensitive)
-	if !ok || !r.RestartSensitive() {
-		t.Fatal("RestartSensitive not satisfied or false")
 	}
 }
 
@@ -435,10 +364,6 @@ func (f *fakeLocks) TryLock(id string) (func(), bool) {
 	return func() {}, true
 }
 
-type fakeDependent struct{}
-
-func (fakeDependent) After() []string { return []string{"fred_daily"} }
-
 // fakeClaimer implements ConsoleClaimer and ConsoleTurner at once.
 type fakeClaimer struct{ ran int }
 
@@ -455,14 +380,6 @@ func TestJobLocksContract(t *testing.T) {
 	unlock, ok := l.TryLock("j")
 	if !ok || unlock == nil || len(f.asked) != 1 || f.asked[0] != "j" {
 		t.Fatalf("TryLock = %v %v", ok, f.asked)
-	}
-}
-
-func TestDependentContract(t *testing.T) {
-	t.Parallel()
-	var d runner.Dependent = fakeDependent{}
-	if got := d.After(); len(got) != 1 || got[0] != "fred_daily" {
-		t.Fatalf("After = %v", got)
 	}
 }
 
