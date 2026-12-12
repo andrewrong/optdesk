@@ -131,8 +131,8 @@ func TestDataHealthSlotsMatchScheduler(t *testing.T) {
 	if shown == 0 {
 		t.Fatal("no market job shows a due time")
 	}
-	cal, _, _, off := assembledMarks(t).(runner.Scheduled).Schedule()
-	if want := scheduledLocal(t, "position_marks", cal, "America/New_York", off); pages["position_marks"] != want {
+	rules := runner.RulesOf(assembledMarks(t))
+	if want := scheduledLocal(t, "position_marks", rules.Calendar, "America/New_York", rules.Offset); pages["position_marks"] != want {
 		t.Errorf("position_marks: the page shows %s, the assembled job starts at %s", pages["position_marks"], want)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -382,12 +383,8 @@ func TestPostconditionRowPerKey(t *testing.T) {
 
 func TestScheduleValues(t *testing.T) {
 	t.Parallel()
-	j := newJob(t, world(), newFigs()).(interface {
-		Schedule() (string, string, string, time.Duration)
-		RunBound() time.Duration
-		RestartSensitive() bool
-	})
-	cal, anchor, zone, off := j.Schedule()
+	rules := runner.RulesOf(newJob(t, world(), newFigs()))
+	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if cal != "XNYS" || anchor != "session_close" || zone != "" || off != 20*time.Minute {
 		t.Fatalf("schedule %s %s %q %v", cal, anchor, zone, off)
 	}
@@ -396,8 +393,8 @@ func TestScheduleValues(t *testing.T) {
 		m.Schedule.Anchor != "session_close" {
 		t.Fatalf("job.toml schedule %+v err %v", m.Schedule, err)
 	}
-	if j.RunBound() != 10*time.Minute || j.RestartSensitive() {
-		t.Fatalf("bound %v sensitive %v", j.RunBound(), j.RestartSensitive())
+	if rules.RunBound != 10*time.Minute || rules.RestartSensitive {
+		t.Fatalf("bound %v sensitive %v", rules.RunBound, rules.RestartSensitive)
 	}
 }
 
@@ -530,11 +527,8 @@ func TestNewWithEaseNilPlansLikeNew(t *testing.T) {
 
 func TestAfterIsTheFourUpstreams(t *testing.T) {
 	t.Parallel()
-	d, ok := newJob(t, world(), newFigs()).(interface{ After() []string })
-	if !ok {
-		t.Fatal("compute_figures has no After")
-	}
-	if got := d.After(); !reflect.DeepEqual(got, []string{"iv_history", "option_eod", "option_eod_jp", "quote_snapshot"}) {
+	got := runner.RulesOf(newJob(t, world(), newFigs())).After
+	if !reflect.DeepEqual(got, []string{"iv_history", "option_eod", "option_eod_jp", "quote_snapshot"}) {
 		t.Fatalf("After() = %v", got)
 	}
 }

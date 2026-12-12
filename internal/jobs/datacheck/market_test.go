@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 )
@@ -170,17 +171,11 @@ func TestDataCheckPerMarketAnnouncesOnce(t *testing.T) {
 func TestDataCheckInstanceScheduleAndAfter(t *testing.T) {
 	t.Parallel()
 	j, _, _ := runMarketCheck(t, jpMarket)
-	s, ok := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		After() []string
-	})
-	if !ok {
-		t.Fatal("the data_check instance has no After")
+	s := runner.RulesOf(j)
+	if s.Calendar != "XTKS" || s.Offset != 120*time.Minute {
+		t.Errorf("schedule %s %v, want XTKS 2h", s.Calendar, s.Offset)
 	}
-	if cal, _, _, off := s.Schedule(); cal != "XTKS" || off != 120*time.Minute {
-		t.Errorf("schedule %s %v, want XTKS 2h", cal, off)
-	}
-	if got := s.After(); !slices.Equal(got, jpMarket.After) {
+	if got := s.After; !slices.Equal(got, jpMarket.After) {
 		t.Errorf("After() = %v, want %v", got, jpMarket.After)
 	}
 }

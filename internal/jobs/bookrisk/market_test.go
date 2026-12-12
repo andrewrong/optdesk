@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
@@ -135,14 +136,11 @@ func TestBookRiskInstanceScheduleAndAfter(t *testing.T) {
 	if j, err = WithMarket(j, jpMarket); err != nil {
 		t.Fatal(err)
 	}
-	s := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		After() []string
-	})
-	if cal, _, _, off := s.Schedule(); cal != "XTKS" || off != 45*time.Minute {
-		t.Errorf("schedule %s %v, want XTKS 45m", cal, off)
+	s := runner.RulesOf(j)
+	if s.Calendar != "XTKS" || s.Offset != 45*time.Minute {
+		t.Errorf("schedule %s %v, want XTKS 45m", s.Calendar, s.Offset)
 	}
-	if got := s.After(); !slices.Equal(got, jpMarket.After) {
+	if got := s.After; !slices.Equal(got, jpMarket.After) {
 		t.Errorf("After() = %v, want %v", got, jpMarket.After)
 	}
 	keys, hash, _ := j.Plan(context.Background(), "2026-11-26")

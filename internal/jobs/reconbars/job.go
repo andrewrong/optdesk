@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute/reconapi"
@@ -14,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -95,17 +95,12 @@ func New(
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the slot, the run bound and the restart rule of the job. A re-run is safe
+// (RestartSensitive is false): a re-run is a new run, nothing is overwritten.
+func (j *job) Rules() runner.JobRules {
 	s := j.m.Schedule
-	return s.Calendar, s.Anchor, "", s.Offset
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: "", Offset: s.Offset, RunBound: s.RunBound}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.m.Schedule.RunBound }
-
-// RestartSensitive is false: a re-run is a new run, nothing is overwritten.
-func (j *job) RestartSensitive() bool { return false }
 
 // Plan returns the one key of the day, {recon.run, R6}, and the hash of the plan.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

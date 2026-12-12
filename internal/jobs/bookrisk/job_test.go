@@ -14,6 +14,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/strategyresult"
@@ -544,9 +545,10 @@ func factsOf(t *testing.T, r strategyresult.Row) map[string]string {
 func TestBookRiskNewManifestIsTheScheduleOfThePlan(t *testing.T) {
 	t.Parallel()
 	j := newWorld().newJob(t)
-	cal, anchor, zone, off := j.Schedule()
+	r := runner.RulesOf(j)
+	cal, anchor, zone, off := r.Calendar, r.Anchor, r.Zone, r.Offset
 	if j.ID() != "book_risk" || cal != "XNYS" || anchor != "session_close" || zone != "America/New_York" ||
-		off != 45*time.Minute || j.RunBound() != 10*time.Minute || j.RestartSensitive() {
+		off != 45*time.Minute || r.RunBound != 10*time.Minute || r.RestartSensitive {
 		t.Fatalf("schedule = %s %s %s %s %s", j.ID(), cal, anchor, zone, off)
 	}
 	if j.classOf("SPX") != "broad_high" || j.classOf("RUT") != "broad_other" || j.classOf("AAA") != "equity" {
@@ -632,8 +634,8 @@ func shareSpot(b strategy.RiskBook, symbol string) string {
 
 func TestBookRiskNewRunsAfterPositionMarks(t *testing.T) {
 	t.Parallel()
-	d, ok := any(newWorld().newJob(t)).(interface{ After() []string })
-	if !ok || !slices.Contains(d.After(), "position_marks") || !slices.Contains(d.After(), "option_candidates") {
-		t.Fatalf("After() = %v", d)
+	d := runner.RulesOf(newWorld().newJob(t)).After
+	if !slices.Contains(d, "position_marks") || !slices.Contains(d, "option_candidates") {
+		t.Fatalf("After = %v", d)
 	}
 }

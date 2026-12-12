@@ -20,6 +20,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/fundkey"
@@ -151,17 +152,12 @@ func NewWithSymbols(
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the slot, the run bound and the restart rule of the job. A re-run is safe
+// (RestartSensitive is false): a later Run of one instance and day returns the first result and makes no call.
+func (j *job) Rules() runner.JobRules {
 	s := j.m.Schedule
-	return s.Calendar, s.Anchor, s.Zone, j.offset
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: s.Zone, Offset: j.offset, RunBound: j.runBound}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.runBound }
-
-// RestartSensitive is false: a later Run of one instance and day returns the first result and makes no call.
-func (j *job) RestartSensitive() bool { return false }
 
 // Plan returns one key per watch entry and the hash of the plan.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

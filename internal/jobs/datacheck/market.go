@@ -35,14 +35,6 @@ func WithMarket(j contracts.Job, m shared.Market) (contracts.Job, error) {
 	return jb, nil
 }
 
-// After is the ids of the jobs the instance of a market follows; none for a job of every market.
-func (j *job) After() []string {
-	if j.scope == nil {
-		return nil
-	}
-	return slices.Clone(j.scope.After)
-}
-
 // owner is who judges what: the zero value is the job of every market, which owns everything.
 func (j *job) owner() (own func(calendar string) bool, rest bool) {
 	if j.scope == nil {

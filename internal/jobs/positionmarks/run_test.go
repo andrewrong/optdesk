@@ -16,6 +16,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
@@ -420,16 +421,12 @@ func TestScheduleIsTenMinutesAfterTheAccountJob(t *testing.T) {
 	if j.ID() != "position_marks" {
 		t.Fatalf("id = %q", j.ID())
 	}
-	s := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		RunBound() time.Duration
-		RestartSensitive() bool
-	})
-	cal, anchor, zone, off := s.Schedule()
+	s := runner.RulesOf(j)
+	cal, anchor, zone, off := s.Calendar, s.Anchor, s.Zone, s.Offset
 	if cal != "XNYS" || anchor != "session_close" || zone != "" || off != 40*time.Minute {
 		t.Fatalf("schedule = %s %s %q %v", cal, anchor, zone, off)
 	}
-	if s.RunBound() != 10*time.Minute || !s.RestartSensitive() {
+	if s.RunBound != 10*time.Minute || !s.RestartSensitive {
 		t.Fatal("run bound or restart sensitivity")
 	}
 }
@@ -539,11 +536,7 @@ func TestAfterIsAccountCapture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, ok := j.(interface{ After() []string })
-	if !ok {
-		t.Fatal("position_marks has no After")
-	}
-	if got := d.After(); len(got) != 1 || got[0] != "account_capture" {
+	if got := runner.RulesOf(j).After; len(got) != 1 || got[0] != "account_capture" {
 		t.Fatalf("After() = %v", got)
 	}
 }
