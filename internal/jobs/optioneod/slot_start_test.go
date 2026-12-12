@@ -15,7 +15,8 @@ func slotInstant(t *testing.T, data []byte, closeAt time.Time) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calID, _, _, offset := j.Schedule()
+	rules := j.Rules()
+	calID, offset := rules.Calendar, rules.Offset
 	cal := fakeCalendar{close: map[string]time.Time{calID: closeAt}, open: map[string]time.Time{calID: closeAt.Add(-6*time.Hour - 30*time.Minute)}}
 	s, err := cal.Session(context.Background(), calID, contracts.Day("2026-11-09"))
 	if err != nil {
@@ -41,11 +42,12 @@ func TestUSOptionEODHalfDayStartsAt1100(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, _, offset := j.Schedule()
+	rules := j.Rules()
+	offset := rules.Offset
 	closeAt := time.Date(2026, 11, 27, 18, 0, 0, 0, time.UTC)
 	openAt := time.Date(2026, 11, 27, 14, 30, 0, 0, time.UTC)
 	start := closeAt.Add(offset)
-	_, openOffset, _ := j.Window()
+	openOffset := rules.Window.OpenOffset
 	if floor := openAt.Add(openOffset); start.Before(floor) {
 		start = floor
 	}

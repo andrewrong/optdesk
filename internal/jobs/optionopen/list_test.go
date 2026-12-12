@@ -435,12 +435,13 @@ func TestListJobValues(t *testing.T) {
 	t.Parallel()
 	j := newLRig(t, "AAA").job(nil)
 	require.Equal(t, "option_list_preopen", j.ID())
-	cal, open, closeOff := j.Window()
+	rules := j.Rules()
+	cal, open, closeOff := rules.Window.CalendarID, rules.Window.OpenOffset, rules.Window.CloseOffset
 	require.Equal(t, []any{"XNYS", time.Duration(0), time.Duration(0)}, []any{cal, open, closeOff})
-	require.Equal(t, 47*time.Minute, j.RunBound())
-	c, anchor, zone, off := j.Schedule()
+	require.Equal(t, 47*time.Minute, rules.RunBound)
+	c, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	require.Equal(t, []any{"XNYS", "session_open", "America/New_York", -195 * time.Minute}, []any{c, anchor, zone, off})
-	require.False(t, j.RestartSensitive())
+	require.False(t, rules.RestartSensitive)
 }
 
 func TestListPlanIsOneKey(t *testing.T) {
@@ -548,7 +549,8 @@ func TestWindowCloseIsSessionClose(t *testing.T) {
 	t.Parallel()
 	data := replaceKey(t, "[window]", "[[window_dte]]\nmin_dte = 7\nmax_dte = 14\n\n[window]")
 	for _, d := range [][]byte{nil, data} {
-		cal, open, closeOff := newLRig(t, "AAA").job(d).Window()
+		w := newLRig(t, "AAA").job(d).Rules().Window
+		cal, open, closeOff := w.CalendarID, w.OpenOffset, w.CloseOffset
 		require.Equal(t, []any{"XNYS", time.Duration(0), time.Duration(0)}, []any{cal, open, closeOff})
 	}
 }

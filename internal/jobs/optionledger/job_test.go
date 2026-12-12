@@ -372,7 +372,8 @@ func TestTestLogHasLevelButNoTime(t *testing.T) {
 func TestOptionLedgerSchedule(t *testing.T) {
 	t.Parallel()
 	j, _ := build(t, nil, nil)
-	cal, anchor, zone, offset := j.Schedule()
+	rules := j.Rules()
+	cal, anchor, zone, offset := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if cal != "XNYS" || anchor != "session_close" || zone != "" || offset != 13*time.Hour {
 		t.Fatalf("schedule %q %q %q %v", cal, anchor, zone, offset)
 	}

@@ -16,8 +16,3 @@ func windowOf(m manifest) (calendarID string, openOffset, closeOffset time.Durat
 	}
 	return m.Window.Calendar, time.Duration(*m.Window.OpenAfterMinutes) * time.Minute, 0, nil
 }
-
-// Window is the window rule of the manifest as plain values; the rule is carried, not applied.
-func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	return j.cal, j.open, j.close
-}

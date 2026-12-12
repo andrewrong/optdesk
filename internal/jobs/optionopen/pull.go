@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -151,17 +152,16 @@ func hhmm(s string) (int, error) {
 // ID is the job id of the manifest.
 func (p *pull) ID() string { return p.m.ID }
 
-// Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
-func (p *pull) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return p.m.Schedule.Calendar, p.m.Schedule.Anchor, "", p.offset
-}
+// Rules is the one declaration of the job's rules: the slot of the manifest, the plan job of the same day that the
+// pull reads, the window (the calendar of the schedule and no offsets: the window of the keys opens and closes with
+// the session), the run bound, and the restart rule (true when a restart between the slot start and the window
+// close must be avoided).
+func (p *pull) Rules() runner.JobRules { return p.rulesAfter("option_open_plan") }
 
-// After is the ids of the jobs of the same day that the pull reads.
-func (p *pull) After() []string { return []string{"option_open_plan"} }
-
-// Window is the calendar of the schedule and no offsets: the window of the keys opens and closes with the session.
-func (p *pull) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	return p.m.Schedule.Calendar, 0, 0
+func (p *pull) rulesAfter(plan string) runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: p.m.Schedule.Calendar, Anchor: p.m.Schedule.Anchor, Offset: p.offset,
+		After: []string{plan}, Window: &runner.WindowRule{CalendarID: p.m.Schedule.Calendar},
+		RunBound: p.runBound, RestartSensitive: p.m.Schedule.RestartSensitive}
 }
 
 // LiveUntil is stop_after of the day in the zone of the manifest: a key asked for later reads quotes that are not
@@ -173,12 +173,6 @@ func (p *pull) LiveUntil(day, _ string) (time.Time, bool) {
 	}
 	return time.Date(d.Year(), d.Month(), d.Day(), p.stop/60, p.stop%60, 0, 0, p.loc), true
 }
-
-// RunBound is the longest time one run may take.
-func (p *pull) RunBound() time.Duration { return p.runBound }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (p *pull) RestartSensitive() bool { return p.m.Schedule.RestartSensitive }
 
 // errNoPlan is the empty stored plan: Plan returns no key for it, Run is Retryable.
 var errNoPlan = errors.New("no plan")

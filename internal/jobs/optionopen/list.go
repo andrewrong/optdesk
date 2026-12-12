@@ -17,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -241,21 +242,13 @@ func newListPreopen(manifest []byte, rules listRules, d ListDeps) (contracts.Job
 
 func (j *listJob) ID() string { return j.m.ID }
 
-// Schedule is the slot as plain values.
-func (j *listJob) Schedule() (string, string, string, time.Duration) {
-	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, j.m.Zone, j.m.offset
+// Rules is the one declaration of the job's rules: the slot of the manifest with its zone, the window (after_close
+// with no lateness), the run bound, and the restart rule (false: a restart resumes from the stored rows).
+func (j *listJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.m.Schedule.Calendar, Anchor: j.m.Schedule.Anchor, Zone: j.m.Zone,
+		Offset: j.m.offset, Window: &runner.WindowRule{CalendarID: j.m.Window.Calendar, CloseOffset: time.Duration(j.m.Window.LatenessHours) * time.Hour},
+		RunBound: j.m.runBound, RestartSensitive: j.m.Schedule.RestartSensitive}
 }
-
-// Window is the window rule of the manifest: after_close with no lateness.
-func (j *listJob) Window() (string, time.Duration, time.Duration) {
-	return j.m.Window.Calendar, 0, time.Duration(j.m.Window.LatenessHours) * time.Hour
-}
-
-// RunBound is the longest time one run may take.
-func (j *listJob) RunBound() time.Duration { return j.m.runBound }
-
-// RestartSensitive is false: a restart resumes from the stored rows.
-func (j *listJob) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
 
 // Plan returns the one key of the job (dataset and subject of the manifest) whatever the names.
 func (j *listJob) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

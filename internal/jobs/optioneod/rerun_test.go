@@ -59,7 +59,8 @@ func TestSlotMatchesSchedule(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			calID, anchor, _, offset := j.Schedule()
+			rules := j.Rules()
+			calID, anchor, offset := rules.Calendar, rules.Anchor, rules.Offset
 			if anchor != tc.anchor {
 				t.Fatalf("anchor %q", anchor)
 			}

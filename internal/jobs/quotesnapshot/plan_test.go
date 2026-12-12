@@ -73,7 +73,7 @@ func TestManifestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, closeOff := j.Window(); closeOff != 4*time.Hour {
+	if closeOff := j.Rules().Window.CloseOffset; closeOff != 4*time.Hour {
 		t.Fatalf("lateness = %v", closeOff)
 	}
 	// the embedded manifest states the same slots and lateness
@@ -81,7 +81,8 @@ func TestManifestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal, open, closeOff := e.(*job).Window()
+	w := e.(*job).Rules().Window
+	cal, open, closeOff := w.CalendarID, w.OpenOffset, w.CloseOffset
 	if cal != "XNYS" || open != 0 || closeOff != 4*time.Hour {
 		t.Fatalf("window = %q %v %v", cal, open, closeOff)
 	}

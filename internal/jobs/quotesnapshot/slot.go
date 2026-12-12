@@ -19,12 +19,7 @@ func (j *job) KeyDueAt(day, subjectKey string) (time.Time, bool) {
 	return j.m.slotAt(day, subjectKey)
 }
 
-// Repeat is the distance of two starts and the span from the first slot to the last (runner.Repeated): the
-// greatest step that lands on every slot, so the scheduler starts the job at each slot instant.
-func (j *job) Repeat() (every, span time.Duration) {
-	return j.m.repeat()
-}
-
+// repeat is the distance of two starts and the span from the first slot to the last (runner.Repeated).
 func (m manifest) repeat() (every, span time.Duration) {
 	var offs []time.Duration
 	for _, s := range m.Slots {

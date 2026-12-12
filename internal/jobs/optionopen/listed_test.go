@@ -12,6 +12,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -395,9 +396,8 @@ func TestResolveSlotValues(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cal, anchor, _, off := j.(interface {
-			Schedule() (string, string, string, time.Duration)
-		}).Schedule()
+		rules := runner.RulesOf(j)
+		cal, anchor, off := rules.Calendar, rules.Anchor, rules.Offset
 		if j.ID() != tc.id || cal != "XNYS" || anchor != tc.anchor || off != tc.off {
 			t.Fatalf("%s: %s %s %v", j.ID(), cal, anchor, off)
 		}

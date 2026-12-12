@@ -19,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -112,17 +113,9 @@ func NewPlan(d PlanDeps) (contracts.Job, error) {
 
 func (j *planJob) ID() string { return j.m.ID }
 
-// Schedule is the slot as plain values.
-func (j *planJob) Schedule() (string, string, string, time.Duration) { return j.m.schedule() }
-
-// Window is the window rule of the manifest.
-func (j *planJob) Window() (string, time.Duration, time.Duration) { return j.m.window() }
-
-// RunBound is the longest time one run may take.
-func (j *planJob) RunBound() time.Duration { return j.m.runBound }
-
-// RestartSensitive is false: a restart only repeats a plan that is written idempotently.
-func (j *planJob) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
+// Rules is the one declaration of the job's rules: the slot and the window of the manifest, the run bound, and the
+// restart rule (false: a restart only repeats a plan that is written idempotently).
+func (j *planJob) Rules() runner.JobRules { return j.m.rules() }
 
 // Plan returns the one fixed key of the job and the hash of day, the manifest and the symbols. A failed read of the
 // stock list is an error and an empty watch list gives no key: both end the plan without a key.

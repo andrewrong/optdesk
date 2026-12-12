@@ -46,12 +46,9 @@ func jpPlanRig(t *testing.T, manifest []byte, codes ...string) (*planRig, contra
 func TestPlanJPSchedulesAtTheOpenMinus45MinutesOfXTKS(t *testing.T) {
 	t.Parallel()
 	_, j := jpPlanRig(t, planManifestJP)
-	sc := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		Window() (string, time.Duration, time.Duration)
-	})
-	cal, anchor, _, off := sc.Schedule()
-	wcal, _, _ := sc.Window()
+	sc := runner.RulesOf(j)
+	cal, anchor, off := sc.Calendar, sc.Anchor, sc.Offset
+	wcal := sc.Window.CalendarID
 	if j.ID() != "option_open_plan_jp" || cal != "XTKS" || anchor != "session_open" || off != -45*time.Minute || wcal != "XTKS" {
 		t.Errorf("id %s slot %s %s %v window %s", j.ID(), cal, anchor, off, wcal)
 	}
@@ -197,9 +194,8 @@ func TestNewResolveJPSlotAndPorts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal, anchor, _, off := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-	}).Schedule()
+	rules := runner.RulesOf(j)
+	cal, anchor, off := rules.Calendar, rules.Anchor, rules.Offset
 	if j.ID() != "option_open_resolve_jp" || cal != "XTKS" || anchor != "session_close" || off != 60*time.Minute {
 		t.Errorf("id %s slot %s %s %v", j.ID(), cal, anchor, off)
 	}
@@ -225,13 +221,10 @@ func newPullJP(t *testing.T, s *pullStores, clk clockwork.Clock) contracts.Job {
 func TestPullJPScheduleIsTheOpenPlusFiveMinutes(t *testing.T) {
 	t.Parallel()
 	j := newPullJP(t, seed(1, 1), clockwork.NewFakeClockAt(time.Date(2026, 11, 11, 0, 5, 0, 0, time.UTC)))
-	sc := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		RunBound() time.Duration
-	})
-	cal, anchor, _, off := sc.Schedule()
-	if j.ID() != "option_open_jp" || cal != "XTKS" || anchor != "session_open" || off != 5*time.Minute || sc.RunBound() != 20*time.Minute {
-		t.Errorf("id %s slot %s %s %v bound %v", j.ID(), cal, anchor, off, sc.RunBound())
+	sc := runner.RulesOf(j)
+	cal, anchor, off := sc.Calendar, sc.Anchor, sc.Offset
+	if j.ID() != "option_open_jp" || cal != "XTKS" || anchor != "session_open" || off != 5*time.Minute || sc.RunBound != 20*time.Minute {
+		t.Errorf("id %s slot %s %s %v bound %v", j.ID(), cal, anchor, off, sc.RunBound)
 	}
 }
 
@@ -409,7 +402,8 @@ func TestPullJPKeysCarryTheJPDataset(t *testing.T) {
 func TestPullJPWindowIsXTKS(t *testing.T) {
 	t.Parallel()
 	j := newPullJP(t, seed(1, 1), clockwork.NewFakeClockAt(time.Date(2026, 11, 11, 0, 5, 0, 0, time.UTC)))
-	cal, open, closeOff := j.(runner.Windowed).Window()
+	w := runner.RulesOf(j).Window
+	cal, open, closeOff := w.CalendarID, w.OpenOffset, w.CloseOffset
 	if cal != "XTKS" || open != 0 || closeOff != 0 {
 		t.Errorf("window %s %v %v", cal, open, closeOff)
 	}
@@ -480,7 +474,7 @@ func TestJPPlanAndResolveHaveTheirOwnDatasetAndWindow(t *testing.T) {
 	if err != nil || len(rk) != 1 || rk[0].DatasetID != "master.option_contract.jp" || rk[0].SubjectKey != "7203" {
 		t.Fatalf("resolve keys %v err %v", rk, err)
 	}
-	if c, _, _ := res.(runner.Windowed).Window(); c != "XTKS" {
+	if c := runner.RulesOf(res).Window.CalendarID; c != "XTKS" {
 		t.Errorf("resolve window %s", c)
 	}
 	us := newRig(oneChain())
@@ -494,12 +488,8 @@ func TestJPPlanAndResolveHaveTheirOwnDatasetAndWindow(t *testing.T) {
 func TestPullJPAfterIsThePlanJP(t *testing.T) {
 	t.Parallel()
 	j := newPullJP(t, seed(1, 1), clockwork.NewFakeClockAt(time.Date(2026, 11, 11, 0, 5, 0, 0, time.UTC)))
-	d, ok := j.(runner.Dependent)
-	if !ok {
-		t.Fatal("option_open_jp is not a runner.Dependent")
-	}
-	if got := d.After(); len(got) != 1 || got[0] != "option_open_plan_jp" {
-		t.Fatalf("After() = %v", got)
+	if got := runner.RulesOf(j).After; len(got) != 1 || got[0] != "option_open_plan_jp" {
+		t.Fatalf("After = %v", got)
 	}
 }
 
