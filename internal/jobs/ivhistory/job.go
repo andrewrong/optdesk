@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -90,17 +90,12 @@ func New(
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the slot, the run bound and the restart rule of the job. A re-run is safe
+// (RestartSensitive is false): a rerun inserts only what is missing.
+func (j *job) Rules() runner.JobRules {
 	s := j.m.Schedule
-	return s.Calendar, s.Anchor, "", s.Offset
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: "", Offset: s.Offset, RunBound: s.RunBound}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.m.Schedule.RunBound }
-
-// RestartSensitive is false: a rerun inserts only what is missing.
-func (j *job) RestartSensitive() bool { return false }
 
 func (j *job) keyOf(name string) contracts.ExpectedKey {
 	return contracts.ExpectedKey{DatasetID: datasetReadings, SubjectKey: j.m.Reading + "|" + kindUnderlying + "|" + name}

@@ -24,6 +24,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/strategyresult"
@@ -166,27 +167,20 @@ func New(st Stores, clk clock.Clock) (contracts.Job, error) {
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.calendar, j.anchor, j.zone, j.offset
-}
-
-// After is the jobs whose output the run reads: option_candidates (its put rows of the day, read by the fit rows)
-// and position_marks (the share valuations). Naming position_marks is what makes the reconciler run this job once
-// more when the marks of the day end after its run (rerunMarked, finishedBeforeUpstream): the valuation is written
-// forty minutes after the close with a ten minute bound, so it can end after the run at forty-five.
-func (j *job) After() []string {
+// Rules is the one declaration of the job's rules: the slot of the manifest, the run bound and the restart rule
+// (false: a rerun is a new run id and adds rows), and the jobs whose output the run reads: option_candidates (its
+// put rows of the day, read by the fit rows) and position_marks (the share valuations). Naming position_marks is
+// what makes the reconciler run this job once more when the marks of the day end after its run (rerunMarked,
+// finishedBeforeUpstream): the valuation is written forty minutes after the close with a ten minute bound, so it
+// can end after the run at forty-five. The instance of a market names its own market's jobs (m.After).
+func (j *job) Rules() runner.JobRules {
+	after := []string{"option_candidates", "position_marks"}
 	if len(j.after) > 0 {
-		return slices.Clone(j.after)
+		after = slices.Clone(j.after)
 	}
-	return []string{"option_candidates", "position_marks"}
+	return runner.JobRules{Scheduled: true, Calendar: j.calendar, Anchor: j.anchor, Zone: j.zone, Offset: j.offset,
+		After: after, RunBound: j.bound, RestartSensitive: j.m.Schedule.RestartSensitive}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.bound }
-
-// RestartSensitive is false: a rerun is a new run id and adds rows.
-func (j *job) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
 
 // Plan returns one key per alias and the hash of the plan.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

@@ -95,15 +95,15 @@ var marketJobs = map[string][]marketDecl{
 	},
 }
 
-// marketAfter are the upstream jobs of an instance, by instance id: the jobs of its own market that it reads. The
-// account job runs after the US close only, so the Tokyo position_marks follows none.
+// marketAfter are the upstream jobs of an instance, by instance id, that the job's own declaration (JobRules.After
+// of the job without a market) does not give: the jobs of its own market that it reads. An instance with no entry
+// takes the declaration of its job. The account job runs after the US close only, so the Tokyo position_marks
+// follows none, and the Tokyo book_risk and data_check name the Tokyo jobs.
 var marketAfter = map[string][]string{
 	"compute_figures":    {"iv_history", "option_eod", "quote_snapshot"},
 	"compute_figures_jp": {"iv_history_jp", "option_eod_jp"},
 	"position_marks":     {"account_capture"},
-	"book_risk":          {"option_candidates", "position_marks"},
 	"book_risk_jp":       {"option_candidates_jp", "position_marks_jp"},
-	"data_check":         {"book_risk", "recon_bars"},
 	"data_check_jp":      {"book_risk_jp", "recon_bars_jp"},
 }
 

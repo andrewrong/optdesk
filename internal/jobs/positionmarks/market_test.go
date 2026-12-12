@@ -9,6 +9,7 @@ import (
 	"github.com/jonboulle/clockwork"
 
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -100,19 +101,15 @@ func TestMarketInstanceReadsTheDayOfItsZone(t *testing.T) {
 // covers: A1
 func TestMarketInstanceScheduleAndAfter(t *testing.T) {
 	t.Parallel()
-	type scheduled interface {
-		Schedule() (string, string, string, time.Duration)
-		After() []string
-	}
 	jp := marketEnv(t, jpMarket, t0, nil).j
-	if cal, _, _, off := jp.Schedule(); cal != "XTKS" || off != 40*time.Minute {
-		t.Errorf("Tokyo schedule %s %v, want XTKS 40m", cal, off)
+	if r := runner.RulesOf(jp); r.Calendar != "XTKS" || r.Offset != 40*time.Minute {
+		t.Errorf("Tokyo schedule %s %v, want XTKS 40m", r.Calendar, r.Offset)
 	}
-	if got := scheduled(jp).After(); len(got) != 0 {
+	if got := runner.RulesOf(jp).After; len(got) != 0 {
 		t.Errorf("Tokyo After() = %v, want none (the account job runs after the US close)", got)
 	}
 	us := marketEnv(t, usMarket, t0, nil).j
-	if got := scheduled(us).After(); !slices.Equal(got, []string{"account_capture"}) {
+	if got := runner.RulesOf(us).After; !slices.Equal(got, []string{"account_capture"}) {
 		t.Errorf("US After() = %v", got)
 	}
 }
@@ -120,17 +117,14 @@ func TestMarketInstanceScheduleAndAfter(t *testing.T) {
 // covers: A2
 func TestPositionMarksWindowEndAfterSlot(t *testing.T) {
 	t.Parallel()
-	type windowed interface {
-		Window() (string, time.Duration, time.Duration)
-	}
 	for _, m := range []shared.Market{usMarket, jpMarket} {
 		j := marketEnv(t, m, t0, nil).j
-		w, ok := any(j).(windowed)
-		if !ok {
-			t.Fatalf("%s has no Window()", m.ID)
+		rules := runner.RulesOf(j)
+		if rules.Window == nil {
+			t.Fatalf("%s has no window", m.ID)
 		}
-		cal, _, _, slotOff := j.Schedule()
-		wcal, open, end := w.Window()
+		cal, slotOff := rules.Calendar, rules.Offset
+		wcal, open, end := rules.Window.CalendarID, rules.Window.OpenOffset, rules.Window.CloseOffset
 		if wcal != cal || open != 0 {
 			t.Errorf("%s window calendar %q open %v, want %q 0", m.ID, wcal, open, cal)
 		}

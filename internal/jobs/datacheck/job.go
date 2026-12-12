@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
 )
@@ -98,17 +99,18 @@ func newWithRules(st Stores, clk clock.Clock, rules []Rule) (contracts.Job, erro
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the job's rules: the slot of the manifest, the run bound and the restart rule
+// (false: a rerun is a new run and adds rows), and the jobs it follows: the book risk and the bar reconciliation of
+// its market (m.After names those of another market; none of them belongs to the job of every market).
+func (j *job) Rules() runner.JobRules {
 	s := j.m.Schedule
-	return s.Calendar, s.Anchor, s.Zone, s.Offset
+	after := []string{"book_risk", "recon_bars"}
+	if j.scope != nil && len(j.scope.After) > 0 {
+		after = slices.Clone(j.scope.After)
+	}
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: s.Zone, Offset: s.Offset,
+		After: after, RunBound: s.RunBound, RestartSensitive: s.RestartSensitive}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.m.Schedule.RunBound }
-
-// RestartSensitive is false: a rerun is a new run and adds rows.
-func (j *job) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
 
 // Plan returns the one key of the day, {datacheck.run, check}, and a hash of the manifest version and the day.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

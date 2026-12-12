@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/rules"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -112,21 +113,17 @@ func TestMarketInstanceRunLeavesOtherMarketAlone(t *testing.T) {
 // covers: A1
 func TestMarketInstanceScheduleAndAfter(t *testing.T) {
 	t.Parallel()
-	type sched interface {
-		Schedule() (string, string, string, time.Duration)
-		After() []string
-	}
 	us, jp := marketJob(t, world(), usMarket), marketJob(t, world(), jpMarket)
 	if us.ID() != "compute_figures" || jp.ID() != "compute_figures_jp" {
 		t.Fatalf("ids %q %q", us.ID(), jp.ID())
 	}
-	if cal, _, _, off := jp.(sched).Schedule(); cal != "XTKS" || off != 20*time.Minute {
-		t.Errorf("Tokyo schedule %s %v, want XTKS 20m", cal, off)
+	if r := runner.RulesOf(jp); r.Calendar != "XTKS" || r.Offset != 20*time.Minute {
+		t.Errorf("Tokyo schedule %s %v, want XTKS 20m", r.Calendar, r.Offset)
 	}
-	if got := jp.(sched).After(); !slices.Equal(got, []string{"option_eod_jp"}) {
+	if got := runner.RulesOf(jp).After; !slices.Equal(got, []string{"option_eod_jp"}) {
 		t.Errorf("Tokyo After() = %v, want [option_eod_jp]", got)
 	}
-	if got := us.(sched).After(); !slices.Equal(got, []string{"option_eod", "quote_snapshot"}) {
+	if got := runner.RulesOf(us).After; !slices.Equal(got, []string{"option_eod", "quote_snapshot"}) {
 		t.Errorf("US After() = %v, want [option_eod quote_snapshot]", got)
 	}
 }

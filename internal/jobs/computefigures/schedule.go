@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 // scheduleTable is the [schedule] table of job.toml; offset and run_bound are Go durations.
@@ -46,18 +47,16 @@ func scheduleOf(t scheduleTable) (schedule, error) {
 	return s, nil
 }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.sched.calendar, j.sched.anchor, j.sched.zone, j.sched.offset
-}
-
+// Rules is the one declaration of the slot, the upstream jobs, the run bound and the restart rule of the job.
 // After is the ids of the jobs of the same day that compute_figures reads; iv_history stores the IBKR series the IV rank
 // and percentile are computed from.
-func (j *job) After() []string {
+func (j *job) Rules() runner.JobRules {
+	after := []string{"iv_history", "option_eod", "option_eod_jp", "quote_snapshot"}
 	if j.scope != nil && len(j.scope.after) > 0 {
-		return slices.Clone(j.scope.after)
+		after = slices.Clone(j.scope.after)
 	}
-	return []string{"iv_history", "option_eod", "option_eod_jp", "quote_snapshot"}
+	return runner.JobRules{Scheduled: true, Calendar: j.sched.calendar, Anchor: j.sched.anchor, Zone: j.sched.zone,
+		Offset: j.sched.offset, After: after, RunBound: j.sched.runBound, RestartSensitive: j.sched.restartSensitive}
 }
 
 // Inputs gives the keys the figure of key reads: for each dataset of its [inputs] entry in job.toml, the key of the
@@ -104,12 +103,6 @@ func WithBarKeys(j contracts.Job, keyOf func(symbol string) string) contracts.Jo
 	}
 	return j
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.sched.runBound }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (j *job) RestartSensitive() bool { return j.sched.restartSensitive }
 
 // Postcondition is true when the key has an ok reading for the as-of day. A missing reading row is not done:
 // its input may arrive later, and the next run then stores the recomputed figure as a new rev.

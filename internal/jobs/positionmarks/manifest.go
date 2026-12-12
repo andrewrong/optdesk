@@ -3,34 +3,29 @@ package positionmarks
 import (
 	_ "embed"
 	"errors"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/pelletier/go-toml/v2"
 )
 
-// Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the job's rules: the slot of the manifest (calendar and offset of the market
+// instance), the jobs of the same day it reads (account_capture, which runs after the US close only, so the
+// instance of another market reads none), the run bound, the restart rule, and the run window of a day: from the
+// session open to the slot start (close plus the offset) plus the run bound, so a run started at the slot can
+// finish inside it; same shape as accountcapture.
+func (j *job) Rules() runner.JobRules {
 	cal, anchor, zone, off := j.m.sched.Schedule()
+	after := []string{"account_capture"}
 	if j.scope != nil {
 		cal, off = j.scope.Calendar, j.scope.Offset
+		after = append([]string(nil), j.scope.After...)
 	}
-	return cal, anchor, zone, off
+	bound := j.m.sched.RunBound()
+	return runner.JobRules{Scheduled: true, Calendar: cal, Anchor: anchor, Zone: zone, Offset: off, After: after,
+		Window:   &runner.WindowRule{CalendarID: cal, CloseOffset: off + bound},
+		RunBound: bound, RestartSensitive: j.m.sched.RestartSensitive()}
 }
-
-// After is the ids of the jobs of the same day that position_marks reads.
-func (j *job) After() []string {
-	if j.scope != nil {
-		return append([]string(nil), j.scope.After...)
-	}
-	return []string{"account_capture"}
-}
-
-// RunBound is the longest time one run may take; 0 when the table gives none.
-func (j *job) RunBound() time.Duration { return j.m.sched.RunBound() }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (j *job) RestartSensitive() bool { return j.m.sched.RestartSensitive() }
 
 // manifest is job.toml.
 type manifest struct {
@@ -58,11 +53,4 @@ func parseManifest(data []byte) (manifest, error) {
 	}
 	m.sched = s
 	return m, nil
-}
-
-// Window is the run window of a day: from the session open to the slot start (close plus the schedule
-// offset) plus the run bound, so a run started at the slot can finish inside it; same shape as accountcapture.
-func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	cal, _, _, offset := j.Schedule()
-	return cal, 0, offset + j.m.sched.RunBound()
 }

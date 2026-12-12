@@ -12,6 +12,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -255,9 +256,8 @@ func TestNewRefusesNil(t *testing.T) {
 func TestScheduleOfJob(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	cal, anchor, zone, off := r.j.(interface {
-		Schedule() (string, string, string, time.Duration)
-	}).Schedule()
+	rules := r.j.(runner.Ruled).Rules()
+	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if r.j.ID() != "underlying_resolve" || cal != "XNYS" || anchor != "session_close" ||
 		zone != "America/New_York" || off != 45*time.Minute {
 		t.Fatalf("%s %s %s %s %s", r.j.ID(), cal, anchor, zone, off)

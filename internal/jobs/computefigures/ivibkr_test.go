@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 const (
@@ -83,11 +84,7 @@ func TestIvStatsDoesNotKeepOwnSourceValue(t *testing.T) {
 // covers: A7
 func TestComputeFiguresAfterIvHistory(t *testing.T) {
 	t.Parallel()
-	d, ok := newJob(t, world(), newFigs()).(interface{ After() []string })
-	if !ok {
-		t.Fatal("compute_figures has no After")
-	}
-	if got := d.After(); !slices.Contains(got, "iv_history") {
+	if got := runner.RulesOf(newJob(t, world(), newFigs())).After; !slices.Contains(got, "iv_history") {
 		t.Fatalf("After() = %v, want iv_history among them", got)
 	}
 }

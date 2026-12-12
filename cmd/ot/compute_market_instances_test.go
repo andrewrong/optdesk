@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
 )
 
@@ -96,13 +97,18 @@ func TestMarketComputeJobsWiredWithAfter(t *testing.T) {
 	for _, r := range jobTable {
 		known[r.ID] = true
 	}
+	// the upstream jobs an instance really has: its market's entry, else the declaration of its job
+	after := map[string][]string{}
+	for _, j := range marketRuleJobs(t) {
+		after[j.ID()] = runner.RulesOf(j).After
+	}
 	for _, base := range perMarketComputeBases {
 		for _, m := range marketsOf(base) {
 			jp := strings.HasSuffix(m.ID, "_jp")
-			if len(m.After) == 0 && m.ID != "position_marks_jp" {
+			if len(after[m.ID]) == 0 && m.ID != "position_marks_jp" {
 				t.Errorf("%s declares no upstream", m.ID)
 			}
-			for _, up := range m.After {
+			for _, up := range after[m.ID] {
 				if !known[up] {
 					t.Errorf("%s follows %s, which is no job", m.ID, up)
 				}

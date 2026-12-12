@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -136,14 +137,9 @@ func specOf(typ string, c broker.Contract) store.InstrumentSpec {
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the slot, the run bound and the restart rule of the job. A re-run is safe
+// (RestartSensitive is false): a re-run is idempotent: it upserts the same keys and an equal row changes nothing.
+func (j *job) Rules() runner.JobRules {
 	s := j.m.Schedule
-	return s.Calendar, s.Anchor, "", s.Offset
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: "", Offset: s.Offset, RunBound: s.RunBound}
 }
-
-// RunBound is the longest time one run of a key may take.
-func (j *job) RunBound() time.Duration { return j.m.Schedule.RunBound }
-
-// RestartSensitive is false: a re-run is idempotent: it upserts the same keys and an equal row changes nothing.
-func (j *job) RestartSensitive() bool { return false }
