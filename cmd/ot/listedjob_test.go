@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -278,17 +279,17 @@ func TestListedForwardsOptionalMethods(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	h := newHarness(t, groupBars, activeRow("AAA"))
-	cal, anchor, zone, off := h.job.Schedule()
-	if cal != "cal-b" || anchor != "anchor" || zone != "zone" || off != time.Hour {
-		t.Fatalf("schedule %v %v %v %v", cal, anchor, zone, off)
+	rules := runner.RulesOf(h.job)
+	if rules.Calendar != "cal-b" || rules.Anchor != "anchor" || rules.Zone != "zone" || rules.Offset != time.Hour {
+		t.Fatalf("schedule %+v", rules)
 	}
-	if h.job.RunBound() != 7*time.Minute || !h.job.RestartSensitive() || h.job.ID() != "fake" {
+	if rules.RunBound != 7*time.Minute || !rules.RestartSensitive || h.job.ID() != "fake" {
 		t.Fatal("forwarding")
 	}
 	if _, _, err := h.job.Plan(ctx, "2026-11-11"); err != nil {
 		t.Fatal(err)
 	}
-	if cal, _, _, _ := h.job.Schedule(); cal != "cal-c" {
+	if cal := runner.RulesOf(h.job).Calendar; cal != "cal-c" {
 		t.Fatalf("schedule after plan: %v", cal)
 	}
 }

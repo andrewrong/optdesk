@@ -244,11 +244,7 @@ func TestWiredCandidatesDeclareUpstream(t *testing.T) {
 			if _, listed := listedOf(j); !listed || j.ID() != c.id {
 				t.Fatalf("job %T id %q, want the listed %s", j, j.ID(), c.id)
 			}
-			dep, ok := j.(runner.Dependent)
-			if !ok {
-				t.Fatalf("the wired %s (%T) is not a runner.Dependent: the reconciler never re-runs it after %v", c.id, j, c.after)
-			}
-			if got := dep.After(); !slices.Equal(got, c.after) {
+			if got := runner.RulesOf(j).After; !slices.Equal(got, c.after) {
 				t.Fatalf("After() = %v, want %v", got, c.after)
 			}
 		})

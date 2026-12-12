@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 // declJob is a scheduled job that declares upstream jobs and inputs, as compute_figures does.
@@ -59,11 +60,7 @@ func assembleDecl(t *testing.T, withFundamentals bool, m shared.Market) contract
 }
 
 func afterOf(j contracts.Job) []string {
-	a, ok := j.(interface{ After() []string })
-	if !ok {
-		return nil
-	}
-	return a.After()
+	return runner.RulesOf(j).After
 }
 
 func TestAssembledJobsKeepSchedulingDeclarations(t *testing.T) {

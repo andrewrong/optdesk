@@ -328,3 +328,62 @@ type DetachedReconciler interface {
 type JobLockHolder interface {
 	Holder(jobID string) (since time.Time, ok bool)
 }
+
+// JobRules is the whole of what the runner reads about a job's timing and order, one value per job.
+// The zero value is a job that is not scheduled and has no window, no upstream, no repeat and no bound.
+type JobRules struct {
+	// Scheduled is true for a job that has a slot; Calendar, Anchor, Zone and Offset are the values of
+	// Scheduled.Schedule and are read only when it is set.
+	Scheduled bool
+	Calendar  string
+	Anchor    string
+	Zone      string
+	Offset    time.Duration
+	// Window is the window rule of the datasets the job plans; nil means the rule the reconciler was built with.
+	Window *WindowRule
+	// After are the ids of the jobs of the same day the job reads.
+	After []string
+	// Every and Span are the values of Repeated.Repeat; a zero Every is one start a day.
+	Every time.Duration
+	Span  time.Duration
+	// RunBound is the longest time one run of a key may take; zero means the runner's default.
+	RunBound time.Duration
+	// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
+	RestartSensitive bool
+}
+
+// Ruled is the optional method of a job: all its rules in one value. A job without it gets the value RulesOf
+// builds from its single-purpose methods (Scheduled, Repeated, Windowed, Dependent, Bounded, RestartSensitive).
+type Ruled interface {
+	Rules() JobRules
+}
+
+// RulesOf is the one way the runner reads the rules of a job: Rules() when the job has it, else the value
+// built from the single-purpose methods. A method the job lacks leaves its fields at the zero value.
+func RulesOf(job contracts.Job) JobRules {
+	if r, ok := job.(Ruled); ok {
+		return r.Rules()
+	}
+	var out JobRules
+	if s, ok := job.(Scheduled); ok {
+		out.Scheduled = true
+		out.Calendar, out.Anchor, out.Zone, out.Offset = s.Schedule()
+	}
+	if r, ok := job.(Repeated); ok {
+		out.Every, out.Span = r.Repeat()
+	}
+	if w, ok := job.(Windowed); ok {
+		cal, open, closeOff := w.Window()
+		out.Window = &WindowRule{CalendarID: cal, OpenOffset: open, CloseOffset: closeOff}
+	}
+	if d, ok := job.(Dependent); ok {
+		out.After = d.After()
+	}
+	if b, ok := job.(Bounded); ok {
+		out.RunBound = b.RunBound()
+	}
+	if r, ok := job.(RestartSensitive); ok {
+		out.RestartSensitive = r.RestartSensitive()
+	}
+	return out
+}

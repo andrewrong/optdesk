@@ -46,16 +46,16 @@ func assembledMarks(t *testing.T) contracts.Job {
 // now and the first window end after now, the end being the session close plus the close offset of Window().
 func storedState(t *testing.T, j contracts.Job, now time.Time) store.JobState {
 	t.Helper()
-	cal, anchor, zone, off := j.(runner.Scheduled).Schedule()
-	slot := runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: off}
+	rules := runner.RulesOf(j)
+	slot := runner.Slot{JobID: j.ID(), CalendarID: rules.Calendar, Anchor: rules.Anchor, Zone: rules.Zone, Offset: rules.Offset}
 	starts, err := sched.NextStarts(context.Background(), sessionCal{}, []runner.Slot{slot}, now.Add(-48*time.Hour), 6)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := store.JobState{JobID: j.ID(), RestartSensitive: j.(runner.RestartSensitive).RestartSensitive()}
+	st := store.JobState{JobID: j.ID(), RestartSensitive: rules.RestartSensitive}
 	var closeOffset time.Duration
-	if w, ok := j.(runner.Windowed); ok {
-		_, _, closeOffset = w.Window()
+	if w := rules.Window; w != nil {
+		closeOffset = w.CloseOffset
 	}
 	for _, s := range starts {
 		if st.NextStart.IsZero() && s.At.After(now) {

@@ -168,8 +168,8 @@ func TestJPJobSlotFromItsSchedule(t *testing.T) {
 		if j.ID() != jobOptionEodJP {
 			continue
 		}
-		cid, anchor, zone, off := j.(runner.Scheduled).Schedule()
-		slots = append(slots, runner.Slot{JobID: j.ID(), CalendarID: cid, Anchor: anchor, Zone: zone, Offset: off})
+		rules := runner.RulesOf(j)
+		slots = append(slots, runner.Slot{JobID: j.ID(), CalendarID: rules.Calendar, Anchor: rules.Anchor, Zone: rules.Zone, Offset: rules.Offset})
 	}
 	if len(slots) != 1 {
 		t.Fatalf("jobs %v", jobIDs(r.jobs))

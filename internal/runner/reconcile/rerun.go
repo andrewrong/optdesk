@@ -22,8 +22,8 @@ func (r *reconciler) rerunMarked(
 	ctx context.Context, dc *dayCtx, d contracts.Job, keys []contracts.ExpectedKey,
 	byKey map[contracts.ExpectedKey][]store.Run, ends map[string]bool,
 ) (bool, error) {
-	dep, ok := d.(runner.Dependent)
-	if !ok || len(keys) == 0 {
+	after := runner.RulesOf(d).After
+	if len(after) == 0 || len(keys) == 0 {
 		return false, nil
 	}
 	partial, marked := true, true // no key carries upstream_missing; every newest run is marked
@@ -48,7 +48,7 @@ func (r *reconciler) rerunMarked(
 		}
 	}
 	terminal := true // every upstream is ok or ended: its terminal end is known
-	for _, id := range dep.After() {
+	for _, id := range after {
 		st, err := r.upstreamState(ctx, dc, id, ends)
 		if err != nil {
 			return false, err
@@ -65,17 +65,17 @@ func (r *reconciler) rerunMarked(
 	if marked {
 		// A key that no run stored and that reached the window close as no_value turns the upstream ok
 		// without new data: the partial run already read its terminal end.
-		return !partial || !r.upstreamHasUnstoredKey(dc, dep, byKey), nil
+		return !partial || !r.upstreamHasUnstoredKey(dc, after, byKey), nil
 	}
-	return terminal && r.finishedBeforeUpstream(dc, dep, byKey, newestEnd), nil
+	return terminal && r.finishedBeforeUpstream(dc, after, byKey, newestEnd), nil
 }
 
 // finishedBeforeUpstream reports, for a dependent whose newest runs are unmarked, whether they all finished
 // before an upstream reached its terminal end for the day (every key stored, no_value or ended).
 func (r *reconciler) finishedBeforeUpstream(
-	dc *dayCtx, dep runner.Dependent, byKey map[contracts.ExpectedKey][]store.Run, newestEnd time.Time,
+	dc *dayCtx, after []string, byKey map[contracts.ExpectedKey][]store.Run, newestEnd time.Time,
 ) bool {
-	for _, id := range dep.After() {
+	for _, id := range after {
 		if end, has := r.upstreamFinished(dc, id, byKey); has && newestEnd.Before(end) {
 			return true
 		}
@@ -113,8 +113,8 @@ func (r *reconciler) upstreamFinished(dc *dayCtx, id string, byKey map[contracts
 
 // upstreamHasUnstoredKey reports whether a key of an upstream in After() has no ok run: it failed or was
 // closed as no_value, so its upstream being ok brings no new quote.
-func (r *reconciler) upstreamHasUnstoredKey(dc *dayCtx, dep runner.Dependent, byKey map[contracts.ExpectedKey][]store.Run) bool {
-	for _, id := range dep.After() {
+func (r *reconciler) upstreamHasUnstoredKey(dc *dayCtx, after []string, byKey map[contracts.ExpectedKey][]store.Run) bool {
+	for _, id := range after {
 		for _, k := range dc.keysOf(id) {
 			if !slices.ContainsFunc(byKey[k], func(run store.Run) bool {
 				return run.Status == store.RunDone && run.ErrorCode == ""

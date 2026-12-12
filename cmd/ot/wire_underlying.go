@@ -190,16 +190,8 @@ func (f jobFactory) listed(group string, build listedBuild) (contracts.Job, erro
 	return listedWin{j}, nil
 }
 
-// listedWin is a listedJob that answers the window of the newest inner job; a job without one answers the zero rule,
-// which a reconciler reads as its own default.
+// listedWin is a listedJob; the window of the newest inner job comes with its Rules().
 type listedWin struct{ *listedJob }
-
-func (w listedWin) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	if win, ok := w.current().(runner.Windowed); ok {
-		return win.Window()
-	}
-	return "", 0, 0
-}
 
 // listedPost is a listedJob over inner jobs that have a postcondition: it forwards it to the newest inner job.
 type listedPost struct{ listedWin }

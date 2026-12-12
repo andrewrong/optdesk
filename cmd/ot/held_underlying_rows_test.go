@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -260,20 +261,15 @@ func TestHeldRowForwardsOptionals(t *testing.T) {
 	if r.job.ID() != "underlying_resolve" {
 		t.Fatalf("id %q", r.job.ID())
 	}
-	s, ok := r.job.(interface {
-		Schedule() (string, string, string, time.Duration)
-	})
-	if !ok {
-		t.Fatal("no Schedule")
-	}
-	cal, anchor, zone, off := s.Schedule()
+	rules := runner.RulesOf(r.job)
+	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if cal != "XNYS" || anchor != "session_close" || zone != "America/New_York" || off != 45*time.Minute {
 		t.Fatalf("schedule %s %s %s %v", cal, anchor, zone, off)
 	}
-	if b, ok := r.job.(interface{ RunBound() time.Duration }); !ok || b.RunBound() != 10*time.Minute {
+	if rules.RunBound != 10*time.Minute {
 		t.Fatal("RunBound")
 	}
-	if b, ok := r.job.(interface{ RestartSensitive() bool }); !ok || !b.RestartSensitive() {
+	if !rules.RestartSensitive {
 		t.Fatal("RestartSensitive")
 	}
 }

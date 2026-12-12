@@ -121,9 +121,7 @@ func (j marketNamedJob) ID() string { return j.id }
 // scheduledNamedJob is marketNamedJob that keeps the slot of the fake it wraps.
 type scheduledNamedJob struct{ marketNamedJob }
 
-func (j scheduledNamedJob) Schedule() (string, string, string, time.Duration) {
-	return j.Job.(runner.Scheduled).Schedule()
-}
+func (j scheduledNamedJob) Rules() runner.JobRules { return runner.RulesOf(j.Job) }
 
 // testMarket is real as long as it accepts the job (one built by its constructor); a fake job becomes marketNamedJob.
 func testMarket(inner marketFunc) marketFunc {
@@ -135,7 +133,7 @@ func testMarket(inner marketFunc) marketFunc {
 			return namedScheduledJob{scheduledJob: sj, id: m.ID}, nil
 		}
 		named := marketNamedJob{Job: j, id: m.ID}
-		if _, ok := j.(runner.Scheduled); ok {
+		if runner.RulesOf(j).Scheduled {
 			return scheduledNamedJob{named}, nil
 		}
 		return named, nil
