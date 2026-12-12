@@ -273,10 +273,8 @@ func every(ctx context.Context, clk clockwork.Clock, fn func() bool) (stop func(
 
 // runBound is the longest time one run of job may take.
 func runBound(job contracts.Job) time.Duration {
-	if b, ok := job.(runner.Bounded); ok {
-		if d := b.RunBound(); d > 0 {
-			return d
-		}
+	if d := runner.RulesOf(job).RunBound; d > 0 {
+		return d
 	}
 	return defaultRunBound
 }
@@ -524,11 +522,7 @@ func (r *reconciler) upstreamState(ctx context.Context, dc *dayCtx, id string, e
 // call and not ended (no wait: the end of that upstream starts the job); mark is reasonUpstreamMissing when
 // an upstream did not run, reasonUpstreamPartial when one ended with a key not stored. A job with no upstream has neither.
 func (r *reconciler) gate(ctx context.Context, dc *dayCtx, job contracts.Job, ends map[string]bool) (mark string, leave bool, err error) {
-	dep, ok := job.(runner.Dependent)
-	if !ok {
-		return "", false, nil
-	}
-	for _, id := range dep.After() {
+	for _, id := range runner.RulesOf(job).After {
 		st, err := r.upstreamState(ctx, dc, id, ends)
 		if err != nil {
 			return "", false, err
@@ -562,8 +556,7 @@ func (r *reconciler) consoleMark(ctx context.Context, dc *dayCtx, job contracts.
 // the day, whose slot has passed and that has not run for the day. The caller waits for dc.wg.
 func (r *reconciler) trigger(ctx context.Context, dc *dayCtx, up string, upEndedOK bool) {
 	for _, d := range r.jobs {
-		dep, ok := d.(runner.Dependent)
-		if !ok || ctx.Err() != nil || !slices.Contains(dep.After(), up) {
+		if ctx.Err() != nil || !slices.Contains(runner.RulesOf(d).After, up) {
 			continue
 		}
 		if _, has := dc.sess[r.jobCalendar(d)]; !has || len(dc.keysOf(d.ID())) == 0 {

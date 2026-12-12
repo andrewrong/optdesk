@@ -52,12 +52,11 @@ func subjectsOf(t *testing.T, j contracts.Job) []string {
 
 func slotOf(t *testing.T, j contracts.Job) (cal string, offset time.Duration) {
 	t.Helper()
-	s, ok := j.(runner.Scheduled)
-	if !ok {
+	rules := runner.RulesOf(j)
+	if !rules.Scheduled {
 		t.Fatalf("%s has no schedule", j.ID())
 	}
-	cal, _, _, offset = s.Schedule()
-	return cal, offset
+	return rules.Calendar, rules.Offset
 }
 
 // covers: A1
@@ -155,12 +154,11 @@ func slotsOf(t *testing.T, js []contracts.Job) []runner.Slot {
 	t.Helper()
 	var out []runner.Slot
 	for _, j := range js {
-		s, ok := j.(runner.Scheduled)
-		if !ok {
+		rules := runner.RulesOf(j)
+		if !rules.Scheduled {
 			t.Fatalf("%s has no schedule", j.ID())
 		}
-		cal, anchor, zone, off := s.Schedule()
-		out = append(out, runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: off})
+		out = append(out, runner.Slot{JobID: j.ID(), CalendarID: rules.Calendar, Anchor: rules.Anchor, Zone: rules.Zone, Offset: rules.Offset})
 	}
 	return out
 }

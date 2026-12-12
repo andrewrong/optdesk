@@ -21,34 +21,30 @@ const slotCheckDays = 7
 // can-restart a window that is already over when it starts. A calendar that cannot answer is no verdict here.
 func checkSlotWindows(ctx context.Context, cal clock.Calendar, js []contracts.Job, from time.Time) error {
 	for _, j := range js {
-		sj, ok := j.(runner.Scheduled)
-		if !ok {
+		rules := runner.RulesOf(j)
+		if !rules.Scheduled || !rules.RestartSensitive {
 			continue
 		}
-		if rs, ok := j.(runner.RestartSensitive); !ok || !rs.RestartSensitive() {
-			continue
-		}
-		if err := checkSlotWindow(ctx, cal, j, sj, from); err != nil {
+		if err := checkSlotWindow(ctx, cal, j.ID(), rules, from); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func checkSlotWindow(ctx context.Context, cal clock.Calendar, j contracts.Job, sj runner.Scheduled, from time.Time) error {
-	calID, anchor, zone, offset := sj.Schedule()
-	slot := runner.Slot{JobID: j.ID(), CalendarID: calID, Anchor: anchor, Zone: zone, Offset: offset}
+func checkSlotWindow(ctx context.Context, cal clock.Calendar, id string, rules runner.JobRules, from time.Time) error {
+	calID := rules.Calendar
+	slot := runner.Slot{JobID: id, CalendarID: calID, Anchor: rules.Anchor, Zone: rules.Zone, Offset: rules.Offset}
 	starts, err := sched.NextStarts(ctx, cal, []runner.Slot{slot}, from, slotCheckDays)
 	if err != nil {
 		return nil
 	}
 	winCal, closeOffset := calID, time.Duration(0)
-	if w, ok := j.(runner.Windowed); ok {
-		id, _, off := w.Window()
-		if id != "" {
-			winCal = id
+	if w := rules.Window; w != nil {
+		if w.CalendarID != "" {
+			winCal = w.CalendarID
 		}
-		closeOffset = off
+		closeOffset = w.CloseOffset
 	}
 	for _, s := range starts {
 		day := contracts.Day(s.At.UTC().Format(time.DateOnly))
@@ -57,7 +53,7 @@ func checkSlotWindow(ctx context.Context, cal clock.Calendar, j contracts.Job, s
 			continue
 		}
 		if end := ses.CloseAt.Add(closeOffset); !end.After(s.At) {
-			return fmt.Errorf("job %s starts at %s, not before the end of its window at %s", j.ID(),
+			return fmt.Errorf("job %s starts at %s, not before the end of its window at %s", id,
 				s.At.UTC().Format(time.RFC3339), end.UTC().Format(time.RFC3339))
 		}
 	}

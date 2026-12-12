@@ -74,10 +74,10 @@ func TestWiredQuoteSnapshotStartsEachSlot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal, anchor, zone, offset := j.(runner.Scheduled).Schedule()
-	slot := runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: offset}
-	if r, ok := j.(runner.Repeated); ok {
-		slot.Every, slot.Span = r.Repeat()
+	rules := runner.RulesOf(j)
+	slot := runner.Slot{JobID: j.ID(), CalendarID: rules.Calendar, Anchor: rules.Anchor, Zone: rules.Zone, Offset: rules.Offset}
+	if rules.Every != 0 {
+		slot.Every, slot.Span = rules.Every, rules.Span
 	}
 	from := time.Date(2026, 11, 4, 0, 0, 0, 0, loc)
 	starts, err := sched.NextStarts(context.Background(), qsCalendar{loc}, []runner.Slot{slot}, from, 1)

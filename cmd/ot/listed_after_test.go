@@ -71,23 +71,19 @@ func TestListedForwardsAfter(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			j := listedOver(t, c.mk)
-			dep, ok := j.(runner.Dependent)
-			if !ok {
-				t.Fatalf("%T is not a runner.Dependent: the reconciler never orders it after its upstream", j)
-			}
-			got := dep.After()
+			got := runner.RulesOf(j).After
 			if !slices.Equal(got, []string{"option_open"}) {
 				t.Fatalf("After() = %v, want the inner job's [option_open]", got)
 			}
 			got[0] = "changed"
-			if again := dep.After(); !slices.Equal(again, []string{"option_open"}) {
+			if again := runner.RulesOf(j).After; !slices.Equal(again, []string{"option_open"}) {
 				t.Fatalf("After() = %v after the caller changed its copy, want [option_open]", again)
 			}
 			// A Plan rebuilds the inner job: After answers from the newest one.
 			if _, _, err := j.Plan(context.Background(), "2026-12-03"); err != nil {
 				t.Fatal(err)
 			}
-			if got := dep.After(); !slices.Equal(got, []string{"option_open", "fred_daily"}) {
+			if got := runner.RulesOf(j).After; !slices.Equal(got, []string{"option_open", "fred_daily"}) {
 				t.Fatalf("After() = %v after a Plan, want the newest inner job's [option_open fred_daily]", got)
 			}
 		})
@@ -107,11 +103,7 @@ func TestListedWithoutAfterIsEmpty(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			j := listedOver(t, c.mk)
-			dep, ok := j.(runner.Dependent)
-			if !ok {
-				t.Fatalf("%T is not a runner.Dependent", j)
-			}
-			if got := dep.After(); len(got) != 0 {
+			if got := runner.RulesOf(j).After; len(got) != 0 {
 				t.Fatalf("After() = %v, want none for an inner job without After", got)
 			}
 		})

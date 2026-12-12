@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -224,22 +225,11 @@ func (s planSnap) holds(keys []contracts.ExpectedKey) bool {
 	return true
 }
 
-// Schedule is the schedule of the newest inner job.
-func (l *listedJob) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	if s, ok := l.current().(interface {
-		Schedule() (string, string, string, time.Duration)
-	}); ok {
-		return s.Schedule()
-	}
-	return "", "", "", 0
-}
-
-// After is a copy of the upstream ids of the newest inner job; empty when it has none.
-func (l *listedJob) After() []string {
-	if d, ok := l.current().(interface{ After() []string }); ok {
-		return slices.Clone(d.After())
-	}
-	return nil
+// Rules are the rules of the newest inner job, whole; After is a copy.
+func (l *listedJob) Rules() runner.JobRules {
+	r := runner.RulesOf(l.current())
+	r.After = slices.Clone(r.After)
+	return r
 }
 
 // Inputs is the declaration of inputs of the newest inner job; empty when it has none.
@@ -250,22 +240,6 @@ func (l *listedJob) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
 		return d.Inputs(key)
 	}
 	return nil
-}
-
-// RunBound is the bound of the newest inner job.
-func (l *listedJob) RunBound() time.Duration {
-	if s, ok := l.current().(interface{ RunBound() time.Duration }); ok {
-		return s.RunBound()
-	}
-	return 0
-}
-
-// RestartSensitive is the flag of the newest inner job.
-func (l *listedJob) RestartSensitive() bool {
-	if s, ok := l.current().(interface{ RestartSensitive() bool }); ok {
-		return s.RestartSensitive()
-	}
-	return false
 }
 
 // asTyped returns the TypedError err is or wraps; an error that is none becomes a Permanent listedError that

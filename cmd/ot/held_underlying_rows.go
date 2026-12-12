@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -86,31 +87,8 @@ func heldRows(inner contracts.Job, list underlying.Reader, adder underlying.Held
 // ID is the id of the inner job.
 func (h *heldRowsJob) ID() string { return h.inner.ID() }
 
-// Schedule is the schedule of the inner job.
-func (h *heldRowsJob) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	if s, ok := h.inner.(interface {
-		Schedule() (string, string, string, time.Duration)
-	}); ok {
-		return s.Schedule()
-	}
-	return "", "", "", 0
-}
-
-// RunBound is the bound of the inner job.
-func (h *heldRowsJob) RunBound() time.Duration {
-	if s, ok := h.inner.(interface{ RunBound() time.Duration }); ok {
-		return s.RunBound()
-	}
-	return 0
-}
-
-// RestartSensitive is the flag of the inner job.
-func (h *heldRowsJob) RestartSensitive() bool {
-	if s, ok := h.inner.(interface{ RestartSensitive() bool }); ok {
-		return s.RestartSensitive()
-	}
-	return false
-}
+// Rules are the rules of the inner job, whole.
+func (h *heldRowsJob) Rules() runner.JobRules { return runner.RulesOf(h.inner) }
 
 // Plan is the plan of the inner job and, for today only, one key for each held name with no row. It writes nothing.
 // A failed read of the positions or of the list leaves the inner plan as it is, with one Warn and no error: an error

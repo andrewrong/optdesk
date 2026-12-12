@@ -479,19 +479,15 @@ func (t *ticker) refresh(ctx context.Context) {
 func (t *ticker) slots() []runner.Slot {
 	var out []runner.Slot
 	for _, j := range t.jobs {
-		s, ok := j.(runner.Scheduled)
-		if !ok {
+		rules := runner.RulesOf(j)
+		if !rules.Scheduled {
 			continue
 		}
 		if _, off := t.disabled[j.ID()]; off {
 			continue
 		}
-		cal, anchor, zone, offset := s.Schedule()
-		sl := runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: offset}
-		if r, ok := j.(runner.Repeated); ok {
-			sl.Every, sl.Span = r.Repeat()
-		}
-		out = append(out, sl)
+		out = append(out, runner.Slot{JobID: j.ID(), CalendarID: rules.Calendar, Anchor: rules.Anchor, Zone: rules.Zone,
+			Offset: rules.Offset, Every: rules.Every, Span: rules.Span})
 	}
 	return out
 }
@@ -506,9 +502,7 @@ func (t *ticker) states(ctx context.Context, now time.Time, slots []runner.Slot,
 	out := make([]store.JobState, 0, len(t.jobs))
 	for _, j := range t.jobs {
 		st := store.JobState{JobID: j.ID(), DisabledReason: t.disabled[j.ID()]}
-		if r, ok := j.(runner.RestartSensitive); ok {
-			st.RestartSensitive = r.RestartSensitive()
-		}
+		st.RestartSensitive = runner.RulesOf(j).RestartSensitive
 		for _, s := range starts {
 			if s.JobID != j.ID() {
 				continue
@@ -529,12 +523,11 @@ func (t *ticker) states(ctx context.Context, now time.Time, slots []runner.Slot,
 // plus the close offset of its window. It is zero when the day is no session.
 func (t *ticker) windowEnd(ctx context.Context, j contracts.Job, calendarID string, at time.Time) time.Time {
 	var closeOffset time.Duration
-	if w, ok := j.(runner.Windowed); ok {
-		id, _, off := w.Window()
-		if id != "" {
-			calendarID = id
+	if w := runner.RulesOf(j).Window; w != nil {
+		if w.CalendarID != "" {
+			calendarID = w.CalendarID
 		}
-		closeOffset = off
+		closeOffset = w.CloseOffset
 	}
 	if calendarID == "" {
 		calendarID = defaultCalendar
@@ -621,10 +614,8 @@ func (t *ticker) jobCalendars() []string {
 	var out []string
 	for _, j := range t.jobs {
 		id := defaultCalendar
-		if w, ok := j.(runner.Windowed); ok {
-			if c, _, _ := w.Window(); c != "" {
-				id = c
-			}
+		if w := runner.RulesOf(j).Window; w != nil && w.CalendarID != "" {
+			id = w.CalendarID
 		}
 		if !seen[id] {
 			seen[id] = true

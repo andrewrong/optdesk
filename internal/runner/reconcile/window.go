@@ -48,9 +48,8 @@ const tokyoCloseOffset = 14*time.Hour + 30*time.Minute
 // A job that names no window calendar and is scheduled on XTKS gets the default window on XTKS.
 func ruleOf(job contracts.Job, def runner.WindowRule) runner.WindowRule {
 	rule := def
-	if w, ok := job.(runner.Windowed); ok {
-		cal, open, closeOff := w.Window()
-		rule = runner.WindowRule{CalendarID: cal, OpenOffset: open, CloseOffset: closeOff}
+	if w := runner.RulesOf(job).Window; w != nil {
+		rule = *w
 	}
 	if rule.CalendarID != "" {
 		return rule
@@ -68,12 +67,8 @@ func ruleOf(job contracts.Job, def runner.WindowRule) runner.WindowRule {
 
 // tokyoScheduled reports whether job declares its schedule on the Tokyo calendar.
 func tokyoScheduled(job contracts.Job) bool {
-	sc, ok := job.(runner.Scheduled)
-	if !ok {
-		return false
-	}
-	cal, _, _, _ := sc.Schedule()
-	return cal == instrumentclass.CalendarJP
+	rules := runner.RulesOf(job)
+	return rules.Scheduled && rules.Calendar == instrumentclass.CalendarJP
 }
 
 // answers reads one session of calendar id at start, when a reconciler is built: the constructors

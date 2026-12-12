@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/runview"
@@ -94,13 +95,11 @@ func TestOptionListListedJobAnswersWindowBoundAndPostcondition(t *testing.T) {
 		if !ok || lj == nil {
 			t.Fatalf("%s: no listedJob in %T", name, j)
 		}
-		cal, open, closeOff := j.(interface {
-			Window() (string, time.Duration, time.Duration)
-		}).Window()
-		if cal != "XNYS" || open != 0 || closeOff != 0 {
-			t.Fatalf("%s: window %q %v %v", name, cal, open, closeOff)
+		w := runner.RulesOf(j).Window
+		if w == nil || w.CalendarID != "XNYS" || w.OpenOffset != 0 || w.CloseOffset != 0 {
+			t.Fatalf("%s: window %+v", name, w)
 		}
-		if got := j.(interface{ RunBound() time.Duration }).RunBound(); got != 47*time.Minute {
+		if got := runner.RulesOf(j).RunBound; got != 47*time.Minute {
 			t.Fatalf("%s: run bound %v", name, got)
 		}
 		if _, _, err := lj.Plan(t.Context(), listDay); err != nil {
@@ -249,11 +248,9 @@ func TestListJPRegistered(t *testing.T) {
 		t.Fatalf("family %+v", f)
 	}
 	_, j := listFamilyBuilt(t, jobOptionListPreopenJP)
-	cal, open, _ := j.(interface {
-		Window() (string, time.Duration, time.Duration)
-	}).Window()
-	if cal != "XTKS" || open != 0 {
-		t.Fatalf("window %q %v", cal, open)
+	w := runner.RulesOf(j).Window
+	if w == nil || w.CalendarID != "XTKS" || w.OpenOffset != 0 {
+		t.Fatalf("window %+v", w)
 	}
 }
 
@@ -263,10 +260,8 @@ func TestListZoneRegistered(t *testing.T) {
 		t.Fatalf("family %+v", f)
 	}
 	_, j := listFamilyBuilt(t, jobOptionListZone)
-	if cal, _, _ := j.(interface {
-		Window() (string, time.Duration, time.Duration)
-	}).Window(); cal != "XNYS" {
-		t.Fatalf("window %q", cal)
+	if w := runner.RulesOf(j).Window; w == nil || w.CalendarID != "XNYS" {
+		t.Fatalf("window %+v", w)
 	}
 	ids := familyIDs()
 	if slices.Index(ids, jobOptionListZone) >= slices.Index(ids, jobOptionOpenResolveGap) {

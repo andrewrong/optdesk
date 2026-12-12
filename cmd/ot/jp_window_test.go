@@ -101,19 +101,7 @@ func (p planned) Plan(context.Context, contracts.Day) ([]contracts.ExpectedKey, 
 	return []contracts.ExpectedKey{p.key}, "h", nil
 }
 
-func (p planned) Schedule() (string, string, string, time.Duration) {
-	if s, ok := p.Job.(runner.Scheduled); ok {
-		return s.Schedule()
-	}
-	return "", "", "", 0
-}
-
-func (p planned) Window() (string, time.Duration, time.Duration) {
-	if w, ok := p.Job.(runner.Windowed); ok {
-		return w.Window()
-	}
-	return "", 0, 0
-}
+func (p planned) Rules() runner.JobRules { return runner.RulesOf(p.Job) }
 
 // assembledJobs are the instances of every per-market job the test can build, as the factory of the wiring builds
 // them (the market wrapper, the listed job and the job's own manifest), each with one key of its own dataset.

@@ -17,11 +17,11 @@ func TestNonTokyoWindowsNotShortened(t *testing.T) {
 	nyClose, _ := time.Parse(time.RFC3339, "2026-11-25T21:00:00Z")
 	checked := 0
 	for _, j := range nonJP(all) {
-		w, ok := j.(runner.Windowed)
-		if !ok {
-			continue
+		var cal string // a job without a window has none of its own
+		var closeOff time.Duration
+		if w := runner.RulesOf(j).Window; w != nil {
+			cal, closeOff = w.CalendarID, w.CloseOffset
 		}
-		cal, _, closeOff := w.Window()
 		if cal != "" && cal != "XNYS" {
 			continue
 		}

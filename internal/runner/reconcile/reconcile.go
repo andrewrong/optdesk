@@ -241,11 +241,11 @@ func (r *reconciler) keyNotDue(job contracts.Job, day contracts.Day, key contrac
 // (def is the window rule that names the calendar of a schedule that names none). ok is false for a job
 // that is not Scheduled, a nil sess, or a job whose calendar has no session that day.
 func slotAt(job contracts.Job, sess daySessions, def runner.WindowRule) (at time.Time, ok bool, err error) {
-	sc, isSched := job.(runner.Scheduled)
-	if !isSched || sess == nil {
+	rules := runner.RulesOf(job)
+	if !rules.Scheduled || sess == nil {
 		return time.Time{}, false, nil
 	}
-	cal, anchor, zone, offset := sc.Schedule()
+	cal, anchor, zone, offset := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if cal == "" {
 		cal = calendarIDOf(ruleOf(job, def))
 	}
