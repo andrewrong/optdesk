@@ -19,7 +19,11 @@ type declJob struct {
 	in    []contracts.ExpectedKey
 }
 
-func (j declJob) After() []string { return j.after }
+func (j declJob) Rules() runner.JobRules {
+	r := j.figJob.Rules()
+	r.After = j.after
+	return r
+}
 func (j declJob) Inputs(contracts.ExpectedKey) []contracts.ExpectedKey {
 	return j.in
 }

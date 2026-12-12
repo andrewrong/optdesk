@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 // Design: docs/design/ot-wire-split.md#Decisions 2 and 7; docs/design/valuation.md#valuation-wire-us.
@@ -118,9 +119,7 @@ func techDeps() computefigures.TechDeps {
 // scheduledJob is what the scheduler asks of compute_figures besides contracts.Job.
 type scheduledJob interface {
 	contracts.Job
-	Schedule() (calendarID, anchor, zone string, offset time.Duration)
-	RunBound() time.Duration
-	RestartSensitive() bool
+	Rules() runner.JobRules
 	Postcondition(ctx context.Context, day, datasetID, subjectKey string) (bool, error)
 }
 
@@ -141,13 +140,8 @@ func withEase(val, ease contracts.Job) (contracts.Job, error) {
 	return easeJoined{scheduledJob: sj, ease: ease}, nil
 }
 
-// After is the upstream ids of the valuation job, which the joined job reads as well.
-func (e easeJoined) After() []string {
-	if d, ok := e.scheduledJob.(interface{ After() []string }); ok {
-		return slices.Clone(d.After())
-	}
-	return nil
-}
+// Rules are the rules of the valuation job, which the joined job reads as well.
+func (e easeJoined) Rules() runner.JobRules { return e.scheduledJob.Rules() }
 
 // Inputs is the declaration of inputs of the valuation job.
 func (e easeJoined) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {

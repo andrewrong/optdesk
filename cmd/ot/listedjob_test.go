@@ -44,11 +44,10 @@ func (f *fakeInner) Run(context.Context, contracts.Day, []contracts.ExpectedKey)
 	*f.runs = append(*f.runs, f)
 	return contracts.JobResult{Returned: 1, Usable: 1}
 }
-func (f *fakeInner) Schedule() (string, string, string, time.Duration) {
-	return "cal-" + f.tag, "anchor", "zone", time.Hour
+func (f *fakeInner) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "cal-" + f.tag, Anchor: "anchor", Zone: "zone", Offset: time.Hour,
+		RunBound: 7 * time.Minute, RestartSensitive: true}
 }
-func (f *fakeInner) RunBound() time.Duration { return 7 * time.Minute }
-func (f *fakeInner) RestartSensitive() bool  { return true }
 
 func activeRow(sym string) underlying.Row {
 	return underlying.Row{Key: "US:" + sym, Symbol: sym, Market: "US", Status: underlying.StatusActive,

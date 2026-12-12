@@ -42,17 +42,10 @@ type ruledJob struct {
 
 func (j ruledJob) Rules() runner.JobRules { return j.rules }
 
-// covers: A1
-func TestRulesOfFromLegacyMethods(t *testing.T) {
+func TestRulesOfReadsRulesOnly(t *testing.T) {
 	t.Parallel()
-	win := runner.WindowRule{CalendarID: "XTKS", OpenOffset: time.Minute, CloseOffset: 2 * time.Hour}
-	want := runner.JobRules{
-		Scheduled: true, Calendar: "XTKS", Anchor: "session_close", Zone: "Asia/Tokyo", Offset: 40 * time.Minute,
-		Window: &win, After: []string{"a", "b"}, Every: 5 * time.Minute, Span: time.Hour,
-		RunBound: 3 * time.Minute, RestartSensitive: true,
-	}
-	if got := runner.RulesOf(legacyJob{}); !reflect.DeepEqual(got, want) {
-		t.Errorf("RulesOf(legacy) = %+v, want %+v", got, want)
+	if got := runner.RulesOf(legacyJob{}); !reflect.DeepEqual(got, runner.JobRules{}) {
+		t.Errorf("RulesOf(legacy) = %+v, want the zero value: per-field methods are not read", got)
 	}
 	if got := runner.RulesOf(bareJob{}); !reflect.DeepEqual(got, runner.JobRules{}) {
 		t.Errorf("RulesOf(bare) = %+v, want the zero value", got)

@@ -480,6 +480,9 @@ func wireJobs(
 			return fmt.Errorf("assemble jobs: %w", err)
 		}
 	}
+	if err := checkJobRules(w.jobs); err != nil {
+		return fmt.Errorf("assemble jobs: %w", err)
+	}
 	w.factory = f
 	w.barsDSNOff = cfg.barsOff()
 	w.dial, w.dialHistory = redialers(a, cfg, extra)

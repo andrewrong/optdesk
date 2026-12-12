@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -147,9 +148,9 @@ func (j *figJob) Run(_ context.Context, _ contracts.Day, keys []contracts.Expect
 	}
 	return contracts.JobResult{Returned: len(keys), Usable: len(keys)}
 }
-func (*figJob) Schedule() (string, string, string, time.Duration) { return "cal", "close", "UTC", 0 }
-func (*figJob) RunBound() time.Duration                           { return time.Minute }
-func (*figJob) RestartSensitive() bool                            { return false }
+func (*figJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "cal", Anchor: "close", Zone: "UTC", RunBound: time.Minute}
+}
 func (*figJob) Postcondition(context.Context, string, string, string) (bool, error) {
 	return true, nil
 }

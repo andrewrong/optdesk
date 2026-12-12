@@ -226,13 +226,11 @@ func (p *openPull) Run(_ context.Context, day contracts.Day, keys []contracts.Ex
 	return contracts.JobResult{Returned: 1, Usable: 1}
 }
 
-func (p *openPull) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_open", "America/New_York", 5 * time.Minute
+// Rules: the window is the window of the real pull: its keys open and close with the XNYS session.
+func (p *openPull) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_open", Zone: "America/New_York", Offset: 5 * time.Minute,
+		RunBound: 25 * time.Minute, Window: &runner.WindowRule{CalendarID: "XNYS"}}
 }
-func (p *openPull) RunBound() time.Duration { return 25 * time.Minute }
-
-// Window is the window of the real pull: its keys open and close with the XNYS session.
-func (p *openPull) Window() (string, time.Duration, time.Duration) { return "XNYS", 0, 0 }
 
 // recomputeRig is the scheduler of one day: the real reconciler over option_open and the option_candidates the
 // factory wires (listed, over the chain store), with an in-memory ledger and a fake clock.

@@ -14,11 +14,13 @@ import (
 // rulesInner answers every optional rule method, so that a wrapper that forwards fewer of them is seen.
 type rulesInner struct{ *fakeInner }
 
-func (rulesInner) Repeat() (time.Duration, time.Duration) { return 5 * time.Minute, 2 * time.Hour }
-func (rulesInner) Window() (string, time.Duration, time.Duration) {
-	return "XNYS", time.Minute, 90 * time.Minute
+func (r rulesInner) Rules() runner.JobRules {
+	out := r.fakeInner.Rules()
+	out.Every, out.Span = 5*time.Minute, 2*time.Hour
+	out.Window = &runner.WindowRule{CalendarID: "XNYS", OpenOffset: time.Minute, CloseOffset: 90 * time.Minute}
+	out.After = []string{"option_open"}
+	return out
 }
-func (rulesInner) After() []string { return []string{"option_open"} }
 
 // covers: A2
 func TestWrappersPassJobRulesWhole(t *testing.T) {

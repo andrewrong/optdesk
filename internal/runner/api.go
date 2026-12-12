@@ -162,15 +162,6 @@ const (
 // window rule (internal/runner/reconcile.NewBackfillerWithRule).
 type NewBackfillerWithRuleFunc func(store.OpsLedger, clock.Calendar, clock.Clock, []contracts.Job, WindowRule) Backfiller
 
-// Windowed is the optional method of a job: the window rule of every dataset the job plans.
-// The values are plain so that a job package need not import runner. The window opens
-// openOffset after the session open and closes closeOffset after the session close; an empty
-// calendarID means the calendar of the reconciler. A job without this method gets the rule
-// the reconciler was built with.
-type Windowed interface {
-	Window() (calendarID string, openOffset, closeOffset time.Duration)
-}
-
 // Live is the optional method of a job that reads live quotes, so that a key can be filled only while its
 // window is open and the gateway is up: ok true and until is the instant after which the key of subjectKey on
 // day can no longer be filled. The runner ends such a key unfillable (window_passed after until, outage while
@@ -192,18 +183,6 @@ type Slot struct {
 	Span  time.Duration
 }
 
-// Scheduled is the optional method of a job: its schedule as plain values.
-type Scheduled interface {
-	Schedule() (calendarID, anchor, zone string, offset time.Duration)
-}
-
-// Repeated is the optional method of a Scheduled job whose slot repeats: a start every every from the
-// slot instant on, the last not later than span after it. Plain values, so a job package need not
-// import runner.
-type Repeated interface {
-	Repeat() (every, span time.Duration)
-}
-
 // KeyDue is the optional method of a job whose keys of one day fall due at their own instants: ok
 // true and at is the instant before which the key of subjectKey on day is held. A key it does not
 // know (ok false) is held only by the slot of the job.
@@ -211,22 +190,11 @@ type KeyDue interface {
 	KeyDueAt(day, subjectKey string) (at time.Time, ok bool)
 }
 
-// Bounded is the optional method of a job: the longest time one run of a key may take.
-type Bounded interface {
-	RunBound() time.Duration
-}
-
 // Postcondition is the optional method of a job: whether the rows of a key exist now.
 // RunKey calls it after a run that was not cut and marks the key present only on true
 // with a nil error. Standard-library types only, so a job package need not import runner.
 type Postcondition interface {
 	Postcondition(ctx context.Context, day, datasetID, subjectKey string) (bool, error)
-}
-
-// RestartSensitive is the optional method of a job: true when a restart between its
-// slot start and its window close must be avoided.
-type RestartSensitive interface {
-	RestartSensitive() bool
 }
 
 // KeyRunner is the one path that runs a job for one key. attempt makes the
@@ -287,12 +255,6 @@ type NewKeyRunnerFunc func(ops store.OpsLedger, sched store.SchedulerLedger, clk
 // NewReconcilerFunc is the constructor of the reconciler and backfiller pair (internal/runner/reconcile.NewReconciler).
 type NewReconcilerFunc func(ops store.OpsLedger, sched store.SchedulerLedger, cal clock.Calendar, clk clockwork.Clock, jobs []contracts.Job, rule WindowRule, kr KeyRunner) (Reconciler, Backfiller) //nolint:lll // the issue fixes the full signature on one line
 
-// Dependent is the optional method of a job: After gives the ids of the jobs of the same
-// day that the job reads.
-type Dependent interface {
-	After() []string
-}
-
 // JobLocks is the set of per-job locks. TryLock never blocks: ok is false while the job
 // is locked, and otherwise unlock releases it.
 type JobLocks interface {
@@ -352,38 +314,16 @@ type JobRules struct {
 	RestartSensitive bool
 }
 
-// Ruled is the optional method of a job: all its rules in one value. A job without it gets the value RulesOf
-// builds from its single-purpose methods (Scheduled, Repeated, Windowed, Dependent, Bounded, RestartSensitive).
+// Ruled is the optional method of a job: all its rules in one value. Every production job has it;
+// the assembly refuses a job without it.
 type Ruled interface {
 	Rules() JobRules
 }
 
-// RulesOf is the one way the runner reads the rules of a job: Rules() when the job has it, else the value
-// built from the single-purpose methods. A method the job lacks leaves its fields at the zero value.
+// RulesOf is the one way the runner reads the rules of a job: its Rules(); a job without it has the zero value.
 func RulesOf(job contracts.Job) JobRules {
 	if r, ok := job.(Ruled); ok {
 		return r.Rules()
 	}
-	var out JobRules
-	if s, ok := job.(Scheduled); ok {
-		out.Scheduled = true
-		out.Calendar, out.Anchor, out.Zone, out.Offset = s.Schedule()
-	}
-	if r, ok := job.(Repeated); ok {
-		out.Every, out.Span = r.Repeat()
-	}
-	if w, ok := job.(Windowed); ok {
-		cal, open, closeOff := w.Window()
-		out.Window = &WindowRule{CalendarID: cal, OpenOffset: open, CloseOffset: closeOff}
-	}
-	if d, ok := job.(Dependent); ok {
-		out.After = d.After()
-	}
-	if b, ok := job.(Bounded); ok {
-		out.RunBound = b.RunBound()
-	}
-	if r, ok := job.(RestartSensitive); ok {
-		out.RestartSensitive = r.RestartSensitive()
-	}
-	return out
+	return JobRules{}
 }

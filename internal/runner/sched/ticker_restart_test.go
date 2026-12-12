@@ -27,10 +27,10 @@ func (eodJob) Plan(context.Context, contracts.Day) ([]contracts.ExpectedKey, str
 func (eodJob) Run(context.Context, contracts.Day, []contracts.ExpectedKey) contracts.JobResult {
 	return contracts.JobResult{}
 }
-func (eodJob) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_close", "UTC", 15 * time.Minute
+func (eodJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_close", Zone: "UTC", Offset: 15 * time.Minute,
+		Window: &runner.WindowRule{CalendarID: "XNYS", CloseOffset: 5 * time.Hour}}
 }
-func (eodJob) Window() (string, time.Duration, time.Duration) { return "XNYS", 0, 5 * time.Hour }
 
 // memOps is an in-memory store.OpsLedger that the real reconciler runs on.
 type memOps struct {

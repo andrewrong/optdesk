@@ -19,10 +19,9 @@ type slotUp struct {
 	offset, bound time.Duration
 }
 
-func (j slotUp) Schedule() (string, string, string, time.Duration) {
-	return "XNYS", "session_close", "", j.offset
+func (j slotUp) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_close", Offset: j.offset, RunBound: j.bound}
 }
-func (j slotUp) RunBound() time.Duration { return j.bound }
 
 func depRuns(led *fakeLedger) []store.Run { return runsOfKey(led, keyC) }
 

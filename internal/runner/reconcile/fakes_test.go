@@ -185,15 +185,15 @@ func (j *fakeJob) Run(_ context.Context, _ contracts.Day, keys []contracts.Expec
 	return contracts.JobResult{Returned: 1, Usable: 1}
 }
 
-// windowedJob is a fakeJob that declares its window with plain values, as runner.Windowed asks.
+// windowedJob is a fakeJob that declares its window with plain values, in Rules().
 type windowedJob struct {
 	*fakeJob
 	calendarID  string
 	open, close time.Duration
 }
 
-func (j windowedJob) Window() (string, time.Duration, time.Duration) {
-	return j.calendarID, j.open, j.close
+func (j windowedJob) Rules() runner.JobRules {
+	return runner.JobRules{Window: &runner.WindowRule{CalendarID: j.calendarID, OpenOffset: j.open, CloseOffset: j.close}}
 }
 
 // countingLedger counts the calls that a refused Reconcile must not make.
@@ -212,15 +212,15 @@ func (l *countingLedger) PutExpected(ctx context.Context, d contracts.Day, h str
 	return l.fakeLedger.PutExpected(ctx, d, h, k)
 }
 
-// scheduledJob is a fakeJob that declares its schedule with plain values, as runner.Scheduled asks.
+// scheduledJob is a fakeJob that declares its schedule with plain values, in Rules().
 type scheduledJob struct {
 	*fakeJob
 	calendarID, anchor, zone string
 	offset                   time.Duration
 }
 
-func (j scheduledJob) Schedule() (string, string, string, time.Duration) {
-	return j.calendarID, j.anchor, j.zone, j.offset
+func (j scheduledJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.calendarID, Anchor: j.anchor, Zone: j.zone, Offset: j.offset}
 }
 
 // planFailMarker is the text of a failing Plan's error; no log line may hold it.
@@ -244,7 +244,11 @@ type depJob struct {
 	after []string
 }
 
-func (j depJob) After() []string { return j.after }
+func (j depJob) Rules() runner.JobRules {
+	r := j.scheduledJob.Rules()
+	r.After = j.after
+	return r
+}
 
 // evLog records the start and the end of job runs in order.
 type evLog struct {

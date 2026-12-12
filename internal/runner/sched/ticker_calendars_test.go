@@ -3,19 +3,18 @@ package sched
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/jonboulle/clockwork"
 )
 
 // jpxJob is a tickerJob on the calendar XJPX.
 type jpxJob struct{ tickerJob }
 
-func (j jpxJob) Schedule() (string, string, string, time.Duration) {
-	return "XJPX", "session_close", "", 0
+func (j jpxJob) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: "XJPX", Anchor: "session_close", Window: &runner.WindowRule{CalendarID: "XJPX"}}
 }
-func (j jpxJob) Window() (string, time.Duration, time.Duration) { return "XJPX", 0, 0 }
 
 func TestWalkedMergesCalendars(t *testing.T) {
 	t.Parallel()
