@@ -60,12 +60,8 @@ var marketIDs = []string{"XNYS", "XTKS"}
 
 func slotOfJob(t *testing.T, j contracts.Job) runner.Slot {
 	t.Helper()
-	cal, anchor, zone, off := j.(runner.Scheduled).Schedule()
-	s := runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: off}
-	if r, ok := j.(runner.Repeated); ok {
-		s.Every, s.Span = r.Repeat()
-	}
-	return s
+	r := runner.RulesOf(j)
+	return runner.Slot{JobID: j.ID(), CalendarID: r.Calendar, Anchor: r.Anchor, Zone: r.Zone, Offset: r.Offset, Every: r.Every, Span: r.Span}
 }
 
 // covers: A3

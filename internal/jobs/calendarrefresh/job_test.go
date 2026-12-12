@@ -320,12 +320,12 @@ func TestScheduleValues(t *testing.T) {
 		t.Fatal("embedded manifest differs from job.toml")
 	}
 	r := newRig(t, newStore(), nil)
-	cal, anchor, zone, offset := r.j.Schedule()
-	if cal != "XNYS" || anchor != "session_open" || zone != "America/New_York" || offset != -30*time.Minute {
-		t.Fatalf("Schedule() = %q %q %q %v", cal, anchor, zone, offset)
+	rules := r.j.Rules()
+	if rules.Calendar != "XNYS" || rules.Anchor != "session_open" || rules.Zone != "America/New_York" || rules.Offset != -30*time.Minute {
+		t.Fatalf("Rules() = %+v", rules)
 	}
-	if r.j.RunBound() != 5*time.Minute || r.j.RestartSensitive() {
-		t.Fatalf("RunBound %v, RestartSensitive %v", r.j.RunBound(), r.j.RestartSensitive())
+	if rules.RunBound != 5*time.Minute || rules.RestartSensitive {
+		t.Fatalf("RunBound %v, RestartSensitive %v", rules.RunBound, rules.RestartSensitive)
 	}
 	full, err := New(r.src, newStore(), fakeDiffer{}, fakeClock{time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)}, nil)
 	if err != nil {

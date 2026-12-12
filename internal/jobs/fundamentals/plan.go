@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/pelletier/go-toml/v2"
@@ -85,18 +87,10 @@ func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKe
 	return keys, hash, nil
 }
 
-// Window is the window rule of the manifest as plain values; the rule is carried, not applied.
-func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	return j.m.Window.Calendar, 0, time.Duration(j.m.Window.LatenessHours) * time.Hour
+// Rules is the one declaration of the job's rules: the slot, the run bound and the restart rule of the manifest, and
+// the window rule of the manifest (the rule is carried, not applied).
+func (j *job) Rules() runner.JobRules {
+	r := j.m.sched.Rules()
+	r.Window = &runner.WindowRule{CalendarID: j.m.Window.Calendar, CloseOffset: time.Duration(j.m.Window.LatenessHours) * time.Hour}
+	return r
 }
-
-// Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.m.sched.Schedule()
-}
-
-// RunBound is the longest time one run may take; 0 when the table gives none.
-func (j *job) RunBound() time.Duration { return j.m.sched.RunBound() }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (j *job) RestartSensitive() bool { return j.m.sched.RestartSensitive() }

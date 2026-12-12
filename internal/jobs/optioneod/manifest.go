@@ -370,7 +370,7 @@ func (m manifest) validateSlot() error {
 	if !ok {
 		return fmt.Errorf("optioneod: manifest: slot must be four digits or close-<minutes>m")
 	}
-	if _, anchor, _, offset := m.sched.Schedule(); anchor != anchorClose || offset != -time.Duration(n)*time.Minute {
+	if r := m.sched.Rules(); r.Anchor != anchorClose || r.Offset != -time.Duration(n)*time.Minute {
 		return fmt.Errorf("optioneod: manifest: slot disagrees with the schedule anchor and offset")
 	}
 	return nil

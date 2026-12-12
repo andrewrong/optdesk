@@ -8,9 +8,8 @@ import "github.com/andrewrong/optdesk/internal/runner"
 // span from the first slot to the last, the greatest step that lands on every slot, so the scheduler starts the job
 // at each slot instant.
 func (j *job) Rules() runner.JobRules {
-	cal, anchor, zone, offset := j.m.sched.Schedule()
-	every, span := j.m.repeat()
-	return runner.JobRules{Scheduled: true, Calendar: cal, Anchor: anchor, Zone: zone, Offset: offset,
-		Window: &runner.WindowRule{CalendarID: j.cal, OpenOffset: j.open, CloseOffset: j.close},
-		Every:  every, Span: span, RunBound: j.m.sched.RunBound(), RestartSensitive: j.m.sched.RestartSensitive()}
+	r := j.m.sched.Rules()
+	r.Window = &runner.WindowRule{CalendarID: j.cal, OpenOffset: j.open, CloseOffset: j.close}
+	r.Every, r.Span = j.m.repeat()
+	return r
 }

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	// The zone database is embedded so that the New York zone loads on every machine.
 	_ "time/tzdata"
 
@@ -91,9 +93,12 @@ func newJob(cfg Config, log *slog.Logger) (*job, error) {
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendar, anchor, zone string, offset time.Duration) {
-	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, "", j.m.offset
+// Rules is the one declaration of the job's rules: the slot of the manifest (no zone), the run bound and the restart
+// rule.
+func (j *job) Rules() runner.JobRules {
+	s := j.m.Schedule
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Offset: j.m.offset,
+		RunBound: j.m.runBound, RestartSensitive: s.RestartSensitive}
 }
 
 // EmptyRetryCap is the number of runs without usable rows after which the day is recorded as empty (job.toml).
@@ -138,12 +143,6 @@ func (j *job) UsableRows(ctx context.Context, day, _ string) (int, error) {
 	}
 	return least, nil
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.m.runBound }
-
-// RestartSensitive is true when a restart inside the window must be avoided.
-func (j *job) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }
 
 // Plan expects one key per day; the hash covers the job, the day and the aliases.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

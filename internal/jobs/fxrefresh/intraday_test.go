@@ -209,8 +209,8 @@ func TestIntradayIntervalFromConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if every, span := j.Repeat(); every != 15*time.Minute || span != 360*time.Minute {
-		t.Errorf("Repeat = %v %v", every, span)
+	if r := j.Rules(); r.Every != 15*time.Minute || r.Span != 360*time.Minute {
+		t.Errorf("Repeat = %v %v", r.Every, r.Span)
 	}
 	keys, _, err := j.Plan(context.Background(), "2026-11-09")
 	if err != nil {

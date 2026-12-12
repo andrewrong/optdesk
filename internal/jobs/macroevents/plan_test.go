@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 func TestPlanKeys(t *testing.T) {
@@ -41,14 +43,9 @@ func TestManifestSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := j.(interface {
-		Schedule() (string, string, string, time.Duration)
-		RunBound() time.Duration
-		RestartSensitive() bool
-	})
-	cal, anchor, zone, off := s.Schedule()
-	if j.ID() != "macro_events" || cal != "XNYS" || anchor != "time" || zone != "America/New_York" ||
-		off != 6*time.Hour || s.RunBound() != 5*time.Minute || s.RestartSensitive() {
-		t.Fatalf("schedule %s %s %s %s", cal, anchor, zone, off)
+	s := runner.RulesOf(j)
+	if j.ID() != "macro_events" || s.Calendar != "XNYS" || s.Anchor != "time" || s.Zone != "America/New_York" ||
+		s.Offset != 6*time.Hour || s.RunBound != 5*time.Minute || s.RestartSensitive {
+		t.Fatalf("schedule %+v", s)
 	}
 }

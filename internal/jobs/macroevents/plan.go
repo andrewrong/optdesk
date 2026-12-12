@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	// The zone database is embedded so that a zone name loads on every machine.
 	_ "time/tzdata"
 
@@ -106,14 +108,9 @@ func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKe
 	return keys, hash, nil
 }
 
-// Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
+// Rules is the one declaration of the job's rules: the slot of the manifest, the run bound and the restart rule.
+func (j *job) Rules() runner.JobRules {
 	s := j.m.Schedule
-	return s.Calendar, s.Anchor, s.Zone, j.m.offset
+	return runner.JobRules{Scheduled: true, Calendar: s.Calendar, Anchor: s.Anchor, Zone: s.Zone, Offset: j.m.offset,
+		RunBound: j.m.runBound, RestartSensitive: s.RestartSensitive}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.m.runBound }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (j *job) RestartSensitive() bool { return j.m.Schedule.RestartSensitive }

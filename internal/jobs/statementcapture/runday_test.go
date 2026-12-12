@@ -65,7 +65,7 @@ func TestStatementCaptureWritesRunDayStatement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, _, off := j.Schedule()
+	off := j.Rules().Offset
 	slot := time.Date(2026, 11, 5, 16, 0, 0, 0, ny).Add(off)
 	clk.Advance(slot.Sub(clk.Now()))
 

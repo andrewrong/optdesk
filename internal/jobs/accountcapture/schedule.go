@@ -3,29 +3,19 @@ package accountcapture
 import (
 	_ "embed"
 	"errors"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/pelletier/go-toml/v2"
 )
 
-// Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.m.sched.Schedule()
-}
-
-// RunBound is the longest time one run may take; 0 when the table gives none.
-func (j *job) RunBound() time.Duration { return j.m.sched.RunBound() }
-
-// RestartSensitive is true when a restart between the slot start and the window close must be avoided.
-func (j *job) RestartSensitive() bool { return j.m.sched.RestartSensitive() }
-
-// Window is the run window of a day: from the session open to the slot start (close plus the schedule
-// offset) plus the run bound, so the first run at close+offset lies inside it and a run in progress at
-// the slot start can still finish.
-func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	cal, _, _, offset := j.m.sched.Schedule()
-	return cal, 0, offset + j.m.sched.RunBound()
+// Rules is the one declaration of the job's rules: the slot, the run bound and the restart rule of the manifest, and
+// the run window of a day: from the session open to the slot start (close plus the schedule offset) plus the run
+// bound, so the first run at close+offset lies inside it and a run in progress at the slot start can still finish.
+func (j *job) Rules() runner.JobRules {
+	r := j.m.sched.Rules()
+	r.Window = &runner.WindowRule{CalendarID: r.Calendar, CloseOffset: r.Offset + r.RunBound}
+	return r
 }
 
 // manifest is job.toml.

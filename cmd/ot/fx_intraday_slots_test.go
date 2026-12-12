@@ -43,23 +43,21 @@ func TestFxIntradayStartsAtEverySlot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rep, ok := j.(runner.Repeated)
-	if !ok {
-		t.Fatal("fx_intraday is not runner.Repeated")
-	}
 	kd, ok := j.(runner.KeyDue)
 	if !ok {
 		t.Fatal("fx_intraday is not runner.KeyDue")
 	}
-	cal, anchor, zone, offset := j.(runner.Scheduled).Schedule()
-	every, span := rep.Repeat()
-	slot := runner.Slot{JobID: j.ID(), CalendarID: cal, Anchor: anchor, Zone: zone, Offset: offset, Every: every, Span: span}
+	r := runner.RulesOf(j)
+	if r.Every == 0 {
+		t.Fatal("fx_intraday has no repeat")
+	}
+	slot := runner.Slot{JobID: j.ID(), CalendarID: r.Calendar, Anchor: r.Anchor, Zone: r.Zone, Offset: r.Offset, Every: r.Every, Span: r.Span}
 	starts, err := sched.NextStarts(context.Background(), fxSlotsCal{}, []runner.Slot{slot}, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(starts) != 13 || every != 30*time.Minute {
-		t.Fatalf("%d starts every %v, want 13 every 30m (09:30 to 15:30 ET)", len(starts), every)
+	if len(starts) != 13 || r.Every != 30*time.Minute {
+		t.Fatalf("%d starts every %v, want 13 every 30m (09:30 to 15:30 ET)", len(starts), r.Every)
 	}
 	keys, _, err := j.Plan(context.Background(), "2026-11-09")
 	if err != nil {

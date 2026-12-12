@@ -3,6 +3,8 @@ package fredseries
 import (
 	"errors"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/runner"
 )
 
 // windowOf reads the [window] table: rule must be after_close, lateness_hours (at least 0) is the close
@@ -17,7 +19,10 @@ func windowOf(m manifest) (calendarID string, openOffset, closeOffset time.Durat
 	return m.Window.Calendar, 0, time.Duration(m.Window.LatenessHours) * time.Hour, nil
 }
 
-// Window is the window rule of the manifest as plain values; the rule is carried, not applied.
-func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
-	return j.cal, j.open, j.close
+// Rules is the one declaration of the job's rules: the slot, the run bound and the restart rule of the manifest, and
+// the window rule of the manifest (the rule is carried, not applied).
+func (j *job) Rules() runner.JobRules {
+	r := j.m.sched.Rules()
+	r.Window = &runner.WindowRule{CalendarID: j.cal, OpenOffset: j.open, CloseOffset: j.close}
+	return r
 }

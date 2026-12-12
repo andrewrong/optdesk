@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	"github.com/atombender/go-jsonschema/pkg/types"
 	"github.com/pelletier/go-toml/v2"
 
@@ -150,16 +152,11 @@ func checkSources(m manifest) error {
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Schedule is the slot of the manifest as plain values.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.m.Schedule.Calendar, j.m.Schedule.Anchor, "", j.offset
+// Rules is the one declaration of the job's rules: the slot of the manifest (no zone) and the run bound; a rerun is
+// idempotent, so no restart sensitivity.
+func (j *job) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.m.Schedule.Calendar, Anchor: j.m.Schedule.Anchor, Offset: j.offset, RunBound: j.runBound}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.runBound }
-
-// RestartSensitive is false: a rerun is idempotent.
-func (j *job) RestartSensitive() bool { return false }
 
 // Plan returns one key per listed pair and the hash of the plan.
 func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

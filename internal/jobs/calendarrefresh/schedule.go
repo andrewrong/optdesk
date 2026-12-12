@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	// The zone database is embedded so that a zone name loads on every machine.
 	_ "time/tzdata"
 )
@@ -69,13 +71,9 @@ func scheduleOf(t scheduleTable) (schedule, error) {
 	return schedule{calendar: t.Calendar, calendars: cals, anchor: t.Anchor, zone: t.Zone, offset: offset, runBound: bound, loc: loc}, nil
 }
 
-// Schedule is the slot of the manifest as plain values; the scheduler turns it into start instants.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.sched.calendar, j.sched.anchor, j.sched.zone, j.sched.offset
+// Rules is the one declaration of the job's rules: the slot of the manifest and the run bound. The refresh is an
+// idempotent diff of a few seconds, so no restart sensitivity.
+func (j *job) Rules() runner.JobRules {
+	s := j.sched
+	return runner.JobRules{Scheduled: true, Calendar: s.calendar, Anchor: s.anchor, Zone: s.zone, Offset: s.offset, RunBound: s.runBound}
 }
-
-// RunBound is the longest time one run may take.
-func (j *job) RunBound() time.Duration { return j.sched.runBound }
-
-// RestartSensitive is false: the refresh is an idempotent diff of a few seconds.
-func (j *job) RestartSensitive() bool { return false }

@@ -15,16 +15,14 @@ import (
 // session open to the slot start (close plus the offset) plus the run bound, so a run started at the slot can
 // finish inside it; same shape as accountcapture.
 func (j *job) Rules() runner.JobRules {
-	cal, anchor, zone, off := j.m.sched.Schedule()
-	after := []string{"account_capture"}
+	r := j.m.sched.Rules()
+	r.After = []string{"account_capture"}
 	if j.scope != nil {
-		cal, off = j.scope.Calendar, j.scope.Offset
-		after = append([]string(nil), j.scope.After...)
+		r.Calendar, r.Offset = j.scope.Calendar, j.scope.Offset
+		r.After = append([]string(nil), j.scope.After...)
 	}
-	bound := j.m.sched.RunBound()
-	return runner.JobRules{Scheduled: true, Calendar: cal, Anchor: anchor, Zone: zone, Offset: off, After: after,
-		Window:   &runner.WindowRule{CalendarID: cal, CloseOffset: off + bound},
-		RunBound: bound, RestartSensitive: j.m.sched.RestartSensitive()}
+	r.Window = &runner.WindowRule{CalendarID: r.Calendar, CloseOffset: r.Offset + r.RunBound}
+	return r
 }
 
 // manifest is job.toml.

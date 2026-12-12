@@ -12,15 +12,15 @@ func TestEmbeddedSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal, anchor, zone, offset := j.Schedule()
-	if cal != "XNYS" || anchor != "time" || zone != "America/New_York" || offset != 7*time.Hour+30*time.Minute {
-		t.Fatalf("Schedule() = (%q, %q, %q, %v)", cal, anchor, zone, offset)
+	r := j.Rules()
+	if r.Calendar != "XNYS" || r.Anchor != "time" || r.Zone != "America/New_York" || r.Offset != 7*time.Hour+30*time.Minute {
+		t.Fatalf("Rules() = %+v", r)
 	}
-	if got := j.RunBound(); got != 5*time.Minute {
-		t.Fatalf("RunBound() = %v", got)
+	if r.RunBound != 5*time.Minute {
+		t.Fatalf("RunBound = %v", r.RunBound)
 	}
-	if got := j.RestartSensitive(); got != false {
-		t.Fatalf("RestartSensitive() = %v", got)
+	if r.RestartSensitive {
+		t.Fatalf("RestartSensitive = %v", r.RestartSensitive)
 	}
 }
 

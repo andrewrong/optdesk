@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -94,22 +96,13 @@ func (j *job) ID() string { return IDPrefix + j.mk.idSuffixText }
 
 func (j *job) interval() time.Duration { return time.Duration(j.m.IntervalMinutes) * time.Minute }
 
-// Schedule starts the job at the open of the session of its calendar.
-func (j *job) Schedule() (calendarID, anchor, zone string, offset time.Duration) {
-	return j.mk.Calendar, "session_open", "", 0
-}
-
-// RunBound is the longest time one run may take: the round budget and a margin for the write.
-func (j *job) RunBound() time.Duration {
-	return time.Duration(j.m.RoundSeconds)*time.Second + 5*time.Second
-}
-
-// RestartSensitive is false: a round is idempotent.
-func (j *job) RestartSensitive() bool { return false }
-
-// Repeat is the distance of two starts and the span from the open to the last start.
-func (j *job) Repeat() (every, span time.Duration) {
-	return j.interval(), time.Duration(j.mk.SpanMinutes) * time.Minute
+// Rules is the one declaration of the job's rules: it starts at the open of the session of its calendar, every
+// interval up to the span from the open; a run is bounded by the round budget and a margin for the write; a round is
+// idempotent, so no restart sensitivity.
+func (j *job) Rules() runner.JobRules {
+	return runner.JobRules{Scheduled: true, Calendar: j.mk.Calendar, Anchor: "session_open",
+		Every: j.interval(), Span: time.Duration(j.mk.SpanMinutes) * time.Minute,
+		RunBound: time.Duration(j.m.RoundSeconds)*time.Second + 5*time.Second}
 }
 
 // subject is the key of the slot at the instant: its wall clock in the zone of the market, as HHMM.
