@@ -116,3 +116,26 @@ func TestMarketInstanceScheduleAndAfter(t *testing.T) {
 		t.Errorf("US After() = %v", got)
 	}
 }
+
+// covers: A2
+func TestPositionMarksWindowEndAfterSlot(t *testing.T) {
+	t.Parallel()
+	type windowed interface {
+		Window() (string, time.Duration, time.Duration)
+	}
+	for _, m := range []shared.Market{usMarket, jpMarket} {
+		j := marketEnv(t, m, t0, nil).j
+		w, ok := any(j).(windowed)
+		if !ok {
+			t.Fatalf("%s has no Window()", m.ID)
+		}
+		cal, _, _, slotOff := j.Schedule()
+		wcal, open, end := w.Window()
+		if wcal != cal || open != 0 {
+			t.Errorf("%s window calendar %q open %v, want %q 0", m.ID, wcal, open, cal)
+		}
+		if end != 50*time.Minute || end <= slotOff {
+			t.Errorf("%s window end %v, want 50m (40m slot + 10m run bound)", m.ID, end)
+		}
+	}
+}

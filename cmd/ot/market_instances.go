@@ -25,60 +25,73 @@ type marketDecl struct {
 	zone     string
 	// offset of the slot from the anchor of the job.
 	offset time.Duration
-	// slot is the start of a normal session day as "HHMM" local time of zone, the one the pages show; empty for a job
-	// that shows no due time.
-	slot string
+	// due is true for a job whose start the pages show as a due time; the time is derived from the offset (slot).
+	due bool
+}
+
+// normalClose is the local close "HHMM" of a normal session day of each market calendar. The start of a job that
+// follows the close is this plus its offset: the pages derive their due time from the offset the scheduler gets.
+var normalClose = map[string]string{instrumentclass.CalendarUS: "1600", instrumentclass.CalendarJP: "1530"}
+
+// slot is the start of a normal session day as "HHMM" local time of zone: the close plus the offset, the very offset
+// the instance hands to the scheduler. Empty for a job that shows no due time or a calendar with no normal close.
+func (d marketDecl) slot() string {
+	c, err := time.Parse("1504", normalClose[d.calendar])
+	if !d.due || err != nil {
+		return ""
+	}
+	return c.Add(d.offset).Format("1504")
 }
 
 // marketJobs are the jobs that run once per market, by base id. The first market of a job takes the subjects whose
 // calendar no market has. Account-level jobs (account_capture, option_ledger, statement_capture) are not here.
 var marketJobs = map[string][]marketDecl{
 	"bars_refresh": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 10 * time.Minute, "1610"},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 10 * time.Minute, "1540"},
+		{"", instrumentclass.CalendarUS, "America/New_York", 10 * time.Minute, true},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 10 * time.Minute, true},
 	},
 	"recon_bars": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, "1630"},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, "1600"},
+		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, true},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, true},
 	},
 	// iv_history collects the day's IBKR implied volatility 10 minutes after the close of its market, so the Tokyo
 	// instance (Japanese stocks and N225) runs after the Tokyo close and never takes today's value earlier.
 	"iv_history": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 10 * time.Minute, "1610"},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 10 * time.Minute, "1540"},
+		{"", instrumentclass.CalendarUS, "America/New_York", 10 * time.Minute, true},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 10 * time.Minute, true},
 	},
 	"underlying_resolve": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, "1645"},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 45 * time.Minute, "1615"},
+		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, true},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 45 * time.Minute, true},
 	},
 	// The event jobs run 30 minutes after the close of their market and fetch only the source and the names of it. They
 	// carry no due time on the pages (an empty slot): a present-only day is open for repair from its own date.
 	"earnings_refresh": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, ""},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, ""},
+		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, false},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, false},
 	},
 	"dividend_capture": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, ""},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, ""},
+		{"", instrumentclass.CalendarUS, "America/New_York", 30 * time.Minute, false},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 30 * time.Minute, false},
 	},
 	// The compute and check jobs follow the close of their market: compute_figures 20 minutes after it, position_marks 40,
 	// book_risk 45 (one whole-book result, rewritten after each market's close) and data_check 120. Only compute_figures
 	// shows a due time on the pages, the first market's slot as before.
 	"compute_figures": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 20 * time.Minute, "1620"},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 20 * time.Minute, "1550"},
+		{"", instrumentclass.CalendarUS, "America/New_York", 20 * time.Minute, true},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 20 * time.Minute, true},
 	},
 	"position_marks": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 40 * time.Minute, "1640"},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 40 * time.Minute, "1610"},
+		{"", instrumentclass.CalendarUS, "America/New_York", 40 * time.Minute, true},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 40 * time.Minute, true},
 	},
 	"book_risk": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, ""},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 45 * time.Minute, ""},
+		{"", instrumentclass.CalendarUS, "America/New_York", 45 * time.Minute, false},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 45 * time.Minute, false},
 	},
 	"data_check": {
-		{"", instrumentclass.CalendarUS, "America/New_York", 120 * time.Minute, ""},
-		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 120 * time.Minute, ""},
+		{"", instrumentclass.CalendarUS, "America/New_York", 120 * time.Minute, false},
+		{"_jp", instrumentclass.CalendarJP, "Asia/Tokyo", 120 * time.Minute, false},
 	},
 }
 
@@ -193,7 +206,7 @@ func withMarketManifests(m map[string]dataHealthManifest) map[string]dataHealthM
 			if d.suffix == "" {
 				continue
 			}
-			m[base+d.suffix] = dataHealthManifest{calendar: d.calendar, datasets: slices.Clone(b.datasets), slot: d.slot}
+			m[base+d.suffix] = dataHealthManifest{calendar: d.calendar, datasets: slices.Clone(b.datasets), slot: d.slot()}
 		}
 	}
 	return m
@@ -204,7 +217,7 @@ func withMarketManifests(m map[string]dataHealthManifest) map[string]dataHealthM
 func withMarketSlots(m map[string]dataHealthTimeSlot) map[string]dataHealthTimeSlot {
 	for base, decls := range marketJobs {
 		for _, d := range decls {
-			m[base+d.suffix] = dataHealthTimeSlot{slot: d.slot, zone: d.zone}
+			m[base+d.suffix] = dataHealthTimeSlot{slot: d.slot(), zone: d.zone}
 		}
 	}
 	return m

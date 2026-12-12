@@ -475,6 +475,11 @@ func wireJobs(
 	if err := jc.notWired.flush(ctx); err != nil {
 		a.log.Warn("not wired set not stored", "component", "ot", "status", "failed")
 	}
+	if cal != nil {
+		if err := checkSlotWindows(ctx, cal, w.jobs, a.deps.newClock().Now()); err != nil {
+			return fmt.Errorf("assemble jobs: %w", err)
+		}
+	}
 	w.factory = f
 	w.barsDSNOff = cfg.barsOff()
 	w.dial, w.dialHistory = redialers(a, cfg, extra)
