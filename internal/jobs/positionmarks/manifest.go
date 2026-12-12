@@ -59,3 +59,10 @@ func parseManifest(data []byte) (manifest, error) {
 	m.sched = s
 	return m, nil
 }
+
+// Window is the run window of a day: from the session open to the slot start (close plus the schedule
+// offset) plus the run bound, so a run started at the slot can finish inside it; same shape as accountcapture.
+func (j *job) Window() (calendarID string, openOffset, closeOffset time.Duration) {
+	cal, _, _, offset := j.Schedule()
+	return cal, 0, offset + j.m.sched.RunBound()
+}
