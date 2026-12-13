@@ -385,11 +385,11 @@ func TestScheduleValues(t *testing.T) {
 	t.Parallel()
 	rules := runner.RulesOf(newJob(t, world(), newFigs()))
 	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
-	if cal != "XNYS" || anchor != "session_close" || zone != "" || off != 20*time.Minute {
+	if cal != "XNYS" || anchor != "session_close" || zone != "" || off != 0 {
 		t.Fatalf("schedule %s %s %q %v", cal, anchor, zone, off)
 	}
 	var m manifest
-	if err := toml.Unmarshal(manifestBytes, &m); err != nil || m.Schedule.Offset != "20m" || m.Schedule.Calendar != "XNYS" ||
+	if err := toml.Unmarshal(manifestBytes, &m); err != nil || m.Schedule.Offset != "" || m.Schedule.Calendar != "XNYS" ||
 		m.Schedule.Anchor != "session_close" {
 		t.Fatalf("job.toml schedule %+v err %v", m.Schedule, err)
 	}

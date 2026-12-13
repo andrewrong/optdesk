@@ -14,7 +14,7 @@ func TestManifestLoads(t *testing.T) {
 	}
 	s := m.Schedule
 	if m.ID != "data_check" || s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Zone != "America/New_York" ||
-		s.Offset != 120*time.Minute || s.RunBound != 10*time.Minute || s.RestartSensitive {
+		s.Offset != 0 || s.RunBound != 10*time.Minute || s.RestartSensitive {
 		t.Fatalf("manifest %+v", m)
 	}
 }

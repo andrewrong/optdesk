@@ -423,7 +423,7 @@ func TestScheduleIsTenMinutesAfterTheAccountJob(t *testing.T) {
 	}
 	s := runner.RulesOf(j)
 	cal, anchor, zone, off := s.Calendar, s.Anchor, s.Zone, s.Offset
-	if cal != "XNYS" || anchor != "session_close" || zone != "" || off != 40*time.Minute {
+	if cal != "XNYS" || anchor != "session_close" || zone != "" || off != 0 {
 		t.Fatalf("schedule = %s %s %q %v", cal, anchor, zone, off)
 	}
 	if s.RunBound != 10*time.Minute || !s.RestartSensitive {

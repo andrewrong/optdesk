@@ -6,7 +6,6 @@ id = "recon_bars"
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "30m" # after bars_refresh: its slot is 10m and its run bound 10m
 run_bound = "30m"
 
 # The one source setting: the id of the bar source the wiring picks (a registry key in cmd/ot).

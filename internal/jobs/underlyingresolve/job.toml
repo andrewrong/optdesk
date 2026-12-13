@@ -9,5 +9,4 @@ max_names = 20
 calendar = "XNYS"
 anchor = "session_close"
 zone = "America/New_York"
-offset = "45m"
 run_bound = "10m"

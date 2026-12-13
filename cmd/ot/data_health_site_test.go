@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/runner"
+
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -228,9 +230,11 @@ func dataHealthJobOf(t *testing.T, jobs []data_health_page.Job, id string) data_
 	return data_health_page.Job{}
 }
 
-// dataHealthZoneCarried: the zone of the row, or the zone of the time table when the row has none.
+// dataHealthZoneCarried: the zone of the row, or the zone of the rules of the job when the row has none.
 func dataHealthZoneCarried(zone string, r jobRow) bool {
-	return zone == r.Zone || (r.Zone == "" && zone == dataHealthTimeSlots[r.ID].zone)
+	_, ruleZone := dueOf(productionRules()[r.ID])
+	d, _, market := marketOfID(r.ID)
+	return zone == r.Zone || (r.Zone == "" && (zone == ruleZone || (market && zone == d.zone)))
 }
 
 // pageKindOf is the kind the page gives the job of a jobTable row.
@@ -350,8 +354,8 @@ func TestDueAtFromSlot(t *testing.T) {
 			t.Errorf("%s carries DueAt %q", j.ID, j.DueAt)
 		}
 	}
-	if dueAtOfSlot("") != "" || dueAtOfSlot("9999") != "" {
-		t.Error("a bad slot gives a due time")
+	if at, zone := dueOf(runner.JobRules{}); at != "" || zone != "" {
+		t.Errorf("a job with no slot gives a due time %q %q", at, zone)
 	}
 }
 

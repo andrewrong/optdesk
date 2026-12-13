@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
+	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
@@ -12,6 +15,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
+	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
@@ -173,12 +178,11 @@ func dataHealthPageNamed(ctx context.Context, a *app) (pages.Page, func(), error
 	return pages.Page{Meta: pages.Meta{Name: dataHealthName, Schema: "page.data_health_page.v1"}, Build: build}, closeFn, nil
 }
 
-// dataHealthManifest is what the page reads of one job besides jobTable: the calendar, the ledger datasets its
-// Plan keys name (the same for every day) and the slot of its manifest as "HHMM".
+// dataHealthManifest is what the page reads of one job besides jobTable: the calendar and the ledger datasets its
+// Plan keys name (the same for every day).
 type dataHealthManifest struct {
 	calendar string
 	datasets []string
-	slot     string
 }
 
 const (
@@ -188,40 +192,40 @@ const (
 
 // dataHealthManifests is by job id; a job of jobTable missing here is in dataHealthNoLedger.
 var dataHealthManifests = withMarketManifests(map[string]dataHealthManifest{
-	"fred_series":             {calUS, []string{"obs.series_point"}, ""},
-	"fundamentals":            {calUS, []string{"obs.fundamental_fact"}, ""},
-	"compute_figures":         {calUS, []string{"readings.reading"}, ""},
-	"option_candidates":       {calUS, []string{"candidates.option_candidate"}, ""},
-	"book_risk":               {calUS, []string{"strategy.result"}, ""},
-	"account_capture":         {calUS, []string{"account.capture"}, "1630"},
-	"statement_capture":       {calUS, []string{"account.capture"}, ""},
-	"position_marks":          {calUS, []string{"account.position_mark"}, "1640"},
-	"earnings_refresh":        {calUS, []string{"obs.earnings_date"}, ""},
-	"dividend_capture":        {calUS, []string{"obs.dividend_expectation"}, ""},
-	"option_eod":              {calUS, []string{"obs.option_eod"}, "1300"},
-	"option_eod_jp":           {calJP, []string{"obs.option_eod_jp"}, "1515"},
-	"option_eod_index":        {calUS, []string{"obs.option_eod_index"}, "1545"},
-	"quote_snapshot":          {calUS, []string{"obs.quote_snapshot"}, ""},
-	"calendar_refresh":        {calUS, []string{"master.session_day"}, ""},
-	"calendar_hours_us":       {calUS, []string{"master.session_hours_notice"}, ""},
-	"calendar_hours_jp":       {calJP, []string{"master.session_hours_notice"}, ""},
-	"underlying_resolve":      {calUS, []string{"settings.underlying"}, ""},
-	"fx_refresh":              {fxCalendarID(), []string{"obs.fx_rate"}, ""},
-	"iv_history":              {calUS, []string{"readings.reading"}, "1610"},
-	"option_list_preopen":     {calUS, []string{"master.option_list"}, ""},
-	"option_list_zone":        {calUS, []string{"master.option_list"}, ""},
-	"option_list_preopen_jp":  {calJP, []string{"master.option_list.jp"}, ""},
-	"bars_refresh":            {calUS, []string{"obs.price_bar"}, ""},
-	"option_open":             {calUS, []string{"obs.option_open"}, ""},
-	"option_open_jp":          {calJP, []string{"obs.option_open.jp"}, ""},
-	"option_open_plan":        {calUS, []string{"plan.option_open_item"}, ""},
-	"option_open_plan_jp":     {calJP, []string{"plan.option_open_item.jp"}, ""},
-	"option_open_resolve":     {calUS, []string{"master.option_contract"}, ""},
-	"option_open_resolve_jp":  {calJP, []string{"master.option_contract.jp"}, ""},
-	"option_open_resolve_gap": {calUS, []string{"master.option_contract.gap"}, ""},
-	"option_candidates_jp":    {calJP, []string{"candidates.option_candidate"}, ""},
-	"option_ledger":           {calUS, []string{"optionledger.flex_trade_row"}, ""},
-	"macro_events":            {calUS, []string{"obs.macro_event"}, ""},
+	"fred_series":             {calUS, []string{"obs.series_point"}},
+	"fundamentals":            {calUS, []string{"obs.fundamental_fact"}},
+	"compute_figures":         {calUS, []string{"readings.reading"}},
+	"option_candidates":       {calUS, []string{"candidates.option_candidate"}},
+	"book_risk":               {calUS, []string{"strategy.result"}},
+	"account_capture":         {calUS, []string{"account.capture"}},
+	"statement_capture":       {calUS, []string{"account.capture"}},
+	"position_marks":          {calUS, []string{"account.position_mark"}},
+	"earnings_refresh":        {calUS, []string{"obs.earnings_date"}},
+	"dividend_capture":        {calUS, []string{"obs.dividend_expectation"}},
+	"option_eod":              {calUS, []string{"obs.option_eod"}},
+	"option_eod_jp":           {calJP, []string{"obs.option_eod_jp"}},
+	"option_eod_index":        {calUS, []string{"obs.option_eod_index"}},
+	"quote_snapshot":          {calUS, []string{"obs.quote_snapshot"}},
+	"calendar_refresh":        {calUS, []string{"master.session_day"}},
+	"calendar_hours_us":       {calUS, []string{"master.session_hours_notice"}},
+	"calendar_hours_jp":       {calJP, []string{"master.session_hours_notice"}},
+	"underlying_resolve":      {calUS, []string{"settings.underlying"}},
+	"fx_refresh":              {fxCalendarID(), []string{"obs.fx_rate"}},
+	"iv_history":              {calUS, []string{"readings.reading"}},
+	"option_list_preopen":     {calUS, []string{"master.option_list"}},
+	"option_list_zone":        {calUS, []string{"master.option_list"}},
+	"option_list_preopen_jp":  {calJP, []string{"master.option_list.jp"}},
+	"bars_refresh":            {calUS, []string{"obs.price_bar"}},
+	"option_open":             {calUS, []string{"obs.option_open"}},
+	"option_open_jp":          {calJP, []string{"obs.option_open.jp"}},
+	"option_open_plan":        {calUS, []string{"plan.option_open_item"}},
+	"option_open_plan_jp":     {calJP, []string{"plan.option_open_item.jp"}},
+	"option_open_resolve":     {calUS, []string{"master.option_contract"}},
+	"option_open_resolve_jp":  {calJP, []string{"master.option_contract.jp"}},
+	"option_open_resolve_gap": {calUS, []string{"master.option_contract.gap"}},
+	"option_candidates_jp":    {calJP, []string{"candidates.option_candidate"}},
+	"option_ledger":           {calUS, []string{"optionledger.flex_trade_row"}},
+	"macro_events":            {calUS, []string{"obs.macro_event"}},
 })
 
 // dataHealthNoLedger is the fixed list of the jobs of jobTable that store no ledger dataset, with the reason. recon_bars is the one that stores
@@ -243,51 +247,90 @@ var dataHealthPresentOnly = []string{"earnings_refresh", "dividend_capture"}
 // result, and the console host runs a today-only job for any day.
 var dataHealthAnyDayJobs = []string{"iv_history"}
 
-// dueAtOfSlot turns a manifest slot "HHMM" into "HH:MM"; anything else gives "".
-func dueAtOfSlot(slot string) string {
-	if len(slot) != 4 {
-		return ""
-	}
-	if _, err := time.Parse("1504", slot); err != nil {
-		return ""
-	}
-	return slot[:2] + ":" + slot[2:]
+// dataHealthDueJobs are the jobs that are not once per market and show a due time on the page: the time is the start
+// the rules of the job give on a normal session day (dueOf). The market instances that show one are marked by
+// marketDecl.due. Which jobs show a time is a decision of the page; when it is shown it is never written down again.
+var dataHealthDueJobs = []string{
+	"fred_series", "fundamentals", "macro_events", "account_capture", "option_eod", "option_eod_jp", "option_eod_index",
+	"option_open", "option_open_jp", "option_open_plan", "option_open_plan_jp",
+	"option_open_resolve", "option_open_resolve_jp", "option_open_resolve_gap", "option_ledger",
 }
 
-// dataHealthTimeSlot is the slot ("HHMM") and zone of a time-anchored job whose jobTable row is any-day
-// or listed-only (a row with no zone of its own).
-type dataHealthTimeSlot struct{ slot, zone string }
+// regularHours is the normal session day of each market calendar, local to its zone: the open and close "HHMM".
+var regularHours = map[string]struct{ zone, open, close string }{
+	instrumentclass.CalendarUS: {"America/New_York", "0930", "1600"},
+	instrumentclass.CalendarJP: {"Asia/Tokyo", "0900", "1530"},
+}
 
-// dataHealthTimeSlots is by job id; the slots match the anchor offsets of the job.toml of each job.
-var dataHealthTimeSlots = withMarketSlots(map[string]dataHealthTimeSlot{
-	"fred_series":  {"0730", "America/New_York"},
-	"fundamentals": {"0800", "America/New_York"},
-	"macro_events": {"0600", "America/New_York"},
-	"bars_refresh": {"1610", "America/New_York"},
-	// compute_figures: session_close + 20m of XNYS, the latest of its inputs (bars_refresh 16:10, option_eod 14:00)
-	"compute_figures": {"1620", "America/New_York"},
+// dueOf is the local time "HH:MM" and the zone of the first start a job has on a normal session day, from its rules: a
+// time anchor is the offset itself in its zone, a session anchor is the open or close of the calendar on its regular
+// hours plus the offset. Empty for a job with no slot or a calendar without regular hours.
+func dueOf(r runner.JobRules) (dueAt, zone string) {
+	if !r.Scheduled {
+		return "", ""
+	}
+	if r.Anchor == shared.AnchorTime {
+		return time.Time{}.Add(r.Offset).Format("15:04"), r.Zone
+	}
+	h, ok := regularHours[r.Calendar]
+	if !ok {
+		return "", ""
+	}
+	at := h.open
+	if r.Anchor == shared.AnchorClose {
+		at = h.close
+	}
+	t, err := time.Parse("1504", at)
+	if err != nil {
+		return "", ""
+	}
+	return t.Add(r.Offset).Format("15:04"), h.zone
+}
 
-	"option_open_resolve":     {"1700", "America/New_York"}, // session_close + 60m of XNYS
-	"option_open_resolve_jp":  {"1630", "Asia/Tokyo"},       // session_close + 60m of XTKS (close 15:30)
-	"option_open_resolve_gap": {"0800", "America/New_York"}, // session_open - 90m
+// dataHealthShowsDue reports whether the page shows a due time for the job id.
+func dataHealthShowsDue(id string) bool {
+	if d, _, ok := marketOfID(id); ok {
+		return d.due
+	}
+	return slices.Contains(dataHealthDueJobs, id)
+}
 
-	"option_open":         {"0935", "America/New_York"}, // XNYS session_open + 5m
-	"option_open_jp":      {"0905", "Asia/Tokyo"},       // XTKS session_open + 5m
-	"option_open_plan":    {"0845", "America/New_York"}, // XNYS session_open - 45m
-	"option_open_plan_jp": {"0815", "Asia/Tokyo"},       // XTKS session_open - 45m
-	"option_ledger":       {"0500", "America/New_York"}, // XNYS session_close + 780m, the next calendar day
+// productionRules is the JobRules of every production job by job id, from the constructors of the jobs (rules_jobs.go),
+// built on first use.
+var productionRules = sync.OnceValue(func() map[string]runner.JobRules {
+	out := map[string]runner.JobRules{}
+	mk, err1 := buildMarketRuleJobs(nil)
+	op, err2 := buildOptionRuleJobs()
+	rm, err3 := buildRemainingRuleJobs()
+	if err := errors.Join(err1, err2, err3); err != nil {
+		slog.Error("rules of the production jobs unavailable", "component", "ot", "err", err)
+	}
+	for _, j := range mk {
+		out[j.ID()] = runner.RulesOf(j)
+	}
+	for _, m := range []map[string]contracts.Job{op, rm} {
+		for _, j := range m {
+			out[j.ID()] = runner.RulesOf(j)
+		}
+	}
+	return out
 })
 
 // dataHealthJobs builds the jobs of the page from jobTable, one per row in its order, and the manifests.
 func dataHealthJobs() []data_health_page.Job {
 	out := make([]data_health_page.Job, 0, len(jobTable))
+	rules := productionRules()
 	for _, r := range jobTable {
 		m := dataHealthManifests[r.ID]
-		zone, dueAt := r.Zone, dueAtOfSlot(m.slot)
-		if ts, ok := dataHealthTimeSlots[r.ID]; ok {
-			dueAt = dueAtOfSlot(ts.slot)
+		zone, dueAt := r.Zone, ""
+		if d, _, ok := marketOfID(r.ID); ok && zone == "" {
+			zone = d.zone
+		}
+		if dataHealthShowsDue(r.ID) {
+			var ruleZone string
+			dueAt, ruleZone = dueOf(rules[r.ID])
 			if zone == "" {
-				zone = ts.zone
+				zone = ruleZone
 			}
 		}
 		kind := r.Kind

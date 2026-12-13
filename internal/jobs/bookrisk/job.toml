@@ -8,7 +8,6 @@ id = "book_risk"
 calendar = "XNYS"
 anchor = "session_close"
 zone = "America/New_York"
-offset = "45m" # [T] fifteen minutes after option_candidates (30m), so its rows of the day are there
 run_bound = "10m" # [T]
 restart_sensitive = false
 

@@ -40,7 +40,7 @@ func TestManifestLoads(t *testing.T) {
 	}
 	checkIndexes(t, m.Indexes)
 	s := m.Schedule
-	if s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Offset != 10*time.Minute || s.RunBound != 10*time.Minute {
+	if s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Offset != 0 || s.RunBound != 10*time.Minute {
 		t.Fatalf("schedule %+v", s)
 	}
 }

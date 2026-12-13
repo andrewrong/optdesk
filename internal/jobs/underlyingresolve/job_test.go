@@ -259,7 +259,7 @@ func TestScheduleOfJob(t *testing.T) {
 	rules := r.j.(runner.Ruled).Rules()
 	cal, anchor, zone, off := rules.Calendar, rules.Anchor, rules.Zone, rules.Offset
 	if r.j.ID() != "underlying_resolve" || cal != "XNYS" || anchor != "session_close" ||
-		zone != "America/New_York" || off != 45*time.Minute {
+		zone != "America/New_York" || off != 0 {
 		t.Fatalf("%s %s %s %s %s", r.j.ID(), cal, anchor, zone, off)
 	}
 }

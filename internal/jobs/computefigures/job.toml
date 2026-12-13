@@ -70,6 +70,5 @@ series = ["WALCL", "WDTGAL", "RRPONTSYD", "DGS10", "DFF", "SP500", "BAMLH0A0HYM2
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "20m"
 run_bound = "10m"
 restart_sensitive = false

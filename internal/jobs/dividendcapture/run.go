@@ -114,7 +114,8 @@ func newWith(
 	if lerr != nil {
 		return nil, errors.New("dividendcapture: manifest: zone is invalid")
 	}
-	off, err1 := time.ParseDuration(m.Schedule.Offset)
+	// The offset is optional: a job that runs once per market takes it from the market (WithMarket).
+	off, err1 := optionalDuration(m.Schedule.Offset)
 	bound, err2 := time.ParseDuration(m.Schedule.RunBound)
 	if err1 != nil || err2 != nil || m.Schedule.Calendar == "" {
 		return nil, errors.New("dividendcapture: manifest: schedule is invalid")
@@ -352,4 +353,12 @@ func (j *job) write(ctx context.Context, up fundkey.DividendUpserter, replay boo
 		}
 	}
 	return res
+}
+
+// optionalDuration parses s as a duration; an empty s is zero.
+func optionalDuration(s string) (time.Duration, error) {
+	if s == "" {
+		return 0, nil
+	}
+	return time.ParseDuration(s)
 }

@@ -548,7 +548,7 @@ func TestBookRiskNewManifestIsTheScheduleOfThePlan(t *testing.T) {
 	r := runner.RulesOf(j)
 	cal, anchor, zone, off := r.Calendar, r.Anchor, r.Zone, r.Offset
 	if j.ID() != "book_risk" || cal != "XNYS" || anchor != "session_close" || zone != "America/New_York" ||
-		off != 45*time.Minute || r.RunBound != 10*time.Minute || r.RestartSensitive {
+		off != 0 || r.RunBound != 10*time.Minute || r.RestartSensitive {
 		t.Fatalf("schedule = %s %s %s %s %s", j.ID(), cal, anchor, zone, off)
 	}
 	if j.classOf("SPX") != "broad_high" || j.classOf("RUT") != "broad_other" || j.classOf("AAA") != "equity" {
