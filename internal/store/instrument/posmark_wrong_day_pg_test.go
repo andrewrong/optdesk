@@ -40,14 +40,14 @@ func wrongDayDB(t *testing.T) (string, *pgx.Conn) {
 	name := newDatabase(t)
 	c := connectAs(t, name, "")
 	ctx := context.Background()
-	for _, r := range []string{"ot_w_bar", "ot_w_posmark"} {
+	for _, r := range []string{"ot_w_bar", "ot_w_posmark", "ot_w_account"} {
 		q := fmt.Sprintf(`DO $$ BEGIN CREATE ROLE %s; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`, r)
 		if _, err := c.Exec(ctx, q); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, f := range []string{"0021_bars.sql", "0041_price_bar_repair.sql", "0064_price_bar_source.sql",
-		"0026_position_mark.sql", "0055_option_conid_view.sql"} {
+		"0019_account.sql", "0026_position_mark.sql", "0055_option_conid_view.sql"} {
 		applyMigration(t, pgtest.ConnURL(t, name, ""), f)
 	}
 	return name, c
