@@ -115,7 +115,7 @@ func TestEveryLedgerJobIsDailyOrReasoned(t *testing.T) {
 	}
 	// a job outside both lists is expected; one in dataCheckNotDaily or without ledger is not.
 	rows := []jobRow{{ID: "a"}, {ID: "b"}, {ID: "c"}}
-	man := map[string]dataHealthManifest{"a": {"XNYS", []string{"x.a"}, ""}, "b": {"XNYS", []string{"x.b"}, ""}}
+	man := map[string]dataHealthManifest{"a": {"XNYS", []string{"x.a"}}, "b": {"XNYS", []string{"x.b"}}}
 	got := dataCheckExpected(rows, man, map[string]string{"c": "r"}, map[string]string{"b": "r"})
 	if !slices.Equal(got, []datacheck.ExpectedDataset{{Dataset: "x.a", Calendar: "XNYS"}}) {
 		t.Fatalf("expected %v", got)

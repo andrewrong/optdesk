@@ -274,5 +274,4 @@ benchmark = "SPY"
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "10m"
 run_bound = "10m"

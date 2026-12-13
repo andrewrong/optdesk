@@ -19,7 +19,7 @@ func TestManifestLoads(t *testing.T) {
 	}
 	s := m.Schedule
 	if m.ID != "underlying_resolve" || m.Version != 1 || m.RetryDays != 7 || m.MaxNames != 20 ||
-		s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Offset != 45*time.Minute || s.RunBound != 10*time.Minute {
+		s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Offset != 0 || s.RunBound != 10*time.Minute {
 		t.Fatalf("manifest %+v", m)
 	}
 }

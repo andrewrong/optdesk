@@ -141,7 +141,8 @@ func New(st Stores, clk clock.Clock) (contracts.Job, error) {
 	if err := toml.Unmarshal(manifestBytes, &m); err != nil || m.ID == "" {
 		return nil, errors.New("bookrisk: manifest is invalid")
 	}
-	off, err1 := time.ParseDuration(m.Schedule.Offset)
+	// The offset is optional: a job that runs once per market takes it from the market (WithMarket).
+	off, err1 := optionalDuration(m.Schedule.Offset)
 	bound, err2 := time.ParseDuration(m.Schedule.RunBound)
 	if err1 != nil || err2 != nil || m.Schedule.Calendar == "" || m.Schedule.Anchor == "" || m.Params.MaxMarkAgeSessions < 0 {
 		return nil, errors.New("bookrisk: manifest: schedule or params are invalid")
@@ -247,4 +248,12 @@ func hashLines(lines []string) string {
 	slices.Sort(sorted)
 	sum := sha1.Sum([]byte(strings.Join(sorted, "\n"))) //nolint:gosec // see the import
 	return hex.EncodeToString(sum[:])
+}
+
+// optionalDuration parses s as a duration; an empty s is zero.
+func optionalDuration(s string) (time.Duration, error) {
+	if s == "" {
+		return 0, nil
+	}
+	return time.ParseDuration(s)
 }

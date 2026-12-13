@@ -194,7 +194,7 @@ func TestManifestLoads(t *testing.T) {
 	}
 	s := m.Schedule
 	if m.ID != "iv_history" || m.Reading != "market.iv_ibkr" || m.BackfillDays != 400 || m.DailyDays != 5 || m.LookbackDays != 365 ||
-		s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Offset != 10*time.Minute {
+		s.Calendar != "XNYS" || s.Anchor != "session_close" || s.Offset != 0 {
 		t.Fatalf("manifest %+v", m)
 	}
 }

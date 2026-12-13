@@ -13,5 +13,4 @@ lookback_days = 365
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "10m"
 run_bound = "10m"

@@ -9,6 +9,5 @@ passed_markets = ["US", "JP"]
 calendar = "XNYS"
 anchor = "session_close"
 zone = "America/New_York"
-offset = "30m"
 run_bound = "10m"
 restart_sensitive = false
