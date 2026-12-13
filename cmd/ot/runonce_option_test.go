@@ -125,8 +125,8 @@ type brokerJob struct {
 	b broker.Broker
 }
 
-// Rules: the stub is not scheduled.
-func (brokerJob) Rules() runner.JobRules { return runner.JobRules{} }
+// Rules: the stub has the slot of a close job, so that the assembly check lets it through.
+func (brokerJob) Rules() runner.JobRules { return stubRules }
 
 func (j brokerJob) Run(ctx context.Context, _ contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
 	_, err := j.b.Snapshot(ctx, broker.KindSnapshot, nil)
@@ -144,9 +144,12 @@ type namedJob struct {
 
 func (j namedJob) ID() string { return j.id }
 
-// Rules: the stubs namedJob and fakeJob are not scheduled.
-func (fakeJob) Rules() runner.JobRules  { return runner.JobRules{} }
-func (namedJob) Rules() runner.JobRules { return runner.JobRules{} }
+// stubRules is the rules of the stubs: a slot at the close of XNYS.
+var stubRules = runner.JobRules{Scheduled: true, Calendar: "XNYS", Anchor: "session_close"}
+
+// Rules: the stubs namedJob and fakeJob have that slot.
+func (fakeJob) Rules() runner.JobRules  { return stubRules }
+func (namedJob) Rules() runner.JobRules { return stubRules }
 func (namedJob) Run(context.Context, contracts.Day, []contracts.ExpectedKey) contracts.JobResult {
 	return contracts.JobResult{}
 }

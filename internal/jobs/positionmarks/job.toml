@@ -6,6 +6,5 @@ id = "position_marks"
 [schedule]
 calendar = "XNYS"
 anchor = "session_close"
-offset = "40m"
 run_bound = "10m"
 restart_sensitive = true

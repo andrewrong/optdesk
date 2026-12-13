@@ -25,22 +25,8 @@ type marketDecl struct {
 	zone     string
 	// offset of the slot from the anchor of the job.
 	offset time.Duration
-	// due is true for a job whose start the pages show as a due time; the time is derived from the offset (slot).
+	// due is true for a job whose start the pages show as a due time; the time comes from the rules of the job (dueOf).
 	due bool
-}
-
-// normalClose is the local close "HHMM" of a normal session day of each market calendar. The start of a job that
-// follows the close is this plus its offset: the pages derive their due time from the offset the scheduler gets.
-var normalClose = map[string]string{instrumentclass.CalendarUS: "1600", instrumentclass.CalendarJP: "1530"}
-
-// slot is the start of a normal session day as "HHMM" local time of zone: the close plus the offset, the very offset
-// the instance hands to the scheduler. Empty for a job that shows no due time or a calendar with no normal close.
-func (d marketDecl) slot() string {
-	c, err := time.Parse("1504", normalClose[d.calendar])
-	if !d.due || err != nil {
-		return ""
-	}
-	return c.Add(d.offset).Format("1504")
 }
 
 // marketJobs are the jobs that run once per market, by base id. The first market of a job takes the subjects whose
@@ -206,18 +192,7 @@ func withMarketManifests(m map[string]dataHealthManifest) map[string]dataHealthM
 			if d.suffix == "" {
 				continue
 			}
-			m[base+d.suffix] = dataHealthManifest{calendar: d.calendar, datasets: slices.Clone(b.datasets), slot: d.slot()}
-		}
-	}
-	return m
-}
-
-// withMarketSlots adds to m the start time of every instance of a job that runs once per market, and the time of the
-// first market's instance, both from the declaration: the "HHMM" local time of its zone.
-func withMarketSlots(m map[string]dataHealthTimeSlot) map[string]dataHealthTimeSlot {
-	for base, decls := range marketJobs {
-		for _, d := range decls {
-			m[base+d.suffix] = dataHealthTimeSlot{slot: d.slot(), zone: d.zone}
+			m[base+d.suffix] = dataHealthManifest{calendar: d.calendar, datasets: slices.Clone(b.datasets)}
 		}
 	}
 	return m

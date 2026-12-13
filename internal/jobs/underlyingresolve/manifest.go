@@ -76,9 +76,13 @@ func LoadManifest(data []byte) (Manifest, error) {
 	if _, err := time.LoadLocation(r.Schedule.Zone); err != nil || r.Schedule.Zone == "" {
 		return Manifest{}, refuse("schedule.zone", "is not a zone")
 	}
-	off, err := time.ParseDuration(r.Schedule.Offset)
-	if err != nil {
-		return Manifest{}, refuse("schedule.offset", "is not a duration")
+	// The offset is optional: a job that runs once per market takes it from the market (WithMarket).
+	var off time.Duration
+	if r.Schedule.Offset != "" {
+		var err error
+		if off, err = time.ParseDuration(r.Schedule.Offset); err != nil {
+			return Manifest{}, refuse("schedule.offset", "is not a duration")
+		}
 	}
 	bound, err := time.ParseDuration(r.Schedule.RunBound)
 	if err != nil {
