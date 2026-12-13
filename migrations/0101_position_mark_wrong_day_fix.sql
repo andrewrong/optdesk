@@ -6,7 +6,7 @@
 --
 -- A wrong row: the highest attempt of its (capture_id, con_id), session_day from 2026-11-10 to 2026-12-11, and marked_at
 -- converted to the zone of its market (currency JPY: Asia/Tokyo, others: America/New_York) falls on a later day than
--- session_day. R-211 is fixed since 2026-12-11, so a row marked at or after 2026-12-12 12:00 UTC is never a wrong row;
+-- session_day. R-211 is fixed since 2026-12-11 and this migration runs from 2026-12-13, so a row marked at or after 2026-12-13 00:00 UTC is never a wrong row;
 -- that is also what keeps a correction (marked_at is the time of this migration) from being corrected again, and so a
 -- second run inserts nothing.
 --
@@ -24,7 +24,7 @@ WITH top AS (
 wrong AS (
     SELECT * FROM top
     WHERE session_day BETWEEN DATE '2026-11-10' AND DATE '2026-12-11'
-      AND marked_at < TIMESTAMPTZ '2026-12-12 12:00:00+00'
+      AND marked_at < TIMESTAMPTZ '2026-12-13 00:00:00+00'
       AND (marked_at AT TIME ZONE CASE WHEN currency = 'JPY' THEN 'Asia/Tokyo' ELSE 'America/New_York' END)::date > session_day
 )
 SELECT w.capture_id, w.alias, now(), w.session_day, w.con_id, w.attempt + 1, w.currency,

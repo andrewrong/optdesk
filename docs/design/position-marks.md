@@ -147,9 +147,9 @@ Before the fix of R-211 a catch-up run of `position_marks` for a past session da
 
 `migrations/0101_position_mark_wrong_day_fix.sql` corrects them by insert only (Decision 3): for each key whose highest attempt is a wrong-day row it adds one row of attempt + 1 with `alias`, `session_day` and `currency` copied and `marked_at` the time of the migration. It updates and deletes nothing. The price comes from the first source that has one: (1) the highest attempt of a row of the same alias, `con_id` and `session_day` marked within that day, copied with its price, basis, bid, ask, last, close, market data type and status; (2) for an option, `obs.option_eod` of that day, the mid of bid and ask, else last; (3) for a stock, the close of `rd.price_bar_r1` (basis `trades`) of that day; (4) otherwise `price` is empty, `basis` is `none` and `status` is `no_data`. A row from (2) or (3) has `basis = close` and `status = ok`.
 
-A second run inserts nothing, because the correction is itself newer than the wrong rows (a wrong row is one marked before 2026-12-12 12:00 UTC).
+A second run inserts nothing, because the correction is itself newer than the wrong rows (a wrong row is one marked before 2026-12-13 00:00 UTC).
 
-To recognise a correction row: its `marked_at` is the migration time (after 2026-12-12), its attempt is above an earlier attempt of the same key whose `marked_at` falls on a later day than `session_day`, and for the sources (2) to (4) its `basis` is `close` or `none`.
+To recognise a correction row: its `marked_at` is the migration time (from 2026-12-13), its attempt is above an earlier attempt of the same key whose `marked_at` falls on a later day than `session_day`, and for the sources (2) to (4) its `basis` is `close` or `none`.
 
 ## Left out
 
