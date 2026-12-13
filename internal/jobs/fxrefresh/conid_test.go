@@ -96,7 +96,8 @@ func TestFxRefreshConIDFromIdentifierTable(t *testing.T) {
 	t.Parallel()
 	b := &fakeBroker{listed: true}
 	h := &fakeHistory{bars: []broker.Bar{mkbar("2026-11-09", "153.2150")}}
-	book := &pairBook{ids: map[string]int64{"fx:USD.JPY": 3001}}
+	// the stored id is the one the broker answers: the weekly recheck asks once and changes nothing
+	book := &pairBook{ids: map[string]int64{"fx:USD.JPY": 9001}}
 	j, err := New(b, h, bookedMem{&memFx{}, book}, &memFx{}, fixedClock{})
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +105,7 @@ func TestFxRefreshConIDFromIdentifierTable(t *testing.T) {
 	if res := j.Run(context.Background(), runDay, usdjpy); res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if len(b.resolved) != 0 || len(h.queries) != 1 || h.queries[0].Contract.ConID != 3001 {
+	if len(b.resolved) != 1 || len(book.recorded) != 0 || len(h.queries) != 1 || h.queries[0].Contract.ConID != 9001 {
 		t.Fatalf("resolved %d, queries %+v", len(b.resolved), h.queries)
 	}
 }

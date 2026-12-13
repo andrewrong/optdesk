@@ -35,12 +35,55 @@ func (j *job) lookup(_ sources.SeriesKind, key string) (shared.Identifier, bool)
 		return shared.Identifier{}, false
 	}
 	c := t.contract
-	if c.ConID == 0 {
-		j.mu.Lock()
-		c.ConID = j.conIDs[key]
-		j.mu.Unlock()
+	j.mu.Lock()
+	if id, ok := j.conIDs[key]; ok && id != 0 {
+		c.ConID = id // the table's id, which wins over the one settings.underlying carries
 	}
+	j.mu.Unlock()
 	return shared.Identifier{SecType: c.SecType, Symbol: c.Symbol, Exchange: c.Exchange, Currency: c.Currency, ConID: c.ConID}, true
+}
+
+// lookupYF is the identifier row of a key at yfinance: the contract of the key with the sym_yfinance symbol that
+// yfinanceBars read from the identifier table for this fetch. A key whose table has no such row is not found.
+func (j *job) lookupYF(kind sources.SeriesKind, key string) (shared.Identifier, bool) {
+	id, ok := j.lookup(kind, key)
+	if !ok {
+		return id, false
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.yfSkip[key] {
+		return shared.Identifier{}, false
+	}
+	if sym, ok := j.yfSyms[key]; ok {
+		id.Symbol = sym
+	}
+	return id, true
+}
+
+// yfinanceSymbol reads the sym_yfinance of the key from the identifier table. A job whose store keeps no table
+// asks with the symbol of the contract; a table with no row for the key is logged with the reason and the key is not asked.
+func (r *runState) yfinanceSymbol(ctx context.Context, key string) error {
+	j := r.j
+	book, ok := j.res.(shared.SchemeBook)
+	t, known := j.byKey[key]
+	if !ok || !known {
+		return nil
+	}
+	v, found, err := book.SchemeIdentifier(ctx, t.spec.Type, t.spec.Name, "sym_yfinance")
+	if err != nil {
+		return fmt.Errorf("read sym_yfinance of %s: %w", key, err)
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.yfSkip[key] = !found || v == ""
+	if j.yfSkip[key] {
+		j.log.Warn("finding: no sym_yfinance in the identifier table; yfinance is not asked",
+			"finding", "missing_identifier", "key", key, "scheme", "sym_yfinance", "name", t.spec.Name)
+		return nil
+	}
+	j.yfSyms[key] = v
+	return nil
 }
 
 // history asks the adapter for the daily bars of the current key: days calendar days ending at end (YYYY-MM-DD), or
@@ -81,10 +124,16 @@ func (r *runState) history(ctx context.Context, kind broker.BarKind, days int, e
 // yfinanceBars asks the yfinance adapter for the pair from the day from to the run day, with actions and the adjusted
 // close, and returns the rows as a bar result. An error that names a code (sources.CodedError) is an unanswered pair.
 func (r *runState) yfinanceBars(ctx context.Context, key string, pair sources.BarPair, from contracts.Day) (sources.BarResult, error) {
+	if err := r.yfinanceSymbol(ctx, key); err != nil {
+		return sources.BarResult{}, err
+	}
 	rows, err := r.j.yf.Fetch(ctx, sources.SeriesRequest{
 		Kind: sources.KindBar, Key: key, From: from, To: r.day, Adjusted: true, Actions: true,
 	})
 	if err != nil {
+		if errors.Is(err, sources.ErrNotServed) {
+			return sources.BarResult{Unanswered: []sources.BarUnanswered{{Pair: pair, Code: sources.BarCodeNoData}}}, nil
+		}
 		if coded, ok := errors.AsType[sources.CodedError](err); ok {
 			return sources.BarResult{Unanswered: []sources.BarUnanswered{{Pair: pair, Code: coded.ErrorCode()}}}, nil
 		}

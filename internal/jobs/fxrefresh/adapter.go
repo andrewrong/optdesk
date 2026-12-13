@@ -3,6 +3,7 @@ package fxrefresh
 import (
 	"context"
 
+	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/fxpairs"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
@@ -20,23 +21,13 @@ func WithAdapter(j contracts.Job, a sources.Adapter) bool {
 	return true
 }
 
-// pairIdentifiers is the identifier row of each listed pair at the primary source.
-func pairIdentifiers(pairs []fxpairs.Pair) shared.IdentifierMap {
-	ids := shared.IdentifierMap{}
-	for _, p := range pairs {
-		ids[shared.IdentifierKey{Kind: sources.KindFX, Key: p.Pair}] = shared.Identifier{
-			SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency,
-		}
-	}
-	return ids
-}
-
 // lookup is the identifier row of a pair: its contract fields, with the con id the job holds for it.
 func (j *job) lookup(kind sources.SeriesKind, key string) (shared.Identifier, bool) {
-	id, ok := pairIdentifiers(j.pairs).Lookup(kind, key)
+	p, ok := j.identPair(kind, key)
 	if !ok {
-		return id, false
+		return shared.Identifier{}, false
 	}
+	id := shared.Identifier{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency}
 	j.mu.Lock()
 	id.ConID = j.conIDs[key]
 	j.mu.Unlock()
@@ -63,4 +54,29 @@ func (j *job) ensureConID(ctx context.Context, p fxpairs.Pair) contracts.TypedEr
 	j.conIDs[p.Pair] = c.ConID
 	j.mu.Unlock()
 	return nil
+}
+
+// recheckConID is the weekly con_id recheck of a pair: once per ISO week the broker is asked for the contract and a
+// different answer is warned about and written to the book. A failure is logged; the run goes on with the stored id.
+func (j *job) recheckConID(ctx context.Context, p fxpairs.Pair, day contracts.Day) {
+	if j.book == nil || !j.weekly.Due(p.Pair, day) {
+		return
+	}
+	c := broker.Contract{SecType: p.SecType, Symbol: p.Symbol, Exchange: p.Exchange, Currency: p.Currency}
+	if err := shared.RecheckConID(ctx, j.log, j.book, j.b, pairSpec(p), c); err != nil {
+		j.log.Warn("con_id recheck failed", "pair", p.Pair, "err", err)
+	}
+}
+
+// identPair is the listed pair of a key.
+func (j *job) identPair(kind sources.SeriesKind, key string) (fxpairs.Pair, bool) {
+	if kind != sources.KindFX {
+		return fxpairs.Pair{}, false
+	}
+	for _, p := range j.pairs {
+		if p.Pair == key {
+			return p, true
+		}
+	}
+	return fxpairs.Pair{}, false
 }

@@ -28,8 +28,11 @@ func (*YFinanceAdapter) Name() string { return "yfinance" }
 // Fetch asks the source for the whole range in one DailyBars call. A bar key with no identifier is not served.
 func (a *YFinanceAdapter) Fetch(ctx context.Context, req sources.SeriesRequest) ([]sources.Row, error) {
 	id, ok := a.ids.Lookup(req.Kind, req.Key)
-	if !ok || req.Kind != sources.KindBar {
+	if req.Kind != sources.KindBar {
 		return nil, sources.ErrNotServed
+	}
+	if !ok {
+		return nil, noIdentifier(a.Name(), req.Kind, req.Key)
 	}
 	pair := sources.BarPair{Symbol: id.Symbol, Currency: id.Currency}
 	res, err := a.src.DailyBars(ctx, sources.BarRequest{

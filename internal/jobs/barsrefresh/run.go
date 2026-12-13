@@ -270,11 +270,34 @@ func (r *runState) upsert(ctx context.Context, rows []contracts.PriceBar) contra
 	return nil
 }
 
+// carriedConID is the con_id a key carries from settings.underlying, unless master.instrument_identifier holds another
+// one: the table wins, and the difference is logged as one finding per key and run. A table that cannot be read or
+// has no id leaves the carried one.
+func (r *runState) carriedConID(ctx context.Context, key string, t target) int64 {
+	carried := t.contract.ConID
+	if r.j.book == nil {
+		return carried
+	}
+	id, ok, err := r.j.book.ConID(ctx, t.spec.Type, t.spec.Name)
+	if err != nil || !ok || id <= 0 || id == carried {
+		return carried
+	}
+	if _, seen := r.conIDs[key]; !seen {
+		r.conIDs[key] = id
+		r.j.mu.Lock()
+		r.j.conIDs[key] = id
+		r.j.mu.Unlock()
+		r.j.log.Warn("finding: settings.underlying con_id differs from the identifier table; fetched with the table's",
+			"finding", "underlying_conid_mismatch", "key", key, "settings", carried, "table", id)
+	}
+	return id
+}
+
 // conID is the contract id of the key: the one it carries, else the one the job kept from an earlier answer, else the
 // one of master.instrument_identifier, else a ResolveContract answer that is written back there.
 func (r *runState) conID(ctx context.Context, key string, t target) (int64, contracts.TypedError) {
 	if t.contract.ConID != 0 {
-		return t.contract.ConID, nil
+		return r.carriedConID(ctx, key, t), nil
 	}
 	if id, ok := r.conIDs[key]; ok {
 		return id, nil

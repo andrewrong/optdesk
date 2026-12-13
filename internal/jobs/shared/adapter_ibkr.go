@@ -32,7 +32,7 @@ func (*IBKRAdapter) Name() string { return "ibkr" }
 func (a *IBKRAdapter) Fetch(ctx context.Context, req sources.SeriesRequest) ([]sources.Row, error) {
 	id, ok := a.ids.Lookup(req.Kind, req.Key)
 	if !ok {
-		return nil, sources.ErrNotServed
+		return nil, noIdentifier(a.Name(), req.Kind, req.Key)
 	}
 	_, days, err := dayRange(req.From, req.To)
 	if err != nil {

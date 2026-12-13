@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
@@ -52,6 +53,9 @@ func (r *runState) askInOrder(ctx context.Context, key string, id int64, c broke
 	list := order.Fetch("price_bar", classKey(c))
 	if r.j.yf == nil {
 		list = []string{sourceIbkr}
+	}
+	if _, routed := r.routeOf(c); routed {
+		r.recheckRouted(ctx, key)
 	}
 	var first contracts.TypedError
 	for _, s := range list {
@@ -302,4 +306,16 @@ func adjustedOHL(b sources.RefBar) (o, h, l string, ok bool) {
 func positive(s string) bool {
 	x, err := parseRat(s)
 	return s != "" && err == nil && x.Sign() > 0
+}
+
+// recheckRouted is the weekly con_id recheck of a key served by yfinance, which the IB adjusted step never reaches:
+// once per ISO week the broker is asked for the contract. A failure is logged and the run goes on.
+func (r *runState) recheckRouted(ctx context.Context, key string) {
+	if r.j.book == nil || !r.j.weekly.Due(key, r.day) {
+		return
+	}
+	t := r.j.byKey[key]
+	if err := shared.RecheckConID(ctx, r.j.log, r.j.book, r.j.b, t.spec, t.contract); err != nil {
+		r.j.log.Warn("con_id recheck failed", "key", key, "err", err)
+	}
 }

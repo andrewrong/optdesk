@@ -67,6 +67,20 @@ type memFx struct {
 	writtenBy []string
 	latestErr error
 	counts    []bar.FxWriteCount
+	fred      map[string]string // sym_fred of an fx instrument name; nil means USD.JPY is DEXJPUS
+}
+
+// SchemeIdentifier is the table read of master.instrument_identifier: the sym_fred of an fx instrument.
+func (m *memFx) SchemeIdentifier(_ context.Context, typ, name, scheme string) (string, bool, error) {
+	if typ != "fx" || scheme != "sym_fred" {
+		return "", false, nil
+	}
+	ids := m.fred
+	if ids == nil {
+		ids = map[string]string{"USD.JPY": "DEXJPUS"}
+	}
+	v, ok := ids[name]
+	return v, ok, nil
 }
 
 // UpsertFxRates follows Decision 4 on a map by day: numeric equality decides, a differing row replaces.

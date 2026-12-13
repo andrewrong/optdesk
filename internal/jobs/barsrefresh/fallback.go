@@ -34,7 +34,7 @@ func WithFallback(j contracts.Job, src sources.BarSource, cal clock.Calendar) (c
 	if !ok {
 		return nil, errors.New("barsrefresh: the fallback attaches only to a job built by New")
 	}
-	jb.yf, jb.cal = shared.NewYFinanceAdapter(src, shared.IdentifierFunc(jb.lookup), jb.clk), cal
+	jb.yf, jb.cal = shared.NewYFinanceAdapter(src, shared.IdentifierFunc(jb.lookupYF), jb.clk), cal
 	return jb, nil
 }
 

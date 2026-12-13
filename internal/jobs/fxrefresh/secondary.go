@@ -8,11 +8,10 @@ import (
 	"github.com/atombender/go-jsonschema/pkg/types"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/fxpairs"
+	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
-
-// fredSeriesByQuote maps the quote currency of a USD-based pair to its FRED H.10 series (units of the quote per USD).
-var fredSeriesByQuote = map[string]string{"JPY": "DEXJPUS"}
 
 var _ AttachSecondaryFunc = AttachSecondary
 
@@ -39,8 +38,11 @@ func (j *job) fill(ctx context.Context, day contracts.Day) {
 	}
 	from := contracts.Day(d.AddDate(0, 0, -j.m.FillLookbackDays).Format(dayLayout))
 	for _, p := range j.pairs {
-		series, ok := fredSeriesByQuote[p.Quote]
-		if ok && p.Base == "USD" {
+		if p.Base != "USD" {
+			continue
+		}
+		series, ok := j.fredSeries(ctx, p)
+		if ok {
 			j.fillPair(ctx, p.Pair, series, from, day)
 		}
 	}
@@ -69,4 +71,25 @@ func (j *job) fillPair(ctx context.Context, pair, series string, from, day contr
 	if _, err := j.w.InsertFxRates(ctx, rows); err != nil {
 		j.log.Warn("fx_refresh: fill insert failed", "day", string(day), "error", err.Error())
 	}
+}
+
+// fredSeries is the sym_fred of the pair's instrument in master.instrument_identifier (units of the quote per USD). A
+// pair with none, or a store that does not keep the table, is logged with the reason and not filled.
+func (j *job) fredSeries(ctx context.Context, p fxpairs.Pair) (string, bool) {
+	name := pairSpec(p).Name
+	book, ok := j.w.(shared.SchemeBook)
+	if !ok {
+		j.log.Warn("fx_refresh: fill skipped", "pair", p.Pair, "reason", "no identifier for fx "+name+" at fred: the store does not keep the identifier table")
+		return "", false
+	}
+	v, found, err := book.SchemeIdentifier(ctx, "fx", name, "sym_fred")
+	if err != nil {
+		j.log.Warn("fx_refresh: fill skipped", "pair", p.Pair, "reason", "identifier read failed", "error", err.Error())
+		return "", false
+	}
+	if !found || v == "" {
+		j.log.Warn("fx_refresh: fill skipped", "pair", p.Pair, "reason", "no identifier for fx "+name+" at fred (sym_fred)")
+		return "", false
+	}
+	return v, true
 }

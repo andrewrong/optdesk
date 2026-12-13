@@ -53,13 +53,14 @@ func (r *Router) Fetch(ctx context.Context, req sources.SeriesRequest) ([]source
 	if !ok {
 		names = r.rank
 	}
-	var last error
+	var last, missing error
 	for i, name := range names {
 		rows, err := r.byName[name].Fetch(ctx, req)
 		if err == nil {
 			return rows, nil
 		}
 		if errors.Is(err, sources.ErrNotServed) {
+			missing = err
 			continue
 		}
 		last = err
@@ -73,6 +74,10 @@ func (r *Router) Fetch(ctx context.Context, req sources.SeriesRequest) ([]source
 	}
 	if last != nil {
 		return nil, last
+	}
+	if missing != nil {
+		r.log.Warn("source: key not fetched", "series", req.Key, "kind", string(req.Kind), "reason", missing.Error())
+		return nil, missing
 	}
 	return nil, sources.ErrNotServed
 }

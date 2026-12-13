@@ -134,6 +134,7 @@ type deps struct {
 	dialBroker            broker.DialFunc
 	newReference          broker.NewReferenceFunc
 	openInstrument        store.OpenInstrumentFunc
+	listSourceIdentifiers func(ctx context.Context, dsn string) ([]sourceIdentifier, error) // nil: sources show lists no identifiers
 	openOptionEod         store.OpenOptionEodFunc
 	openQuoteSnapshot     store.OpenQuoteSnapshotFunc
 	openOptionCatalog     store.OpenOptionEodCatalogFunc
@@ -300,6 +301,7 @@ func newDeps() deps {
 	d.openOptionLedgerRO = openOptionLedgerStore
 	d.settingsPage = settings_page.NewPage
 	d.openCaptureExclusion = instrument.OpenCaptureExclusion
+	d.listSourceIdentifiers = listSourceIdentifiersDefault
 	return d
 }
 

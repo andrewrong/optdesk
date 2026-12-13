@@ -85,6 +85,7 @@ type job struct {
 	book     shared.ConIDBook // master.instrument_identifier, when w keeps it; nil means the adapter resolves every time
 	mu       sync.Mutex
 	conIDs   map[string]int64 // con id of a pair after one lookup
+	weekly   shared.Weekly    // the pairs whose weekly con_id recheck has run
 	w        bar.FxRateWriter
 	r        bar.FxRateReader
 	clk      clock.Clock
@@ -229,6 +230,7 @@ func (j *job) runPair(ctx context.Context, up bar.FxRateUpserter, p fxpairs.Pair
 		return 0, newErr(contracts.Permanent, "bad day")
 	}
 	from := contracts.Day(to.AddDate(0, 0, 1-days).Format(dayLayout))
+	j.recheckConID(ctx, p, day)
 	if terr := j.ensureConID(ctx, p); terr != nil {
 		return 0, terr
 	}

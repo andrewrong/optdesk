@@ -44,6 +44,14 @@ func (s *fxSecondStore) InsertFxRates(_ context.Context, rows []contracts.FxRate
 	return len(rows), nil
 }
 
+// SchemeIdentifier is the identifier table: USD.JPY has the FRED series DEXJPUS.
+func (s *fxSecondStore) SchemeIdentifier(_ context.Context, typ, name, scheme string) (string, bool, error) {
+	if typ == "fx" && name == "USD.JPY" && scheme == "sym_fred" {
+		return "DEXJPUS", true, nil
+	}
+	return "", false, nil
+}
+
 // fxSecondFred is a FRED source that counts its calls.
 type fxSecondFred struct {
 	mu    sync.Mutex
