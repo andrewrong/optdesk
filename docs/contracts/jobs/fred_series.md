@@ -47,3 +47,6 @@ There is no test yet: the wrapping of an untyped fetch error as `Permanent` and 
 ## Version history
 
 - v1: `fred_series`, manifest version 1.
+
+
+The second source (nyfed) is chosen by the source order file (`docs/design/source-order.md`); `obs.series_definition.secondary_source` is no longer read.

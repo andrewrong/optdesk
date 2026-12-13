@@ -48,17 +48,18 @@ func (f jobFactory) fredWithSecond(cfg nyfed.Config) (contracts.Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build fred_series job failed: %w", err)
 	}
+	fredseries.WithSourceOrder(j, f.order)
 	return j, nil
 }
 
 // fredAdapterSource puts the FRED client behind the source router, so the job asks an adapter and never the client.
-// The rank is FRED alone: a series moves to another source by a rank entry and an identifier row here, not by code,
-// and production config names none. Without a FRED client it is nil and the job refuses to build, as before.
+// The rank is the series_point entry of the source order file, limited to the adapters built here.
+// Without a FRED client it is nil and the job refuses to build, as before.
 func (f jobFactory) fredAdapterSource() sources.Source {
 	if f.src == nil {
 		return nil
 	}
-	r, err := shared.NewRouter(slog.Default(), map[string]sources.Adapter{"fred": shared.NewFREDAdapter(f.src, f.clk)}, []string{"fred"}, nil)
+	r, err := shared.NewRouter(slog.Default(), map[string]sources.Adapter{"fred": shared.NewFREDAdapter(f.src, f.clk)}, routerRank(f.order, "fred"), nil)
 	if err != nil {
 		if f.log != nil {
 			f.log.Warn("fred source router not built", "component", "ot", "status", "failed", "err", causeText(err))

@@ -90,16 +90,6 @@ func TestFallbackNotRunWhenPrimaryHasValue(t *testing.T) {
 	}
 }
 
-func TestFallbackSkipsSeriesWithoutSecondary(t *testing.T) {
-	t.Parallel()
-	w := &registryWriter{defs: defOf("SOFR", "")}
-	second := &fakeSource{}
-	runSecond(t, &fakeSource{}, second, w)
-	if len(second.plans) != 0 || len(w.fills) != 0 {
-		t.Fatalf("second source asked: %v", second.plans)
-	}
-}
-
 func TestFallbackUsesFillNotUpsert(t *testing.T) {
 	t.Parallel()
 	w := &registryWriter{defs: defOf("SOFR", "nyfed")}

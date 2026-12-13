@@ -18,8 +18,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/store/bar"
-	"github.com/andrewrong/optdesk/internal/store/shared"
 )
 
 // The price bar and InsertFxRates statements append: a key that exists is left as it is and adds nothing.
@@ -65,7 +65,7 @@ const upsertFxIntradaySQL = `INSERT INTO obs.fx_rate (pair, rate_day, rate, sour
 // upsertPriceBarSQL arguments: instrument_id, session_day, basis, open, high, low, close, volume, currency, source,
 // received_at, written_by. A stored row is replaced only when its prices, volume (numeric equality), currency, source or
 // status differs; received_at, the key and adjust_epoch are never set. The $13th argument is the source order of the
-// dataset (highest first, from shared.SourceRanks): a row never replaces a stored row of a higher-ranked source (it
+// dataset (highest first, from sourceorder.Config): a row never replaces a stored row of a higher-ranked source (it
 // counts as unchanged); a row replaces one of the same or a lower rank.
 const priceBarWriteSQL = `INSERT INTO obs.price_bar (instrument_id, session_day, basis, open, high, low, close, volume, ` +
 	`currency, source, received_at, status, updated_at, written_by) ` +
@@ -108,22 +108,19 @@ type database interface {
 // Store is the bar store: the writers and readers of obs.price_bar and obs.fx_rate.
 type Store struct {
 	db    database
-	ranks shared.SourceRanks // the zero value means the compiled-in source_rank.toml
+	ranks sourceorder.Config // the zero value means the default order
 }
 
-// WithSourceRanks returns a store that picks the source of a row by r instead of the compiled-in order.
-func (s *Store) WithSourceRanks(r shared.SourceRanks) *Store { return &Store{db: s.db, ranks: r} }
+// WithSourceOrder returns a store that picks the source of a row by the write priority of r instead of the default.
+func (s *Store) WithSourceOrder(r sourceorder.Config) *Store { return &Store{db: s.db, ranks: r} }
 
-// order is the source order of the dataset from the configured ranks.
+// order is the write priority of the dataset from the configured source order.
 func (s *Store) order(dataset string) ([]string, error) {
 	r := s.ranks
 	if r.IsZero() {
-		var err error
-		if r, err = shared.DefaultSourceRanks(); err != nil {
-			return nil, permanent(fmt.Errorf("barpg: %w", err))
-		}
+		r = sourceorder.Default()
 	}
-	return r.Order(dataset), nil
+	return r.Rank(dataset), nil
 }
 
 // Open connects to the database named by dsn. It applies no migration: the schema is made by goose with the role

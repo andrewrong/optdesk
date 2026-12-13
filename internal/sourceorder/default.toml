@@ -1,0 +1,29 @@
+# The source order: which sources a job asks, in order, per dataset and instrument class (or series), and the
+# priority a write uses when two sources store the same key. A source that is not listed is not asked.
+# This is the order compiled into the binary; $OT_HOME/sources.toml (or $OT_SOURCES_FILE) replaces entries of it.
+# docs/design/source-order.md.
+
+# Write priority, highest first: a row never replaces a stored row of a higher-ranked source; a source not listed
+# ranks below every listed one.
+[rank]
+price_bar = ["ibkr", "yfinance"]
+fx_rate = ["ibkr_midpoint", "fred_h10"]
+
+# Daily bars by class: US and Tokyo stocks and ETFs from yfinance only, an index from IBKR only; "default" is every
+# other class (a stock in another currency, ...), which IBKR serves.
+[price_bar]
+us_stock = ["yfinance"]
+jp_stock = ["yfinance"]
+index = ["ibkr"]
+default = ["ibkr"]
+
+# The first source is the primary (upsert), each later one only fills days the table has no row for.
+[fx_rate]
+default = ["ibkr_midpoint", "fred_h10"]
+
+# FRED series: fred first; a series listed under series also gets the later sources, which only fill a day with no value.
+[series_point]
+default = ["fred"]
+
+[series_point.series]
+SOFR = ["fred", "nyfed"]
