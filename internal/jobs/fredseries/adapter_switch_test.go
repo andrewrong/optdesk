@@ -52,7 +52,7 @@ func vixJob(t *testing.T, rank []string, ids shared.Identifiers, fred *fakeSourc
 	return j, w
 }
 
-var vixIdentifiers = shared.IdentifierMap{{Kind: sources.KindSeries, Key: "VIXCLS"}: {
+var vixIdentifiers = identifierMap{{Kind: sources.KindSeries, Key: "VIXCLS"}: {
 	SecType: "IND", Symbol: "VIX", Exchange: "CBOE", Currency: "USD", ConID: 13455763, Unit: "index_points",
 }}
 
@@ -102,7 +102,7 @@ func TestSeriesSwitchesSourceByConfig(t *testing.T) {
 	t.Run("ibkr ranked first without an identifier", func(t *testing.T) {
 		t.Parallel()
 		ib := &ibkrEdge{}
-		j, w := vixJob(t, []string{"ibkr", "fred"}, shared.IdentifierMap{}, vixFred("2026-12-03"), ib, slog.New(slog.DiscardHandler))
+		j, w := vixJob(t, []string{"ibkr", "fred"}, identifierMap{}, vixFred("2026-12-03"), ib, slog.New(slog.DiscardHandler))
 		if res := j.Run(context.Background(), day, vixKeys); res.Err != nil {
 			t.Fatal(res.Err)
 		}
@@ -133,4 +133,13 @@ func TestAdapterFallsBackToNextSource(t *testing.T) {
 		!strings.Contains(log, "failed=ibkr") || !strings.Contains(log, "next=fred") {
 		t.Fatalf("log = %q", log)
 	}
+}
+
+// identifierMap is a fixed set of identifier rows, for tests.
+type identifierMap map[shared.IdentifierKey]shared.Identifier
+
+// Lookup returns the row of the key, if any.
+func (m identifierMap) Lookup(kind sources.SeriesKind, key string) (shared.Identifier, bool) {
+	id, ok := m[shared.IdentifierKey{Kind: kind, Key: key}]
+	return id, ok
 }

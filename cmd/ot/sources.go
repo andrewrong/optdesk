@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -80,7 +81,7 @@ func runSources(a *app, args []string) error {
 		origin = "default (compiled into the program; no file at " + a.sourcesPath() + ")"
 	}
 	fmt.Fprintf(a.stdout, "source order: %s\n%s\n", origin, strings.Join(c.Lines(), "\n"))
-	return nil
+	return a.printSourceIdentifiers(context.Background(), a.stdout)
 }
 
 // sourcesPath is the file loadSourceOrder reads.

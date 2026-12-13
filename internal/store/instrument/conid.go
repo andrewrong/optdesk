@@ -101,3 +101,23 @@ func parseHeld(text string) int64 {
 	n, _ := strconv.ParseInt(text, 10, 64)
 	return n
 }
+
+// identifierByNameSQL reads the identifier valid now of one scheme of the instrument of a type and name.
+const identifierByNameSQL = `SELECT d.value FROM master.instrument i
+JOIN master.instrument_identifier d ON d.instrument_id = i.instrument_id AND d.scheme = $3 AND d.valid_to IS NULL
+WHERE i.instrument_type = $1 AND i.name = $2 ORDER BY i.instrument_id, d.valid_from DESC LIMIT 1`
+
+// SchemeIdentifier returns the identifier valid now of the scheme for the instrument of the type and name; ok is false when
+// there is none.
+func (s *instrumentStore) SchemeIdentifier(ctx context.Context, instrumentType, name, scheme string) (string, bool, error) {
+	var value string
+	var found bool
+	err := s.db.Select(ctx, identifierByNameSQL, []any{instrumentType, name, scheme}, func(r scanner) error {
+		found = true
+		return r.Scan(&value)
+	})
+	if err != nil {
+		return "", false, asTyped(err, "identifier by name")
+	}
+	return value, found, nil
+}

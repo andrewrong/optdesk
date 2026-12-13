@@ -30,6 +30,15 @@ func withConIDs(w bar.FxRateIntradayUpserter, inst store.InstrumentStore) bar.Fx
 type barsWithConIDs struct {
 	bar.BarStore
 	shared.ConIDBook
+	schemes shared.SchemeBook // the identifier table; nil when the instrument store keeps none
+}
+
+// SchemeIdentifier reads one scheme of master.instrument_identifier; with no table it finds nothing.
+func (b barsWithConIDs) SchemeIdentifier(ctx context.Context, typ, name, scheme string) (string, bool, error) {
+	if b.schemes == nil {
+		return "", false, nil
+	}
+	return b.schemes.SchemeIdentifier(ctx, typ, name, scheme)
 }
 
 var errNoFxUpsert = errors.New("the bar store has no fx upsert")
@@ -49,5 +58,6 @@ func barsConIDs(bars bar.BarStore, inst store.InstrumentStore) bar.BarStore {
 	if !ok {
 		return bars
 	}
-	return barsWithConIDs{bars, book}
+	schemes, _ := inst.(shared.SchemeBook)
+	return barsWithConIDs{BarStore: bars, ConIDBook: book, schemes: schemes}
 }
