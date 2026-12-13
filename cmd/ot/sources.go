@@ -53,6 +53,16 @@ func withBarOrder(s bar.BarStore, c sourceorder.Config) bar.BarStore {
 	return s
 }
 
+// barStoreOf is the bar store the jobs are built over: the store with the write priority, or for `ot sources check` the
+// one that keeps its writes in memory.
+func (f jobFactory) barStoreOf(s bar.BarStore) bar.BarStore {
+	s = withBarOrder(s, f.order)
+	if f.capture == nil {
+		return s
+	}
+	return f.capture.barStore(s)
+}
+
 // routerRank is the rank a source router is built with: the entries of the series_point default order that the
 // router has an adapter for.
 func routerRank(c sourceorder.Config, have ...string) []string {
@@ -69,8 +79,11 @@ func init() { register("sources", runSources) }
 
 // runSources is `ot sources show`: where the order came from, then each dataset's order and the write priority.
 func runSources(a *app, args []string) error {
+	if len(args) > 0 && args[0] == "check" {
+		return runSourcesCheck(a, args[1:])
+	}
 	if len(args) != 1 || args[0] != "show" {
-		return errors.New("usage: ot sources show")
+		return errors.New("usage: ot sources show | ot sources check <dataset> <day> [--subject <id>]")
 	}
 	c, err := a.loadSourceOrder()
 	if err != nil {
