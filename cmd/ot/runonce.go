@@ -276,8 +276,10 @@ func (w wiring) runnable(log *slog.Logger) []contracts.Job {
 
 // jobFactory builds the jobs over the stores withWiring opened.
 type jobFactory struct {
-	d   deps
-	clk clock.Clock
+	d deps
+	// capture is non-nil for `ot sources check`: the bar store is then the in-memory one.
+	capture *checkCapture
+	clk     clock.Clock
 	// cal is the session calendar of the run, set by wireJobs; bars_refresh gets it for its fallback.
 	cal clock.Calendar
 	// presence decides for bars_refresh whether a key has its bar of the day; nil leaves the job on its stored rows.
@@ -419,7 +421,9 @@ func withWiring(
 	var extra closerSet
 	defer extra.closeAll()
 	return wireJobs(ctx, a, cfg, use, brk, brokerUp, &extra, d.newCalendar(sd),
-		jobFactory{d: d, clk: clk, src: src, ser: ser, eod: eod, snap: snap, quotes: quotes, inst: instr, compute: withInstruments(cs, instr), loader: loader,
+		jobFactory{d: d, capture: a.capture, clk: clk, src: src, ser: a.capture.seriesStore(ser),
+			eod: eod, snap: snap, quotes: quotes, inst: a.capture.instruments(instr),
+			compute: withInstruments(cs, instr), loader: loader,
 			calendarSocket: cfg.calendarSocketPath(), log: a.log,
 			events: events, earn: earn, jp: jp}, ledger)
 }

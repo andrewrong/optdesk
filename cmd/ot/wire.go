@@ -541,7 +541,7 @@ func (a *app) barJobs(
 			return nil, "", causef(err, "open bar store with %s failed", bar.DSNEnvBar)
 		}
 		extra.addCloser(s)
-		f.bars = withBarOrder(s, f.order)
+		f.bars = f.barStoreOf(s)
 		reason = reasonBrokerDown
 		if brokerUp {
 			if h, err := d.newHistory(ctx, cfg.socketPath, broker.Options{}); err == nil {

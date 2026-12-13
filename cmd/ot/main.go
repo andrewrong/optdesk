@@ -22,6 +22,9 @@ type app struct {
 	stdout  io.Writer
 	getenv  func(string) string
 	deps    deps
+	// capture is set by `ot sources check` alone: the wiring then builds the jobs over stores that keep their writes in
+	// memory (sources_check_capture.go). Nil in every other command.
+	capture *checkCapture
 	// runPytest runs pytest in dir with env and writes its junit file to junit (`ot check pyside`); nil means exec.
 	runPytest func(dir string, env []string, junit string) error
 }

@@ -25,7 +25,9 @@ func init() {
 			return ""
 		},
 		build: func(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, string, error) {
-			jc.f.obs = openFredObservations(ctx, a, jc)
+			if a.capture == nil { // the check keeps the raw observations out of the store too
+				jc.f.obs = openFredObservations(ctx, a, jc)
+			}
 			j, err := jc.f.fred()
 			return j, "", err
 		},
