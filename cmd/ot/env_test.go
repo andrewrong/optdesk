@@ -239,6 +239,7 @@ var leakExcluded = map[string]string{
 	"serve":            "listens on a port; its DSN path is seriesReader (the page row) and TestServeOnBuildError500 covers its HTTP error path",
 	"version":          "takes no DSN",
 	"help":             "takes no DSN",
+	"sources":          "takes no DSN; it reads the source order file only",
 	"check":            "prints host/database of the pages DSN and no other part; TestCheckHeaderNoSecret covers it",
 	"approve-band":     "needs a band in the readings store, which a static row cannot give; its open error is withheld and TestApproveBandWithholdsDSN covers it",
 	"strategy-compare": "the leak deps hold no results opener; its open errors are fixed texts and TestStrategyCompareOpenErrorWithheld covers them",

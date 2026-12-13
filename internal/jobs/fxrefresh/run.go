@@ -23,6 +23,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/fxpairs"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -40,12 +41,10 @@ var manifestBytes []byte
 var _ NewFxRefreshFunc = New
 
 type manifest struct {
-	Version      int    `toml:"version"`
-	ID           string `toml:"id"`
-	DurationDays int    `toml:"duration_days"`
-	// Sources is the rank: the first is the primary, every later one a fill source.
-	Sources          []string `toml:"sources"`
-	FillLookbackDays int      `toml:"fill_lookback_days"`
+	Version          int    `toml:"version"`
+	ID               string `toml:"id"`
+	DurationDays     int    `toml:"duration_days"`
+	FillLookbackDays int    `toml:"fill_lookback_days"`
 	// Pairs is the pair list; without a [[pair]] entry it is fxpairs.Default.
 	Pairs    []fxpairs.Pair `toml:"pair"`
 	Schedule struct {
@@ -91,6 +90,7 @@ type job struct {
 	clk      clock.Clock
 	log      *slog.Logger
 	second   sources.Source // the fill source; nil means no fill
+	order    []string       // the sources asked, in order: ibkr_midpoint (upsert) and fred_h10 (insert only)
 	pairs    []fxpairs.Pair
 }
 
@@ -121,7 +121,10 @@ func build(raw []byte, b broker.Broker, h broker.HistoryClient, w bar.FxRateWrit
 		return nil, fmt.Errorf("fxrefresh: manifest: %w", err)
 	}
 	book, _ := w.(shared.ConIDBook)
-	j := &job{b: b, book: book, conIDs: map[string]int64{}, m: m, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs}
+	j := &job{
+		order: sourceorder.Default().Fetch("fx_rate", "default"), b: b, book: book, conIDs: map[string]int64{},
+		m: m, w: w, r: r, clk: clk, log: slog.Default(), pairs: m.Pairs,
+	}
 	j.primary = shared.NewIBKRAdapter(b, h, shared.IdentifierFunc(j.lookup), clk)
 	var err error
 	if j.offset, err = time.ParseDuration(m.Schedule.Offset); err != nil {
@@ -133,16 +136,8 @@ func build(raw []byte, b broker.Broker, h broker.HistoryClient, w bar.FxRateWrit
 	return j, nil
 }
 
-// checkSources refuses a rank that is empty, does not start with the primary or names a source the job cannot serve.
+// checkSources refuses a manifest without a fill lookback.
 func checkSources(m manifest) error {
-	if len(m.Sources) == 0 || m.Sources[0] != sourceMidpoint {
-		return fmt.Errorf("fxrefresh: manifest: sources must start with %s", sourceMidpoint)
-	}
-	for _, s := range m.Sources {
-		if s != sourceMidpoint && s != sourceFred {
-			return fmt.Errorf("fxrefresh: manifest: unknown source %q", s)
-		}
-	}
 	if m.FillLookbackDays <= 0 {
 		return errors.New("fxrefresh: manifest: fill_lookback_days must be positive")
 	}
@@ -175,8 +170,15 @@ func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKe
 // After that step, whatever its result, the fill source (when attached) stores the days the table has no row for;
 // the result is the primary's.
 func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
-	res := j.runPrimary(ctx, day, keys)
-	j.fill(ctx, day)
+	var res contracts.JobResult
+	for _, s := range j.order {
+		switch s {
+		case sourceMidpoint:
+			res = j.runPrimary(ctx, day, keys)
+		case sourceFred:
+			j.fill(ctx, day)
+		}
+	}
 	return res
 }
 

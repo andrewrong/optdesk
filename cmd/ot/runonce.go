@@ -23,6 +23,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
+	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -282,9 +283,11 @@ type jobFactory struct {
 	// presence decides for bars_refresh whether a key has its bar of the day; nil leaves the job on its stored rows.
 	presence barsrefresh.Presence
 	src      sources.Source
-	ser      store.SeriesStore
-	eod      store.OptionEodStore
-	snap     store.QuoteSnapshotStore
+	// order is the source order of the run (sources.go); the zero value is the default order.
+	order sourceorder.Config
+	ser   store.SeriesStore
+	eod   store.OptionEodStore
+	snap  store.QuoteSnapshotStore
 	// quotes reads the stored quote snapshot with the pages role; the writer role of snap has no USAGE on schema rd.
 	quotes store.QuoteSnapshotReader
 	inst   store.InstrumentStore
@@ -432,6 +435,9 @@ func wireJobs(
 		return err
 	}
 	f.book = book
+	if f.order, err = a.loadSourceOrder(); err != nil {
+		return err
+	}
 	f.cal = cal
 	wireHeldCalls(cfg, &f, extra, a.log)
 	if err := openJobList(ctx, a, cfg, &f, extra); err != nil {

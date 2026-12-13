@@ -9,17 +9,73 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/sources"
 )
 
 // routeOf is the yfinance pair of a key, and false for a key with no route: an [[index]] key, a stock in a
-// currency other than USD or JPY, or a job built without a yfinance source (WithFallback). A key with a
-// route asks IB for no daily bar at all (docs/design/stock-history-yfinance.md, Decisions 1 and 6).
+// currency other than USD or JPY, or a job built without a yfinance source (WithFallback).
 func (r *runState) routeOf(c broker.Contract) (sources.BarPair, bool) {
 	if r.j.yf == nil || r.j.cal == nil {
 		return sources.BarPair{}, false
 	}
 	return pairOf(c)
+}
+
+// classKey is the instrument class of a key in the source order file: us_stock and jp_stock (stock or ETF of that
+// market), index, or default for everything else.
+func classKey(c broker.Contract) string {
+	cl, err := classOf(c)
+	switch {
+	case err != nil:
+		return "default"
+	case cl.Kind == instrumentclass.KindIndex:
+		return "index"
+	case cl.Market == instrumentclass.MarketUS:
+		return "us_stock"
+	case cl.Market == instrumentclass.MarketJP:
+		return "jp_stock"
+	}
+	return "default"
+}
+
+// askInOrder asks the sources the source order lists for the key's class, in order, and stops at the first that
+// answers without an error; a source that is not listed is not asked. A source the key has no route to (yfinance for
+// an index) is skipped. A job built without a yfinance source asks IB, the one source it has. The error of the first
+// source that failed is the result when none answers.
+func (r *runState) askInOrder(ctx context.Context, key string, id int64, c broker.Contract, stored []contracts.PriceBar) (int, int, contracts.TypedError) {
+	order := r.j.order
+	if order.IsZero() {
+		order = sourceorder.Default()
+	}
+	list := order.Fetch("price_bar", classKey(c))
+	if r.j.yf == nil {
+		list = []string{sourceIbkr}
+	}
+	var first contracts.TypedError
+	for _, s := range list {
+		var n, u int
+		var terr contracts.TypedError
+		switch pair, routed := r.routeOf(c); {
+		case s == sourceYfinance && routed:
+			n, u, terr = r.yfinanceKey(ctx, key, id, c, pair, stored)
+		case s == sourceIbkr:
+			n, u, terr = r.ibKey(ctx, key, id, c, stored)
+		default:
+			continue
+		}
+		if terr == nil {
+			return n, u, nil
+		}
+		if first == nil {
+			first = terr
+		}
+	}
+	if first == nil {
+		return 0, 0, newErr(contracts.Permanent, "no source to ask for %s: the source order lists %v", key, list)
+	}
+	return 0, 0, first
 }
 
 // newestSourceDay is the latest session day of the rows of the given source, and false when none has it.

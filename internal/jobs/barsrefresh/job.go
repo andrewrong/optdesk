@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
@@ -70,9 +71,10 @@ type job struct {
 	clk   clock.Clock
 	keys  []string
 	byKey map[string]target
-	yf    sources.Adapter // the yfinance fallback; nil means none (WithFallback)
-	cal   clock.Calendar  // the session calendar the fallback filters by
-	pres  Presence        // decides whether a key has its bar for the day; nil falls back to the stored rows
+	yf    sources.Adapter    // the yfinance fallback; nil means none (WithFallback)
+	cal   clock.Calendar     // the session calendar the fallback filters by
+	order sourceorder.Config // the source order; the zero value is the default
+	pres  Presence           // decides whether a key has its bar for the day; nil falls back to the stored rows
 	log   *slog.Logger
 	pause func(ctx context.Context, d time.Duration) error // waits before a history retry; tests replace it
 

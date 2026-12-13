@@ -6,6 +6,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 )
 
@@ -21,6 +22,7 @@ func (f jobFactory) barsRefresh(b broker.Broker, h broker.HistoryClient, m share
 		if j, err = forMarket(f.d.withBarsMarket, j, m); err != nil {
 			return nil, err
 		}
+		barsrefresh.WithSourceOrder(j, f.order)
 		return f.withBarsPresence(f.withBarsFallback(j)), nil
 	})
 }

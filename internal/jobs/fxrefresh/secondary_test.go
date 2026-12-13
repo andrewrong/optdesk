@@ -181,24 +181,12 @@ func TestAttachSecondaryForeignJob(t *testing.T) {
 	}
 }
 
-func TestNewRefusesBadSourceList(t *testing.T) {
+func TestNewRefusesBadFillLookback(t *testing.T) {
 	t.Parallel()
-	const head = "version = 1\nid = \"fx_refresh\"\nduration_days = 5\nfill_lookback_days = 14\n"
 	const tail = "[schedule]\ncalendar = \"XNYS\"\nanchor = \"session_close\"\noffset = \"15m\"\nrun_bound = \"10m\"\n"
-	for name, list := range map[string]string{
-		"missing": "",
-		"empty":   "sources = []\n",
-		"order":   "sources = [\"fred_h10\", \"ibkr_midpoint\"]\n",
-		"unknown": "sources = [\"ibkr_midpoint\", \"stooq\"]\n",
-	} {
-		st := &memFx{}
-		if _, err := build([]byte(head+list+tail), &fakeBroker{}, &fakeHistory{}, st, st, fixedClock{}); err == nil {
-			t.Errorf("%s: accepted", name)
-		}
-	}
 	st := &memFx{}
-	if _, err := build([]byte(head+"sources = [\"ibkr_midpoint\", \"fred_h10\"]\n"+tail), &fakeBroker{}, &fakeHistory{}, st, st, fixedClock{}); err != nil {
-		t.Fatal(err)
+	if _, err := build([]byte("version = 1\nid = \"fx_refresh\"\nduration_days = 5\n"+tail), &fakeBroker{}, &fakeHistory{}, st, st, fixedClock{}); err == nil {
+		t.Error("a manifest without fill_lookback_days was accepted")
 	}
 	if _, err := New(&fakeBroker{}, &fakeHistory{}, st, st, fixedClock{}); err != nil {
 		t.Fatalf("embedded manifest: %v", err)

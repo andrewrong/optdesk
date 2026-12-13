@@ -5,6 +5,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/fxrefresh"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
 
@@ -20,7 +21,10 @@ func (f jobFactory) fxRefresh(b broker.Broker, h broker.HistoryClient) (contract
 	if j, err = f.fxCalendars(j); err != nil {
 		return nil, err
 	}
-	return withFxSecondary(j, f.src), nil
+	if err := fxrefresh.WithSourceOrder(j, f.order); err != nil {
+		return nil, fmt.Errorf("build fx_refresh job failed: %w", err)
+	}
+	return withFxSecondary(j, f.src, f.order), nil
 }
 
 // fxCalendars makes the fx job j follow the union of fxCalendars. A deps without the hook, or a factory without a

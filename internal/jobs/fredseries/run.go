@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/sourceorder"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/observation"
@@ -20,7 +21,8 @@ var _ NewFredSeriesFunc = New
 type job struct {
 	m      manifest
 	src    sources.Source
-	second sources.Source // nil: no fallback
+	second sources.Source     // nil: no fallback
+	order  sourceorder.Config // the source order; the zero value is the default
 	w      store.SeriesWriter
 	clk    clock.Clock
 	log    *slog.Logger

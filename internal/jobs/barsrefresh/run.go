@@ -117,9 +117,13 @@ func (r *runState) runKey(ctx context.Context, key string) (returned, usable int
 	if err != nil {
 		return 0, 0, asTyped(err, contracts.Retryable)
 	}
-	if pair, ok := r.routeOf(c); ok {
-		return r.yfinanceKey(ctx, key, id, c, pair, stored) // no IB history request for a key with a route
-	}
+	return r.askInOrder(ctx, key, id, c, stored)
+}
+
+// ibKey is the IB path of a key: the window or backfill pull, then the deepen and adjusted steps.
+func (r *runState) ibKey(
+	ctx context.Context, key string, id int64, c broker.Contract, stored []contracts.PriceBar,
+) (returned, usable int, terr contracts.TypedError) {
 	from := r.dayTime.AddDate(0, 0, -r.j.m.BackfillDays).Format(dayLayout)
 	var days int
 	backfilled := hasDayFrom(stored, from)
