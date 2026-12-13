@@ -2,6 +2,7 @@ package pgtest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -325,8 +326,8 @@ func ensureTemplate(ctx context.Context, cache string) (string, error) {
 	}
 	rt := filepath.Join(cache, "template-runtime")
 	cfg := baseConfig(cache).Port(uint32(port)).DataPath(tmpl).RuntimePath(rt).StartParameters(startParameters())
-	srv := embeddedpostgres.NewDatabase(cfg)
-	if err := srv.Start(); err != nil {
+	srv, err := startTemplate(cfg)
+	if err != nil {
 		_ = os.RemoveAll(tmpl)
 		return "", fmt.Errorf("initdb template: %w", err)
 	}
@@ -335,6 +336,27 @@ func ensureTemplate(ctx context.Context, cache string) (string, error) {
 		return "", fmt.Errorf("stop template server: %w", err)
 	}
 	return tmpl, nil
+}
+
+// binaryRepositories are the Maven repositories the embedded binaries are downloaded from, in order: Maven Central
+// first, then a mirror of it for when Central refuses or fails the download (it does so for CI runners at times).
+var binaryRepositories = []string{
+	"https://repo1.maven.org/maven2",
+	"https://maven-central.storage-download.googleapis.com/maven2",
+}
+
+// startTemplate starts the template server, trying each binary repository until one serves the binaries.
+func startTemplate(cfg embeddedpostgres.Config) (*embeddedpostgres.EmbeddedPostgres, error) {
+	var errs []error
+	for _, repo := range binaryRepositories {
+		srv := embeddedpostgres.NewDatabase(cfg.BinaryRepositoryURL(repo))
+		err := srv.Start()
+		if err == nil {
+			return srv, nil
+		}
+		errs = append(errs, fmt.Errorf("%s: %w", repo, err))
+	}
+	return nil, errors.Join(errs...)
 }
 
 func freePort(ctx context.Context) (int, error) {
