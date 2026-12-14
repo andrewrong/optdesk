@@ -545,3 +545,21 @@ func TestMacroEventSeriesHaveUnitRows(t *testing.T) {
 		t.Errorf("PAYEMS shift 6: %v", fails)
 	}
 }
+
+// covers: A2
+func TestLiquiditySeriesShift(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		id   string
+		in   string
+		want float64
+	}{
+		{"WRBWFRBL", "3200000", 3.2e12},
+		{"WLRRAL", "100", 1e8},
+		{"WLRRAFOIAL", "350000", 3.5e11},
+		{"WLFN", "2300000", 2.3e12},
+		{"RPONTTLD", "1.5", 1.5e9},
+	} {
+		checkPinned(t, mapRecorded(t, c.id, c.in), c.id, ccyAmount, "USD", c.want)
+	}
+}

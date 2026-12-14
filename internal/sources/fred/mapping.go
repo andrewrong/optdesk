@@ -81,6 +81,11 @@ var seriesUnits = map[string]unitRow{
 	"STLFSI4":        {unit: indexPoints, pinVintage: true},
 	"TLAACBW027SBOG": {unit: ccyAmount, currency: "USD", shift: 9, pinVintage: true},
 	"WLCFLPCL":       {unit: ccyAmount, currency: "USD", shift: 6, pinVintage: true},
+	"WRBWFRBL":       {unit: ccyAmount, currency: "USD", shift: 6, pinVintage: true},
+	"WLRRAL":         {unit: ccyAmount, currency: "USD", shift: 6, pinVintage: true},
+	"WLRRAFOIAL":     {unit: ccyAmount, currency: "USD", shift: 6, pinVintage: true},
+	"WLFN":           {unit: ccyAmount, currency: "USD", shift: 6, pinVintage: true},
+	"RPONTTLD":       {unit: ccyAmount, currency: "USD", shift: 9, pinVintage: true},
 	// FX rate: JPY per one USD (source-rank Decision 4); the fx job turns the point into an FxRate.
 	"DEXJPUS": {unit: jpyPerUsd},
 	// Macro page series (macro-page-v2 Decision 4); DGS2 and DEXJPUS are mapped above.

@@ -38,8 +38,10 @@ func TestEmbeddedManifest(t *testing.T) {
 		"WALCL", "WDTGAL", "RRPONTSYD", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "WRESBAL",
 		"IORB", "SOFR99", "NFCI", "STLFSI4", "TLAACBW027SBOG", "WLCFLPCL",
 		"DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS", "IRLTLT01JPM156N",
-		"CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL"}
-	wantLong := []string{"CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N"}
+		"CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL",
+		"WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD"}
+	wantLong := []string{"CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N",
+		"TLAACBW027SBOG", "WLCFLPCL", "WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD"}
 	wantWindowed := []string{"WALCL", "WDTGAL", "RRPONTSYD", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR",
 		"IORB", "SOFR99", "NFCI", "STLFSI4", "TLAACBW027SBOG", "WLCFLPCL",
 		"DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS"}
@@ -157,6 +159,37 @@ func TestManifestLongInSeries(t *testing.T) {
 	for _, n := range []string{"400", "800"} {
 		if _, err := parseManifest(manifestWith("long = [\"WALCL\"]\nlong_lookback_days = " + n + "\n")); err != nil {
 			t.Fatalf("long_lookback_days %s: %v", n, err)
+		}
+	}
+}
+
+// covers: A1
+func TestManifestHasLiquidityWednesdaySeries(t *testing.T) {
+	t.Parallel()
+	m, err := parseManifest(manifestBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD"} {
+		if !slices.Contains(m.Series, id) {
+			t.Errorf("series %s is not in the manifest", id)
+		}
+	}
+	if !slices.Contains(m.Daily, "RPONTTLD") {
+		t.Error("RPONTTLD is a daily series")
+	}
+}
+
+// covers: A3
+func TestLiquiditySeriesAreLong(t *testing.T) {
+	t.Parallel()
+	m, err := parseManifest(manifestBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD", "TLAACBW027SBOG", "WLCFLPCL"} {
+		if !slices.Contains(m.Long, id) {
+			t.Errorf("series %s is not in long", id)
 		}
 	}
 }

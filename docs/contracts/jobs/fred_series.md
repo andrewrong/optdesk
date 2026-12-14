@@ -50,3 +50,9 @@ There is no test yet: the wrapping of an untyped fetch error as `Permanent` and 
 
 
 The second source (nyfed) is chosen by the source order file (`docs/design/source-order.md`); `obs.series_definition.secondary_source` is no longer read.
+
+## Wednesday liquidity series (R-optdesk-233)
+
+Five series are added to `series`: WRBWFRBL (reserve balances), WLRRAL (reverse repos, total), WLRRAFOIAL (foreign official repo pool) and WLFN (Federal Reserve notes), all Wednesday levels in Millions of U.S. Dollars (`shift` 6 to USD), and RPONTTLD (overnight repo operations, total, so standing repo facility use of all collateral; daily, Billions of U.S. Dollars, `shift` 9). They are the Wednesday point, so a weekly split adds up, unlike WRESBAL (weekly average) or RPONTSYD (Treasury collateral only). RPONTTLD is also in `daily`. Migration 0104 registers each in `obs.series_definition` (category `liquidity`, frequency weekly or daily).
+
+All five, and TLAACBW027SBOG and WLCFLPCL, are in `long`: every run fetches from day − `long_lookback_days` (460), so the first run brings the history and the two series that were added without a backfill (stored only from 2026-09-30) are filled by the next runs; nobody has to run a command. A failing series ends only its own key (the runner runs one key per `Run`); the other series are written.
