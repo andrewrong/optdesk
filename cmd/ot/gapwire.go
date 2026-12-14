@@ -63,7 +63,7 @@ func startGapSource(ctx context.Context, a *app, dsn string) (observationSource,
 		a.log.Warn("observation store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil, func() {}
 	}
-	return st, func() { _ = st.Close() }
+	return withIssuerAliases(st, pageWatch(a)), func() { _ = st.Close() }
 }
 
 // withGaps gives the gap reader to the reconciler and backfiller (catch-up, the repair button and ot backfill all
@@ -116,7 +116,7 @@ func openPageGaps(ctx context.Context, a *app, dsn string, cal clock.Calendar, t
 		a.log.Warn("observation store not opened for pages", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil
 	}
-	return pageGapReader(st, cs)
+	return pageGapReader(withIssuerAliases(st, pageWatch(a)), cs)
 }
 
 // fredOnlyContracts are the FRED contracts, for the scheduler, whose catch-up contracts come from startContractPass.

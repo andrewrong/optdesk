@@ -165,7 +165,15 @@ func (r *runState) present(ctx context.Context, key string, stored []contracts.P
 	if r.j.pres == nil {
 		return storedHasDay(stored, r.dayTime), nil
 	}
-	return r.j.pres.Present(ctx, key, r.day)
+	ok, err := r.j.pres.Present(ctx, key, r.day)
+	if ok || err != nil {
+		return ok, err
+	}
+	// presence knows a stored bar by the name of its instrument; an issuer key (cik:..., edinet:...) is not one
+	if sym := r.j.byKey[key].contract.Symbol; sym != "" && sym != key {
+		return r.j.pres.Present(ctx, sym, r.day)
+	}
+	return false, nil
 }
 
 // collect pulls the window of `days` days and maps it to rows. When a pulled day restates a stored
