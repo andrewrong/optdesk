@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import type { MacroPageV2 } from '@/types/macro_page'
+import type { MacroPageV2, MacroPageV3 } from '@/types/macro_page'
 
 type Gap = { reason: string; text: string }
 
@@ -21,12 +21,47 @@ function GapText({ gap }: { gap: Gap }) {
   )
 }
 
+type View = Extract<MacroPageV3['liquidity'], { views: unknown }>['views'][number]
+
+// One row of the three: the text is the sentence or the gap the page gives; the state word is plain text.
+function Views({ views }: { views: readonly View[] }) {
+  return (
+    <Accordion type="multiple" data-liquidity-views>
+      {views.map((v) => (
+        <AccordionItem key={v.key} value={v.key} data-liquidity-view={v.key}>
+          <AccordionTrigger>
+            <span className="text-xs text-muted-foreground">{v.label}</span>
+            <span>{typeof v.text === 'string' ? v.text : <GapText gap={v.text} />}</span>
+          </AccordionTrigger>
+          <AccordionContent className="space-y-1">
+            {v.state_word !== null && <span data-liquidity-state>{v.state_word}</span>}
+            {v.rule_version !== null && (
+              <span className="text-xs text-muted-foreground">{v.rule_version}</span>
+            )}
+            <ul className="space-y-1">
+              {v.rows.map((row, i) => (
+                <li key={i} className="flex flex-wrap justify-between gap-2">
+                  <span>{row.label}</span>
+                  <span>{typeof row.text === 'string' ? row.text : <GapText gap={row.text} />}</span>
+                  {row.data_day !== null && (
+                    <span className="text-xs text-muted-foreground">{row.data_day}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
+  )
+}
+
 export function LiquidityBlock({
   title,
   liquidity,
 }: {
   title: string
-  liquidity: MacroPageV2['liquidity']
+  liquidity: MacroPageV2['liquidity'] | MacroPageV3['liquidity']
 }) {
   return (
     <Card data-liquidity>
@@ -44,6 +79,7 @@ export function LiquidityBlock({
           </Alert>
         ) : (
           <>
+            {'views' in liquidity && <Views views={liquidity.views} />}
             <ul className="space-y-2">
               {liquidity.lines.map((line) => (
                 <li key={line.key} data-liquidity-line={line.key}>
