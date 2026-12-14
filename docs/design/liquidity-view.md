@@ -288,6 +288,19 @@ Acceptance:
 
 `go test ./internal/compute/... ./internal/contracts/... ./internal/sources/... ./internal/jobs/fredseries/... ./internal/pages/... ./cmd/ot/... -race -count=1`, `go run ./scripts/arch --check`, the hygiene check (fixture manifest), `go build ./...`, `golangci-lint`, the contracts generation check (`pnpm --dir web run generate:types -- page.macro_page.v2` leaves `web/src/generated/macro_page.v2.ts` unchanged), and the web checks (`tsc`, `eslint`, `vitest`, the build). Results only a run shows: the figures on the hand-written series of entry 1; the v2 schema accepting the fixtures and refusing the bad ones; the 22-key run; the closed and opened folds of entry 5; the home `say` golden of entry 6; the demo golden of entry 7.
 
+## Rule table v2 (liquidity-state-v2): calibration basis
+The requirement window ran the production `liquiditystate.EvaluateWith` with the v1 trial rules over FRED data 2021-10..2026-12-11 and found four defects. The figures below are that backtest's, quoted from the requirement; this change does not rerun it, and the "after" column is what each rule change targets, to be confirmed by rerunning the same backtest.
+
+| rule | v1 | v2 | why (v1 backtest) |
+|---|---|---|---|
+| `srf_used` / `ample_srf_zero` | RPONTTLD `> 0` / `== 0` | `> srf_used_usd` / `<= srf_used_usd`, `srf_used_usd` = 1bn | Fed small test operations (<= 0.5bn) are 508 of the 551 days with usage; in 2022-2023 (RRP > 1tn) they made about 1/3 of the days "somewhat tight", and today 0.001bn does. |
+| `baseline_margin_bp` | 1 | 5 | -2.2 vs -11.4 at 2025-03-31 made 2025-04..06 (56 days) somewhat tight while SOFR-IORB had a median of -5..-11. |
+| `baseline_valid_days` | (none: a hit counted for the whole quarter) | 20 non-calendar business days after the end of the baseline's measuring window | After that the evidence is still listed, `Fired=false`, Note ends with "expired". |
+| `srf_calendar_above` | (none) | latest business day is a calendar day and RPONTTLD `> srf_usd`: at least somewhat tight, evidence Note carries the calendar labels | 2026-11-27..12-02: SRF 23-42bn, SOFR-IORB +8..+13, all calendar days, so v1 said normal. |
+| funding calendar | month/quarter/year end on a non-business day moved to the next business day (2024-06-30 to 07-01) | rolled back to the previous business day (rule field `roll: "back"`); `tax_day` and `treasury_settlement` still move forward | The pressure is on the last business day. |
+
+The state stays a background reading: it is not a forecast, not scored, not coloured, and not an input to selling puts. Thresholds remain trial values, replaced by configuration (`rules.json`), not code.
+
 ## Left out
 
 - The site's scores and regime ladder, net-liquidity impulse labels, signals, backtests, the FX-futures dollar proxy, CFTC positioning, crypto, hedge costs: nothing tests them against equity drawdowns, and the owner's rule is no score and no regime here (advisor, usd-flow site read).

@@ -3,7 +3,8 @@
 // the XNYS session calendar of the scheduler, so no holiday table is kept here.
 //
 // A rule names a label, the months it applies to (all when absent) and a day of month (0 is the
-// last day). A date that is not a business day moves to the next business day. A day within
+// last day). A date that is not a business day moves to the next business day, or to the previous
+// one when the rule says roll "back" (period ends). A day within
 // near_business_days business days before or after such a date also carries "near_"+label.
 package fundingcal
 
@@ -33,6 +34,9 @@ type rule struct {
 	Label  fundingcalapi.Label `json:"label"`
 	Months []int               `json:"months"`
 	Day    int                 `json:"day"`
+	// Roll is "back" to move a date that is not a business day to the business day before it;
+	// empty or "forward" moves it to the next one.
+	Roll string `json:"roll"`
 }
 
 // Rules are the parsed rules file.
@@ -55,7 +59,7 @@ func Parse(b []byte) (Rules, error) {
 		return Rules{}, errors.New("funding calendar rules: version, near_business_days or rules invalid")
 	}
 	for _, x := range r.Rules {
-		if x.Label == "" || x.Day < 0 || x.Day > 31 {
+		if x.Label == "" || x.Day < 0 || x.Day > 31 || (x.Roll != "" && x.Roll != "back" && x.Roll != "forward") {
 			return Rules{}, fmt.Errorf("funding calendar rules: bad rule %+v", x)
 		}
 	}
@@ -107,7 +111,7 @@ func anchors(r Rules, first time.Time, isBD fundingcalapi.IsBusinessDay) ([]anch
 		if x.Day == 0 {
 			n = last
 		}
-		t, err := shift(first.AddDate(0, 0, n-1), isBD)
+		t, err := shift(first.AddDate(0, 0, n-1), x.Roll == "back", isBD)
 		if err != nil {
 			return nil, err
 		}
@@ -116,15 +120,19 @@ func anchors(r Rules, first time.Time, isBD fundingcalapi.IsBusinessDay) ([]anch
 	return out, nil
 }
 
-// shift moves t to the next business day, or keeps it when it is one.
-func shift(t time.Time, isBD fundingcalapi.IsBusinessDay) (time.Time, error) {
+// shift moves t to the next business day (the previous one when back), or keeps it when it is one.
+func shift(t time.Time, back bool, isBD fundingcalapi.IsBusinessDay) (time.Time, error) {
+	step := 1
+	if back {
+		step = -1
+	}
 	for i := 0; i <= maxShift; i++ {
-		c := t.AddDate(0, 0, i)
+		c := t.AddDate(0, 0, i*step)
 		if isBD(contracts.Day(c.Format(dayLayout))) {
 			return c, nil
 		}
 	}
-	return time.Time{}, fmt.Errorf("no business day within %d days after %s", maxShift, t.Format(dayLayout))
+	return time.Time{}, fmt.Errorf("no business day within %d days of %s", maxShift, t.Format(dayLayout))
 }
 
 // mark adds the label of a to set when d is a, and its near label when d is within n business
