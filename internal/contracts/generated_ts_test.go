@@ -68,7 +68,8 @@ func TestGeneratedTypes(t *testing.T) {
 
 type v3Pair struct{ schema, file, name string }
 
-// v3Pairs lists the *.v3.ts files of the directory whose schema is not carried, with the schema title.
+// v3Pairs lists the *.v3.ts files of the directory whose schema is not carried and is of the v3 line (refs
+// common.v2.json), with the schema title.
 func v3Pairs(t *testing.T) []v3Pair {
 	t.Helper()
 	manifest := readManifest(t)
@@ -80,6 +81,13 @@ func v3Pairs(t *testing.T) []v3Pair {
 		}
 		if _, carried := manifest[schema]; carried {
 			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(schemasDir, schema))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "common.v2.json") {
+			continue // a schema of version 3 in the v2-line conventions (common.v1, null allowed), as page.macro_page.v3
 		}
 		title, _ := readRaw(t, schemasDir, schema)["title"].(string)
 		pairs = append(pairs, v3Pair{schema, f, title})

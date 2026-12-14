@@ -88,6 +88,7 @@ type liquidityBlock struct {
 	BackgroundText string          `json:"background_text"`
 	Lines          []liquidityLine `json:"lines"`
 	Taps           []liquidityTap  `json:"taps"`
+	Views          []liquidityView `json:"views,omitempty"`
 }
 
 // withLiquidity reads the series, calls c.Liquidity once and turns the page into its v2 form. An error of a
@@ -103,6 +104,10 @@ func withLiquidity(ctx context.Context, r store.SeriesReader, c Config, d time.T
 	vm.SchemaVersion = 2
 	vm.LiquidityTitle = liquidityTitle
 	vm.Liquidity = liquidityFrom(c.Liquidity(in))
+	if c.Views != nil {
+		vm.SchemaVersion = 3
+		vm.Liquidity.Views = viewsOf(c.Views(ctx, r, in.Day))
+	}
 	vm.Sentence = sentenceLiq
 	if c.Events != nil {
 		vm.Sentence = sentenceLiqEv

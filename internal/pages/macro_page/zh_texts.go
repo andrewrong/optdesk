@@ -99,3 +99,32 @@ const (
 	labelOnTime     = "按时 On time"
 	labelLate       = "延迟 Late"
 )
+
+// The text of the three liquidity rows (liquidity_views.go).
+const (
+	zhClose         = "）"
+	zhDrain         = "谁在抽水"
+	zhEnd           = "）。"
+	zhFired         = "触发"
+	zhFormula       = "公式版本"
+	zhInputMissing  = "：输入缺失"
+	zhLevel         = "水位"
+	zhMissing       = " 缺失"
+	zhNoInput       = "无输入"
+	zhNotFired      = "未触发"
+	zhOnRRPMid      = "）；ON RRP "
+	zhOpen          = "（"
+	zhRatioMid      = "）；准备金/银行总资产 "
+	zhReadFailed    = "：读取失败"
+	zhReliability   = "可靠性"
+	zhReserves      = "准备金"
+	zhReservesRatio = "准备金/银行总资产"
+	zhReservesSp    = "准备金 "
+	zhSemi          = "；"
+	zhSplitGap      = "：拆分不可用（"
+	zhStaleLatest   = " 数据过旧，最新 "
+	zhThreshold     = "；阈值 "
+	zhTight         = "松紧"
+	zhUnavail       = "：不可用（"
+	zhUnreliable    = "残差超过变化的允许比例，拆分仅供核对"
+)
