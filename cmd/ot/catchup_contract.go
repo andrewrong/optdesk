@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -289,6 +290,53 @@ func (p *contractPass) due(rows []jobrequest.Row, job, day string, now time.Time
 		at = last.RequestedAt
 	}
 	return !now.Before(at.Add(p.waitAfter(last, count)))
+}
+
+// gapKeysOf is the subjects of the requestable gaps of day.
+func gapKeysOf(gaps []completeness.Gap, day string) []string {
+	var keys []string
+	for _, g := range gaps {
+		if g.Requestable() && string(g.Key.Day) == day && !slices.Contains(keys, g.Key.Subject) {
+			keys = append(keys, g.Key.Subject)
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// unchangedGap says whether (job, day) was already asked for exactly these gap keys and is still inside the wait after
+// that request: the last finished request is done and the keys it ran (the lines that are not already present) are the
+// keys now missing. A request with no key lines proves nothing and is not unchanged. A gap key that is new, or one
+// that is still open after the wait, is asked for again. rows are the recent requests, newest first.
+func (p *contractPass) unchangedGap(rows []jobrequest.Row, job, day string, keys []string, now time.Time) bool {
+	if p.due(rows, job, day, now) {
+		return false
+	}
+	for i := range rows {
+		r := &rows[i]
+		if r.Request.JobID != job || r.Request.Day != day || r.Request.Force {
+			continue
+		}
+		if r.State == jobrequest.StateQueued || r.State == jobrequest.StateRunning {
+			continue
+		}
+		return r.State == jobrequest.StateDone && slices.Equal(ranKeys(r.Lines), keys)
+	}
+	return false
+}
+
+// ranKeys is the sorted subjects of the lines of a request that asked for a key: the lines of a key that was already
+// present, or only re-run, are not.
+func ranKeys(lines []jobrequest.KeyLine) []string {
+	var keys []string
+	for _, l := range lines {
+		if l.Group == runner.GroupAlreadyPresent || l.Group == runner.GroupRerun || slices.Contains(keys, l.Subject) {
+			continue
+		}
+		keys = append(keys, l.Subject)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 func (p *contractPass) waitAfter(last *jobrequest.Row, count int) time.Duration {

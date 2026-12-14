@@ -70,10 +70,19 @@ func (h *consoleHost) requestContractDays(ctx context.Context, cp *contractPass,
 	if err != nil || !ok {
 		return 0, err
 	}
+	rows, err := h.post.Recent(ctx, catchUpRecent)
+	if err != nil {
+		return 0, fmt.Errorf("read requests: %w", err)
+	}
+	now := h.clk.Now().UTC()
+	jobGaps := cp.gapsOfCalendar(ds, job.Calendar, gaps)
 	queued := 0
-	for _, day := range gapDaysOf(job, gaps, cp.presentOnly(ds), today) {
+	for _, day := range gapDaysOf(job, jobGaps, cp.presentOnly(ds), today) {
 		if queued >= limit {
 			break
+		}
+		if cp.unchangedGap(rows, job.ID, day, gapKeysOf(jobGaps, day), now) {
+			continue
 		}
 		res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day})
 		if err != nil {
