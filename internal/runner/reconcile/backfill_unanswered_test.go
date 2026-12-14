@@ -137,3 +137,49 @@ func TestBackfillForcedRerunCountsRetryable(t *testing.T) {
 		}
 	}
 }
+
+// covers: A1
+func TestBackfillAnsweredRetryableKeepsGoing(t *testing.T) {
+	t.Parallel()
+	keys := unKeys("ds", 8)
+	l := bfSetup(bfDay, keys...)
+	results := map[contracts.ExpectedKey]contracts.JobResult{}
+	for _, k := range keys {
+		results[k] = contracts.JobResult{Returned: 50, Err: kindErr{kind: contracts.Retryable}}
+	}
+	job := &fakeJob{keys: keys, results: results}
+	res, err := forceRec(l, afterClose(), job).BackfillWith(context.Background(), bfDay, nil, runner.BackfillOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(job.calls) != 8 {
+		t.Fatalf("calls %v, want 8", job.calls)
+	}
+	for _, line := range res.Keys {
+		if line.Group == runner.GroupNotReached {
+			t.Fatalf("line %+v", line)
+		}
+	}
+}
+
+// covers: A2
+func TestBackfillZeroReturnRetryableStops(t *testing.T) {
+	t.Parallel()
+	keys := unKeys("ds", 5)
+	l := bfSetup(bfDay, keys...)
+	results := map[contracts.ExpectedKey]contracts.JobResult{}
+	for _, k := range keys {
+		results[k] = unRetry
+	}
+	job := &fakeJob{keys: keys, results: results}
+	res, err := forceRec(l, afterClose(), job).BackfillWith(context.Background(), bfDay, nil, runner.BackfillOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(job.calls) != 3 {
+		t.Fatalf("calls %v, want 3", job.calls)
+	}
+	if line := lineOf(t, res, keys[4]); line.ReasonCode != "broker_silent" {
+		t.Fatalf("line %+v", line)
+	}
+}

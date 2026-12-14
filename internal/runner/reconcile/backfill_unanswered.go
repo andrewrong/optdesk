@@ -26,13 +26,14 @@ func (u unanswered) silent(id string) bool { return u[id] >= unansweredStop }
 
 // note reads the line of a key of the job: a ran or rerun line that ended retryable adds one, one with any other
 // ending resets the count, a line of another group changes nothing. A key that ended retryable only because its
-// input is missing (missing) is no sign of a silent broker: it resets the count like any other ending. It reports
+// input is missing (missing) is no sign of a silent broker: it resets the count like any other ending. So does one
+// that returned rows (line.Returned > 0): the broker answered, so it is not silent. It reports
 // true when this line made the job reach the stop count.
 func (u unanswered) note(id string, line runner.KeyRun, missing bool) bool {
 	if line.Group != runner.GroupRan && line.Group != runner.GroupRerun {
 		return false
 	}
-	if line.ErrorCode != string(contracts.Retryable) || missing {
+	if line.ErrorCode != string(contracts.Retryable) || missing || line.Returned > 0 {
 		u[id] = 0
 		return false
 	}
