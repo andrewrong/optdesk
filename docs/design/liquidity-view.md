@@ -3,11 +3,34 @@
 Author: the optdesk designer (draft)
 Owner approved: (pending)
 Date: 2026-11-14
-Revision: 1
+Revision: 2
 
 Source: owner 2026-11-13/14: accepted the advisor's liquidity proposal (background only, never a gate), "Q1 b" (the Ease 0-100 score moves behind a tap on both pages, no headline, data kept), "Q2 a" (net liquidity is one tap line labelled "practitioner construct, no evidence it leads prices"), S4 of `series-registry.md` ("liquidity later, background only"), "do not hard-wire the schema; a new series is a registry row". The advisor's research notes (2026-11-14, kept with the dispatcher, not in the repository) are the source of every [V], [S], [NF] tag below. Tags: [V] read on the source's own page; [S] seen only in a search snippet or a secondary page; [M] memory, not checked; [O] owner decision; [T] trial value, to be settled by a replay; [NF] looked for, not found.
 
 Goal: the macro page (not the home page) gets a block titled as background with four one-sentence lines (reserves, money market, credit, conditions) and a few taps with numbers only. Six more FRED series are collected for it. Derived figures (change over 4 and 13 weeks, spread of two series, percentile over a printed window, one ratio, net liquidity) are computed in `compute` and nowhere else. No score, no regime, no colour, no threshold except the published zero line of the two indexes. The existing Ease score becomes a tap on the macro page and on the home Macro card: no figure, gauge or band outside a closed fold. For the owner: the macro page shows what funding and credit look like today, and says in its title that it changes no decision; nothing in the put sentence reads it (no tested rule exists, [NF]).
+
+## Revision 2 (2026-12-14, owner decision)
+
+Revision 2 supersedes the "no regime, no threshold" wording of Revision 1 above for the later tightness rule only. Everything else in Revision 1 (background only, no colour, no score) stands. The liquidity page answers four questions and nothing else; it does not warn of price declines, does not score, does not colour, and does not enter the put decision. Its figures must be checkable and replayable from stored data.
+
+### The four questions
+
+1. Level (水位): the balances of reserves, ON RRP and the related stored balances, as stored figures with their dates.
+2. Who drains (谁抽水): a split of the change by the liability identity at the Wednesday point in time, with the residual shown as its own line.
+3. Distance to tight (离紧多远): the distance, as an interval, of reserves to the configured reference lines. It gives no single gap number.
+4. Tight or not (松紧): a state word from a table of rules over funding prices.
+
+### State words
+
+The words are 充裕 (ample), 正常 (normal), 偏紧 (somewhat tight), 紧 (tight) and 不可用 (unavailable). They are produced by a rule table that carries a version number, and every state lists the evidence that triggered it (series, value, date, rule id). No score, no colour, and no 0-100 figure appears anywhere on the page.
+
+### Boundary with selling puts
+
+Computations and pages that concern selling puts must not read the liquidity state; a later requirement guards this with a dependency test. When an input is stale or missing, the page shows only 不可用 and no other word.
+
+### Overturn conditions
+
+The rule table must be reviewed when: the interest-rate corridor or the SRF rules change; reserves stay above the reference line while prices stay tight; the residual of the split stays large over time.
 
 ## Today
 
