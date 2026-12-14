@@ -86,3 +86,71 @@ func TestLiquidityExplainPrintsInputs(t *testing.T) {
 		t.Fatalf("the command wrote %d times", writes.Load())
 	}
 }
+
+// liqSessions serves the weekdays of 2026 and January 2027 as XNYS sessions and counts nothing else.
+type liqSessions struct{}
+
+func (liqSessions) SessionDays(_ context.Context, _ string, from, to contracts.Day) ([]contracts.SessionDay, error) {
+	var out []contracts.SessionDay
+	start, _ := time.Parse("2006-01-02", string(from))
+	end, _ := time.Parse("2006-01-02", string(to))
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			continue
+		}
+		out = append(out, contracts.SessionDay{CalendarID: "XNYS", SessionDay: types.SerializableDate{Time: d}, IsSession: true})
+	}
+	return out, nil
+}
+func (liqSessions) UpsertSessionDays(context.Context, []contracts.SessionDay) error { return nil }
+func (liqSessions) Close() error                                                    { return nil }
+
+// liqStateRows adds the funding series of the tightness state to the rows of the split: every
+// weekday from 2026-06-01 to 2026-12-10, SOFR one basis point over IORB.
+func liqStateRows() map[string]map[string]float64 {
+	rows := liqRows()
+	rows["RRPONTSYD"] = map[string]float64{}
+	for _, id := range []string{"SOFR", "IORB", "DFF", "DFEDTARU", "RPONTTLD"} {
+		rows[id] = map[string]float64{}
+	}
+	base := map[string]float64{"SOFR": 4.16, "IORB": 4.15, "DFF": 4.13, "DFEDTARU": 4.25, "RPONTTLD": 0}
+	for d, _ := time.Parse("2006-01-02", "2026-06-01"); d.Before(time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)); d = d.AddDate(0, 0, 1) {
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			continue
+		}
+		day := d.Format("2006-01-02")
+		rows["RRPONTSYD"][day] = 130e9
+		for id, v := range base {
+			rows[id][day] = v
+		}
+	}
+	return rows
+}
+
+func TestLiquidityExplainPrintsState(t *testing.T) {
+	t.Parallel()
+	// covers: A6
+	run := commands["liquidity"]
+	a, _ := testApp(t, store.DSNEnvPages+"=postgres://h/d\n"+store.DSNEnvRunner+"=postgres://h/r\n")
+	var out bytes.Buffer
+	a.stdout = &out
+	var writes atomic.Int32
+	a.deps.openSeries = func(context.Context, string) (store.SeriesStore, error) {
+		return liqSeries{rows: liqStateRows(), writes: &writes}, nil
+	}
+	a.deps.openSessionDay = func(context.Context, string) (store.SessionDayStore, error) { return liqSessions{}, nil }
+	if err := run(a, []string{"explain", "2026-12-10"}); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	wants := []string{"liquidity-state-v1", "状态: 正常", "spread_above", "sofr_at_target_upper", "dff_above_iorb", "srf_above",
+		"SOFR-IORB", "2026-12-10", "4.25", "未触发"}
+	for _, want := range wants {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q missing:\n%s", want, got)
+		}
+	}
+	if writes.Load() != 0 {
+		t.Fatalf("the command wrote %d times", writes.Load())
+	}
+}

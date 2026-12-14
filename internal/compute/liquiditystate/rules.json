@@ -1,0 +1,15 @@
+{
+  "rule_version": "liquidity-state-v1",
+  "stale_days": 4,
+  "spread_bp": 5,
+  "window": 10,
+  "min_days": 5,
+  "tight_spread_bp": 15,
+  "tight_run": 3,
+  "srf_usd": 10000000000,
+  "ample_rrp_usd": 50000000000,
+  "ample_days": 5,
+  "revert_days": 3,
+  "baseline_days": 5,
+  "baseline_margin_bp": 1
+}
