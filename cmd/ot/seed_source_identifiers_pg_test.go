@@ -64,7 +64,7 @@ func addStock(ctx context.Context, t *testing.T, c *pgx.Conn, symbol string) int
 func addBar(ctx context.Context, t *testing.T, c *pgx.Conn, id int64) {
 	t.Helper()
 	_, err := c.Exec(ctx, `INSERT INTO obs.price_bar (instrument_id, session_day, basis, adjust_epoch, open, high, low, close, currency, source, received_at)
-		VALUES ($1, '2026-12-01', 'trades', 0, '1', '1', '1', '1', 'JPY', 'yfinance', now())`, id)
+		VALUES ($1, '2026-12-01', 'trades', 1, '1', '1', '1', '1', 'JPY', 'yfinance', now())`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
