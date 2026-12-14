@@ -45,11 +45,11 @@ func TestUnregisteredAreInManifest(t *testing.T) {
 	}
 }
 
-// readRegistrySQL returns the registry seed: 0043, the macro-page series of 0066 and the macro event series of 0068.
+// readRegistrySQL returns the registry seed: 0043, the macro-page series of 0066 the macro event series of 0068 and the Wednesday liquidity series of 0104.
 func readRegistrySQL(t *testing.T) string {
 	t.Helper()
 	var all strings.Builder
-	for _, f := range []string{"0043_series_registry.sql", "0066_macro_series.sql", "0068_macro_event_series.sql"} {
+	for _, f := range []string{"0043_series_registry.sql", "0066_macro_series.sql", "0068_macro_event_series.sql", "0104_liquidity_wednesday_series.sql"} {
 		b, err := os.ReadFile("../../../migrations/" + f)
 		if err != nil {
 			t.Fatal(err)

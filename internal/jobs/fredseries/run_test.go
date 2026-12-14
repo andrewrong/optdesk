@@ -173,10 +173,11 @@ func keysOf(ids ...string) []contracts.ExpectedKey {
 }
 
 var (
-	plainIDs    = []string{"DGS10", "DGS3MO", "RVXCLS", "SP500", "VIXCLS", "VXNCLS", "VXVCLS"}
-	longIDs     = []string{"A191RL1Q225SBEA", "CPIAUCNS", "DFEDTARL", "DFEDTARU", "IRLTLT01JPM156N", "JTSJOL", "PAYEMS", "PCEPI", "PPIFID", "RSAFS", "WRESBAL"}
+	plainIDs = []string{"DGS10", "DGS3MO", "RVXCLS", "SP500", "VIXCLS", "VXNCLS", "VXVCLS"}
+	longIDs  = []string{"A191RL1Q225SBEA", "CPIAUCNS", "DFEDTARL", "DFEDTARU", "IRLTLT01JPM156N", "JTSJOL", "PAYEMS", "PCEPI",
+		"PPIFID", "RPONTTLD", "RSAFS", "TLAACBW027SBOG", "WLCFLPCL", "WLFN", "WLRRAFOIAL", "WLRRAL", "WRBWFRBL", "WRESBAL"}
 	windowedIDs = []string{"BAA10Y", "BAMLC0A0CM", "BAMLH0A0HYM2", "DEXJPUS", "DFF", "DGS2", "DTWEXBGS", "IORB", "NFCI", "RRPONTSYD", "SOFR", "SOFR99", "STLFSI4",
-		"T10Y2Y", "T10Y3M", "T10YIE", "TLAACBW027SBOG", "WALCL", "WDTGAL", "WLCFLPCL"}
+		"T10Y2Y", "T10Y3M", "T10YIE", "WALCL", "WDTGAL"}
 )
 
 func TestRunFetchWindowPerGroup(t *testing.T) {
@@ -191,7 +192,7 @@ func TestRunFetchWindowPerGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ks) != 38 {
+	if len(ks) != 43 {
 		t.Fatalf("keys = %d", len(ks))
 	}
 	j.Run(context.Background(), day, ks)
@@ -477,5 +478,46 @@ func TestRunDailyKeyNeedsTheRunDayPoint(t *testing.T) {
 				t.Fatalf("points are written whatever their day: calls = %v", w.calls)
 			}
 		})
+	}
+}
+
+// failingFor fails a fetch that asks for the series bad and answers any other with one valued point.
+type failingFor struct{ bad string }
+
+func (s failingFor) Fetch(_ context.Context, p sources.FetchPlan) ([]contracts.SeriesPoint, error) {
+	var out []contracts.SeriesPoint
+	for _, id := range p.SeriesIDs {
+		if id == s.bad {
+			return nil, &kindErr{kind: contracts.Retryable}
+		}
+		out = append(out, contracts.SeriesPoint{SeriesID: id,
+			ObservationDate: types.SerializableDate{Time: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)}, Status: "present", Value: new(float64)})
+	}
+	return out, nil
+}
+
+// covers: A4
+func TestOneSeriesFailureIsolated(t *testing.T) {
+	t.Parallel()
+	day := contracts.Day("2026-11-06")
+	w := &keyedWriter{rows: map[string]float64{}}
+	j, err := New(failingFor{bad: "WLFN"}, w, fakeClock{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The runner runs one key at a time: a failing series ends only its own key.
+	for _, id := range []string{"WRBWFRBL", "WLFN", "WLRRAL"} {
+		res := j.Run(context.Background(), day, keysOf(id))
+		if (id == "WLFN") != (res.Err != nil) {
+			t.Errorf("%s: err = %v", id, res.Err)
+		}
+	}
+	for _, k := range []string{"WRBWFRBL@2026-11-04", "WLRRAL@2026-11-04"} {
+		if _, ok := w.rows[k]; !ok {
+			t.Errorf("%s not written: %v", k, w.rows)
+		}
+	}
+	if _, ok := w.rows["WLFN@2026-11-04"]; ok {
+		t.Errorf("WLFN written: %v", w.rows)
 	}
 }

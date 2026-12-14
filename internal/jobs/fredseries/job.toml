@@ -1,19 +1,21 @@
 # Manifest of the fred_series job.
 version = 1
 id = "fred_series"
-series = ["DGS10", "DGS3MO", "SP500", "VIXCLS", "VXNCLS", "RVXCLS", "VXVCLS", "WALCL", "WDTGAL", "RRPONTSYD", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "WRESBAL", "IORB", "SOFR99", "NFCI", "STLFSI4", "TLAACBW027SBOG", "WLCFLPCL", "DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS", "IRLTLT01JPM156N", "CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL"]
+series = ["DGS10", "DGS3MO", "SP500", "VIXCLS", "VXNCLS", "RVXCLS", "VXVCLS", "WALCL", "WDTGAL", "RRPONTSYD", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "WRESBAL", "IORB", "SOFR99", "NFCI", "STLFSI4", "TLAACBW027SBOG", "WLCFLPCL", "DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS", "IRLTLT01JPM156N", "CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD"]
 windowed = ["WALCL", "WDTGAL", "RRPONTSYD", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "IORB", "SOFR99", "NFCI", "STLFSI4", "TLAACBW027SBOG", "WLCFLPCL", "DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS"]
 # daily lists the series with one observation per business day: a run completes such a key only when the run
 # day itself has a valued point; a window fetch also writes other days, which do not complete the run day.
-daily = ["DGS10", "DGS3MO", "SP500", "VIXCLS", "VXNCLS", "RVXCLS", "VXVCLS", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "SOFR99", "IORB", "DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS", "RRPONTSYD"]
+daily = ["DGS10", "DGS3MO", "SP500", "VIXCLS", "VXNCLS", "RVXCLS", "VXVCLS", "DFF", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "SOFR", "SOFR99", "IORB", "DGS2", "T10Y2Y", "T10Y3M", "T10YIE", "DTWEXBGS", "DEXJPUS", "RRPONTSYD", "RPONTTLD"]
 lookback_days = 14
 # Contract (docs/design/data-completeness.md): the observations each series is expected to have, from contract_start.
+# long also lists the Wednesday liquidity series and the two bank-credit series (TLAACBW027SBOG, WLCFLPCL) whose first
+# runs did not backfill: each run fetches from day-long_lookback_days, so the history before 2026-09-30 is filled.
 # monthly series are fetched by observation period (from their oldest gap) so history can be backfilled; weekly lists the
 # series observed on the last business day of the week (the others are observed on a Wednesday and keep the ledger).
 monthly = ["IRLTLT01JPM156N", "CPIAUCNS", "PAYEMS", "PCEPI", "PPIFID", "RSAFS", "JTSJOL"]
 weekly = ["NFCI", "STLFSI4"]
 contract_start = "2026-01-01"
-long = ["CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N"]
+long = ["CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N", "TLAACBW027SBOG", "WLCFLPCL", "WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD"]
 long_lookback_days = 460
 
 [window]
