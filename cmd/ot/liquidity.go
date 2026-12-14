@@ -14,7 +14,7 @@ import (
 
 func init() { register("liquidity", runLiquidity) }
 
-const liquidityUsage = "usage: ot liquidity explain DAY (the two latest Wednesdays before DAY; reads only)"
+const liquidityUsage = "usage: ot liquidity explain DAY (the two latest Wednesdays before DAY and the tightness state on DAY; reads only)"
 
 func runLiquidity(a *app, args []string) error {
 	if len(args) != 2 || args[0] != "explain" {
@@ -57,7 +57,10 @@ func runLiquidity(a *app, args []string) error {
 			return err
 		}
 	}
-	_, err = io.WriteString(a.stdout, liquidityflow.Report(in, liquidityflow.Explain(in)))
+	if _, err = io.WriteString(a.stdout, liquidityflow.Report(in, liquidityflow.Explain(in))); err != nil {
+		return err
+	}
+	_, err = io.WriteString(a.stdout, a.liquidityStateText(ctx, env, ser, day))
 	return err
 }
 
