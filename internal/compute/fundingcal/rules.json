@@ -2,9 +2,9 @@
   "version": 1,
   "near_business_days": 2,
   "rules": [
-    {"label": "month_end", "day": 0},
-    {"label": "quarter_end", "months": [3, 6, 9, 12], "day": 0},
-    {"label": "year_end", "months": [12], "day": 0},
+    {"label": "month_end", "day": 0, "roll": "back"},
+    {"label": "quarter_end", "months": [3, 6, 9, 12], "day": 0, "roll": "back"},
+    {"label": "year_end", "months": [12], "day": 0, "roll": "back"},
     {"label": "tax_day", "months": [1, 4, 6, 9, 12], "day": 15},
     {"label": "treasury_settlement", "day": 15},
     {"label": "treasury_settlement", "day": 0}

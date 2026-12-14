@@ -21,9 +21,10 @@ const (
 // from fxFrom to fxAsOf. Tests overwrite single days. Calendar: the quarter end 2026-09-30 and
 // the days around it.
 type fixture struct {
-	vals   map[string]map[string]float64
-	asOf   string
-	labels map[string][]fundingcalapi.Label
+	vals      map[string]map[string]float64
+	asOf      string
+	labels    map[string][]fundingcalapi.Label
+	extraDays []string
 }
 
 func newFixture() *fixture {
@@ -49,7 +50,7 @@ func (f *fixture) days() []string {
 			out = append(out, d.Format("2006-01-02"))
 		}
 	}
-	return out
+	return append(out, f.extraDays...)
 }
 
 // set puts SOFR on day as IORB plus bp basis points.
@@ -105,5 +106,23 @@ func mustNoErr(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// extend moves the as-of day to asOf and fills the new weekdays with the value of the last day
+// of the fixture's range for every series; spreads are set to bp.
+func (f *fixture) extend(asOf string, bp float64) {
+	last := fxAsOf
+	f.asOf = asOf
+	for d, _ := time.Parse("2006-01-02", last); d.Format("2006-01-02") <= asOf; d = d.AddDate(0, 0, 1) {
+		s := d.Format("2006-01-02")
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday || s <= last {
+			continue
+		}
+		for _, m := range f.vals {
+			m[s] = m[last]
+		}
+		f.spread(s, bp)
+		f.extraDays = append(f.extraDays, s)
 	}
 }

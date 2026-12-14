@@ -113,10 +113,12 @@ func TestFundingCalendarNear(t *testing.T) {
 		{"2025-09-18", nil},
 		// the tax day moved from Sunday 2025-06-15 to Monday 06-16: the Friday before is near.
 		{"2025-06-13", near},
-		// month end moved from Sunday 11-30 to Monday 12-01; 11-27 is closed, so 11-28 and 11-26 count.
-		{"2025-11-28", []string{"near_month_end", "near_treasury_settlement"}},
+		// month end rolls back from Sunday 11-30 to Friday 11-28 (itself, no near label); treasury
+		// settlement moves forward to Monday 12-01. 11-27 is closed.
+		{"2025-11-28", []string{"near_treasury_settlement"}},
 		{"2025-11-26", []string{"near_month_end", "near_treasury_settlement"}},
-		{"2025-11-25", nil},
+		{"2025-11-25", []string{"near_month_end"}},
+		{"2025-11-24", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.day, func(t *testing.T) {
@@ -146,5 +148,37 @@ func TestFundingCalendarNearWindowFromRules(t *testing.T) {
 	}
 	if got := labels(t, r, "2025-09-11"); len(got) != 0 {
 		t.Fatalf("2025-09-11 = %v, want none", got)
+	}
+}
+
+// covers: A4
+func TestPeriodEndRollsBack(t *testing.T) {
+	t.Parallel()
+	r := defaultRules(t)
+	cases := []struct {
+		day  string
+		want []string
+	}{
+		// 2024-06-30 is a Sunday: the quarter end and month end belong to Friday 06-28, not 07-01.
+		{"2024-06-28", []string{"month_end", "quarter_end"}},
+		{"2024-07-01", []string{"treasury_settlement"}},
+		// Saturday 2025-05-31 -> Friday 05-30.
+		{"2025-05-30", []string{"month_end"}},
+		// Sunday 2025-11-30 -> Friday 11-28 (11-27 is closed).
+		{"2025-11-28", []string{"month_end"}},
+		// year end 2023-12-31 is a Sunday -> Friday 12-29.
+		{"2023-12-29", []string{"month_end", "quarter_end", "year_end"}},
+		// a business-day period end stays put.
+		{"2025-12-31", []string{"month_end", "quarter_end", "treasury_settlement", "year_end"}},
+		// treasury settlement still moves forward: 2025-11-30 -> 12-01.
+		{"2025-12-01", []string{"treasury_settlement"}},
+	}
+	for _, c := range cases {
+		t.Run(c.day, func(t *testing.T) {
+			got := base(labels(t, r, c.day))
+			if !slices.Equal(got, c.want) && (len(got) != 0 || len(c.want) != 0) {
+				t.Fatalf("labels of %s = %v, want %v", c.day, got, c.want)
+			}
+		})
 	}
 }

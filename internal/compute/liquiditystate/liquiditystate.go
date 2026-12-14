@@ -27,11 +27,15 @@ type Rules struct {
 	TightSpreadBP    float64 `json:"tight_spread_bp"`
 	TightRun         int     `json:"tight_run"`
 	SRFUSD           float64 `json:"srf_usd"`
+	SRFUsedUSD       float64 `json:"srf_used_usd"`
 	AmpleRRPUSD      float64 `json:"ample_rrp_usd"`
 	AmpleDays        int     `json:"ample_days"`
 	RevertDays       int     `json:"revert_days"`
 	BaselineDays     int     `json:"baseline_days"`
 	BaselineMarginBP float64 `json:"baseline_margin_bp"`
+	// BaselineValidDays is how many non-calendar business days after the end of the baseline's
+	// measuring window the comparison still counts.
+	BaselineValidDays int `json:"baseline_valid_days"`
 }
 
 // Default returns the rules of the embedded rules.json.
@@ -44,7 +48,8 @@ func Parse(b []byte) (Rules, error) {
 		return Rules{}, fmt.Errorf("parse liquidity state rules: %w", err)
 	}
 	if r.RuleVersion == "" || r.StaleDays < 1 || r.Window < 1 || r.MinDays < 1 || r.TightRun < 1 ||
-		r.AmpleDays < 1 || r.RevertDays < 1 || r.BaselineDays < 1 {
+		r.AmpleDays < 1 || r.RevertDays < 1 || r.BaselineDays < 1 ||
+		r.BaselineValidDays < 1 || r.SRFUsedUSD < 0 {
 		return Rules{}, fmt.Errorf("liquidity state rules: rule_version or a count is invalid")
 	}
 	return r, nil
@@ -94,6 +99,10 @@ func decide(r Rules, in api.Input, rows, window []row, res *api.Result) api.Stat
 	res.Evidence = append(res.Evidence, run...)
 	res.Evidence = append(res.Evidence, above...)
 	res.Evidence = append(res.Evidence, usage)
+	cal, calFired := srfCalendarAbove(r, in, rows)
+	if cal != nil {
+		res.Evidence = append(res.Evidence, *cal)
+	}
 	base, baseOK := baselineAfterQuarterEnd(r, rows)
 	if baseOK {
 		res.Evidence = append(res.Evidence, base)
@@ -107,7 +116,7 @@ func decide(r Rules, in api.Input, rows, window []row, res *api.Result) api.Stat
 	switch {
 	case anyTight:
 		return api.Tight
-	case aboveFired || usage.Fired || (baseOK && base.Fired):
+	case aboveFired || calFired || usage.Fired || (baseOK && base.Fired):
 		return api.SomewhatTight
 	case ampFired:
 		return api.Ample

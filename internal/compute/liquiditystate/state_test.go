@@ -33,7 +33,7 @@ func TestLiquidityStateStaleInput(t *testing.T) {
 			if len(r.Gaps) != 1 || r.Gaps[0].Series != c.series || r.Gaps[0].Why != c.why || string(r.Gaps[0].Day) != c.day {
 				t.Fatalf("gaps %+v", r.Gaps)
 			}
-			if r.RuleVersion != "liquidity-state-v1" {
+			if r.RuleVersion != "liquidity-state-v2" {
 				t.Fatalf("rule version %q", r.RuleVersion)
 			}
 		})
@@ -188,9 +188,12 @@ func TestLiquidityStateAmple(t *testing.T) {
 
 func TestLiquidityStateBaselineAfterQuarterEnd(t *testing.T) {
 	t.Parallel()
-	// The first five non-calendar days after 2026-06-30 sit at +1bp, those after 2026-09-30 at +4bp:
-	// neither is above +5bp, but the baseline rose by 3bp.
+	// The first five non-calendar days after 2026-06-30 sit at -3bp, those after 2026-09-30 at +4bp:
+	// neither is above +5bp, but the baseline rose by 7bp, more than the 5bp margin.
 	f := newFixture()
+	for _, d := range []string{"2026-07-01", "2026-07-02", "2026-07-03", "2026-07-06", "2026-07-07"} {
+		f.spread(d, -3)
+	}
 	for _, d := range []string{"2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"} {
 		f.spread(d, 4)
 	}
