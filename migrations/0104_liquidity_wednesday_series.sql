@@ -1,3 +1,5 @@
+-- +goose Up
+-- Run by ot_owner.
 -- Wednesday-point liquidity series (docs/contracts/jobs/fred_series.md): reserves, reverse repos, foreign official
 -- repo pool and Federal Reserve notes are all as of Wednesday, so a weekly split of the balance sheet adds up.
 INSERT INTO obs.series_definition (series_id, unit, currency, title, category, frequency, secondary_source)
@@ -10,3 +12,6 @@ VALUES
 ON CONFLICT (series_id) DO UPDATE
 SET title = EXCLUDED.title, category = EXCLUDED.category, frequency = EXCLUDED.frequency,
     secondary_source = EXCLUDED.secondary_source;
+
+-- +goose Down
+DELETE FROM obs.series_definition WHERE series_id IN ('WRBWFRBL', 'WLRRAL', 'WLRRAFOIAL', 'WLFN', 'RPONTTLD');
