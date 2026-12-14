@@ -26,8 +26,9 @@ func seedDB(t *testing.T) (context.Context, *pgx.Conn) {
 			before = append(before, f)
 		}
 	}
-	name := pgtest.NewDatabase(t, nil, before...)
 	ctx := context.Background()
+	name := pgtest.NewDatabase(t, pgtest.RolesForMigrations(t, before...))
+	migrateUpTo(ctx, t, name, 102)
 	c := pgtest.ConnAs(t, name)
 	return ctx, c
 }

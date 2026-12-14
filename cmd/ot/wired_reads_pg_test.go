@@ -137,6 +137,12 @@ func wiredReads() []wiredRead {
 // migrateAll applies every migration of migrations/ to the scratch database as ot_owner, as `ot migrate` does.
 func migrateAll(ctx context.Context, t *testing.T, name string) {
 	t.Helper()
+	migrateUpTo(ctx, t, name, 0)
+}
+
+// migrateUpTo is migrateAll that stops after the given version; 0 means every migration.
+func migrateUpTo(ctx context.Context, t *testing.T, name string, version int64) {
+	t.Helper()
 	pgtest.RequireTimescale(t)
 	admin := pgtest.ConnAs(t, name)
 	for _, q := range []string{`CREATE EXTENSION IF NOT EXISTS timescaledb`, `GRANT CREATE ON DATABASE "` + name + `" TO ot_owner`} {
@@ -164,7 +170,11 @@ func migrateAll(ctx context.Context, t *testing.T, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Up(ctx); err != nil {
+	up := p.Up
+	if version > 0 {
+		up = func(ctx context.Context) ([]*goose.MigrationResult, error) { return p.UpTo(ctx, version) }
+	}
+	if _, err := up(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 }
