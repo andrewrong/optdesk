@@ -348,3 +348,12 @@ Round 3 (advisor review r1, kept with the dispatcher):
 `stale_days` (4 calendar days) is replaced by `stale_business_days` = 3 and `rule_version` is `liquidity-state-v3`. An input series is stale when more than 3 XNYS business days (`Input.BusinessDays`) lie after its newest point, up to and including the page day. The calendar rule judged DFF's 12-10 point stale on Tuesday 12-15 (5 calendar days, 3 business days), the normal state of a Monday or Tuesday morning, and gave "unavailable". Every other threshold is as in v2.
 
 The macro page's tightness row also failed with `missing_input` on the live site (reason in the result note of R-optdesk-244): the XNYS sessions were read from 260 days before the page day, but the funding calendar of the oldest series day looks at the previous month, whose month-end anchors roll back over days with no session in the read range ("no business day within ..."). The session read now starts 45 days earlier. A failed row is logged as a WARN of `ot serve` with the error text and the page day.
+
+## Layout v4 (page.macro_page.v4, owner approved 12-15)
+The page JSON of the three rows (the web renders it, another requirement):
+- Block title 资金与信用背景; description 仅作背景，不影响卖 put.
+- Units: money in Chinese units, 亿美元 rounded to an integer, 万亿美元 with two decimals from 10^12 up; a ratio with one decimal; a date as MM-DD in `day_text` with the full `data_day` kept.
+- 水位: three rows (name, value, date), no sentence.
+- 谁在抽水: `headline` is one short line (本周准备金 +1317亿美元，12-02→12-09); the rows follow by absolute contribution, largest first, each with `bar_pct` (0 to 100, the share of the largest absolute contribution, whole percent); the other reverse repo and the residual are one row 其他/残差; the formula version and the reliability note are in `detail`.
+- 松紧: the state word, then `summary`, one sentence made of evidence the rules already evaluated (the latest SOFR-IORB spread, the repo facility usage, the rules that fired, or that only calendar rises were seen); `detail` lists every evaluated rule line and is folded by default; `rows` is empty.
+- A gap row has no headline, summary or detail. Nothing is computed beyond rounding and ordering for display.

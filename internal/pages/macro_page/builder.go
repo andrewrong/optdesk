@@ -87,7 +87,7 @@ type Config struct {
 	Liquidity       liquidityapi.Func
 	LiquidityParams liquidityapi.Params
 	Net             liquidityapi.NetFunc
-	// Views is optional and needs Liquidity. Nil keeps page.macro_page.v2. With it Build writes page.macro_page.v3: the
+	// Views is optional and needs Liquidity. Nil keeps page.macro_page.v2. With it Build writes page.macro_page.v4: the
 	// three rows level, drain and tightness after the lines and taps (liquidity_views.go).
 	Views ViewsFunc
 	// Vol is optional: the priority reader of VIX, VXN and RVX (store/vol). With it the index_iv lead row reads each

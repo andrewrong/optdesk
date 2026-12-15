@@ -61,8 +61,8 @@ func TestServeMacroPageHasLiquidityViews(t *testing.T) {
 	t.Parallel()
 	// covers: A1
 	m, b := buildMacroViews(t, liqSessions{})
-	if !json.Valid(b) || !contains(string(b), `"schema_version":3`) {
-		t.Fatalf("not v3: %.300s", b)
+	if !json.Valid(b) || !contains(string(b), `"schema_version":4`) {
+		t.Fatalf("not v4: %.300s", b)
 	}
 	got := viewKeys(m)
 	for _, k := range []string{"level", "drain", "tightness"} {
