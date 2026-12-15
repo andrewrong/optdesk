@@ -143,7 +143,7 @@ func TestLiquidityExplainPrintsState(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := out.String()
-	wants := []string{"liquidity-state-v2", "状态: 正常", "spread_above", "sofr_at_target_upper", "dff_above_iorb", "srf_above",
+	wants := []string{"liquidity-state-v3", "状态: 正常", "spread_above", "sofr_at_target_upper", "dff_above_iorb", "srf_above",
 		"SOFR-IORB", "2026-12-10", "4.25", "未触发"}
 	for _, want := range wants {
 		if !strings.Contains(got, want) {

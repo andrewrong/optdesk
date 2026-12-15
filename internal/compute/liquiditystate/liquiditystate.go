@@ -19,20 +19,20 @@ var defaultRulesJSON []byte
 
 // Rules is the parsed rule table.
 type Rules struct {
-	RuleVersion      string  `json:"rule_version"`
-	StaleDays        int     `json:"stale_days"`
-	SpreadBP         float64 `json:"spread_bp"`
-	Window           int     `json:"window"`
-	MinDays          int     `json:"min_days"`
-	TightSpreadBP    float64 `json:"tight_spread_bp"`
-	TightRun         int     `json:"tight_run"`
-	SRFUSD           float64 `json:"srf_usd"`
-	SRFUsedUSD       float64 `json:"srf_used_usd"`
-	AmpleRRPUSD      float64 `json:"ample_rrp_usd"`
-	AmpleDays        int     `json:"ample_days"`
-	RevertDays       int     `json:"revert_days"`
-	BaselineDays     int     `json:"baseline_days"`
-	BaselineMarginBP float64 `json:"baseline_margin_bp"`
+	RuleVersion       string  `json:"rule_version"`
+	StaleBusinessDays int     `json:"stale_business_days"`
+	SpreadBP          float64 `json:"spread_bp"`
+	Window            int     `json:"window"`
+	MinDays           int     `json:"min_days"`
+	TightSpreadBP     float64 `json:"tight_spread_bp"`
+	TightRun          int     `json:"tight_run"`
+	SRFUSD            float64 `json:"srf_usd"`
+	SRFUsedUSD        float64 `json:"srf_used_usd"`
+	AmpleRRPUSD       float64 `json:"ample_rrp_usd"`
+	AmpleDays         int     `json:"ample_days"`
+	RevertDays        int     `json:"revert_days"`
+	BaselineDays      int     `json:"baseline_days"`
+	BaselineMarginBP  float64 `json:"baseline_margin_bp"`
 	// BaselineValidDays is how many non-calendar business days after the end of the baseline's
 	// measuring window the comparison still counts.
 	BaselineValidDays int `json:"baseline_valid_days"`
@@ -47,7 +47,7 @@ func Parse(b []byte) (Rules, error) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		return Rules{}, fmt.Errorf("parse liquidity state rules: %w", err)
 	}
-	if r.RuleVersion == "" || r.StaleDays < 1 || r.Window < 1 || r.MinDays < 1 || r.TightRun < 1 ||
+	if r.RuleVersion == "" || r.StaleBusinessDays < 1 || r.Window < 1 || r.MinDays < 1 || r.TightRun < 1 ||
 		r.AmpleDays < 1 || r.RevertDays < 1 || r.BaselineDays < 1 ||
 		r.BaselineValidDays < 1 || r.SRFUsedUSD < 0 {
 		return Rules{}, fmt.Errorf("liquidity state rules: rule_version or a count is invalid")
@@ -66,12 +66,11 @@ func Evaluate(in api.Input) (api.Result, error) {
 
 // EvaluateWith computes the state under r.
 func EvaluateWith(r Rules, in api.Input) (api.Result, error) {
-	day, err := time.Parse(dayLayout, string(in.Day))
-	if err != nil {
+	if _, err := time.Parse(dayLayout, string(in.Day)); err != nil {
 		return api.Result{}, fmt.Errorf("liquidity state day %q: %w", in.Day, err)
 	}
 	res := api.Result{RuleVersion: r.RuleVersion}
-	if gaps := inputGaps(r, in, day); len(gaps) > 0 {
+	if gaps := inputGaps(r, in); len(gaps) > 0 {
 		res.State, res.Gaps = api.Unavailable, gaps
 		return res, nil
 	}
