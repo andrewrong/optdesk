@@ -202,6 +202,15 @@ describe('OptionCandidatesPage tiers', () => {
     expect(jpGroup.textContent).toContain('jp yen tiers kept')
   })
 
+  // covers: A1
+  it('opens the tab named by default_tab and falls back to the first group', async () => {
+    const page = await show({ ...jp, default_tab: 'short_put:JPY' } as never)
+    const active = page.querySelector('[data-tab][data-state=active]')!
+    expect(active.getAttribute('data-currency')).toBe('JPY')
+    const plain = await show(jp as never)
+    expect(plain.querySelector('[data-tab][data-state=active]')!.getAttribute('data-currency')).toBeNull()
+  })
+
   it('renders a document without a JPY group with no currency label, note, limit counts or yen list', async () => {
     const page = await show(ok)
     expect(page.querySelector('[data-group-currency]')).toBeNull()

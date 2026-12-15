@@ -23,12 +23,19 @@ afterEach(async () => {
 })
 const blocks = bycompany.by_company!.blocks
 const block = (key: string) => blocks.find((b) => b.company === key)!
-const draw = (key: string) => show(<CompanyBlock block={block(key)} tiers={bycompany} />)
+const drawClosed = (key: string) => show(<CompanyBlock block={block(key)} tiers={bycompany} />)
+// Blocks are collapsed by default; most tests look at the rows, so draw opens the block first.
+async function draw(key: string) {
+  const page = await drawClosed(key)
+  const toggle = page.querySelector('[data-block-toggle]')
+  if (toggle) await act(async () => (toggle as HTMLElement).click())
+  return page
+}
 
 describe('CompanyBlock', () => {
   it('TestBlockRowsInPayloadOrder', async () => {
     const page = await draw('AAA')
-    const ids = [...page.querySelectorAll('[data-company-block] > [data-row]')].map((r) => r.getAttribute('data-row'))
+    const ids = [...page.querySelectorAll('[data-company-block] [data-row]')].map((r) => r.getAttribute('data-row'))
     expect(ids).toEqual(['a1', 'a2', 'a3'])
   })
 
@@ -97,5 +104,35 @@ describe('CompanyBlock', () => {
     const badges = page.querySelectorAll('[data-cell="badges"]')
     expect(badges.length).toBeGreaterThan(0)
     for (const cell of badges) expect(cell.className).not.toContain('min-w-64')
+  })
+
+  // covers: A1
+  it('TestBlockCollapsedByDefaultKeepsHeader', async () => {
+    const page = await drawClosed('AAA')
+    expect(page.querySelector('[data-company="AAA"]')).not.toBeNull()
+    expect(page.querySelector('[data-row]')).toBeNull()
+    const trigger = page.querySelector('[data-block-toggle]')!
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => (trigger as HTMLElement).click())
+    const ids = [...page.querySelectorAll('[data-company-block] [data-row]')].map((r) => r.getAttribute('data-row'))
+    expect(ids).toContain('a1')
+  })
+
+  // covers: A2
+  it('TestCollapsedHeaderShowsThresholdAndHiddenCount', async () => {
+    const company = bycompany.companies.find((c) => c.key === 'AAA')!
+    const tiers = {
+      ...bycompany,
+      companies: bycompany.companies.map((c) =>
+        c === company
+          ? { ...c, put_distance: { threshold_pct: '10', hidden: 3, text: '行权价须 ≤ 现价×90%，已隐藏 3 个' } }
+          : c,
+      ),
+    }
+    const page = await show(<CompanyBlock block={block('AAA')} tiers={tiers as never} />)
+    expect(page.querySelector('[data-row]')).toBeNull()
+    expect(page.querySelector('[data-put-distance]')!.textContent).toContain('行权价须 ≤ 现价×90%，已隐藏 3 个')
+    const none = await drawClosed('BBB')
+    expect(none.querySelector('[data-put-distance]')).toBeNull()
   })
 })
