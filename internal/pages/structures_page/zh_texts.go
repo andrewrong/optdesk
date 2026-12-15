@@ -3,7 +3,7 @@ package structures_page
 // The reasons a multi-leg unit of kind other was made, one line each, written in the note of the page.
 const (
 	// reasonPutCallOneExpiry: a put and a call at one expiry.
-	reasonPutCallOneExpiry = "同一到期日同时持有认沽和认购"
+	reasonPutCallOneExpiry = "同一到期日同时持有put和call"
 )
 
 // The texts of the Ex-dividend cell of the list (Decision 7 of docs/design/option-pages-r8.md).
@@ -43,24 +43,24 @@ const (
 // The gloss of each recognised kind: what the legs are, nothing on premium. detail.go maps them by kind;
 // the door allows const declarations only.
 const (
-	glossPutDebitSpread    = "买入较高行权价认沽、卖出较低行权价认沽，同一到期日"
-	glossCallDebitSpread   = "买入较低行权价认购、卖出较高行权价认购，同一到期日"
+	glossPutDebitSpread    = "买入较高行权价put、卖出较低行权价put，同一到期日"
+	glossCallDebitSpread   = "买入较低行权价call、卖出较高行权价call，同一到期日"
 	glossCalendarSpread    = "同一行权价、同一权利方向，买卖两腿到期日不同"
 	glossDiagonalSpread    = "同一权利方向，买卖两腿行权价和到期日都不同"
-	glossLongStraddle      = "同一到期日、同一行权价，同时买入认购和认沽"
-	glossShortStraddle     = "同一到期日、同一行权价，同时卖出认购和认沽"
-	glossLongStrangle      = "同一到期日，买入较低行权价认沽和较高行权价认购"
-	glossShortStrangle     = "同一到期日，卖出较低行权价认沽和较高行权价认购"
-	glossIronCondor        = "同一到期日，卖出内侧认沽和认购、买入外侧认沽和认购，共四腿"
-	glossReverseIronCondor = "同一到期日，买入内侧认沽和认购、卖出外侧认沽和认购，共四腿"
-	glossCollar            = "持有正股，买入认沽并卖出认购"
+	glossLongStraddle      = "同一到期日、同一行权价，同时买入call和put"
+	glossShortStraddle     = "同一到期日、同一行权价，同时卖出call和put"
+	glossLongStrangle      = "同一到期日，买入较低行权价put和较高行权价call"
+	glossShortStrangle     = "同一到期日，卖出较低行权价put和较高行权价call"
+	glossIronCondor        = "同一到期日，卖出内侧put和call、买入外侧put和call，共四腿"
+	glossReverseIronCondor = "同一到期日，买入内侧put和call、卖出外侧put和call，共四腿"
+	glossCollar            = "持有正股，买入put并卖出call"
 )
 
 // The texts of the spread legs page (docs/design/spread-legs.md, Decision 10).
 const (
 	spreadsTitle        = "价差腿 Spread legs"
 	spreadsGroupSpreads = "价差组合 Spreads"
-	spreadsGroupOther   = "未识别组合 Unidentified"
+	spreadsGroupOther   = "Unidentified"
 	spreadsStaleHead    = "数据日 "
 	spreadsNoReader     = "价差腿的账本、交易日读取器或计算器未连接（no_reader）"
 	spreadsUnknownAcct  = "未知账户"
@@ -130,37 +130,37 @@ const (
 
 // The sides of a leg.
 const (
-	sideShortPut  = "卖出认沽 Short put"
-	sideLongPut   = "买入认沽 Long put"
-	sideShortCall = "卖出认购 Short call"
-	sideLongCall  = "买入认购 Long call"
-	sideOther     = "腿 Leg"
+	sideShortPut  = "Short put"
+	sideLongPut   = "Long put"
+	sideShortCall = "Short call"
+	sideLongCall  = "Long call"
+	sideOther     = "Leg"
 )
 
 // The kind names with their gloss.
 const (
-	kindPutSpread         = "认沽价差 Put spread"
-	glossPutSpread        = "卖出价格较高的认沽、买入价格较低的认沽"
-	kindCallSpread        = "认购价差 Call spread"
-	glossCallSpread       = "卖出价格较低的认购、买入价格较高的认购"
-	kindPutDebitSpread    = "认沽借方价差 Put debit spread"
-	kindCallDebitSpread   = "认购借方价差 Call debit spread"
-	kindCalendarSpread    = "日历价差 Calendar spread"
-	kindDiagonalSpread    = "对角价差 Diagonal spread"
-	kindLongStraddle      = "买入跨式 Long straddle"
-	kindShortStraddle     = "卖出跨式 Short straddle"
-	kindLongStrangle      = "买入宽跨式 Long strangle"
-	kindShortStrangle     = "卖出宽跨式 Short strangle"
-	kindIronCondor        = "铁鹰 Iron condor"
-	kindReverseIronCondor = "反向铁鹰 Reverse iron condor"
-	kindCollar            = "领口 Collar"
-	kindCoveredCall       = "备兑认购 Covered call"
-	glossCoveredCall      = "持有正股、卖出认购"
-	kindOther             = "未识别组合 Unidentified"
-	kindShortPut          = "卖出认沽 Short put"
-	kindNakedCall         = "裸卖认购 Naked call"
-	kindLongPut           = "买入认沽 Long put"
-	kindLongCall          = "买入认购 Long call"
+	kindPutSpread         = "Put spread"
+	glossPutSpread        = "卖出价格较高的put、买入价格较低的put"
+	kindCallSpread        = "Call spread"
+	glossCallSpread       = "卖出价格较低的call、买入价格较高的call"
+	kindPutDebitSpread    = "Put debit spread"
+	kindCallDebitSpread   = "Call debit spread"
+	kindCalendarSpread    = "Calendar spread"
+	kindDiagonalSpread    = "Diagonal spread"
+	kindLongStraddle      = "Long straddle"
+	kindShortStraddle     = "Short straddle"
+	kindLongStrangle      = "Long strangle"
+	kindShortStrangle     = "Short strangle"
+	kindIronCondor        = "Iron condor"
+	kindReverseIronCondor = "Reverse iron condor"
+	kindCollar            = "Collar"
+	kindCoveredCall       = "Covered call"
+	glossCoveredCall      = "持有正股、卖出call"
+	kindOther             = "Unidentified"
+	kindShortPut          = "Short put"
+	kindNakedCall         = "Naked call"
+	kindLongPut           = "Long put"
+	kindLongCall          = "Long call"
 	moneyIn               = "价内 In the money"
 	moneyOut              = "价外 Out of the money"
 	moneyAt               = "平值 At the money"

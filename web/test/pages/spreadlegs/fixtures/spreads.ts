@@ -30,19 +30,19 @@ export const spreads: SpreadLegsPage = {
         {
           "symbol": "AAA",
           "href": "/options/structures/put_spread-aaa-2026-12-18",
-          "kind_text": "认沽价差 Put spread",
-          "kind_gloss": "卖出价格较高的认沽、买入价格较低的认沽",
+          "kind_text": "Put spread",
+          "kind_gloss": "卖出价格较高的put、买入价格较低的put",
           "expiry_text": "到期 2026-12-18（27 天）",
           "legs": [
             {
-              "side_text": "卖出认沽 Short put",
+              "side_text": "Short put",
               "strike": "95.00",
               "expiry_text": "2026-12-18",
               "quantity": "-2",
               "open_price": "2.40"
             },
             {
-              "side_text": "买入认沽 Long put",
+              "side_text": "Long put",
               "strike": "90.00",
               "expiry_text": "2026-12-18",
               "quantity": "+2",
@@ -79,33 +79,33 @@ export const spreads: SpreadLegsPage = {
         {
           "symbol": "BBB",
           "href": "/options/structures/iron_condor-bbb-2026-12-18",
-          "kind_text": "铁鹰 Iron condor",
-          "kind_gloss": "一个认沽价差加一个认购价差",
+          "kind_text": "Iron condor",
+          "kind_gloss": "一个put价差加一个call价差",
           "expiry_text": "到期 2026-12-18（27 天）",
           "legs": [
             {
-              "side_text": "卖出认沽 Short put",
+              "side_text": "Short put",
               "strike": "90.00",
               "expiry_text": "2026-12-18",
               "quantity": "-1",
               "open_price": "2.00"
             },
             {
-              "side_text": "买入认沽 Long put",
+              "side_text": "Long put",
               "strike": "85.00",
               "expiry_text": "2026-12-18",
               "quantity": "+1",
               "open_price": "0.90"
             },
             {
-              "side_text": "卖出认购 Short call",
+              "side_text": "Short call",
               "strike": "110.00",
               "expiry_text": "2026-12-18",
               "quantity": "-1",
               "open_price": "2.10"
             },
             {
-              "side_text": "买入认购 Long call",
+              "side_text": "Long call",
               "strike": "115.00",
               "expiry_text": "2026-12-18",
               "quantity": "+1",
@@ -143,12 +143,12 @@ export const spreads: SpreadLegsPage = {
         {
           "symbol": "CCC",
           "href": "/options/structures/covered_call-ccc-2026-12-18",
-          "kind_text": "备兑认购 Covered call",
-          "kind_gloss": "持有正股、卖出认购",
+          "kind_text": "Covered call",
+          "kind_gloss": "持有正股、卖出call",
           "expiry_text": "到期 2026-12-18（27 天）",
           "legs": [
             {
-              "side_text": "卖出认购 Short call",
+              "side_text": "Short call",
               "strike": "120.00",
               "expiry_text": "2026-12-18",
               "quantity": "-1",
@@ -183,24 +183,24 @@ export const spreads: SpreadLegsPage = {
       ]
     },
     {
-      "title": "未识别组合 Unidentified",
+      "title": "Unidentified",
       "structures": [
         {
           "symbol": "DDD",
           "href": "/options/structures/other-ddd-2026-12-18",
-          "kind_text": "未识别组合 Unidentified",
+          "kind_text": "Unidentified",
           "kind_gloss": "匹配器未能命名的一组期权腿",
           "expiry_text": "到期 2026-12-18（27 天）",
           "legs": [
             {
-              "side_text": "卖出认沽 Short put",
+              "side_text": "Short put",
               "strike": "50.00",
               "expiry_text": "2026-12-18",
               "quantity": "-1",
               "open_price": "1.00"
             },
             {
-              "side_text": "卖出认购 Short call",
+              "side_text": "Short call",
               "strike": "80.00",
               "expiry_text": "2027-01-15",
               "quantity": "-3",

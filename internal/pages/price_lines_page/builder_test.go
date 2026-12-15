@@ -161,7 +161,7 @@ func TestBuildFixedFields(t *testing.T) {
 }
 
 const (
-	sentenceWant = "为每个持有的标的手填买入价。只有没有估值买入区间的标的，卖出认沽的闸门才会读取这个价格。"
+	sentenceWant = "为每个持有的标的手填买入价。只有没有估值买入区间的标的，卖出put的闸门才会读取这个价格。"
 	introWant    = "保存的价格在下一次期权候选运行时生效；清除手填价格，只会取消没有估值的标的的检查。"
 )
 
