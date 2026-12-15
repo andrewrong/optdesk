@@ -33,7 +33,7 @@ func TestLiquidityStateStaleInput(t *testing.T) {
 			if len(r.Gaps) != 1 || r.Gaps[0].Series != c.series || r.Gaps[0].Why != c.why || string(r.Gaps[0].Day) != c.day {
 				t.Fatalf("gaps %+v", r.Gaps)
 			}
-			if r.RuleVersion != "liquidity-state-v2" {
+			if r.RuleVersion != "liquidity-state-v3" {
 				t.Fatalf("rule version %q", r.RuleVersion)
 			}
 		})

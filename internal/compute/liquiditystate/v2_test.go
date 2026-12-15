@@ -17,7 +17,7 @@ func TestRulesV2Fields(t *testing.T) {
 	mustNoErr(t, err)
 	var m map[string]any
 	mustNoErr(t, json.Unmarshal(b, &m))
-	if m["rule_version"] != "liquidity-state-v2" || m["srf_used_usd"] != 1e9 || m["baseline_valid_days"] != 20.0 || m["baseline_margin_bp"] != 5.0 {
+	if m["rule_version"] != "liquidity-state-v3" || m["srf_used_usd"] != 1e9 || m["baseline_valid_days"] != 20.0 || m["baseline_margin_bp"] != 5.0 {
 		t.Fatalf("rules %+v", m)
 	}
 	if _, err := liquiditystate.Default(); err != nil {

@@ -48,7 +48,7 @@ func builtPages() map[string]builtPage {
 				gaps, closeGaps := openMacroGaps(ctx, a)
 				vr, closeVol := openMacroVol(ctx, a)
 				sessions, closeSessions := openMacroSessions(ctx, a)
-				return newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, events, owner, gaps, vr, sessions),
+				return newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, events, owner, gaps, vr, sessions, a.log),
 					func() {
 						closeSessions()
 						closeVol()

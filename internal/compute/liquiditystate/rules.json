@@ -1,6 +1,6 @@
 {
-  "rule_version": "liquidity-state-v2",
-  "stale_days": 4,
+  "rule_version": "liquidity-state-v3",
+  "stale_business_days": 3,
   "spread_bp": 5,
   "window": 10,
   "min_days": 5,
