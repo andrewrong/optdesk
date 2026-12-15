@@ -283,9 +283,9 @@ func TestTierViewZhWords(t *testing.T) {
 		}
 	}
 	exact("page title", p.Title, "期权候选")
-	exact("group put", p.Groups[0].Title, "先卖出看跌")
-	exact("group call", groupTitles[kindCoveredCall], "备兑看涨")
-	exact("group guard", groupTitles[kindHeldCallGuard], "持仓看涨保护")
+	exact("group put", p.Groups[0].Title, "Short put · US")
+	exact("group call", groupTitles[kindCoveredCall], "Covered call")
+	exact("group guard", groupTitles[kindHeldCallGuard], "Held call guard")
 	for i, want := range []string{"✓ 适合 2", "! 待查 1", "– 未判定 2", "账户现金"} {
 		exact("legend title", v.Legend[i].Title, want)
 	}
