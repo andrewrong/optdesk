@@ -58,15 +58,32 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
       {groups.map((group) => (
         <TabsContent key={groupKey(group)} value={groupKey(group)} className="space-y-4">
           {isJpy(group) && !payload.short_put_tiers_jpy?.by_company ? <ShortList list={payload.short_put_list_jpy} /> : null}
-          {isJpy(group) && payload.short_put_tiers_jpy ? <TierView tiers={payload.short_put_tiers_jpy} market="jp" /> : null}
           <CandidateGroup group={group} staleText={staleText} />
         </TabsContent>
       ))}
     </Tabs>
   )
+  const usTitle = groups.find((group) => group.kind === 'short_put' && !isJpy(group))?.title ?? ''
+  const jpTitle = groups.find(isJpy)?.title ?? ''
+  const marketTabs = payload.short_put_tiers_jpy ? (
+    <Tabs defaultValue={payload.default_tab === 'short_put:JPY' ? 'jp' : 'us'}>
+      <TabsList>
+        <TabsTrigger value="us" data-market-tab="us">{usTitle}</TabsTrigger>
+        <TabsTrigger value="jp" data-market-tab="jp">{jpTitle}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="us" data-market-panel>
+        {payload.short_put_tiers ? <TierView tiers={payload.short_put_tiers} market="us" /> : null}
+      </TabsContent>
+      <TabsContent value="jp" data-market-panel>
+        <TierView tiers={payload.short_put_tiers_jpy} market="jp" />
+      </TabsContent>
+    </Tabs>
+  ) : payload.short_put_tiers ? (
+    <TierView tiers={payload.short_put_tiers} market="us" />
+  ) : null
   const lower = (
     <>
-        {payload.short_put_tiers ? <TierView tiers={payload.short_put_tiers} market="us" /> : null}
+        {marketTabs}
         {payload.short_put_tiers ? (
           <Accordion type="single" collapsible data-stored-tables>
             <AccordionItem value="stored">
