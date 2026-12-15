@@ -30,21 +30,22 @@ func newMacroPageEvents(zone *time.Location, buildID string, read compute.Readin
 // newMacroPageOwner is newMacroPageEvents with the owner's settings reader, which gives the option window; a nil
 // owner gives the registry default.
 func newMacroPageOwner(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader, owner ownerset.Reader) pages.Page {
-	return newMacroPageGaps(zone, buildID, read, events, owner, nil, nil)
+	return newMacroPageGaps(zone, buildID, read, events, owner, nil, nil, nil)
 }
 
 // newMacroPageGaps is newMacroPageOwner with the store's gap reader, which decides what the page calls stale
 // (docs/design/macro-page-v2.md, Stale from the gap definition); a nil reader judges nothing stale.
 func newMacroPageGaps(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader,
-	owner ownerset.Reader, gaps gapview.Reader, vr vol.Reader) pages.Page {
-	return macro_page.NewPage(macroGapsConfig(zone, buildID, read, events, owner, gaps, vr))
+	owner ownerset.Reader, gaps gapview.Reader, vr vol.Reader, sessions store.SessionDayReader) pages.Page {
+	return macro_page.NewPage(macroGapsConfig(zone, buildID, read, events, owner, gaps, vr, sessions))
 }
 
 // macroGapsConfig is the config newMacroPageGaps builds the page from. A nil vr leaves Config.Vol a nil interface,
 // so the page reads FRED alone.
 func macroGapsConfig(zone *time.Location, buildID string, read compute.ReadingFunc, events macroevent.Reader,
-	owner ownerset.Reader, gaps gapview.Reader, vr vol.Reader) macro_page.Config {
+	owner ownerset.Reader, gaps gapview.Reader, vr vol.Reader, sessions store.SessionDayReader) macro_page.Config {
 	cfg := macroPageConfig(zone, buildID, read)
+	cfg.Views = macroViews(sessions)
 	cfg.Events = events
 	cfg.Window = ownerWindow(owner)
 	cfg.Gaps = gaps
@@ -174,6 +175,7 @@ func macroPageConfig(zone *time.Location, buildID string, read compute.ReadingFu
 		Zone:            zone,
 		Read:            read,
 		Liquidity:       liquidity.Compute,
+		Views:           macroViews(nil),
 		LiquidityParams: liquidity.TrialParams(),
 		Net:             ease.NetLiquidity,
 		Groups:          macroGroups(),

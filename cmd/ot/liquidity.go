@@ -41,27 +41,36 @@ func runLiquidity(a *app, args []string) error {
 		return causefDSN(err, dsn, "open series store with %s failed", pagesDSNName)
 	}
 	defer func() { _ = ser.Close() }()
-	cur := wednesdayBefore(day)
-	in := fl.Input{Prev: contracts.Day(cur.AddDate(0, 0, -7).Format(schedDayLayout)), Cur: contracts.Day(cur.Format(schedDayLayout)),
-		PrevWeek: fl.Week{}, CurWeek: fl.Week{}, Levels: fl.Week{}}
-	for _, id := range fl.FlowSeries {
-		if err := readExact(ctx, ser, id, in.Prev, in.PrevWeek); err != nil {
-			return err
-		}
-		if err := readExact(ctx, ser, id, in.Cur, in.CurWeek); err != nil {
-			return err
-		}
-	}
-	for _, id := range []string{fl.RRPONTSYD, fl.TLAACBW027SBOG} {
-		if err := readLatest(ctx, ser, id, cur, in.Levels); err != nil {
-			return err
-		}
+	in, err := liquidityFlowInput(ctx, ser, day)
+	if err != nil {
+		return err
 	}
 	if _, err = io.WriteString(a.stdout, liquidityflow.Report(in, liquidityflow.Explain(in))); err != nil {
 		return err
 	}
 	_, err = io.WriteString(a.stdout, a.liquidityStateText(ctx, env, ser, day))
 	return err
+}
+
+// liquidityFlowInput reads the inputs of the split of the two latest Wednesdays before day.
+func liquidityFlowInput(ctx context.Context, ser seriesRead, day time.Time) (fl.Input, error) {
+	cur := wednesdayBefore(day)
+	in := fl.Input{Prev: contracts.Day(cur.AddDate(0, 0, -7).Format(schedDayLayout)), Cur: contracts.Day(cur.Format(schedDayLayout)),
+		PrevWeek: fl.Week{}, CurWeek: fl.Week{}, Levels: fl.Week{}}
+	for _, id := range fl.FlowSeries {
+		if err := readExact(ctx, ser, id, in.Prev, in.PrevWeek); err != nil {
+			return in, err
+		}
+		if err := readExact(ctx, ser, id, in.Cur, in.CurWeek); err != nil {
+			return in, err
+		}
+	}
+	for _, id := range []string{fl.RRPONTSYD, fl.TLAACBW027SBOG} {
+		if err := readLatest(ctx, ser, id, cur, in.Levels); err != nil {
+			return in, err
+		}
+	}
+	return in, nil
 }
 
 // wednesdayBefore is the latest Wednesday strictly before day.

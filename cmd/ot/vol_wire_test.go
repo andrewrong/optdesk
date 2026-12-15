@@ -38,11 +38,11 @@ func TestVolReaderAbsentLeavesNilInterface(t *testing.T) {
 func TestMacroPageConfigWiresVolReader(t *testing.T) {
 	t.Parallel()
 	// covers: A1
-	c := macroGapsConfig(time.UTC, "dev", nil, nil, nil, nil, fakeVol{})
+	c := macroGapsConfig(time.UTC, "dev", nil, nil, nil, nil, fakeVol{}, nil)
 	if _, ok := c.Vol.(fakeVol); !ok {
 		t.Fatalf("Config.Vol = %v, want the reader", c.Vol)
 	}
-	if got := macroGapsConfig(time.UTC, "dev", nil, nil, nil, nil, nil); got.Vol != nil {
+	if got := macroGapsConfig(time.UTC, "dev", nil, nil, nil, nil, nil, nil); got.Vol != nil {
 		t.Fatalf("Config.Vol = %v, want nil interface", got.Vol)
 	}
 }

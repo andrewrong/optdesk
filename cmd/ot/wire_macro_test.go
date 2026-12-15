@@ -91,7 +91,7 @@ func tnText(t *testing.T, v string) string {
 func TestMacroPageWiresRealLiquidity(t *testing.T) {
 	t.Parallel()
 	p := newMacroPage(time.UTC, "dev", nil)
-	if p.Meta.Schema != "page.macro_page.v2" {
+	if p.Meta.Schema != "page.macro_page.v3" {
 		t.Fatalf("schema %q", p.Meta.Schema)
 	}
 	f := newLiquidityFake()
@@ -117,7 +117,7 @@ func TestMacroPageWiresRealLiquidity(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Version != 2 || len(m.Liquidity.Lines) != 4 {
+	if m.Version != 3 || len(m.Liquidity.Lines) != 4 {
 		t.Fatalf("version %d, %d lines: %s", m.Version, len(m.Liquidity.Lines), b)
 	}
 	in := f.input()
