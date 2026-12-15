@@ -21,38 +21,91 @@ function GapText({ gap }: { gap: Gap }) {
   )
 }
 
-type View = Extract<MacroPageV3['liquidity'], { views: unknown }>['views'][number]
+type View = Extract<MacroPageV3['liquidity'], { views: unknown }>['views'][number] & {
+  headline?: string | null
+  summary?: string | null
+  detail?: readonly string[]
+}
+type TapRow = { label: string; text: string | Gap; data_day: string | null }
 
-// One row of the three: the text is the sentence or the gap the page gives; the state word is plain text.
+function Rows({ rows }: { rows: readonly TapRow[] }) {
+  return (
+    <ul className="space-y-1">
+      {rows.map((row, i) => (
+        <li key={i} className="flex flex-wrap justify-between gap-2">
+          <span>{row.label}</span>
+          <span>{typeof row.text === 'string' ? row.text : <GapText gap={row.text} />}</span>
+          {row.data_day !== null && (
+            <span className="text-xs text-muted-foreground">{row.data_day}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// One folded item: the trigger is the title, the content is the rows and an optional note; taps and the three rows share it.
+function TapItem({
+  value,
+  label,
+  rows,
+  notes,
+  attr,
+}: {
+  value: string
+  label: string
+  rows: readonly TapRow[]
+  notes: readonly string[]
+  attr: Record<string, string>
+}) {
+  return (
+    <AccordionItem value={value} {...attr}>
+      <AccordionTrigger>{label}</AccordionTrigger>
+      <AccordionContent className="space-y-2">
+        <Rows rows={rows} />
+        {notes.map((n, i) => (
+          <p key={i} className="text-xs text-muted-foreground" data-liquidity-note>
+            {n}
+          </p>
+        ))}
+      </AccordionContent>
+    </AccordionItem>
+  )
+}
+
+// The summary sentence of a row: the headline when the page gives one, else its main text; the ground goes small below.
+function ViewLine({ v }: { v: View }) {
+  const sentence = v.headline ?? v.text
+  return (
+    <li data-liquidity-view={v.key}>
+      <div className="text-xs text-muted-foreground">{v.label}</div>
+      <div>{typeof sentence === 'string' ? sentence : <GapText gap={sentence} />}</div>
+      <div className="text-xs text-muted-foreground">{v.summary ?? ''}</div>
+    </li>
+  )
+}
+
 function Views({ views }: { views: readonly View[] }) {
   return (
-    <Accordion type="multiple" data-liquidity-views>
-      {views.map((v) => (
-        <AccordionItem key={v.key} value={v.key} data-liquidity-view={v.key}>
-          <AccordionTrigger>
-            <span className="text-xs text-muted-foreground">{v.label}</span>
-            <span>{typeof v.text === 'string' ? v.text : <GapText gap={v.text} />}</span>
-          </AccordionTrigger>
-          <AccordionContent className="space-y-1">
-            {v.state_word !== null && <span data-liquidity-state>{v.state_word}</span>}
-            {v.rule_version !== null && (
-              <span className="text-xs text-muted-foreground">{v.rule_version}</span>
-            )}
-            <ul className="space-y-1">
-              {v.rows.map((row, i) => (
-                <li key={i} className="flex flex-wrap justify-between gap-2">
-                  <span>{row.label}</span>
-                  <span>{typeof row.text === 'string' ? row.text : <GapText gap={row.text} />}</span>
-                  {row.data_day !== null && (
-                    <span className="text-xs text-muted-foreground">{row.data_day}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </AccordionContent>
-        </AccordionItem>
-      ))}
-    </Accordion>
+    <>
+      <ul className="space-y-2">
+        {views.map((v) => (
+          <ViewLine key={v.key} v={v} />
+        ))}
+      </ul>
+      <Accordion type="multiple" data-liquidity-views>
+        {views.map((v) => (
+          <TapItem
+            key={v.key}
+            value={v.key}
+            label={v.label}
+            rows={v.rows}
+            notes={v.detail ?? []}
+            attr={{ 'data-liquidity-view-tap': v.key }}
+          />
+        ))}
+      </Accordion>
+    </>
   )
 }
 
@@ -97,29 +150,14 @@ export function LiquidityBlock({
             </ul>
             <Accordion type="multiple" data-liquidity-taps>
               {liquidity.taps.map((tap) => (
-                <AccordionItem key={tap.key} value={tap.key} data-liquidity-tap={tap.key}>
-                  <AccordionTrigger>{tap.label}</AccordionTrigger>
-                  <AccordionContent className="space-y-2">
-                    <ul className="space-y-1">
-                      {tap.rows.map((row, i) => (
-                        <li key={i} className="flex flex-wrap justify-between gap-2">
-                          <span>{row.label}</span>
-                          <span>
-                            {typeof row.text === 'string' ? row.text : <GapText gap={row.text} />}
-                          </span>
-                          {row.data_day !== null && (
-                            <span className="text-xs text-muted-foreground">{row.data_day}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    {tap.note !== null && (
-                      <p className="text-xs text-muted-foreground" data-liquidity-note>
-                        {tap.note}
-                      </p>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
+                <TapItem
+                  key={tap.key}
+                  value={tap.key}
+                  label={tap.label}
+                  rows={tap.rows}
+                  notes={tap.note === null ? [] : [tap.note]}
+                  attr={{ 'data-liquidity-tap': tap.key }}
+                />
               ))}
             </Accordion>
           </>
