@@ -19,6 +19,9 @@ const (
 )
 
 // jpSpec is the short-put group of the yen rows: the columns of the US group, read in yen.
+// jpBandDeltaMin is the least |delta| of the yen strategy band; it is band_delta_min of job_jp.toml (the US 0.15 stays default).
+const jpBandDeltaMin = "0.10"
+
 var jpSpec = groupSpec{kind: kindShortPut, main: groupSpecs[0].main, currency: currencyJPY}
 
 // tokyoDay is the calendar day of t in Asia/Tokyo; Japan has no summer time, so a zone database that cannot be

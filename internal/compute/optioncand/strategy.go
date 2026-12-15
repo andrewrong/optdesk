@@ -38,7 +38,7 @@ func screenPuts(rows []scored, spot *big.Rat, spotOK bool, p compute.CandidatePa
 	deltaMax := ratOr(p.PutDeltaMax, defaultDelta)
 	var inside []int
 	for i := range rows {
-		reason, counts := bandReason(&rows[i], spot, spotOK, deltaMax)
+		reason, counts := bandReason(&rows[i], spot, spotOK, deltaMax, bandOf(p))
 		if reason != "" {
 			markOut(&rows[i].row, reason)
 			continue
@@ -69,16 +69,16 @@ func screenPuts(rows []scored, spot *big.Rat, spotOK bool, p compute.CandidatePa
 
 // bandReason is the reason mark of the first band check the row fails, "" when it passes them. counts is
 // true for a passing row that takes a place in the per-company cap.
-func bandReason(s *scored, spot *big.Rat, spotOK bool, deltaMax *big.Rat) (reason string, counts bool) {
+func bandReason(s *scored, spot *big.Rat, spotOK bool, deltaMax *big.Rat, b band) (reason string, counts bool) {
 	if spotOK && spot.Sign() > 0 {
 		pct := new(big.Rat).Sub(spot, s.strike)
 		pct.Quo(pct, spot)
 		pct.Mul(pct, big.NewRat(100, 1))
-		span := ":" + bandOTMMinPct + "-" + bandOTMMaxPct
-		if pct.Cmp(ratOr(bandOTMMinPct, "5")) < 0 {
+		span := ":" + b.otmMin + "-" + b.otmMax
+		if pct.Cmp(ratOr(b.otmMin, bandOTMMinPct)) < 0 {
 			return ReasonOTMLow + ":" + formatTrim(pct) + span, false
 		}
-		if pct.Cmp(ratOr(bandOTMMaxPct, "15")) > 0 {
+		if pct.Cmp(ratOr(b.otmMax, bandOTMMaxPct)) > 0 {
 			return ReasonOTMHigh + ":" + formatTrim(pct) + span, false
 		}
 	}
@@ -87,21 +87,37 @@ func bandReason(s *scored, spot *big.Rat, spotOK bool, deltaMax *big.Rat) (reaso
 		return ReasonNoDelta, false
 	}
 	abs := new(big.Rat).Abs(delta)
-	if abs.Cmp(ratOr(bandDeltaMin, "0.15")) < 0 || abs.Cmp(deltaMax) > 0 {
-		return ReasonDeltaOut + ":" + formatTrim(abs) + ":" + bandDeltaMin + "-" + formatTrim(deltaMax), false
+	if abs.Cmp(ratOr(b.deltaMin, bandDeltaMin)) < 0 || abs.Cmp(deltaMax) > 0 {
+		return ReasonDeltaOut + ":" + formatTrim(abs) + ":" + b.deltaMin + "-" + formatTrim(deltaMax), false
 	}
-	return "", sellable(s)
+	return "", sellable(s, b.allowMissingOI)
+}
+
+// band is the text of the three band limits, the defaults filled in.
+type band struct {
+	deltaMin, otmMin, otmMax string
+	allowMissingOI           bool
+}
+
+func bandOf(p compute.CandidateParams) band {
+	pick := func(v, def string) string {
+		if _, ok := parseDec(v); ok {
+			return v
+		}
+		return def
+	}
+	return band{pick(p.BandDeltaMin, bandDeltaMin), pick(p.BandOTMMinPct, bandOTMMinPct), pick(p.BandOTMMaxPct, bandOTMMaxPct), p.AllowMissingOpenInterest}
 }
 
 // sellable is true for a row with a bid and open interest that no gate blocks.
-func sellable(s *scored) bool {
+func sellable(s *scored, allowMissingOI bool) bool {
 	if s.row.Status == "blocked" {
 		return false
 	}
 	if bid, ok := parseDec(s.row.Bid); !ok || bid.Sign() <= 0 {
 		return false
 	}
-	return !slices.Contains(s.row.Marks, "no_open_interest")
+	return allowMissingOI || !slices.Contains(s.row.Marks, "no_open_interest")
 }
 
 func markOut(c *compute.Candidate, reason string) {
