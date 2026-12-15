@@ -115,7 +115,9 @@ type outPage struct {
 }
 
 func cfg(r store.CandidateReader) Config {
-	return Config{RunID: "run1", BuildID: "b1", Scope: "s1", Zone: time.UTC, Candidates: r}
+	// The put distance filter is off in the older tests ; putdistance_test.go turns it on.
+	off := PutDistanceRules{Disabled: true}
+	return Config{RunID: "run1", BuildID: "b1", Scope: "s1", Zone: time.UTC, Candidates: r, PutDistance: off}
 }
 
 func buildBytes(t *testing.T, c Config, day contracts.Day) []byte {

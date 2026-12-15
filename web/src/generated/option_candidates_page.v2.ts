@@ -293,6 +293,10 @@ export interface OptionCandidatesPage {
    * The open scan progress of each market with an open plan today (R-optdesk-202); a market with no plan has no entry. Additive and optional.
    */
   scan_progress?: ScanProgress[];
+  /**
+   * The tab the page opens: short_put:JPY on a Tokyo weekday before 15:30 in the page zone when the yen group exists, else short_put. The front end reads it and computes no time (R-optdesk-242).
+   */
+  default_tab?: string;
 }
 /**
  * The data time of one source behind the card.
@@ -484,6 +488,7 @@ export interface TierView {
    * The dictionary of the fields of the rows: a RowField's first item is an index into it.
    */
   field_defs: FieldDef[];
+  put_hidden?: PutHidden;
 }
 export interface Company {
   key: Text1;
@@ -514,6 +519,7 @@ export interface Company {
   spot_at?: Text1 | null;
   quote_at?: Text1 | null;
   spot_stale?: boolean;
+  put_distance?: PutDistance;
 }
 /**
  * The valuation line and the gate buy price of a strip, from docs/design/candidates-valuation-line.md#Interface.
@@ -532,6 +538,15 @@ export interface ValueLine {
   line_text?: Text1;
   run_state?: "used" | "not_used" | "none";
   note?: Text1 | null;
+}
+/**
+ * The put distance threshold that applies to a company (R-optdesk-242): puts with a strike above spot x (1 - threshold) are not shown; text is the sentence for the company head.
+ */
+export interface PutDistance {
+  threshold_pct: string;
+  reason?: "reasonable_price" | "jp";
+  hidden: number;
+  text: string;
 }
 /**
  * An info mark said once above the table.
@@ -657,6 +672,13 @@ export interface FieldDef {
   id: Text1;
   label: Text1;
   hint: Text1 | null;
+}
+/**
+ * How many puts of a group the distance rule hid, with the thresholds, as text.
+ */
+export interface PutHidden {
+  count: number;
+  text: string;
 }
 export interface RecaptureState {
   market: "us" | "jp";

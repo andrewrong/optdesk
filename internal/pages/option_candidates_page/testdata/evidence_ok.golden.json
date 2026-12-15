@@ -542,5 +542,6 @@
       }
     }
   ],
+  "default_tab": "short_put",
   "short_put_tiers": null
 }

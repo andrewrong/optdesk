@@ -860,6 +860,7 @@
     ],
     "folded_title": "All 3 puts (tier view and stored tables)"
   },
+  "default_tab": "short_put",
   "short_put_tiers": {
     "chain_day": "2026-11-09",
     "companies": [

@@ -243,6 +243,10 @@
       "items": {
         "$ref": "#/$defs/ScanProgress"
       }
+    },
+    "default_tab": {
+      "description": "The tab the page opens: short_put:JPY on a Tokyo weekday before 15:30 in the page zone when the yen group exists, else short_put. The front end reads it and computes no time (R-optdesk-242).",
+      "type": "string"
     }
   },
   "$defs": {
@@ -1095,6 +1099,9 @@
           "items": {
             "$ref": "#/$defs/FieldDef"
           }
+        },
+        "put_hidden": {
+          "$ref": "#/$defs/PutHidden"
         }
       }
     },
@@ -1280,6 +1287,9 @@
         },
         "spot_stale": {
           "type": "boolean"
+        },
+        "put_distance": {
+          "$ref": "#/$defs/PutDistance"
         }
       }
     },
@@ -2080,6 +2090,52 @@
         "reason_text": {
           "type": "string",
           "description": "Chinese reason of a refused, failed or interrupted request."
+        }
+      }
+    },
+    "PutDistance": {
+      "description": "The put distance threshold that applies to a company (R-optdesk-242): puts with a strike above spot x (1 - threshold) are not shown; text is the sentence for the company head.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "threshold_pct",
+        "hidden",
+        "text"
+      ],
+      "properties": {
+        "threshold_pct": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "reasonable_price",
+            "jp"
+          ]
+        },
+        "hidden": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "PutHidden": {
+      "description": "How many puts of a group the distance rule hid, with the thresholds, as text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "text"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
         }
       }
     }

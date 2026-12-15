@@ -36,7 +36,9 @@ type companyView struct {
 	SpotAt       *string    `json:"spot_at,omitempty"`    // the time of the cached price
 	SpotStale    bool       `json:"spot_stale,omitempty"` // the cached price is past its age
 	QuoteAt      *string    `json:"quote_at,omitempty"`   // when the option quotes of the stored rows were taken
-	source       string     // the buySourceCode of the company, kept as a value before any badge is made
+	// PutDistance is the distance threshold of the company and what it hid; omitted without the rule.
+	PutDistance *putDistanceView `json:"put_distance,omitempty"`
+	source      string           // the buySourceCode of the company, kept as a value before any badge is made
 }
 
 // tierBadge is the verdict of a company: its id, the word and the glyph of the pill.
@@ -108,6 +110,8 @@ type tiersView struct {
 	Heads *tierHeads `json:"heads,omitempty"`
 	// ByCompany is the company-block layout, written only when the judge returned Blocks.
 	ByCompany *byCompanyView `json:"by_company,omitempty"`
+	// PutHidden counts the puts the distance rule hid in this group; omitted when none.
+	PutHidden *putHiddenView `json:"put_hidden,omitempty"`
 }
 
 // tierHeads are the three headings of the tier view (candidates-zh-headings.md Decision 2).

@@ -646,5 +646,6 @@
     ],
     "folded_title": "All 2 puts (tier view and stored tables)"
   },
+  "default_tab": "short_put",
   "short_put_tiers": null
 }
