@@ -37,6 +37,12 @@ func (a *app) liquidityState(ctx context.Context, env map[string]string, ser ser
 	if err != nil {
 		return ls.Result{}, err
 	}
+	return liquidityStateOf(ctx, ser, sessions, day)
+}
+
+// liquidityStateOf evaluates the tightness state of day from the series of ser and the XNYS session days.
+func liquidityStateOf(ctx context.Context, ser seriesRead, sessions []contracts.Day, day time.Time) (ls.Result, error) {
+	var err error
 	in := ls.Input{Day: contracts.Day(day.Format(schedDayLayout)), Series: map[string]compute.Series{}}
 	in.BusinessDays = sessions
 	isBD := func(d contracts.Day) bool { return slices.Contains(sessions, d) }
@@ -64,9 +70,14 @@ func (a *app) sessionDays(ctx context.Context, dsn string, day time.Time) ([]con
 		return nil, causefDSN(err, dsn, "open session-day store with %s failed", store.DSNEnvRunner)
 	}
 	defer func() { _ = sd.Close() }()
+	return readSessionDays(ctx, sd, day)
+}
+
+// readSessionDays reads the XNYS session days around day from r (rd.session_day_r1).
+func readSessionDays(ctx context.Context, r store.SessionDayReader, day time.Time) ([]contracts.Day, error) {
 	from := contracts.Day(day.AddDate(0, 0, -stateLookbackDays).Format(schedDayLayout))
 	to := contracts.Day(day.AddDate(0, 0, stateLookaheadDay).Format(schedDayLayout))
-	rows, err := sd.SessionDays(ctx, ledgerCalendar, from, to)
+	rows, err := r.SessionDays(ctx, ledgerCalendar, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("read session days failed: %w", err)
 	}

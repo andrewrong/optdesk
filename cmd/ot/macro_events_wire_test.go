@@ -176,7 +176,7 @@ func (oneEvent) Between(context.Context, contracts.Day, contracts.Day) ([]macroe
 func TestEventsPageIsV2WithLiquidity(t *testing.T) {
 	t.Parallel()
 	p := newMacroPageEvents(time.UTC, "dev", nil, oneEvent{&recordingEvents{}})
-	if p.Meta.Schema != "page.macro_page.v2" {
+	if p.Meta.Schema != "page.macro_page.v3" {
 		t.Fatalf("schema %q", p.Meta.Schema)
 	}
 	b, err := p.Build(t.Context(), newLiquidityFake(), "2026-11-05", time.Date(2026, 11, 6, 2, 0, 0, 0, time.UTC))
