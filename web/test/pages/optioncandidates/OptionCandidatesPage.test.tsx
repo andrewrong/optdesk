@@ -190,7 +190,7 @@ describe('OptionCandidatesPage tiers', () => {
     await act(async () => {
       tabs[1]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     })
-    const jpGroup = page.querySelector('[role=tabpanel][data-state=active]')!
+    const jpGroup = page.querySelector('[role=tabpanel][data-state=active]:not([data-market-panel])')!
     expect(jpGroup.querySelector('[data-group-currency]')!.textContent).toBe('JPY')
     expect(jpGroup.querySelector('[data-group-note]')!.textContent).toBe(jp.groups[1]!.note)
     const counts = [...jpGroup.querySelectorAll('[data-limit-count]')]
@@ -198,8 +198,7 @@ describe('OptionCandidatesPage tiers', () => {
       jp.groups[1]!.limit_counts!.map((l) => `${l.text} ${l.count}`),
     )
     expect(jpGroup.querySelector('[data-short-counts]')!.textContent).toContain('jp yen list counts')
-    expect(jpGroup.querySelector('[data-tier-view]')).not.toBeNull()
-    expect(jpGroup.textContent).toContain('jp yen tiers kept')
+    expect(jpGroup.querySelector('[data-tier-view]')).toBeNull()
   })
 
   // covers: A1
@@ -265,5 +264,43 @@ describe('OptionCandidatesPage tiers', () => {
     expect(box.querySelector('a')!.textContent).toBe('返回全部公司')
     const plain = await show(ok as never)
     expect(plain.querySelector('[data-company-view]')).toBeNull()
+  })
+})
+
+describe('OptionCandidatesPage market tabs', () => {
+  const both = { ...jp, short_put_tiers: tiers } as never
+  const top = (page: Element) => [...page.querySelectorAll('[data-market-tab]')]
+
+  // covers: A1
+  it('shows US and JP tabs at the top, outside the stored tables, with the JP tier view in the JP tab', async () => {
+    const page = await show(both)
+    const tabs = top(page)
+    expect(tabs.map((t) => t.getAttribute('data-market-tab'))).toEqual(['us', 'jp'])
+    expect(tabs.map((t) => t.textContent)).toEqual([ok.groups[0]!.title, 'jp Sell put JPY'])
+    for (const t of tabs) expect(t.closest('[data-stored-tables]')).toBeNull()
+    await act(async () => {
+      tabs[1]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    })
+    const panel = page.querySelector('[data-market-panel][data-state=active]')!
+    expect(panel.closest('[data-stored-tables]')).toBeNull()
+    expect(panel.querySelector('[data-tier-view]')).not.toBeNull()
+    expect(panel.textContent).toContain('jp yen tiers kept')
+  })
+
+  // covers: A2
+  it('selects the JP tab at the top when default_tab is short_put:JPY', async () => {
+    const page = await show({ ...(both as object), default_tab: 'short_put:JPY' } as never)
+    const active = page.querySelector('[data-market-tab][data-state=active]')!
+    expect(active.getAttribute('data-market-tab')).toBe('jp')
+    expect(page.textContent).toContain('jp yen tiers kept')
+    const plain = await show(both)
+    expect(plain.querySelector('[data-market-tab][data-state=active]')!.getAttribute('data-market-tab')).toBe('us')
+  })
+
+  // covers: A3
+  it('shows only the US view and no JP tab without short_put_tiers_jpy', async () => {
+    const page = await show({ ...ok, short_put_tiers: tiers } as never)
+    expect(top(page)).toHaveLength(0)
+    expect(page.querySelectorAll('[data-tier-view]')).toHaveLength(1)
   })
 })
