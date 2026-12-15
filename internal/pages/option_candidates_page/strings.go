@@ -34,6 +34,14 @@ const (
 	countsGloss     = "Last close: the open pull had no usable quote, so the price is from the previous close."
 )
 
+// groupTitleOf is the title of a group: the two short-put groups differ by currency.
+func groupTitleOf(s groupSpec) string {
+	if s.kind == kindShortPut && s.currency == currencyJPY {
+		return zhGroupPutJP
+	}
+	return groupTitles[s.kind]
+}
+
 var groupTitles = map[string]string{
 	kindShortPut:      zhGroupPut,
 	kindCoveredCall:   zhGroupCall,

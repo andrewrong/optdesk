@@ -14,7 +14,7 @@
   "run_status": "partial",
   "stale": null,
   "title": "期权候选",
-  "subtitle": "先卖出看跌期权（short put）的候选合约，按公司分组；只有你设了买入价的公司才会被评判。",
+  "subtitle": "short put 的候选合约，按公司分组；只有你设了买入价的公司才会被评判。",
   "notes": [
     "日本期权候选单独成组；设置了日元数据源时，金额以日元计。",
     "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。",
@@ -38,7 +38,7 @@
   "groups": [
     {
       "kind": "short_put",
-      "title": "先卖出看跌",
+      "title": "Short put · US",
       "day": "2026-11-09",
       "stale": false,
       "counts": {
@@ -511,7 +511,7 @@
     },
     {
       "kind": "covered_call",
-      "title": "备兑看涨",
+      "title": "Covered call",
       "day": null,
       "stale": false,
       "counts": {
@@ -529,7 +529,7 @@
     },
     {
       "kind": "held_call_guard",
-      "title": "持仓看涨保护",
+      "title": "Held call guard",
       "day": null,
       "stale": false,
       "counts": {

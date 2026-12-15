@@ -72,7 +72,7 @@ type group struct {
 }
 
 func gapGroup(s groupSpec, g gap) group {
-	out := group{Kind: s.kind, Title: groupTitles[s.kind], Gap: &g}
+	out := group{Kind: s.kind, Title: groupTitleOf(s), Gap: &g}
 	if s.currency != "" {
 		cur, note := s.currency, jpGroupNoteZh
 		out.Currency, out.Note = &cur, &note
@@ -116,7 +116,7 @@ func readDay(ctx context.Context, c Config, day contracts.Day, kind, currency st
 // others to the second table with their reasons. A group day before the build day is stale.
 func buildGroup(spec groupSpec, groupDay, buildDay contracts.Day, rows []store.Candidate, figs optionfigapi.OptionFigures,
 	rate rateRead, ev evidenceSet) group {
-	g := group{Kind: spec.kind, Title: groupTitles[spec.kind], Stale: groupDay < buildDay}
+	g := group{Kind: spec.kind, Title: groupTitleOf(spec), Stale: groupDay < buildDay}
 	d := string(groupDay)
 	g.Day = &d
 	if spec.currency != "" {

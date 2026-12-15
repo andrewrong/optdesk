@@ -170,9 +170,10 @@ const (
 	zhCountsLineClose = " 只，收盘估计 "
 	zhCountsLineTail  = " 只。"
 	zhPageTitle       = "期权候选"
-	zhGroupPut        = "先卖出看跌"
-	zhGroupCall       = "备兑看涨"
-	zhGroupGuard      = "持仓看涨保护"
+	zhGroupPut        = "Short put · US"
+	zhGroupPutJP      = "Short put · JP"
+	zhGroupCall       = "Covered call"
+	zhGroupGuard      = "Held call guard"
 	zhEstimateNote    = "bid（收盘估计）是收盘时的 bid，按下一个交易日卖出来估计，不是成交价。"
 	zhJPNote          = "日本期权候选单独成组；设置了日元数据源时，金额以日元计。"
 	zhTrialNote       = "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。"
@@ -260,7 +261,7 @@ const (
 
 // Chinese subtitle and headings of the page and its tier view (candidates-zh-headings.md Decisions 1 and 2).
 const (
-	zhSubtitle       = "先卖出看跌期权（short put）的候选合约，按公司分组；只有你设了买入价的公司才会被评判。"
+	zhSubtitle       = "short put 的候选合约，按公司分组；只有你设了买入价的公司才会被评判。"
 	zhHeadCompanies  = "公司"
 	zhHeadCompNote   = "每家公司两行：上行看价格，下行看估值和合约数量"
 	zhHeadTierTables = "合约分档"
