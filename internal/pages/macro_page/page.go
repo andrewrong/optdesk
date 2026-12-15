@@ -19,7 +19,7 @@ func NewPage(c Config) pages.Page {
 		schema = "page.macro_page.v2"
 	}
 	if c.Liquidity != nil && c.Views != nil {
-		schema = "page.macro_page.v3"
+		schema = "page.macro_page.v4"
 	}
 	return pages.Page{
 		Meta: pages.Meta{Name: "macro_page", Schema: schema},

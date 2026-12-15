@@ -105,7 +105,9 @@ func withLiquidity(ctx context.Context, r store.SeriesReader, c Config, d time.T
 	vm.LiquidityTitle = liquidityTitle
 	vm.Liquidity = liquidityFrom(c.Liquidity(in))
 	if c.Views != nil {
-		vm.SchemaVersion = 3
+		vm.SchemaVersion = 4
+		vm.LiquidityTitle = zhLiquidityTitle
+		vm.Liquidity.BackgroundText = zhLiquidityBackground
 		vm.Liquidity.Views = viewsOf(c.Views(ctx, r, in.Day))
 	}
 	vm.Sentence = sentenceLiq

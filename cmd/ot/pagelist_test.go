@@ -98,7 +98,7 @@ func TestMacroPageRealBuild(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("not JSON: %v", err)
 	}
-	if m["schema"] != "macro_page" || m["schema_version"] != float64(3) || p.Meta.Schema != "page.macro_page.v3" ||
+	if m["schema"] != "macro_page" || m["schema_version"] != float64(4) || p.Meta.Schema != "page.macro_page.v4" ||
 		m["run_id"] != "ot-page" || m["scope"] != "macro" || m["build_id"] != "dev" {
 		t.Fatalf("meta %+v page %s", p.Meta, b)
 	}
