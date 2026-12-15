@@ -144,3 +144,17 @@ const (
 	zhComma               = "，"
 	zhPeriod              = "。"
 )
+
+// Short Chinese sentence of each liquidity rule that can appear under "fired".
+const (
+	zhRuleSpreadAbove = "SOFR 高于 IORB 的幅度超过阈值"
+	zhRuleSpreadRun   = "SOFR 连续多日高于 IORB"
+	zhRuleSofrUpper   = "SOFR 触及目标区间上沿"
+	zhRuleDffAbove    = "联邦基金利率高于 IORB"
+	zhRuleSrfAbove    = "SRF 用量超过阈值"
+	zhRuleSrfCalendar = "SRF 用量在月末、结算日之外也偏高"
+	zhRuleBaseline    = "季末之后利差仍未回到基线"
+	zhRuleAmpleSofr   = "SOFR 低于 IORB"
+	zhRuleAmpleRRP    = "逆回购余额充足"
+	zhRuleAmpleSRF    = "SRF 几乎没人用"
+)
