@@ -9,7 +9,7 @@ import (
 
 func TestSubtitleAndHeads(t *testing.T) {
 	t.Parallel()
-	const subtitle = "先卖出看跌期权（short put）的候选合约，按公司分组；只有你设了买入价的公司才会被评判。"
+	const subtitle = "short put 的候选合约，按公司分组；只有你设了买入价的公司才会被评判。"
 	c, _ := tierScenario("tiers_ok")
 	b := buildBytes(t, c, buildDay)
 	if !strings.Contains(string(b), `"subtitle":"`+subtitle+`"`) {
