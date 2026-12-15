@@ -254,4 +254,16 @@ describe('OptionCandidatesPage tiers', () => {
     const page = await show({ ...ok, source_counts: undefined } as never)
     expect(page.querySelector('[data-source-counts]')).toBeNull()
   })
+
+  // covers: A2
+  it('shows the backend company_view text and a back link in the header', async () => {
+    const view = { key: 'AAA', ticker: 'AAA', total: 7, text: '正在看 AAA 全部 7 行', back_url: '/options/candidates' }
+    const page = await show({ ...ok, company_view: view } as never)
+    const box = page.querySelector('[data-company-view]')!
+    expect(box.textContent).toContain('正在看 AAA 全部 7 行')
+    expect(box.querySelector('a')!.getAttribute('href')).toBe('/options/candidates')
+    expect(box.querySelector('a')!.textContent).toBe('返回全部公司')
+    const plain = await show(ok as never)
+    expect(plain.querySelector('[data-company-view]')).toBeNull()
+  })
 })

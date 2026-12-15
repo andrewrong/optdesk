@@ -135,4 +135,20 @@ describe('CompanyBlock', () => {
     const none = await drawClosed('BBB')
     expect(none.querySelector('[data-put-distance]')).toBeNull()
   })
+
+  // covers: A1
+  it('draws a 查看全部 link-button to all_url, styled like 重抓, only when the company has all_url', async () => {
+    const withUrl = {
+      ...bycompany,
+      companies: bycompany.companies.map((c) => (c.key === 'AAA' ? { ...c, all_url: '/options/candidates?company=AAA' } : c)),
+    }
+    const page = await show(<CompanyBlock block={block('AAA')} tiers={withUrl as never} market="us" />)
+    const all = page.querySelector<HTMLAnchorElement>('[data-view-all]')!
+    expect(all.textContent).toBe('查看全部')
+    expect(all.getAttribute('href')).toBe('/options/candidates?company=AAA')
+    const recapture = page.querySelector('[data-recapture]')!
+    expect(all.className).toBe(recapture.className)
+    const none = await show(<CompanyBlock block={block('BBB')} tiers={withUrl as never} market="us" />)
+    expect(none.querySelector('[data-view-all]')).toBeNull()
+  })
 })

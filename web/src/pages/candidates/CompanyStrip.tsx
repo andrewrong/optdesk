@@ -4,6 +4,7 @@
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
 import { RecaptureButton } from '@/pages/candidates/Recapture'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Badge as BadgeT, Company, TierView, Verdict } from '@/generated/option_candidates_page.v2'
@@ -117,9 +118,14 @@ export function CompanyStrip({ company, labels, verdict, market }: { company: Co
             {verdict.text}
           </div>
         ) : null}
-        {market ? (
-          <div data-line="recapture">
-            <RecaptureButton market={market} symbol={company.ticker} />
+        {market || company.all_url ? (
+          <div data-line="recapture" className="flex flex-wrap items-center gap-2">
+            {market ? <RecaptureButton market={market} symbol={company.ticker} /> : null}
+            {company.all_url ? (
+              <Button asChild size="xs" variant="outline" data-view-all={company.key}>
+                <a href={company.all_url}>查看全部</a>
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </CardContent>

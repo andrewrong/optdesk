@@ -98,6 +98,14 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
               {payload.subtitle}
             </p>
           ) : null}
+          {payload.company_view ? (
+            <p data-company-view={payload.company_view.key} className="flex flex-wrap items-baseline gap-x-3">
+              <span>{payload.company_view.text}</span>
+              <a href={payload.company_view.back_url} className="underline">
+                返回全部公司
+              </a>
+            </p>
+          ) : null}
           {payload.source_counts ? (
             <p data-source-counts className="text-muted-foreground">
               {`开盘盘口 ${payload.source_counts.open} 只，收盘估计 ${payload.source_counts.eod_fallback} 只`}
