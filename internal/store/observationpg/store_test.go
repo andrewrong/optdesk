@@ -147,3 +147,21 @@ func (f fakePresence) View(ctx context.Context, dataset, subject string, from, t
 		return out, err
 	}).View(ctx, dataset, subject, from, to)
 }
+
+// covers: A1
+func TestViewReadsNothingFromOpsSchema(t *testing.T) {
+	t.Parallel()
+	db := &tableDB{tables: map[string][][2]string{"rd.series_point_r1": {{"DGS10", "2026-12-02"}}}}
+	s := (&Store{db: db}).WithPresence(fakePresence{db})
+	if _, err := s.View(context.Background(), "obs.series_point", "", "2026-12-01", "2026-12-03"); err != nil {
+		t.Fatal(err)
+	}
+	if len(db.asked) == 0 {
+		t.Fatal("no statement ran")
+	}
+	for _, q := range db.asked {
+		if strings.Contains(q, "ops.") {
+			t.Fatalf("View reads the ops schema, which the pages role cannot: %s", q)
+		}
+	}
+}

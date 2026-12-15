@@ -72,6 +72,7 @@ const (
 	gapEarlierEstimate = "更早的估计值没有存档（只保留最新版本）"
 	gapNotYetReleased  = "尚未发布"
 	gapNotYetPublished = "FRED 尚未发布"
+	gapReadFailed      = "缺口读取失败，未判断是否滞后 (gap read failed): %v"
 	gapUnitUnknown     = "单位未知"
 	gapLatestStored    = "最新存档：%s"
 )
