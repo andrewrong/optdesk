@@ -158,3 +158,18 @@ const (
 	zhRuleAmpleRRP    = "逆回购余额充足"
 	zhRuleAmpleSRF    = "SRF 几乎没人用"
 )
+
+// Chinese names of the series that appear in liquidity evidence.
+const (
+	zhSeriesSOFR   = "担保隔夜融资利率"
+	zhSeriesIORB   = "准备金余额利率"
+	zhSeriesDFF    = "联邦基金有效利率"
+	zhSeriesTarget = "联邦基金目标上限"
+	zhSeriesSRF    = "常备回购便利用量"
+	zhSeriesRRP    = "隔夜逆回购余额"
+	zhSeriesSpread = "利差"
+	zhWanUSD       = "万美元"
+
+	zhRuleSrfUsed  = "SRF 有用量"
+	zhRuleSeasonal = "月末、结算日的季节性抬升"
+)
