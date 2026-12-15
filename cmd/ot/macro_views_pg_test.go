@@ -53,7 +53,7 @@ func TestMacroViewsReadAsPagesRolePG(t *testing.T) {
 	if sessions == nil {
 		t.Fatal("openMacroSessions gave no reader on the ot_ro_pages line: the tightness row would be a silent gap")
 	}
-	v := macroViews(sessions)(ctx, ser, "2026-12-10")
+	v := macroViews(sessions, nil)(ctx, ser, "2026-12-10")
 	if v.FlowErr != nil {
 		t.Errorf("level/drain rows are a gap: %v", v.FlowErr)
 	}

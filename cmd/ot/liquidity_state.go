@@ -20,6 +20,10 @@ import (
 const (
 	stateLookbackDays = 260 // calendar days of series and sessions before the day
 	stateLookaheadDay = 80  // calendar days of sessions after it: the funding calendar looks to the end of next month
+	// sessionPadDays: the funding calendar of the oldest series day looks at the previous month, whose anchors roll
+	// back over non-business days; sessions must reach that far before the series start, or Labels fails with
+	// "no business day within ..." and the tightness row is a gap (R-244).
+	sessionPadDays = 45
 )
 
 // liquidityStateText is the tightness state of day as text. A source that cannot be read makes
@@ -75,7 +79,7 @@ func (a *app) sessionDays(ctx context.Context, dsn string, day time.Time) ([]con
 
 // readSessionDays reads the XNYS session days around day from r (rd.session_day_r1).
 func readSessionDays(ctx context.Context, r store.SessionDayReader, day time.Time) ([]contracts.Day, error) {
-	from := contracts.Day(day.AddDate(0, 0, -stateLookbackDays).Format(schedDayLayout))
+	from := contracts.Day(day.AddDate(0, 0, -stateLookbackDays-sessionPadDays).Format(schedDayLayout))
 	to := contracts.Day(day.AddDate(0, 0, stateLookaheadDay).Format(schedDayLayout))
 	rows, err := r.SessionDays(ctx, ledgerCalendar, from, to)
 	if err != nil {

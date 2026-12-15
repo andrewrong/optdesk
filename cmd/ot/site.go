@@ -633,7 +633,7 @@ func buildMacro(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	var p pages.Page
 	if rd.macroEvents != nil {
 		vr, _ := siteReaderOf[vol.Reader](rd, siteVolKey)
-		p = newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, rd.macroEvents, rd.owner, rd.gaps, vr, rd.sessions)
+		p = newMacroPageGaps(a.profile.Zone, buildIDOf(version), read, rd.macroEvents, rd.owner, rd.gaps, vr, rd.sessions, a.log)
 	} else {
 		p = a.deps.macroPage(a.profile.Zone, buildIDOf(version), read)
 	}
