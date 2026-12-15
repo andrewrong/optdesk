@@ -15,11 +15,12 @@ const (
 	unreadable   = "Unreadable"
 	passText     = "Pass"
 
-	gapNoReader   = "No candidate reader: cannot show"
-	gapNoRun      = "No candidate run in the last 7 days"
-	gapNoRows     = "No candidates of this kind in the last 7 days"
-	fitSeparator  = " "
-	listSeparator = ";"
+	gapNoReader       = "No candidate reader: cannot show"
+	gapUnknownCompany = "Unknown company key; the whole page is shown"
+	gapNoRun          = "No candidate run in the last 7 days"
+	gapNoRows         = "No candidates of this kind in the last 7 days"
+	fitSeparator      = " "
+	listSeparator     = ";"
 
 	markEodFallback = "eod_fallback"
 

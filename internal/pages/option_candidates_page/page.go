@@ -65,6 +65,9 @@ type Config struct {
 	// PutDistance are the display thresholds of the short-put rows; the zero value gives 10%, 5% (price within 1.1 x
 	// buy price) and 5% for yen.
 	PutDistance PutDistanceRules
+	// Company is the key of one company to show with all its rows and no distance filter (the "see all" view); empty
+	// gives the whole page, an unknown key the whole page with a gap.
+	Company string
 	// Recapture reads the state of the manual re-capture requests; nil leaves the page without them.
 	Recapture func(ctx context.Context) []RecaptureState
 	// ScanProgress reads the open scan progress of each market (scanprogress.go); nil leaves the page without bars.

@@ -87,6 +87,6 @@
     {"path": "page.company_data_page.v2.ok.json", "sha256": "bbbb38cf57dae7b67e6f1fb9546281e114236dcd916a82e72d74a626f0b239e8"},
     {"path": "page.positions_page.v4.ok.json", "sha256": "479bd8d1de0af43ed63cf5fce340a1455ca641961a8401d50cc27bbd810a8c42"},
     {"path": "page.spread_legs_page.v1.ok.json", "sha256": "fcfedf55a96c5e2a0e70cbb5e2e0ad06b59b314073b24da314a196752421ba91"},
-    {"path": "page.option_candidates_page.v2.ok.json", "sha256": "c769a9aa503cd0e56746b4c211b7729f8fd91dbd230d5afb87326c69b5a6d956"}
+    {"path": "page.option_candidates_page.v2.ok.json", "sha256": "73df65848e42771600521a19767bca7dd454858428d8be45fe605894e120f95e"}
   ]
 }
