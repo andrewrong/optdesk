@@ -344,6 +344,9 @@ const (
 
 // The put distance rule (docs/design/candidates-put-distance.md).
 const (
+	zhCompanyViewHead   = "正在看 "
+	zhCompanyViewMid    = " 全部 "
+	zhCompanyViewTail   = " 行"
 	zhPutDistHead       = "离现价不足 "
 	zhPutDistMid        = "% 已隐藏 "
 	zhPutDistTail       = " 个"

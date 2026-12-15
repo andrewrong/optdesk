@@ -38,7 +38,9 @@ type companyView struct {
 	QuoteAt      *string    `json:"quote_at,omitempty"`   // when the option quotes of the stored rows were taken
 	// PutDistance is the distance threshold of the company and what it hid; omitted without the rule.
 	PutDistance *putDistanceView `json:"put_distance,omitempty"`
-	source      string           // the buySourceCode of the company, kept as a value before any badge is made
+	// AllURL is the address of the page with every row of the company (companyview.go).
+	AllURL string `json:"all_url,omitempty"`
+	source string // the buySourceCode of the company, kept as a value before any badge is made
 }
 
 // tierBadge is the verdict of a company: its id, the word and the glyph of the pill.

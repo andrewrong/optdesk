@@ -974,7 +974,8 @@
           "label": "手填",
           "gloss": "你自己在 Plan 的价格线里手填的买入价。",
           "tone": "info"
-        }
+        },
+        "all_url": "/options/candidates?company=7"
       }
     ],
     "common": [

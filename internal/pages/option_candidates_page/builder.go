@@ -63,6 +63,8 @@ type viewModel struct {
 	ShortPutTiersJPY *tiersView     `json:"short_put_tiers_jpy,omitempty"`
 	// DefaultTab is the tab the page opens: "short_put:JPY" on a Tokyo weekday before 15:30 (page zone), else "short_put".
 	DefaultTab string `json:"default_tab"`
+	// CompanyView is set on the one-company page (Config.Company) and says whose rows it lists; omitted otherwise.
+	CompanyView *singleCompanyView `json:"company_view,omitempty"`
 }
 
 // Build returns the page.option_candidates_page.v2 JSON for day: the stored rows of each kind
@@ -109,12 +111,19 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 	if c.Candidates == nil {
 		vm.noReader()
 	} else {
-		for _, s := range specsOf(c) {
+		specs := specsOf(c)
+		reads, err := readGroups(ctx, c, series, specs, day, generatedAt)
+		if err != nil {
+			return viewModel{}, err
+		}
+		view := companyViewOf(c, reads)
+		if c.Company != "" && view == nil {
+			vm.Gaps = append(vm.Gaps, mkGap("unknown_company", gapUnknownCompany))
+		}
+		vm.CompanyView = view
+		for i, s := range specs {
 			bday := buildDayOf(s, day, generatedAt)
-			gr, err := readGroupWithOutcomes(ctx, c, series, s, bday)
-			if err != nil {
-				return viewModel{}, err
-			}
+			gr := reads[i]
 			gd, rows := gr.day, gr.rows
 			tally.add(gr.cur, rows)
 			if len(rows) == 0 {
@@ -123,15 +132,18 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 				vm.Groups = append(vm.Groups, g)
 				continue
 			}
+			firstRow := rows[0]
+			rows, dist := visibleRows(ctx, c, s, rows, view)
+			gr.rows = rows
 			g := buildGroup(s, gd, bday, rows, c.Figures, gr.rate, gr.ev)
 			g.NameOutcomes = gr.outcomes
 			vm.Groups = append(vm.Groups, g)
-			if err = fillShortPut(ctx, c, &vm, s, gr, bday, generatedAt); err != nil {
+			if err := fillShortPut(ctx, c, &vm, s, gr, dist, bday, generatedAt); err != nil {
 				return viewModel{}, err
 			}
 			vm.Notes = withTrialNote(vm.Notes, g)
 			if gd > chainDay {
-				chainDay, first = gd, &rows[0]
+				chainDay, first = gd, &firstRow
 			}
 			if g.Stale {
 				stale.add(s, gd)
@@ -148,6 +160,39 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 			return viewModel{}, err
 		}
 	}
+	vm.fillStatus()
+	return vm, nil
+}
+
+// readGroups reads every group of specs, each for the build day of its market.
+func readGroups(ctx context.Context, c Config, series store.SeriesReader, specs []groupSpec, day contracts.Day, at time.Time) ([]groupRead, error) {
+	reads := make([]groupRead, len(specs))
+	for i, s := range specs {
+		gr, err := readGroupWithOutcomes(ctx, c, series, s, buildDayOf(s, day, at))
+		if err != nil {
+			return nil, err
+		}
+		reads[i] = gr
+	}
+	return reads, nil
+}
+
+// visibleRows are the rows of a group the page lists: with a one-company view only that company's rows, all of
+// them; else the short puts the distance rule leaves, whose counts of hidden rows come back in dist.
+func visibleRows(ctx context.Context, c Config, s groupSpec, rows []store.Candidate, view *singleCompanyView) ([]store.Candidate, putDistanceResult) {
+	if view != nil {
+		return rowsOfCompany(rows, view.Key), putDistanceResult{}
+	}
+	if s.kind != kindShortPut {
+		return rows, putDistanceResult{}
+	}
+	// The rows the distance rule hides are not written to the page; their counts are (R-optdesk-248).
+	dist := filterPuts(ctx, c, rows, s.currency)
+	return dist.rows, dist
+}
+
+// fillStatus sets the run status and the head words from the groups: partial when any group is a gap.
+func (vm *viewModel) fillStatus() {
 	for _, g := range vm.Groups {
 		if g.Gap != nil {
 			vm.RunStatus = "partial"
@@ -157,7 +202,6 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 	if vm.RunStatus == "partial" {
 		vm.HeadLabels.RunStatusText = zhRunStatusPart
 	}
-	return vm, nil
 }
 
 // noReader is the page of a nil Candidates reader: every group a gap.
@@ -231,18 +275,17 @@ func readGroup(ctx context.Context, c Config, series store.SeriesReader, s group
 
 // fillShortPut writes the tier view and then the short list of a short-put group, into the US properties or,
 // for the yen group, the yen ones; any other kind leaves vm as it is.
-func fillShortPut(ctx context.Context, c Config, vm *viewModel, s groupSpec, gr groupRead, day contracts.Day, at time.Time) error {
+func fillShortPut(ctx context.Context, c Config, vm *viewModel, s groupSpec, gr groupRead, dist putDistanceResult, day contracts.Day, at time.Time) error {
 	if s.kind != kindShortPut {
 		// Any other kind leaves vm as it is: the lists and tier views an earlier group wrote stay.
 		return nil
 	}
-	dist := filterPuts(ctx, c, gr.rows, s.currency)
-	gr.rows = dist.rows
 	tiers, err := buildTiers(ctx, c, gr, day, at)
 	if err != nil {
 		return err
 	}
 	dist.apply(tiers)
+	setAllURLs(tiers)
 	list, err := shortListOfKind(c, s.kind, gr, tiers)
 	if err != nil {
 		return err

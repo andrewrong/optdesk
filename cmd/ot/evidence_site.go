@@ -61,6 +61,8 @@ type candidateReaders struct {
 	OpenRows openquote.OptionOpenReader
 	NameOpen optioncandapi.NewNameOpenRuleFunc
 	JPNames  []string
+	// Company is the ?company= key of the request: the page lists every row of that company; empty for the whole page.
+	Company string
 	// Price is the one current price reader; nil leaves the candidates page without a cached price.
 	Price *shared.PriceReader
 	// Recapture reads the state of the manual re-capture requests; nil on the named path and without a request reader.
@@ -103,7 +105,7 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		Shortlist: r.Shortlist,
 		OpenRows:  r.OpenRows, NameOpen: r.NameOpen, JPNames: r.JPNames,
 		CurrentPrice: currentPriceFunc(r.Price), Recapture: r.Recapture,
-		ScanProgress: r.ScanProgress,
+		ScanProgress: r.ScanProgress, Company: r.Company,
 	}
 }
 
