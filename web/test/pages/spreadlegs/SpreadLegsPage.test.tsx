@@ -34,9 +34,9 @@ describe('SpreadLegsPage', () => {
     expect(c.querySelectorAll('tbody tr').length).toBe(2)
     expect(c.querySelector('[data-figure="break_even"] dd')?.textContent).toBe('93.70')
     expect(c.querySelector('h3 a')?.getAttribute('href')).toBe('/options/structures/put_spread-aaa-2026-12-18')
-    expect(c.querySelector('[data-kind-gloss]')?.textContent).toBe('卖出价格较高的认沽、买入价格较低的认沽')
+    expect(c.querySelector('[data-kind-gloss]')?.textContent).toBe('卖出价格较高的put、买入价格较低的put')
     expect(c.querySelector('[data-figure="net_credit"]')?.textContent).toContain('+260.00 美元')
-    expect(c.querySelector('tbody tr')?.textContent).toContain('卖出认沽 Short put')
+    expect(c.querySelector('tbody tr')?.textContent).toContain('Short put')
     await done()
   })
 
