@@ -307,8 +307,12 @@ func firedRules(ev []ls.Evidence) (names []string, seasonal bool) {
 		case !e.Fired:
 		case e.Rule == "calendar_seasonal":
 			seasonal = true
-		case e.Rule != "srf_used" && !slices.Contains(names, e.Rule):
-			names = append(names, e.Rule)
+		case e.Rule == "srf_used":
+		default:
+			text := ruleText(e.Rule)
+			if text != "" && !slices.Contains(names, text) {
+				names = append(names, text)
+			}
 		}
 	}
 	return names, seasonal
@@ -330,4 +334,31 @@ func stateWhy(s ls.Result) string {
 		return g.Series + zhStaleLatest + string(g.Day)
 	}
 	return g.Series + zhMissing
+}
+
+// ruleText is the Chinese sentence of a liquidity rule id; empty for an id without one, which is then left out.
+func ruleText(id string) string {
+	switch id {
+	case "spread_above":
+		return zhRuleSpreadAbove
+	case "spread_run_above":
+		return zhRuleSpreadRun
+	case "sofr_at_target_upper":
+		return zhRuleSofrUpper
+	case "dff_above_iorb":
+		return zhRuleDffAbove
+	case "srf_above":
+		return zhRuleSrfAbove
+	case "srf_calendar_above":
+		return zhRuleSrfCalendar
+	case "baseline_after_quarter_end":
+		return zhRuleBaseline
+	case "ample_sofr_below_iorb":
+		return zhRuleAmpleSofr
+	case "ample_rrp_positive":
+		return zhRuleAmpleRRP
+	case "ample_srf_zero":
+		return zhRuleAmpleSRF
+	}
+	return ""
 }
