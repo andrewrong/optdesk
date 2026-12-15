@@ -61,6 +61,8 @@ type viewModel struct {
 	// omitted without yen rows.
 	ShortPutListJPY  *shortListView `json:"short_put_list_jpy,omitempty"`
 	ShortPutTiersJPY *tiersView     `json:"short_put_tiers_jpy,omitempty"`
+	// DefaultTab is the tab the page opens: "short_put:JPY" on a Tokyo weekday before 15:30 (page zone), else "short_put".
+	DefaultTab string `json:"default_tab"`
 }
 
 // Build returns the page.option_candidates_page.v2 JSON for day: the stored rows of each kind
@@ -139,6 +141,7 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 			vm.Gaps = append(vm.Gaps, mkGap("no_run", gapNoRun))
 		}
 	}
+	vm.DefaultTab = defaultTabOf(c, generatedAt)
 	vm.fillCounts(tally)
 	if chainDay != "" {
 		if err := fillRun(&vm, c.Zone, chainDay, first, stale); err != nil {
@@ -233,10 +236,13 @@ func fillShortPut(ctx context.Context, c Config, vm *viewModel, s groupSpec, gr 
 		// Any other kind leaves vm as it is: the lists and tier views an earlier group wrote stay.
 		return nil
 	}
+	dist := filterPuts(ctx, c, gr.rows, s.currency)
+	gr.rows = dist.rows
 	tiers, err := buildTiers(ctx, c, gr, day, at)
 	if err != nil {
 		return err
 	}
+	dist.apply(tiers)
 	list, err := shortListOfKind(c, s.kind, gr, tiers)
 	if err != nil {
 		return err

@@ -341,3 +341,13 @@ const (
 	marketUS      = "美股"
 	marketJP      = "日股"
 )
+
+// The put distance rule (docs/design/candidates-put-distance.md).
+const (
+	zhPutDistHead       = "离现价不足 "
+	zhPutDistMid        = "% 已隐藏 "
+	zhPutDistTail       = " 个"
+	zhPutDistSep        = "；"
+	zhPutDistReasonable = "（现价接近合理价，已放宽）"
+	zhPutDistJP         = "（日股）"
+)
