@@ -39,7 +39,8 @@ func okFlow() fl.Result {
 			BankAssets: obs(fl.TLAACBW027SBOG, "2026-11-11", 0), BankAssetsOK: true,
 			ReservesOverAssets: 12.34, ReservesOverAssetsOK: true,
 		},
-		Sentence: "\u672c\u5468\u51c6\u5907\u91d1\u51cf\u5c11 $48bn\uff1aTGA \u589e\u52a0 $60bn\uff0c\u7f8e\u8054\u50a8\u8d44\u4ea7\u589e\u52a0 $12bn\u3002",
+		Sentence: "\u672c\u5468\u51c6\u5907\u91d1\u51cf\u5c11 $48bn\uff1aTGA \u589e\u52a0 $60bn" +
+			"\uff0c\u7f8e\u8054\u50a8\u8d44\u4ea7\u589e\u52a0 $12bn\u3002",
 	}
 }
 
@@ -224,8 +225,10 @@ func TestTightnessSummaryAndDetail(t *testing.T) {
 		t.Errorf("summary = %v", tight["summary"])
 	}
 	detail := tight["detail"].([]any)
-	if len(detail) != 3 || detail[0] != "spread_above SOFR-IORB 11-12\uff1a-1\uff0c\u9608\u503c 10\uff0c\u672a\u89e6\u53d1" ||
-		detail[2] != "calendar_seasonal SOFR-IORB 11-02\uff1a6\uff0c\u9608\u503c 10\uff0c\u89e6\u53d1\uff0cmonth_end" {
+	if len(detail) != 3 || detail[0] != "SOFR \u9ad8\u4e8e IORB \u7684\u5e45\u5ea6\u8d85\u8fc7\u9608\u503c \u5229"+
+		"\u5dee 11-12\uff1a-1bp\uff0c\u9608\u503c 10bp\uff0c\u672a\u89e6\u53d1" ||
+		detail[2] != "\u6708\u672b\u3001\u7ed3\u7b97\u65e5\u7684\u5b63\u8282\u6027\u62ac\u5347 \u5229"+
+			"\u5dee 11-02\uff1a6bp\uff0c\u9608\u503c 10bp\uff0c\u89e6\u53d1\uff0cmonth_end" {
 		t.Errorf("detail = %v", detail)
 	}
 	if len(tight["rows"].([]any)) != 0 {

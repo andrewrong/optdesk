@@ -221,11 +221,11 @@ func evidenceLine(e ls.Evidence) string {
 	if e.Fired {
 		fired = zhFired
 	}
-	line := e.Rule + " " + e.Series + " "
+	line := evidenceRuleText(e.Rule) + " " + seriesText(e.Series) + " "
 	if e.Day != "" {
 		line += mdText(e.Day)
 	}
-	line += zhColon + e.Value + zhThreshold + e.Threshold + zhComma + fired
+	line += zhColon + unitValue(e.Series, e.Value) + zhThreshold + unitValue(e.Series, e.Threshold) + zhComma + fired
 	if e.Note != "" {
 		line += zhComma + e.Note
 	}
