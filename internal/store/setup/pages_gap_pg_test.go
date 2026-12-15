@@ -4,7 +4,6 @@ package setup
 
 import (
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/store/gapviewstore"
@@ -35,9 +34,16 @@ func TestPagesRoleReadsSeriesPointGaps(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("gaps as ot_ro_pages = %v, %v; want an answer", ok, err)
 	}
+	var absent bool
 	for _, g := range res.Gaps {
-		if g.Key.Subject == "DGS10" || strings.HasPrefix(g.Key.Subject, "DGS2") {
-			t.Errorf("gap %+v: DGS10 has a row and DGS2 is source_absent", g)
+		if g.Key.Subject == "DGS10" {
+			t.Errorf("gap %+v: DGS10 has a row", g)
 		}
+		if g.Key.Subject == "DGS2" && g.Evidence != nil {
+			absent = true
+		}
+	}
+	if !absent {
+		t.Errorf("gaps %+v: want DGS2 listed with its source_absent evidence, read through the rd view", res.Gaps)
 	}
 }
