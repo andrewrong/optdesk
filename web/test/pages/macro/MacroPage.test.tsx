@@ -375,3 +375,19 @@ it('TestHintsAndLanguage: the previous head carries the events_hint, the detail 
   expect(document.body.textContent).toContain('hint events values')
   expect(host.textContent).not.toContain('详情')
 })
+
+const v4 = () =>
+  JSON.parse(readFileSync(path.join(v2dir, 'page.macro_page.v4.golden.json'), 'utf8'))
+
+it('validates and renders a schema_version 4 page', async () => {
+  // covers: A1
+  expect(validateMacroPage(v4()).ok).toBe(true)
+  await show(v4())
+  expect(host.querySelector('[data-liquidity]')).not.toBeNull()
+})
+
+it('supports version 4', async () => {
+  // covers: A2
+  const { SUPPORTED_VERSIONS } = await import('@/types/macro_page')
+  expect(SUPPORTED_VERSIONS).toContain(4)
+})

@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import type { MacroPageV2, MacroPageV3 } from '@/types/macro_page'
+import type { MacroPageV2, MacroPageV3, MacroPageV4 } from '@/types/macro_page'
 
 type Gap = { reason: string; text: string }
 
@@ -114,7 +114,7 @@ export function LiquidityBlock({
   liquidity,
 }: {
   title: string
-  liquidity: MacroPageV2['liquidity'] | MacroPageV3['liquidity']
+  liquidity: MacroPageV2['liquidity'] | MacroPageV3['liquidity'] | MacroPageV4['liquidity']
 }) {
   return (
     <Card data-liquidity>
