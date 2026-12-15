@@ -160,6 +160,9 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 	for i := range f.in.Rows {
 		f.in.Rows[i].Currency = gr.cur
 	}
+	if gr.cur == currencyJPY {
+		f.in.Params.BandDeltaMin = jpBandDeltaMin
+	}
 	res, err := c.Tiers.Judge(f.in)
 	if err != nil {
 		return nil, fmt.Errorf("option_candidates_page: tiers: %w", err)

@@ -34,6 +34,10 @@ min_report_gap_days = 60
 max_quote_age_minutes = 30
 # A put mid may sit below its intrinsic value by this share of the strike (bad_quote beyond it).
 sanity_tolerance_pct = "0.01"
+# trial (owner 2026-12-15): IBKR seems not to report open interest for a contract with no position, so a yen put with
+# no open interest is kept (marked no_open_interest) and the least |delta| of the strategy band is 0.10.
+allow_missing_open_interest = true # trial
+band_delta_min = "0.10" # trial
 
 # The chain of a name is the option_open_jp rows of the day in JPY; there is no eod fallback (Decision 5).
 # oi_lookback_sessions is the XTKS session days searched back in option_eod for the open interest of an open row.

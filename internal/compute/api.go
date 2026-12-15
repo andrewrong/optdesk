@@ -467,8 +467,7 @@ type Candidate struct {
 	RankInUnderlying int
 }
 
-// CandidateParams are the limits of the rules (keys of job.toml; days are calendar days, decimals are text);
-// PutDeltaMax is the owner's |delta| ceiling of the put strategy screen, empty is 0.3.
+// CandidateParams: the rule limits (job.toml keys; calendar days; decimals as text); PutDeltaMax is the owner's |delta| ceiling, empty 0.3.
 type CandidateParams struct {
 	MinDTE              int
 	MaxDTE              int
@@ -482,6 +481,7 @@ type CandidateParams struct {
 	PutDeltaMax         string
 	MaxQuoteAgeMinutes  int    // oldest an open quote may be at the run (stale_quote); 0 turns the check off
 	SanityTolerancePct  string // share of the strike a put mid may sit below intrinsic value; empty is "0.01"
+	PutRelax                   // the relaxations of the put rule (allow_missing_open_interest, the strategy band)
 }
 
 // OptionCandidates evaluates the contracts of one underlying, purely: no I/O and no

@@ -51,10 +51,10 @@ func quoteGate(q compute.OptionQuote, p compute.CandidateParams, runAt time.Time
 		return block("wide_spread")
 	}
 	// a negative open interest was not captured; a captured 0 is a number like any other
-	if q.OpenInterest < 0 {
+	if q.OpenInterest < 0 && !p.AllowMissingOpenInterest {
 		return block("no_open_interest")
 	}
-	if q.OpenInterest < p.MinOpenInterest {
+	if q.OpenInterest >= 0 && q.OpenInterest < p.MinOpenInterest {
 		return block("low_open_interest")
 	}
 	if stale(q, p, runAt) {
