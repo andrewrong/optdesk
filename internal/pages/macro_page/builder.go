@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strconv"
@@ -252,7 +253,9 @@ func Build(ctx context.Context, r store.SeriesReader, c Config, day contracts.Da
 	}
 	late, err := lateOf(ctx, c.Gaps, d)
 	if err != nil {
-		return nil, err
+		// The gap read only judges staleness: a failure leaves every series unjudged and the page lists why.
+		slog.Warn("macro page gap read failed; no series judged stale", "component", "macro_page", "error", err.Error())
+		vm.Gaps = append(vm.Gaps, gap{Reason: "missing_input", Text: fmt.Sprintf(gapReadFailed, err)})
 	}
 	var stale []string
 	oldest, err := withIndicators(ctx, r, c, d, from, late, &vm, &stale)

@@ -20,6 +20,13 @@ func (s *Store) WithPresence(p Presence) *Store {
 	return s
 }
 
+// absentSQL reads the source_absent evidence through rd.observation_view_r1, the one view the pages role may read (the
+// pages never read the ops base tables). The view keeps one row per key and ranks a valid value above source_absent,
+// which is what viewRegistered needs: evidence only counts where presence has no row. Arguments as rawSQL.
+const absentSQL = `SELECT ` + cols + ` FROM rd.observation_view_r1` +
+	` WHERE dataset = $1 AND ($2 = '' OR subject = $2) AND obs_day BETWEEN $3::date AND $4::date AND status = 'source_absent' ` +
+	`ORDER BY subject, obs_day, source`
+
 // viewRegistered is the view of a dataset whose rows a job writes to a table of its own: the keys that have a usable
 // row there (the Presence decides that, and names the source of the row), plus the source_absent rows of the raw
 // table, which are evidence that the source has no value for a day and are not presence.
@@ -31,7 +38,7 @@ func (s *Store) viewRegistered(ctx context.Context, dataset, subject string, fro
 	if err != nil {
 		return nil, err
 	}
-	raw, err := s.read(ctx, rawSQL, dataset, subject, from, to)
+	raw, err := s.read(ctx, absentSQL, dataset, subject, from, to)
 	if err != nil {
 		return nil, err
 	}
