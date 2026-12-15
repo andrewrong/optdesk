@@ -32,13 +32,19 @@ function placed(groups: readonly Group[]): Group[] {
   return [...rest.slice(0, at), ...jp, ...rest.slice(at)]
 }
 
+// default_tab names the tab to open (R-optdesk-242); an absent or unknown value falls back to the first group.
+function defaultTab(groups: readonly Group[], wanted: string | undefined): string {
+  const keys = groups.map(groupKey)
+  return wanted !== undefined && keys.includes(wanted) ? wanted : keys[0]!
+}
+
 export function OptionCandidatesPage({ payload }: { payload: Payload }) {
   const staleText = payload.stale ? payload.stale.text : null
   const groups = placed(payload.groups)
   const labels = payload.head_labels
   const byCompany = payload.short_put_tiers?.by_company !== undefined
   const tabs = (
-    <Tabs defaultValue={groupKey(groups[0]!)}>
+    <Tabs defaultValue={defaultTab(groups, payload.default_tab)}>
       <TabsList>
         {groups.map((group) => (
           <TabsTrigger key={groupKey(group)} value={groupKey(group)} data-tab={group.kind} data-currency={group.currency ?? undefined}>
