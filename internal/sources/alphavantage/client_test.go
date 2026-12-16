@@ -192,3 +192,17 @@ func TestNewValidates(t *testing.T) {
 		}
 	}
 }
+
+func TestShortCalendarRetryable(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	body := "symbol,name,reportDate,fiscalDateEnding,estimate,currency\n"
+	for range 35 {
+		body += "AAA,N,2026-11-10,2026-09-30,1,USD\n"
+	}
+	_, err := newTestSource(t, &fakeDoer{status: 200, body: body}).Fetch(context.Background())
+	te, ok := errors.AsType[contracts.TypedError](err)
+	if !ok || te.Kind() != contracts.Retryable {
+		t.Fatalf("err %v", err)
+	}
+}

@@ -665,3 +665,25 @@ func TestFailedFirstKeyIsMemoised(t *testing.T) {
 		t.Fatalf("second %v calls %d", second.Err, src.calls)
 	}
 }
+
+func TestShortCalendarKeepsGapOpen(t *testing.T) {
+	t.Parallel()
+	// covers: A2
+	st := &memStore{}
+	prev := contracts.EarningsDate{Issuer: "cik:1", Market: "US", Status: "listed", Source: "alphavantage", Attempt: 1}
+	d, _ := date("2026-11-09")
+	prev.ObservedOn = *d
+	rd, _ := date("2026-11-20")
+	prev.ReportDate = rd
+	st.rows = append(st.rows, prev)
+	src := &fakeSource{err: codedErr{"short_calendar"}}
+	j := build(t, map[string]sources.EarningsSource{"US": src}, st, us("cik:1", "AAPL"))
+	res := j.Run(context.Background(), day, []contracts.ExpectedKey{{DatasetID: datasetID, SubjectKey: "cik:1"}})
+	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
+		t.Fatalf("err %v", res.Err)
+	}
+	r := byIssuer(st, "cik:1")
+	if len(r) != 1 || r[0].Status != "listed" || r[0].ReportDate == nil || r[0].ReportDate.Format(dayLayout) != "2026-11-20" {
+		t.Fatalf("stored row overwritten: %+v", r)
+	}
+}
