@@ -6,10 +6,11 @@ import (
 )
 
 const (
-	markUnconfirmed = "earnings_unconfirmed"
-	markBeyond      = "earnings_beyond_horizon"
-	horizonMonths   = 3
-	recentReportMax = 100
+	markUnconfirmed  = "earnings_unconfirmed"
+	markBeyond       = "earnings_beyond_horizon"
+	markBeforeExpiry = "earnings_before_expiry"
+	horizonMonths    = 3
+	recentReportMax  = 100
 )
 
 func gate(name string, st compute.GateStatus, reason string) compute.GateResult {
@@ -60,6 +61,9 @@ func eventsGate(in compute.CandidateInput, p compute.CandidateParams, expiry con
 		return unknown("stale_earnings")
 	}
 	if date <= expiry {
+		if p.EarningsBeforeExpiry == "mark" {
+			return gate("events", compute.GatePass, ""), markBeforeExpiry + ":" + string(date)
+		}
 		return gate("events", compute.GateBlock, "earnings_before_expiry"), ""
 	}
 	if horizon, ok := addMonths(in.ChainDay, horizonMonths); !ok || expiry > horizon {

@@ -198,3 +198,35 @@ func weekdayOf(d contracts.Day) time.Weekday {
 	t, _ := time.Parse(dayLayout, string(d))
 	return t.Weekday()
 }
+
+// covers: A1
+func TestEarningsBeforeExpiryMarkMode(t *testing.T) {
+	t.Parallel()
+	p := testParams()
+	p.EarningsBeforeExpiry = "mark"
+	expiry := addDays(runDay, 30)
+	for _, d := range []contracts.Day{addDays(runDay, 10), expiry} {
+		in := withEarnings(&compute.EarningsInfo{State: "listed", Next: d, RowDay: runDay})
+		c := only(t, New().Evaluate(in, p))
+		wantGate(t, c, "events", compute.GatePass, "")
+		want := "earnings_before_expiry:" + string(d)
+		found := false
+		for _, m := range c.Marks {
+			found = found || m == want
+		}
+		if !found {
+			t.Errorf("earnings %s: marks %v, want %s", d, c.Marks, want)
+		}
+	}
+}
+
+func TestEarningsBeforeExpiryBlockDefault(t *testing.T) {
+	t.Parallel()
+	p := testParams()
+	for _, mode := range []string{"", "block"} {
+		p.EarningsBeforeExpiry = mode
+		in := withEarnings(&compute.EarningsInfo{State: "listed", Next: addDays(runDay, 10), RowDay: runDay})
+		c := only(t, New().Evaluate(in, p))
+		wantGate(t, c, "events", compute.GateBlock, "earnings_before_expiry")
+	}
+}
