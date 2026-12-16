@@ -71,7 +71,7 @@ func (b *builder) spotCell() (usd, bool) {
 		return usd{}, false
 	}
 	n, ok := numberLiteral(b.spot.Price)
-	return usd{Value: n, Text: b.spot.Price, Unit: "usd"}, ok
+	return usd{Value: n, Text: priceText(b.spot.Price), Unit: "usd"}, ok
 }
 
 // payoff is the expiry payoff of compute with the break-even and the spot; when one of its numbers is a
@@ -222,5 +222,5 @@ func coveredExtents(pts []compute.PayoffPoint) (be, gain, loss any) {
 
 func decUsd(d decimal.Decimal) usd {
 	t := d.StringFixed(4)
-	return usd{Value: json.Number(t), Text: t, Unit: "usd"}
+	return usd{Value: json.Number(t), Text: priceText(t), Unit: "usd"}
 }

@@ -228,12 +228,12 @@ func isPut(right string) bool {
 	return strings.EqualFold(right, "P") || strings.EqualFold(right, "put")
 }
 
-func termsText(right, strike string, expiry contracts.Day) string {
-	return right + termSep + strike + termSep + string(expiry)
+func termsText(symbol, right, strike string, expiry contracts.Day, currency string) string {
+	return shared.ContractText(symbol, string(expiry), right, strike, currency)
 }
 
 func openContract(o trackapi.TrackedOption) any {
-	return textCell(termsText(o.Right, o.Strike, contracts.Day(o.Expiry)))
+	return textCell(termsText(o.Underlying, o.Right, o.Strike, contracts.Day(o.Expiry), o.Currency))
 }
 
 func company(o trackapi.TrackedOption) any { return plainCell(o.Underlying) }
@@ -387,7 +387,7 @@ func openedDayCell(o trackapi.TrackedOption) any { return dayCell(o.OpenedOn) }
 func closedDayCell(o trackapi.TrackedOption) any { return dayCell(o.ClosedOn) }
 
 func reconContract(r trackapi.TrackRecon) any {
-	return textCell(termsText(r.Right, r.Strike, r.Expiry))
+	return textCell(termsText(r.Underlying, r.Right, r.Strike, r.Expiry, ""))
 }
 
 func reconCompany(r trackapi.TrackRecon) any { return plainCell(r.Underlying) }

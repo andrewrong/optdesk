@@ -12,7 +12,7 @@ func TestCompareOnlySingleShort(t *testing.T) {
 	t.Parallel()
 	leg := compute.StructureLeg{Right: "P"}
 	one := compute.Structure{Legs: []compute.StructureLeg{leg}, CaptureParam: "0.50", ExitDTEParam: "21"}
-	if got := (cells{}).compare(one); got == nil || got.CapturedParam != "Earned ratio 50%" || got.ExitDTEParam != "Days before expiry 21" {
+	if got := (cells{}).compare(one); got == nil || got.CapturedParam != "Earned ratio 50.0%" || got.ExitDTEParam != "Days before expiry 21" {
 		t.Fatalf("single leg compare = %+v", got)
 	}
 	two := one

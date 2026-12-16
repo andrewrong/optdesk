@@ -63,7 +63,7 @@ func TestRowFieldsFromFigures(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
 	r := groupRows(t, m, 0)[0]
-	if r["kind_text"] != "Short put" || r["expiry_text"] != "2026-12-18" || r["distance"] != "9.1200%" || r["earned"] != "52.0000%" {
+	if r["kind_text"] != "Short put" || r["expiry_text"] != "2026-12-18" || r["distance"] != "9.1%" || r["earned"] != "52.0%" {
 		t.Fatalf("row = %v", r)
 	}
 	if r["moneyness"] != "价外 Out of the money" {
@@ -103,7 +103,7 @@ func TestCompareParamsFromStructureParams(t *testing.T) {
 		t.Fatalf("params passed = %+v", r.params)
 	}
 	cmp := groupRows(t, m, 0)[0]["compare"].(map[string]any)
-	if cmp["captured_param"] != "Earned ratio 60%" || cmp["exit_dte_param"] != "Days before expiry 14" || cmp["close_cost"] != "120.0000" {
+	if cmp["captured_param"] != "Earned ratio 60.0%" || cmp["exit_dte_param"] != "Days before expiry 14" || cmp["close_cost"] != "$120.00" {
 		t.Fatalf("compare = %v", cmp)
 	}
 }
@@ -132,7 +132,7 @@ func TestGapReasonsPassed(t *testing.T) {
 	if g := nvda["max_loss"].(map[string]any); g["reason"] != "no_rule" {
 		t.Fatalf("max_loss = %v", g)
 	}
-	if g := groupRows(t, m, 1)[0]["earned"]; g != "20.0000%" {
+	if g := groupRows(t, m, 1)[0]["earned"]; g != "20.0%" {
 		t.Fatalf("earned = %v", g)
 	}
 }
@@ -388,7 +388,7 @@ func TestShortPutMoneynessMatchesSign(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
 	r := groupRows(t, m, 0)[0]
-	if r["kind_text"] != "Short put" || r["distance"] != "9.1200%" || r["moneyness"] != "价外 Out of the money" {
+	if r["kind_text"] != "Short put" || r["distance"] != "9.1%" || r["moneyness"] != "价外 Out of the money" {
 		t.Fatalf("row = %v", r)
 	}
 }
