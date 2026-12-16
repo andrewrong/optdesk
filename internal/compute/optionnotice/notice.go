@@ -62,6 +62,7 @@ type held struct {
 	qty      *big.Rat
 	right    string // P or C
 	currency string
+	mark     *big.Rat // stored mark price of the option; nil when none
 }
 
 func (h held) short() bool { return h.qty.Sign() < 0 }
@@ -110,7 +111,17 @@ func parseOption(p compute.NoticePosition) (held, bool) {
 	if !ok1 || !ok2 || !ok3 || right == "" || strike.Sign() <= 0 || mult.Sign() <= 0 || qty.Sign() == 0 {
 		return held{}, false
 	}
-	return held{symbol: p.Symbol, expiry: dayText(d), expDays: d, strike: strike, mult: mult, qty: qty, right: right, currency: p.Currency}, true
+	return held{symbol: p.Symbol, expiry: dayText(d), expDays: d, strike: strike, mult: mult, qty: qty, right: right,
+		currency: p.Currency, mark: markOf(p.MarkPrice)}, true
+}
+
+// markOf is the stored mark price as a number; nil when it is empty, not a number or negative.
+func markOf(s string) *big.Rat {
+	r, ok := parseDec(s)
+	if !ok || r.Sign() < 0 {
+		return nil
+	}
+	return r
 }
 
 func rightOf(s string) string {

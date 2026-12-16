@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
 	"github.com/andrewrong/optdesk/internal/store/bar"
+	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
 // marginSourcesEnv names the setting of the margin source of each alias: "alias=source,alias=source" with the
@@ -31,6 +32,7 @@ const closeLookbackDays = 10
 type noticeMargin struct {
 	sources map[string]string
 	closes  option_notices_page.CloseReader
+	marks   mark.Reader
 }
 
 // marginSources reads the margin source of each alias from the setting raw.

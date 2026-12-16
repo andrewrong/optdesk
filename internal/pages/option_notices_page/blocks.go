@@ -121,7 +121,7 @@ func okBlock(alias string, main bool, dataDay, buildDay contracts.Day, sessions 
 	dd := string(dataDay)
 	b.DataDay = &dd
 	for i, n := range res.Notices {
-		b.Notices = append(b.Notices, noticeRowOf(alias, i, n))
+		b.Notices = append(b.Notices, noticeRowOf(alias, i, n, dataDay))
 	}
 	for _, c := range res.CashByDate {
 		row := cashRow{Day: string(c.Day), Currency: clip(c.Currency),
@@ -142,7 +142,7 @@ func okBlock(alias string, main bool, dataDay, buildDay contracts.Day, sessions 
 	}
 	if res.Margin != nil {
 		// the schema has no margin field: the usage line shares the cushion text, after the cushion.
-		t := usageText(*res.Margin, params)
+		t := usageText(*res.Margin, params, dataDay)
 		if b.CushionText != nil {
 			t = *b.CushionText + usageSep + t
 		}
@@ -159,7 +159,7 @@ func okBlock(alias string, main bool, dataDay, buildDay contracts.Day, sessions 
 	return b
 }
 
-func noticeRowOf(alias string, i int, n compute.Notice) noticeRow {
+func noticeRowOf(alias string, i int, n compute.Notice, dataDay contracts.Day) noticeRow {
 	row := noticeRow{ID: noticeID(alias, i, n.Code), Code: n.Code, Severity: n.Severity,
 		Title: clip(noticeTitle(n.Code)), Contract: clip(contractText(n.Contract)), Facts: []fact{}, Reasons: []string{}}
 	if n.Expiry != "" {
@@ -182,7 +182,7 @@ func noticeRowOf(alias string, i int, n compute.Notice) noticeRow {
 		case "cushion", "current", "projected", "warn", "act", "idle":
 			text = percentText(text)
 		case "source":
-			text = sourceText(text)
+			text = sourceText(text, dataDay)
 		}
 		if n.Code == "cash_short" && currency != "" &&
 			(f.Label == "available" || f.Label == "due" || f.Label == "left") {

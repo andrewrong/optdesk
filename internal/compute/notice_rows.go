@@ -2,9 +2,11 @@ package compute
 
 import "github.com/andrewrong/optdesk/internal/contracts"
 
-// NoticePosition is one held position as plain text, for the option notices.
+// NoticePosition is one held position as plain text, for the option notices. MarkPrice is the stored
+// mark of the position per unit as decimal text (the option price of an option); empty when none is known.
 type NoticePosition struct {
 	Symbol, SecType, Expiry, Strike, Right, Multiplier, Quantity, Currency string
+	MarkPrice                                                              string
 }
 
 // NoticeGuard is a stored held-call guard verdict; Reasons are the codes of its blocked gates.

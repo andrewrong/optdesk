@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
 // siteNoticesRoute is the address of the page option_notices_page under the site root. The link to it in the
@@ -26,11 +27,12 @@ type noticesReaders struct {
 	earn     store.EarningsDateReader
 	sessions store.SessionDayReader
 	closes   option_notices_page.CloseReader // nil: the rule gets no closes
+	marks    mark.Reader                     // nil: an estimate alias has no option mark price
 }
 
 // noticeAliases reads the main alias and the aliases to show as the account job reads them: the main alias
 // of accounts.toml and the aliases of the book, main first. No account id leaves
-// this function. The demo profile has its own two aliases.
+// this function. A statement alias is shown only when OT_MARGIN_SOURCES sets it to estimate. The demo profile has its own two aliases.
 func noticeAliases(a *app) (string, []string, error) {
 	if a.profile.Name == "demo" {
 		return demoNoticesMain, []string{demoNoticesMain, demoNoticesSecond}, nil
@@ -39,7 +41,16 @@ func noticeAliases(a *app) (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	return book.Main(), withoutStatement(book, bookAliasList(book)), nil
+	all := bookAliasList(book)
+	stmt := statementAliases(book)
+	sources := marginSources(a.getenv(marginSourcesEnv), book.Main(), all)
+	out := make([]string, 0, len(all))
+	for _, al := range all {
+		if !slices.Contains(stmt, al) || sources[al] == marginEstimate {
+			out = append(out, al)
+		}
+	}
+	return book.Main(), out, nil
 }
 
 func init() {
@@ -58,7 +69,7 @@ func buildNotices(ctx context.Context, a *app, clk clock.Clock, dayFlag string, 
 		return nil, err
 	}
 	p, err := newNoticesPage(a, "ot-serve", noticesReaders{account: rd.noticeAccount, cands: rd.cands, earn: rd.earnings, sessions: rd.sessions,
-		closes: noticeCloses(a, rd)})
+		closes: noticeCloses(a, rd), marks: rd.marks})
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +88,7 @@ func newNoticesPage(a *app, runID string, r noticesReaders) (pages.Page, error) 
 	var margin noticeMargin
 	if a.profile.Name != "demo" {
 		rule, params = a.deps.newOptionNotices(), a.deps.noticeParams()
-		margin = noticeMargin{sources: marginSources(a.getenv(marginSourcesEnv), main, aliases), closes: r.closes}
+		margin = noticeMargin{sources: marginSources(a.getenv(marginSourcesEnv), main, aliases), closes: r.closes, marks: r.marks}
 	}
 	return a.deps.optionNoticesPage(a.profile.Zone, runID, buildIDOf(version), "notices", main, aliases,
 		r.account, r.cands, r.earn, r.sessions, rule, params, margin), nil

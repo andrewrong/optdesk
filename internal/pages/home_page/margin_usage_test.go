@@ -1,6 +1,9 @@
 package home_page_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const marginNoticesDoc = `{"schema":"option_notices_page","schema_version":1,"accounts":[
  {"alias":"wife","notices":[
@@ -25,5 +28,19 @@ func TestTodayItemMarginUsage(t *testing.T) {
 	want := "wife：保证金占用 38.6% → 行权后 72.0%（阈值 50%/70%），估算（按 Flex 持仓，前一交易日）"
 	if it.Severity != "act" || it.Title != "保证金占用偏高" || it.Text != want || it.Href != "/options/notices" {
 		t.Fatalf("item %+v", it)
+	}
+}
+
+func TestTodayItemEstimateAccountShowsDataDay(t *testing.T) {
+	t.Parallel()
+	in := input(t)
+	in.Notices = []byte(strings.Replace(marginNoticesDoc, "前一交易日", "数据日 2026-12-15", 1))
+	out := composeToday(t, in)
+	if out.Today == nil || len(out.Today.Items) != 1 {
+		t.Fatalf("today %+v", out.Today)
+	}
+	want := "wife：保证金占用 38.6% → 行权后 72.0%（阈值 50%/70%），估算（按 Flex 持仓，数据日 2026-12-15）"
+	if got := out.Today.Items[0].Text; got != want {
+		t.Fatalf("text %q", got)
 	}
 }

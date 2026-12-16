@@ -70,6 +70,12 @@ func TestMarginUsageProjectedAct(t *testing.T) {
 	}
 }
 
+// zeroMark gives an option a stored mark of 0, so that it adds no premium and is not listed as missing.
+func zeroMark(p compute.NoticePosition) compute.NoticePosition {
+	p.MarkPrice = "0"
+	return p
+}
+
 func TestMarginUsageEstimate(t *testing.T) {
 	t.Parallel()
 	// covers: A3
@@ -77,8 +83,8 @@ func TestMarginUsageEstimate(t *testing.T) {
 	// CCC naked call K60 at 55: (11-5=6 vs 5.5) 6*100 = 600. EEE put and ZZZ stock have no close.
 	in := marginIn("estimate", []compute.NoticeValue{usd("NetLiquidation", "4000")},
 		[]compute.NoticeClose{closeOf("AAA", "50"), closeOf("BBB", "45"), closeOf("CCC", "55")},
-		stock("AAA", "100"), shortOpt("AAA", "2026-12-18", "55", "C", "-1"), shortOpt("BBB", "2026-12-18", "40", "P", "-2"),
-		shortOpt("CCC", "2026-12-18", "60", "C", "-1"), shortOpt("EEE", "2026-12-18", "20", "P", "-1"), stock("ZZZ", "10"))
+		stock("AAA", "100"), zeroMark(shortOpt("AAA", "2026-12-18", "55", "C", "-1")), zeroMark(shortOpt("BBB", "2026-12-18", "40", "P", "-2")),
+		zeroMark(shortOpt("CCC", "2026-12-18", "60", "C", "-1")), shortOpt("EEE", "2026-12-18", "20", "P", "-1"), stock("ZZZ", "10"))
 	r := New().Evaluate(in, usageParams())
 	n, ok := noticeByCode(r, "margin_usage")
 	if !ok || n.Severity != "warn" {
@@ -126,5 +132,41 @@ func TestMarginUsageRealWithoutValuesKeepsCashShort(t *testing.T) {
 	in := marginIn("real", []compute.NoticeValue{usd("TotalCashValue", "3000")}, nil, shortOpt("AAA", "2026-11-12", "50", "P", "-1"))
 	if _, ok := noticeByCode(New().Evaluate(in, usageParams()), "cash_short"); !ok {
 		t.Fatal("no margin figures: cash_short stays")
+	}
+}
+
+func premiumPut(mark string) compute.NoticePosition {
+	p := shortOpt("AAA", "2026-12-18", "50", "P", "-1")
+	p.MarkPrice = mark
+	return p
+}
+
+func estimateUsage(t *testing.T, pos compute.NoticePosition) *compute.MarginUsage {
+	t.Helper()
+	in := marginIn("estimate", []compute.NoticeValue{usd("NetLiquidation", "10000")}, []compute.NoticeClose{closeOf("AAA", "55")}, pos)
+	r := New().Evaluate(in, usageParams())
+	if r.Margin == nil {
+		t.Fatal("no margin usage")
+	}
+	return r.Margin
+}
+
+func TestMarginEstimatePremiumIncluded(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	// (0.2*55 - 5 + 2) * 100 = 800 of 10000.
+	m := estimateUsage(t, premiumPut("2"))
+	if m.Current != "0.0800" || m.Partial || len(m.Missing) != 0 {
+		t.Fatalf("margin %+v", m)
+	}
+}
+
+func TestMarginEstimatePremiumMissingListed(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	// no mark counts 0: (0.2*55 - 5)*100 = 600 of 10000, and the contract is listed.
+	m := estimateUsage(t, premiumPut(""))
+	if m.Current != "0.0600" || !m.Partial || !reflect.DeepEqual(m.Missing, []string{"AAA 2026-12-18 50 P"}) {
+		t.Fatalf("margin %+v", m)
 	}
 }

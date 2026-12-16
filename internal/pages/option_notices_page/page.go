@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
 // Config is what the option_notices_page builder needs besides the series reader.
@@ -26,6 +27,7 @@ type Config struct {
 	Params                compute.NoticeParams
 	Sources               map[string]string // alias to margin source: real, estimate or cash; an alias not listed is cash
 	Closes                CloseReader       // nil gives the rule no closes
+	Marks                 mark.Reader       // stored position marks of an estimate alias; nil gives its options no mark price
 }
 
 // CloseReader gives the latest closing price on or before day of each symbol it knows; a symbol with no

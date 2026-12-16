@@ -34,6 +34,7 @@ func marginUsage(in compute.NoticeInput, opts []held, day int, dayOK bool, p com
 		return nil, nil, false
 	}
 	m := newMarginCalc(in, curr)
+	m.premium = in.Source == sourceEstimate
 	var maint *big.Rat
 	if in.Source == sourceReal {
 		if maint, ok = valueOf(in.Values, "MaintMarginReq", curr); !ok {
@@ -123,6 +124,7 @@ type marginCalc struct {
 	shares   map[string]*big.Rat // long shares not yet used to cover a call
 	stocks   []stockHeld
 	missing  map[string]bool
+	premium  bool // add the option premium (the mark price) to the margin of a short option: the estimate source
 }
 
 type stockHeld struct {
@@ -236,8 +238,22 @@ func (m *marginCalc) optionMargin(h held, covered *big.Rat) *big.Rat {
 	if covered != nil {
 		n = new(big.Rat).Sub(n, covered)
 	}
+	per.Add(per, m.premiumOf(h))
 	per.Mul(per, h.mult)
 	return per.Mul(per, n)
+}
+
+// premiumOf is the mark price added to the margin per unit of an estimated short option; a missing mark counts 0
+// and lists the contract.
+func (m *marginCalc) premiumOf(h held) *big.Rat {
+	if !m.premium {
+		return new(big.Rat)
+	}
+	if h.mark == nil {
+		m.missing[h.contract()] = true
+		return new(big.Rat)
+	}
+	return h.mark
 }
 
 // exercised is the stock margin after a short put is exercised: 25% of strike x multiplier x contracts.
