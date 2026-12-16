@@ -109,6 +109,107 @@
       ],
       "title": "OverviewLine",
       "type": "object"
+    },
+    "Today": {
+      "additionalProperties": false,
+      "description": "What to handle today; optional, older front ends ignore it.",
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 200,
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/TodayItem"
+          },
+          "maxItems": 6,
+          "type": "array"
+        },
+        "decide": {
+          "$ref": "#/$defs/TodayDecide"
+        },
+        "data_line": {
+          "$ref": "#/$defs/BlockLink"
+        }
+      },
+      "required": [
+        "title",
+        "items",
+        "decide"
+      ],
+      "title": "Today",
+      "type": "object"
+    },
+    "TodayDecide": {
+      "additionalProperties": false,
+      "description": "The structures to decide this week, at most 3 rows.",
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/BlockLink"
+          },
+          "maxItems": 3,
+          "type": "array"
+        },
+        "more_text": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "rows"
+      ],
+      "title": "TodayDecide",
+      "type": "object"
+    },
+    "TodayItem": {
+      "additionalProperties": false,
+      "description": "One thing to handle today.",
+      "properties": {
+        "severity": {
+          "enum": [
+            "act",
+            "warn"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "href": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^/",
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "title",
+        "text",
+        "href"
+      ],
+      "title": "TodayItem",
+      "type": "object"
     }
   },
   "$id": "https://optdesk.invalid/schemas/page.home_page.v3.json",
@@ -195,6 +296,9 @@
     },
     "stale_after": {
       "$ref": "common.v2.json#/$defs/Timestamp"
+    },
+    "today": {
+      "$ref": "#/$defs/Today"
     }
   },
   "required": [

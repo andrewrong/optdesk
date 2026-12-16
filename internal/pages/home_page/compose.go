@@ -48,6 +48,15 @@ type Input struct {
 	Market    []byte
 	Options   []byte
 
+	// Notices and Structures are the option_notices_page and structures_list
+	// documents the today block reads; nil gives an empty part. NoticesErr and
+	// StructuresErr, when set, say that building the member failed: the part is
+	// empty and overview.gaps gets one gap.
+	Notices       []byte
+	Structures    []byte
+	NoticesErr    string
+	StructuresErr string
+
 	// HoursNotices holds the days on which IBKR's hours differ from our calendar;
 	// each becomes one gap with card "calendar" in overview.gaps. Nil or empty
 	// gives no such gap.
@@ -92,6 +101,7 @@ type payload struct {
 	Say           string          `json:"say"`
 	GapLine       string          `json:"gap_line"`
 	Overview      overview        `json:"overview"`
+	Today         *today          `json:"today,omitempty"`
 	ReportLinks   []Link          `json:"report_links"`
 	Household     json.RawMessage `json:"household"`
 	Companies     json.RawMessage `json:"companies"`
@@ -116,6 +126,8 @@ func Compose(in Input, generatedAt time.Time) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	td, added := buildToday(in, &ov, gaps)
+	gaps += added
 	out := payload{
 		Schema:        schemaName,
 		SchemaVersion: schemaVersion,
@@ -129,6 +141,7 @@ func Compose(in Input, generatedAt time.Time) ([]byte, error) {
 		Say:           in.Say,
 		GapLine:       gapLine(gaps),
 		Overview:      ov,
+		Today:         &td,
 		ReportLinks:   nonNil(in.ReportLinks),
 		Household:     in.Household,
 		Companies:     in.Companies,
