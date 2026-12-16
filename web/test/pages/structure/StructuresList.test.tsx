@@ -174,3 +174,41 @@ it('empty group shows a Chinese line and no table', async () => {
   expect(cards[0]!.textContent).toContain('本周没有需要决定的结构。')
   expect(cards[1]!.textContent).toContain('没有其他结构。')
 })
+
+// covers: A1
+it('我的期权账户摘要与提示列: renders account summaries before the groups, and the account, days and hint columns', async () => {
+  const payload = fixture('ok.json')
+  payload.accounts = [
+    { alias: 'mine', title: '我的账户', margin_text: '保证金占用 38%', act_count: 2, warn_count: 1, notices_href: '/options/notices' },
+    { alias: 'wife', title: '太太账户', margin_text: null, act_count: 0, warn_count: 0, notices_href: '/options/notices?a=wife' },
+  ]
+  payload.links = [{ label: '盈亏', href: '/options/pnl' }]
+  const row = payload.groups[0].rows[0]
+  row.account = '我的账户'
+  row.dte_text = '剩 3 天'
+  row.hint_text = '临近到期，注意行权'
+  await show(payload)
+  const summaries = [...host.querySelectorAll('[data-structures-account]')]
+  expect(summaries).toHaveLength(2)
+  expect(summaries[0]!.textContent).toContain('我的账户')
+  expect(summaries[0]!.textContent).toContain('保证金占用 38%')
+  expect(summaries[0]!.textContent).toContain('2')
+  expect(summaries[0]!.querySelector('a')?.getAttribute('href')).toBe('/options/notices')
+  const firstGroup = host.querySelector('[data-structures-group]')!
+  expect(summaries[0]!.compareDocumentPosition(firstGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(bodyCell('账户').textContent).toBe('我的账户')
+  expect(bodyCell('剩余天数').textContent).toBe('剩 3 天')
+  expect(bodyCell('提示').textContent).toBe('临近到期，注意行权')
+  const link = host.querySelector('[data-structures-links] a')
+  expect(link?.getAttribute('href')).toBe('/options/pnl')
+  expect(link?.textContent).toBe('盈亏')
+})
+
+it('我的期权无新字段时不变: no accounts, no links and no new columns', async () => {
+  await show(fixture('ok.json'))
+  expect(host.querySelector('[data-structures-account]')).toBeNull()
+  expect(host.querySelector('[data-structures-links]')).toBeNull()
+  expect(headerCell('账户')).toBeUndefined()
+  expect(headerCell('剩余天数')).toBeUndefined()
+  expect(headerCell('提示')).toBeUndefined()
+})

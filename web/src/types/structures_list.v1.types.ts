@@ -53,6 +53,8 @@ export type Text2 = string
 export type Title1 = string
 
 export interface StructuresList {
+accounts?: AccountSummary[]
+links?: PageLink[]
 build_id: BuildId
 data_times: DataTimes
 generated_at: GeneratedAt
@@ -85,6 +87,9 @@ title: Title
  * One structure. ``symbol`` is the first cell and leads to ``href``, the detail route of its key.
  */
 export interface StructureRow {
+account?: (string | null)
+dte_text?: (string | null)
+hint_text?: (string | null)
 compare: (Compare | null)
 distance: Distance
 earned: Earned
@@ -132,4 +137,23 @@ export interface StaleLabel {
 data_time: DataTime1
 stale_after: StaleAfter
 text: Text2
+}
+
+/**
+ * One account of the overview: its margin usage text and the notice counts.
+ */
+export interface AccountSummary {
+alias: string
+title: string
+margin_text: (string | null)
+act_count: number
+warn_count: number
+notices_href: string
+}
+/**
+ * A page that this one gathers, shown at its foot.
+ */
+export interface PageLink {
+label: string
+href: string
 }

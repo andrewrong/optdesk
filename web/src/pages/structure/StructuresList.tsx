@@ -22,6 +22,9 @@ const COLUMNS: Column[] = [
   { id: 'max_gain', label: '最大盈利', align: 'right' },
   { id: 'pnl', label: '浮动盈亏', align: 'right' },
 ]
+const ACCOUNT_COLUMN: Column = { id: 'account', label: '账户' }
+const DTE_COLUMN: Column = { id: 'dte', label: '剩余天数' }
+const HINT_COLUMN: Column = { id: 'hint', label: '提示', wrap: true }
 const text = (value: string) => ({ text: value, value })
 // A text of Python's that is a Badge, or its Gap as it is.
 const badge = (cell: string | Gap): Cell =>
@@ -43,6 +46,9 @@ const toCells = (row: Row): Record<string, Cell> => ({
   max_loss: row.max_loss,
   max_gain: row.max_gain,
   pnl: row.pnl,
+  account: text(row.account ?? ''),
+  dte: text(row.dte_text ?? ''),
+  hint: text(row.hint_text ?? ''),
 })
 
 const NO_EX_DIVIDEND = '除息日列暂无数据：当前没有可用的除息日来源，已隐藏。'
@@ -50,7 +56,14 @@ const EMPTY_GROUP = ['本周没有需要决定的结构。', '没有其他结构
 
 export function StructuresList({ payload }: { payload: Payload }) {
   const hasExDividend = payload.groups.some((group) => group.rows.some((row) => row.ex_dividend !== null))
-  const columns = hasExDividend ? COLUMNS : COLUMNS.filter((column) => column.id !== 'ex_dividend')
+  const rows = payload.groups.flatMap((group) => group.rows)
+  const has = (pick: (row: Row) => string | null | undefined) => rows.some((row) => pick(row) != null)
+  const columns = [
+    ...(has((row) => row.account) ? [ACCOUNT_COLUMN] : []),
+    ...(hasExDividend ? COLUMNS : COLUMNS.filter((column) => column.id !== 'ex_dividend')),
+    ...(has((row) => row.dte_text) ? [DTE_COLUMN] : []),
+    ...(has((row) => row.hint_text) ? [HINT_COLUMN] : []),
+  ]
   return (
     <div className="min-w-0 space-y-6" data-page="structures-list">
       <header>
@@ -63,6 +76,21 @@ export function StructuresList({ payload }: { payload: Payload }) {
         )}
       </header>
       <StaleAlert stale={payload.stale} generatedAt={payload.generated_at} />
+      {payload.accounts && payload.accounts.length > 0 ? (
+        <div className="space-y-2" data-structures-accounts>
+          {payload.accounts.map((account) => (
+            <Card key={account.alias} className="min-w-0" data-structures-account={account.alias}>
+              <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="font-medium">{account.title}</span>
+                {account.margin_text ? <span>{account.margin_text}</span> : null}
+                <a className="underline" href={account.notices_href}>
+                  需处理 {account.act_count} · 需留意 {account.warn_count}
+                </a>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : null}
       {payload.groups.map((group, index) => (
         <Card key={group.title} className="min-w-0" data-structures-group={group.title}>
           <CardHeader>
@@ -99,6 +127,15 @@ export function StructuresList({ payload }: { payload: Payload }) {
           <Info aria-hidden />
           <AlertDescription>{payload.note}</AlertDescription>
         </Alert>
+      ) : null}
+      {payload.links && payload.links.length > 0 ? (
+        <nav className="flex flex-wrap gap-4 text-sm" data-structures-links>
+          {payload.links.map((link) => (
+            <a key={link.href} className="underline" href={link.href}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
       ) : null}
     </div>
   )
