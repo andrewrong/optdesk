@@ -22,17 +22,18 @@ type manifest struct {
 		RestartSensitive bool   `toml:"restart_sensitive"`
 	} `toml:"schedule"`
 	Params struct {
-		MinDTE              int    `toml:"min_dte"`
-		MaxDTE              int    `toml:"max_dte"`
-		MinBidSize          int    `toml:"min_bid_size"`
-		MaxSpread           string `toml:"max_spread"`
-		MinOpenInterest     int    `toml:"min_open_interest"`
-		DivGuardFactor      string `toml:"div_guard_factor"`
-		MaxRateAgeDays      int    `toml:"max_rate_age_days"`
-		MaxEventAgeSessions int    `toml:"max_event_age_sessions"`
-		MinReportGapDays    int    `toml:"min_report_gap_days"`
-		MaxQuoteAgeMinutes  int    `toml:"max_quote_age_minutes"`
-		SanityTolerancePct  string `toml:"sanity_tolerance_pct"`
+		MinDTE               int    `toml:"min_dte"`
+		MaxDTE               int    `toml:"max_dte"`
+		MinBidSize           int    `toml:"min_bid_size"`
+		MaxSpread            string `toml:"max_spread"`
+		MinOpenInterest      int    `toml:"min_open_interest"`
+		DivGuardFactor       string `toml:"div_guard_factor"`
+		MaxRateAgeDays       int    `toml:"max_rate_age_days"`
+		MaxEventAgeSessions  int    `toml:"max_event_age_sessions"`
+		MinReportGapDays     int    `toml:"min_report_gap_days"`
+		EarningsBeforeExpiry string `toml:"earnings_before_expiry"`
+		MaxQuoteAgeMinutes   int    `toml:"max_quote_age_minutes"`
+		SanityTolerancePct   string `toml:"sanity_tolerance_pct"`
 
 		AllowMissingOpenInterest bool   `toml:"allow_missing_open_interest"`
 		BandDeltaMin             string `toml:"band_delta_min"`
@@ -77,11 +78,18 @@ func parseManifest(b []byte) (manifest, slot, compute.CandidateParams, error) {
 	if p.MinDTE < 0 || p.MaxDTE < p.MinDTE || p.MaxSpread == "" || p.DivGuardFactor == "" {
 		return m, slot{}, compute.CandidateParams{}, errors.New("optioncandidates: manifest: params are invalid")
 	}
+	if p.EarningsBeforeExpiry == "" {
+		p.EarningsBeforeExpiry = "block"
+	}
+	if p.EarningsBeforeExpiry != "block" && p.EarningsBeforeExpiry != "mark" {
+		return m, slot{}, compute.CandidateParams{}, errors.New("optioncandidates: manifest: params.earnings_before_expiry is invalid")
+	}
 	return m, slot{s.Calendar, s.Anchor, s.Zone, off, bound, s.RestartSensitive}, compute.CandidateParams{
 		MinDTE: p.MinDTE, MaxDTE: p.MaxDTE, MinBidSize: p.MinBidSize, MaxSpread: p.MaxSpread,
 		MinOpenInterest: p.MinOpenInterest, DivGuardFactor: p.DivGuardFactor, MaxRateAgeDays: p.MaxRateAgeDays,
 		MaxEventAgeSessions: p.MaxEventAgeSessions, MinReportGapDays: p.MinReportGapDays,
-		MaxQuoteAgeMinutes: p.MaxQuoteAgeMinutes, SanityTolerancePct: p.SanityTolerancePct,
+		EarningsBeforeExpiry: p.EarningsBeforeExpiry,
+		MaxQuoteAgeMinutes:   p.MaxQuoteAgeMinutes, SanityTolerancePct: p.SanityTolerancePct,
 		AllowMissingOpenInterest: p.AllowMissingOpenInterest, BandDeltaMin: p.BandDeltaMin,
 		BandOTMMinPct: p.BandOTMMinPct, BandOTMMaxPct: p.BandOTMMaxPct,
 	}, nil
