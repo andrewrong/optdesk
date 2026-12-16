@@ -7,9 +7,11 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages/option_boards"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 )
 
 // Design: docs/design/option-page-builders.md#6-stock-option-page-route.
@@ -35,8 +37,14 @@ func stockBuild(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	if err != nil {
 		return nil, err
 	}
+	cands, syms, market := rd.cands, stockSymbols(ctx, rd.cands, rd, day, key), "US"
+	if jp, jpDay, ok := tokyoStock(ctx, clk, dayFlag, rd, key); len(syms) == 0 && ok {
+		cands, day, market = jp, jpDay, "JP"
+		syms = stockSymbols(ctx, jp, rd, day, key)
+	}
 	cfg := stockConfig(a, rd, key, sitePrice(a, rd, clk.Now))
-	cfg.Refresh = rd.live.state(ctx, stockSymbols(ctx, rd, day, key))
+	cfg.Candidates = cands
+	cfg.Refresh = rd.live.stateIn(ctx, syms, market)
 	return option_boards.NewStockPage(cfg).Build(ctx, nil, day, clk.Now().UTC())
 }
 
@@ -51,13 +59,50 @@ func stockConfig(a *app, rd siteReaders, key string, price *shared.PriceReader) 
 
 // stockSymbols is the ticker of the company the page shows: the underlying of the first ok short put whose ticker
 // or issuer is key ("" takes the first ok row). At most one symbol.
-func stockSymbols(ctx context.Context, rd siteReaders, day contracts.Day, key string) []string {
+func stockSymbols(ctx context.Context, cands store.CandidateReader, rd siteReaders, day contracts.Day, key string) []string {
 	upper := strings.ToUpper(key)
-	out := cardSymbols(ctx, rd, day, func(c store.Candidate, ticker string) bool {
+	out := cardSymbols(ctx, cands, rd.names, day, func(c store.Candidate, ticker string) bool {
 		return key == "" || ticker == upper || c.Issuer == key
 	})
 	if len(out) > 1 {
 		out = out[:1]
 	}
 	return out
+}
+
+// jpCandidates reads the yen rows of a candidatecur.Reader as the candidate reader of a stock page.
+type jpCandidates struct{ r candidatecur.Reader }
+
+// Candidates returns the JPY rows of kind written on day.
+func (j jpCandidates) Candidates(ctx context.Context, day contracts.Day, kind string) ([]store.Candidate, error) {
+	rows, err := j.r.CandidatesIn(ctx, day, kind, instrumentclass.CurrencyJPY)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]store.Candidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.Candidate)
+	}
+	return out, nil
+}
+
+// tokyoStock reports whether key is a Tokyo stock with an ok yen short put on the Tokyo day (dayFlag when set), and
+// returns the yen candidate reader and that day. A site without the yen reader is never a Tokyo stock.
+func tokyoStock(ctx context.Context, clk clock.Clock, dayFlag string, rd siteReaders, key string) (store.CandidateReader, contracts.Day, bool) {
+	if rd.candCur == nil || key == "" {
+		return nil, "", false
+	}
+	markets, err := liveMarkets()
+	if err != nil {
+		return nil, "", false
+	}
+	day := markets[1].dayOf(clk.Now())
+	if dayFlag != "" {
+		day = contracts.Day(dayFlag)
+	}
+	jp := jpCandidates{rd.candCur}
+	if len(stockSymbols(ctx, jp, rd, day, key)) == 0 {
+		return nil, "", false
+	}
+	return jp, day, true
 }

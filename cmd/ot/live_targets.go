@@ -22,11 +22,12 @@ func isCardRow(r store.Candidate) bool {
 
 // cardSymbols are the tickers of the cards of a page: the ok rank 1 short puts of the day, at most maxCards
 // underlyings, each named by the name reader; match, when set, keeps the underlying a stock page shows.
-func cardSymbols(ctx context.Context, rd siteReaders, day contracts.Day, match func(store.Candidate, string) bool) []string {
-	if rd.cands == nil || rd.names == nil {
+func cardSymbols(ctx context.Context, cands store.CandidateReader, names store.InstrumentNameReader, day contracts.Day,
+	match func(store.Candidate, string) bool) []string {
+	if cands == nil || names == nil {
 		return nil
 	}
-	rows, err := rd.cands.Candidates(ctx, day, liveCardKind)
+	rows, err := cands.Candidates(ctx, day, liveCardKind)
 	if err != nil {
 		return nil
 	}
@@ -42,7 +43,7 @@ func cardSymbols(ctx context.Context, rd siteReaders, day contracts.Day, match f
 			ids = append(ids, id)
 		}
 	}
-	ns, err := rd.names.InstrumentNames(ctx, ids)
+	ns, err := names.InstrumentNames(ctx, ids)
 	if err != nil {
 		return nil
 	}
