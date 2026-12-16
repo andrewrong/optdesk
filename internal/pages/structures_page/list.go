@@ -57,6 +57,9 @@ type row struct {
 	MaxLoss    any      `json:"max_loss"`
 	MaxGain    any      `json:"max_gain"`
 	PnL        any      `json:"pnl"`
+	Account    string   `json:"account"`
+	DTEText    string   `json:"dte_text"`
+	HintText   *string  `json:"hint_text"`
 }
 
 type group struct {
@@ -65,19 +68,21 @@ type group struct {
 }
 
 type viewModel struct {
-	Schema        string       `json:"schema"`
-	SchemaVersion int          `json:"schema_version"`
-	RunID         string       `json:"run_id"`
-	BuildID       string       `json:"build_id"`
-	Scope         string       `json:"scope"`
-	GeneratedAt   string       `json:"generated_at"`
-	DataTimes     []sourceTime `json:"data_times"`
-	RunStatus     string       `json:"run_status"`
-	Title         string       `json:"title"`
-	Sentence      string       `json:"sentence"`
-	Note          *string      `json:"note"`
-	Groups        []group      `json:"groups"`
-	Stale         staleLabel   `json:"stale"`
+	Schema        string           `json:"schema"`
+	SchemaVersion int              `json:"schema_version"`
+	RunID         string           `json:"run_id"`
+	BuildID       string           `json:"build_id"`
+	Scope         string           `json:"scope"`
+	GeneratedAt   string           `json:"generated_at"`
+	DataTimes     []sourceTime     `json:"data_times"`
+	RunStatus     string           `json:"run_status"`
+	Title         string           `json:"title"`
+	Sentence      string           `json:"sentence"`
+	Note          *string          `json:"note"`
+	Groups        []group          `json:"groups"`
+	Stale         staleLabel       `json:"stale"`
+	Accounts      []accountSummary `json:"accounts,omitempty"`
+	Links         []pageLink       `json:"links,omitempty"`
 }
 
 // buildList writes the structures_list page of alias for day. It computes nothing: it reads, calls the two
@@ -125,21 +130,23 @@ func buildList(ctx context.Context, c Config, alias string, day contracts.Day, a
 	if err != nil {
 		return nil, err
 	}
-	gaps := fillRows(&vm, res, cells{noQuotes: c.Eod == nil || c.Terms == nil, exDiv: exDiv})
-	vm.DataTimes = append(vm.DataTimes, sourceTime{Source: "option_ledger", DataTime: dayAt})
-	if in.HeldDay != "" {
-		held, err := midnight(in.HeldDay, c.Zone)
+	base := cells{noQuotes: c.Eod == nil || c.Terms == nil, day: day}
+	mainCells := base
+	mainCells.exDiv = exDiv
+	gaps := fillRows(&vm, res, mainCells, alias)
+	if alias == c.Aliases[0] {
+		more, err := c.addAccounts(ctx, &vm, alias, len(res.Structures)+len(res.Other), day, base)
 		if err != nil {
 			return nil, err
 		}
-		vm.DataTimes = append(vm.DataTimes, sourceTime{Source: "account_capture", DataTime: held})
+		gaps += more
 	}
-	total := len(res.Structures) + len(res.Other)
-	if total == 0 {
-		vm.Sentence = emptySentenceHead + alias + emptySentenceTail
-	} else {
-		vm.Sentence = totalSentenceHead + strconv.Itoa(total) + totalSentenceMid + strconv.Itoa(len(vm.Groups[0].Rows))
+	sortRows(&vm, c.Aliases)
+	vm.Links = pageLinks()
+	if err := c.addDataTimes(&vm, in.HeldDay, dayAt); err != nil {
+		return nil, err
 	}
+	setSentence(&vm, alias)
 	if note := c.noteOf(res); note != "" {
 		vm.Note = &note
 	}
@@ -183,10 +190,11 @@ func joinNote(note *string, line string) string {
 }
 
 // fillRows puts each structure in its group, in the order Evaluate gave, and counts the gap cells.
-func fillRows(vm *viewModel, res compute.StructureResult, cs cells) int {
+func fillRows(vm *viewModel, res compute.StructureResult, cs cells, account string) int {
 	gaps := 0
 	for _, s := range res.Structures {
 		r := cs.rowOf(s)
+		r.Account = account
 		gaps += r.gapCount()
 		g := &vm.Groups[1]
 		if s.Decide {
@@ -196,6 +204,7 @@ func fillRows(vm *viewModel, res compute.StructureResult, cs cells) int {
 	}
 	for _, s := range res.Other {
 		r := cs.rowOf(s)
+		r.Account = account
 		gaps += r.gapCount()
 		vm.Groups[1].Rows = append(vm.Groups[1].Rows, r)
 	}
@@ -275,7 +284,7 @@ func (c cells) rowOf(s compute.Structure) row {
 	return row{
 		Symbol: symbol, Href: hrefOf(s.ID), KindText: kind, ExpiryText: expiry,
 		Moneyness: c.moneyness(s), Distance: c.percent(s.Figures.ExpiryDistance), Earned: c.percent(s.Figures.EarnedShare),
-		ExDividend: c.exDiv[s.ID], Compare: c.compare(s),
+		ExDividend: c.exDiv[s.ID], Compare: c.compare(s), DTEText: dteText(c.day, expiry), HintText: hintOf(s, c.day, expiry),
 		MaxLoss: c.listMaxLossCell(s),
 		MaxGain: c.listMoney(s.Figures.MaxGain), PnL: c.listMoney(s.Figures.UnrealizedPnL),
 	}
@@ -357,4 +366,28 @@ func (r row) gapCount() int {
 		}
 	}
 	return n
+}
+
+// addDataTimes lists the ledger day and, when a capture was read, its day.
+func (c Config) addDataTimes(vm *viewModel, heldDay contracts.Day, dayAt string) error {
+	vm.DataTimes = append(vm.DataTimes, sourceTime{Source: "option_ledger", DataTime: dayAt})
+	if heldDay == "" {
+		return nil
+	}
+	held, err := midnight(heldDay, c.Zone)
+	if err != nil {
+		return err
+	}
+	vm.DataTimes = append(vm.DataTimes, sourceTime{Source: "account_capture", DataTime: held})
+	return nil
+}
+
+// setSentence writes the sentence of the page from the rows it holds.
+func setSentence(vm *viewModel, alias string) {
+	total := len(vm.Groups[0].Rows) + len(vm.Groups[1].Rows)
+	if total == 0 {
+		vm.Sentence = emptySentenceHead + alias + emptySentenceTail
+		return
+	}
+	vm.Sentence = totalSentenceHead + strconv.Itoa(total) + totalSentenceMid + strconv.Itoa(len(vm.Groups[0].Rows))
 }

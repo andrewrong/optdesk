@@ -1,5 +1,60 @@
 {
   "$defs": {
+    "AccountSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "title": "Alias",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Title"
+        },
+        "margin_text": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Margin Text"
+        },
+        "act_count": {
+          "minimum": 0,
+          "title": "Act Count",
+          "type": "integer"
+        },
+        "warn_count": {
+          "minimum": 0,
+          "title": "Warn Count",
+          "type": "integer"
+        },
+        "notices_href": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Notices Href"
+        }
+      },
+      "required": [
+        "alias",
+        "title",
+        "act_count",
+        "warn_count",
+        "notices_href"
+      ],
+      "title": "AccountSummary",
+      "type": "object"
+    },
     "Compare": {
       "additionalProperties": false,
       "description": "What the roll decision needs, as ready texts (gross: no fee is deducted). ``cash_after`` is the\naccount's cash less all its puts expiring on or before this structure's expiry, not this structure\nalone. ``sentence`` is facts beside the two owner values (``captured_param``, ``exit_dte_param``),\n``None`` when both are set and neither is reached; it never tells the owner to act.",
@@ -129,6 +184,29 @@
         "text"
       ],
       "title": "Gap",
+      "type": "object"
+    },
+    "PageLink": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Label"
+        },
+        "href": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Href"
+        }
+      },
+      "required": [
+        "label",
+        "href"
+      ],
+      "title": "PageLink",
       "type": "object"
     },
     "SourceTime": {
@@ -274,7 +352,7 @@
           "type": "string"
         },
         "href": {
-          "pattern": "^\/(structure\/[A-Za-z0-9_-]{1,64}|options\/structures\/[A-Za-z0-9_.~%:-]{1,200})$",
+          "pattern": "^/(structure/[A-Za-z0-9_-]{1,64}|options/structures/[A-Za-z0-9_.~%:-]{1,200})$",
           "title": "Href",
           "type": "string"
         },
@@ -335,6 +413,47 @@
           "minLength": 1,
           "title": "Symbol",
           "type": "string"
+        },
+        "account": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account"
+        },
+        "dte_text": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dte Text"
+        },
+        "hint_text": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hint Text"
         }
       },
       "required": [
@@ -388,6 +507,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "accounts": {
+      "items": {
+        "$ref": "#/$defs/AccountSummary"
+      },
+      "title": "Accounts",
+      "type": "array"
+    },
     "build_id": {
       "pattern": "^[A-Za-z0-9_-]{1,64}$",
       "title": "Build Id",
@@ -414,6 +540,13 @@
       "maxItems": 2,
       "minItems": 2,
       "title": "Groups",
+      "type": "array"
+    },
+    "links": {
+      "items": {
+        "$ref": "#/$defs/PageLink"
+      },
+      "title": "Links",
       "type": "array"
     },
     "note": {

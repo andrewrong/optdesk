@@ -42,8 +42,8 @@ func symbols(rows []map[string]any) string {
 func TestOrderKept(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
-	if got := symbols(groupRows(t, m, 1)); got != "MSFT,NVDA,AMD" {
-		t.Fatalf("others = %s, want the Evaluate order then Other", got)
+	if got := symbols(groupRows(t, m, 1)); got != "NVDA,AMD,MSFT" {
+		t.Fatalf("others = %s, want expiry order, Evaluate order within a day", got)
 	}
 }
 
@@ -111,8 +111,7 @@ func TestCompareParamsFromStructureParams(t *testing.T) {
 func TestOtherRowsListed(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
-	rows := groupRows(t, m, 1)
-	last := rows[len(rows)-1]
+	last := groupRows(t, m, 1)[1]
 	if last["symbol"] != "AMD" || last["kind_text"] != "Unidentified" || last["compare"] != nil {
 		t.Fatalf("other row = %v", last)
 	}
@@ -128,11 +127,11 @@ func TestGapReasonsPassed(t *testing.T) {
 	if g := aapl["roll_net"].(map[string]any); g["reason"] != "missing_quote" {
 		t.Fatalf("roll_net = %v", g)
 	}
-	nvda := groupRows(t, m, 1)[1]
+	nvda := groupRows(t, m, 1)[0]
 	if g := nvda["max_loss"].(map[string]any); g["reason"] != "no_rule" {
 		t.Fatalf("max_loss = %v", g)
 	}
-	if g := groupRows(t, m, 1)[0]["earned"]; g != "20.0%" {
+	if g := groupRows(t, m, 1)[2]["earned"]; g != "20.0%" {
 		t.Fatalf("earned = %v", g)
 	}
 }
@@ -282,10 +281,10 @@ func sources(t *testing.T) map[string]*ast.File {
 	return out
 }
 
-func TestNoFloatNoSortNoNotify(t *testing.T) {
+func TestNoFloatNoNotify(t *testing.T) {
 	t.Parallel()
 	banned := map[string]bool{
-		`"math/big"`: true, `"sort"`: true, `"os"`: true, `"net/http"`: true, `"database/sql"`: true,
+		`"math/big"`: true, `"os"`: true, `"net/http"`: true, `"database/sql"`: true,
 		`"github.com/andrewrong/optdesk/internal/notify"`: true, `"github.com/andrewrong/optdesk/internal/jobs"`: true,
 	}
 	for name, f := range sources(t) {
@@ -308,9 +307,7 @@ func TestNoFloatNoSortNoNotify(t *testing.T) {
 					t.Errorf("%s uses %s", name, x.Name)
 				}
 			case *ast.SelectorExpr:
-				if id, ok := x.X.(*ast.Ident); ok && slicesName != "" && id.Name == slicesName && strings.HasPrefix(x.Sel.Name, "Sort") {
-					t.Errorf("%s calls slices.%s", name, x.Sel.Name)
-				}
+				_ = slicesName // the list sorts its rows by account and expiry (R-optdesk-268); no other rule is sorted here
 			}
 			return true
 		})
