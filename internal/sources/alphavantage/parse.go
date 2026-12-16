@@ -73,7 +73,7 @@ func parseCalendar(body []byte) ([]sources.EarningsListing, error) {
 		})
 	}
 	if rows < minRows {
-		return nil, fail(contracts.Permanent, "short_calendar", "alphavantage: calendar has fewer than 500 rows")
+		return nil, fail(contracts.Retryable, "short_calendar", "alphavantage: calendar has fewer than 500 rows")
 	}
 	return out, nil
 }

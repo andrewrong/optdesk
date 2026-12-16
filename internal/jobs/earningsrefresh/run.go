@@ -240,12 +240,25 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 			markets = append(markets, lm)
 			codes = append(codes, o.failed[m])
 		}
-		te := &typedError{contracts.Permanent, "earningsrefresh: " + strings.Join(texts, "; ")}
+		kind := contracts.Permanent
+		if allShortCalendar(codes) {
+			kind = contracts.Retryable // a truncated calendar is temporary: the gap stays open for a later backfill
+		}
+		te := &typedError{kind, "earningsrefresh: " + strings.Join(texts, "; ")}
 		j.log.Warn("run failed", "step", "source_failed", "kind", string(te.kind),
 			"market", strings.Join(markets, ","), "code", strings.Join(codes, ","))
 		res.Err = te
 	}
 	return res
+}
+
+func allShortCalendar(codes []string) bool {
+	for _, c := range codes {
+		if c != "short_calendar" {
+			return false
+		}
+	}
+	return len(codes) > 0
 }
 
 func (j *job) fetchAndWrite(ctx context.Context, day contracts.Day, observed *types.SerializableDate) outcome {
