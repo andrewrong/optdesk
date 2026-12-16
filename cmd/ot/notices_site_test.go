@@ -31,6 +31,7 @@ type noticesFixture struct {
 	earn     store.EarningsDateReader
 	sessions store.SessionDayReader
 	params   compute.NoticeParams
+	margin   noticeMargin
 	err      error
 }
 
@@ -42,8 +43,9 @@ func newNoticesFixture(t *testing.T, env string) *noticesFixture {
 	f.a.deps.newOptionNotices = func() compute.OptionNotices { return demoNoticeRule{} }
 	f.a.deps.noticeParams = func() compute.NoticeParams { return compute.NoticeParams{ExpiryDays: 9} }
 	f.a.deps.optionNoticesPage = func(_ *time.Location, _, _, _, main string, aliases []string, acct store.AccountReader,
-		cands store.CandidateReader, earn store.EarningsDateReader, sess store.SessionDayReader, _ compute.OptionNotices, p compute.NoticeParams) pages.Page {
-		f.main, f.aliases, f.acct, f.cands, f.earn, f.sessions, f.params = main, aliases, acct, cands, earn, sess, p
+		cands store.CandidateReader, earn store.EarningsDateReader, sess store.SessionDayReader, _ compute.OptionNotices, p compute.NoticeParams,
+		m noticeMargin) pages.Page {
+		f.main, f.aliases, f.acct, f.cands, f.earn, f.sessions, f.params, f.margin = main, aliases, acct, cands, earn, sess, p, m
 		build := func(_ context.Context, _ store.SeriesReader, day contracts.Day, _ time.Time) ([]byte, error) {
 			f.builds.Add(1)
 			f.days = append(f.days, day)

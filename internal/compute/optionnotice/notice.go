@@ -42,9 +42,14 @@ func (rule) Evaluate(in compute.NoticeInput, p compute.NoticeParams) compute.Not
 	ns = append(ns, cn...)
 	ns = append(ns, staleNotice(in, day, dayOK)...)
 	cash := cashByDate(cur, day, dayOK, in.Values)
-	ns = append(ns, cashShortNotices(cash, day, dayOK, p)...)
+	margin, mn, byMargin := marginUsage(in, cur, day, dayOK, p)
+	if byMargin {
+		ns = append(ns, mn...)
+	} else {
+		ns = append(ns, cashShortNotices(cash, day, dayOK, p)...)
+	}
 	order(ns)
-	return compute.NoticeResult{RuleVersion: ruleVersion, Notices: ns, CashByDate: cash, Cushion: cushion}
+	return compute.NoticeResult{RuleVersion: ruleVersion, Notices: ns, CashByDate: cash, Cushion: cushion, Margin: margin}
 }
 
 // held is one parsed option position.

@@ -49,6 +49,8 @@ var noticeTitles = map[string]string{
 	"cushion_low":     titleCushionLow,
 	"capture_stale":   titleCaptureStale,
 	"cash_short":      titleCashShort,
+	"margin_usage":    titleMarginUsage,
+	"margin_idle":     titleMarginIdle,
 }
 
 // factLabels are the labels of the known facts; a label not listed is shown as it is.
@@ -62,6 +64,13 @@ var factLabels = map[string]string{
 	"due":          labelDue,
 	"left":         labelLeft,
 	"short_days":   labelShortDays,
+	"source":       labelSource,
+	"current":      labelCurrent,
+	"projected":    labelProjected,
+	"warn":         labelUsageWarn,
+	"act":          labelUsageAct,
+	"idle":         labelUsageIdle,
+	"missing":      labelMissing,
 }
 
 // reasonTexts are the sentences of the known guard reason codes.
@@ -248,4 +257,26 @@ func percentText(ratio string) string {
 		s = "0" + s
 	}
 	return neg + s[:len(s)-1] + "." + s[len(s)-1:] + "%"
+}
+
+// usageText is the margin usage line: the current and the projected ratio with the two limits, and the
+// estimate label for an estimated source.
+func usageText(m compute.MarginUsage, p compute.NoticeParams) string {
+	t := usageHead + percentText(m.Current) + usageArrow + percentText(m.Projected) + usageLimitOpen +
+		thresholdText(p.UsageWarn) + usageLimitSep + thresholdText(p.UsageAct) + usageLimitClose
+	if m.Source == "estimate" {
+		t += usageSep + estimateText
+	}
+	return t
+}
+
+// sourceText is the text of the source fact of a usage notice.
+func sourceText(source string) string {
+	switch source {
+	case "estimate":
+		return estimateText
+	case "real":
+		return realText
+	}
+	return source
 }

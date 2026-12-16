@@ -140,6 +140,15 @@ func okBlock(alias string, main bool, dataDay, buildDay contracts.Day, sessions 
 		h := cushionHintText(params)
 		b.CushionHint = &h
 	}
+	if res.Margin != nil {
+		// the schema has no margin field: the usage line shares the cushion text, after the cushion.
+		t := usageText(*res.Margin, params)
+		if b.CushionText != nil {
+			t = *b.CushionText + usageSep + t
+		}
+		t = clip(t)
+		b.CushionText = &t
+	}
 	if note != "" {
 		b.Note = &note
 		if note == noteNoGuard {
@@ -169,8 +178,11 @@ func noticeRowOf(alias string, i int, n compute.Notice) noticeRow {
 			continue
 		}
 		text := f.Value
-		if f.Label == "cushion" {
+		switch f.Label {
+		case "cushion", "current", "projected", "warn", "act", "idle":
 			text = percentText(text)
+		case "source":
+			text = sourceText(text)
 		}
 		if n.Code == "cash_short" && currency != "" &&
 			(f.Label == "available" || f.Label == "due" || f.Label == "left") {
