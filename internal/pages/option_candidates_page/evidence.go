@@ -32,10 +32,28 @@ type rowEvidence struct {
 	atmNoReader bool // nil ATMFor
 }
 
-// evidenceSet is the evidence of the rows it was built for, by the row's position in them;
+// rowKey is the identity of a stored candidate: its instrument and alias.
+type rowKey struct {
+	id    int
+	alias string
+}
+
+func keyOfRow(c store.Candidate) rowKey { return rowKey{c.InstrumentID, c.Alias} }
+
+// at is the evidence of the candidate c, found by its identity.
+func (s evidenceSet) at(c store.Candidate) (rowEvidence, bool) {
+	i, ok := s.byRow[keyOfRow(c)]
+	if !ok {
+		return rowEvidence{}, false
+	}
+	return s.rows[i], true
+}
+
+// evidenceSet is the evidence of the rows it was built for, in their order and by the row's identity;
 // the zero value (no rows) makes every evidence cell the gap no_reader.
 type evidenceSet struct {
 	rows     []rowEvidence
+	byRow    map[rowKey]int // position in rows by the candidate's identity
 	chainDay contracts.Day
 	rateDay  contracts.Day
 }
@@ -56,7 +74,7 @@ func inputsOf(c Config, currency string) evidenceInputs {
 // evidenceOf evaluates the given short-put rows, whatever their stored status, once per row, in row order. Any reader error
 // and any Evaluate error but ErrBadInput is returned.
 func evidenceOf(ctx context.Context, in evidenceInputs, tickers map[int]string, gd contracts.Day, rate rateRead, rows []store.Candidate) (evidenceSet, error) {
-	set := evidenceSet{chainDay: gd, rateDay: rate.day}
+	set := evidenceSet{chainDay: gd, rateDay: rate.day, byRow: map[rowKey]int{}}
 	ratePct := ""
 	if oldest, err := daysBack(gd, maxRateAgeDays); err == nil && rate.day != "" && rate.day >= oldest {
 		ratePct = rate.text
@@ -100,6 +118,7 @@ func evidenceOf(ctx context.Context, in evidenceInputs, tickers map[int]string, 
 				return evidenceSet{}, fmt.Errorf("option_candidates_page: evidence: %w", err)
 			}
 		}
+		set.byRow[keyOfRow(c)] = len(set.rows)
 		set.rows = append(set.rows, r)
 	}
 	return set, nil
