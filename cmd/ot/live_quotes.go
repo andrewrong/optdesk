@@ -197,6 +197,19 @@ func (l *liveQuotes) open(ctx context.Context, m liveMarket, now time.Time) bool
 	return true
 }
 
+// marketOpen reports whether the market named market is inside its session; an empty name is any market.
+func (l *liveQuotes) marketOpen(ctx context.Context, now time.Time, market string) bool {
+	if market == "" {
+		return l.anyOpen(ctx, now)
+	}
+	for _, m := range l.markets {
+		if m.name == market && l.open(ctx, m, now) {
+			return true
+		}
+	}
+	return false
+}
+
 func (l *liveQuotes) anyOpen(ctx context.Context, now time.Time) bool {
 	for _, m := range l.markets {
 		if l.open(ctx, m, now) {
@@ -251,6 +264,12 @@ func (l *liveQuotes) OptionOpen(ctx context.Context, day contracts.Day) ([]contr
 
 // state is the RefreshState of a page whose cards are symbols: Enabled when a market is inside its session.
 func (l *liveQuotes) state(ctx context.Context, symbols []string) option_boards.RefreshState {
+	return l.stateIn(ctx, symbols, "")
+}
+
+// stateIn is state for a page whose symbols trade in the market named market ("US" or "JP"): Enabled only when that
+// market is inside its session. An empty market is any market.
+func (l *liveQuotes) stateIn(ctx context.Context, symbols []string, market string) option_boards.RefreshState {
 	if l == nil {
 		return option_boards.RefreshState{Reason: "live quotes are off (ot serve --live-quotes)"}
 	}
@@ -258,7 +277,7 @@ func (l *liveQuotes) state(ctx context.Context, symbols []string) option_boards.
 	switch {
 	case len(symbols) == 0:
 		s.Reason = "no symbols on this page"
-	case !l.anyOpen(ctx, l.d.Clock.Now()):
+	case !l.marketOpen(ctx, l.d.Clock.Now(), market):
 		s.Reason = "market closed"
 	default:
 		s.Enabled = true
