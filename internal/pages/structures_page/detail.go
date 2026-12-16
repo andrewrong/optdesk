@@ -141,8 +141,7 @@ func buildDetail(ctx context.Context, c Config, alias, structureID string, day c
 	if err != nil {
 		return nil, err
 	}
-	res := c.Structures().Evaluate(in, compute.StructureParams{MarkMaxAgeSessions: markMaxAgeSessions,
-		CaptureTarget: captureTarget, ExitDTE: exitDTE, CommissionDays: commissionDays})
+	res := c.Structures().Evaluate(in, structureParams())
 	s, ok := findByID(res, structureID)
 	if !ok {
 		vm.gapPage("partial", gap{Reason: reasonNoData, Text: notOpenText}, notOpenText, structureID)

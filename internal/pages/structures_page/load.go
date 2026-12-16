@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,6 +28,10 @@ const (
 	commissionDays     = 30
 	captureMaxProbe    = 4 // session days probed for the newest capture
 	termsBatch         = 500
+	reportLookback     = 14 // calendar days an earnings observation is searched back
+	defendDelta        = "0.5"
+	defendLossMultiple = "2"
+	longHoldOpenDTE    = 180
 )
 
 // load reads everything Evaluate needs through the readers of c, and the picked close of each held
@@ -63,7 +68,77 @@ func (c Config) loadIDs(ctx context.Context, alias string, day contracts.Day) (c
 	}
 	var closes map[string]shared.Close
 	in.Quotes, closes, err = c.quotes(ctx, in.Positions, stocks, day)
+	if err != nil {
+		return in, closes, stocks, err
+	}
+	in.Earnings, err = c.earnings(ctx, in.Positions, day)
 	return in, closes, stocks, err
+}
+
+// structureParams are the parameters of Evaluate; the numbers are those of optionstruct (Decision 13 and the
+// defend side), named again here.
+func structureParams() compute.StructureParams {
+	return compute.StructureParams{MarkMaxAgeSessions: markMaxAgeSessions, CaptureTarget: captureTarget,
+		ExitDTE: exitDTE, CommissionDays: commissionDays, DefendDelta: defendDelta,
+		DefendLossMultiple: defendLossMultiple, LongHoldOpenDTE: longHoldOpenDTE}
+}
+
+// earnings is the next listed report day of each open underlying, through the issuer of its row in the
+// underlying reader; either reader nil, or a symbol without issuer or report, leaves it out.
+func (c Config) earnings(ctx context.Context, ps []compute.LedgerPosition, day contracts.Day) (map[string]contracts.Day, error) {
+	if c.Earnings == nil || c.Underlying == nil {
+		return nil, nil
+	}
+	issuers, err := c.issuers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	from, err := shiftDay(day, -reportLookback)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]contracts.Day{}
+	for _, p := range ps {
+		issuer := issuers[p.Underlying]
+		if p.Status != "open" || issuer == "" || out[p.Underlying] != "" {
+			continue
+		}
+		rows, err := c.Earnings.EarningsDates(ctx, issuer, from, day)
+		if err != nil {
+			return nil, fmt.Errorf("structures_page: read earnings of %s: %w", p.Underlying, err)
+		}
+		if d := nextReport(rows, day); d != "" {
+			out[p.Underlying] = d
+		}
+	}
+	return out, nil
+}
+
+func (c Config) issuers(ctx context.Context) (map[string]string, error) {
+	rows, err := c.Underlying.Current(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("structures_page: read underlyings: %w", err)
+	}
+	out := map[string]string{}
+	for _, r := range rows {
+		if _, seen := out[r.Symbol]; !seen && r.Issuer != "" {
+			out[r.Symbol] = r.Issuer
+		}
+	}
+	return out, nil
+}
+
+// nextReport is the newest listed report day of rows that is not before day, "" when none.
+func nextReport(rows []contracts.EarningsDate, day contracts.Day) contracts.Day {
+	for _, r := range slices.Backward(rows) {
+		if string(r.Status) != "listed" || r.ReportDate == nil {
+			continue
+		}
+		if d := contracts.Day(r.ReportDate.Format(dayLayout)); d >= day {
+			return d
+		}
+	}
+	return ""
 }
 
 func (c Config) trades(ctx context.Context, alias string) ([]compute.LedgerTrade, error) {

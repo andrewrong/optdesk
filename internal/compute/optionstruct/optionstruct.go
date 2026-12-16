@@ -30,7 +30,7 @@ var noData = compute.FigureValue{Gap: gapNoData}
 // ID. The capture diff is Decision 2. A quote set that is empty gives FigureValue{Gap: "no_data"}.
 func (structures) Evaluate(in compute.StructureInput, params compute.StructureParams) compute.StructureResult {
 	var res compute.StructureResult
-	m := marker{quotes: in.Quotes, params: params, asOf: in.AsOf, days: in.SessionDays}
+	m := marker{quotes: in.Quotes, params: params, asOf: in.AsOf, days: in.SessionDays, earnings: in.Earnings}
 	units := recognise(in)
 	ids := map[string]int{}
 	for _, u := range units {
