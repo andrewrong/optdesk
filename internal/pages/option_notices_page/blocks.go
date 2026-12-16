@@ -7,6 +7,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -151,7 +152,7 @@ func okBlock(alias string, main bool, dataDay, buildDay contracts.Day, sessions 
 
 func noticeRowOf(alias string, i int, n compute.Notice) noticeRow {
 	row := noticeRow{ID: noticeID(alias, i, n.Code), Code: n.Code, Severity: n.Severity,
-		Title: clip(noticeTitle(n.Code)), Contract: clip(n.Contract), Facts: []fact{}, Reasons: []string{}}
+		Title: clip(noticeTitle(n.Code)), Contract: clip(contractText(n.Contract)), Facts: []fact{}, Reasons: []string{}}
 	if n.Expiry != "" {
 		e := string(n.Expiry)
 		row.Expiry = &e
@@ -190,4 +191,14 @@ func wholeAmountText(amount, currency string) string {
 		return text
 	}
 	return zeroCents.ReplaceAllString(text, "$1")
+}
+
+// contractText re-renders the stored "<symbol> <expiry> <strike> <C|P>" contract in the text shared by all pages;
+// a text of another shape stays as it is.
+func contractText(stored string) string {
+	f := strings.Fields(stored)
+	if len(f) != 4 {
+		return stored
+	}
+	return shared.ContractText(f[0], f[1], f[3], f[2], "")
 }

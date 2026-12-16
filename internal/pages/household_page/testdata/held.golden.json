@@ -23,7 +23,7 @@
   ],
   "gaps": [],
   "total": {
-    "text": "105,000.00",
+    "text": "$105,000.00",
     "currency": "USD",
     "day": "2026-11-10",
     "accounts_text": "main + wife"
@@ -70,11 +70,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "7,500.00"
+        "text": "$7,500.00"
       },
       "share": {
         "kind": "value",
-        "text": "7.1 %"
+        "text": "7.1%"
       },
       "earnings": {
         "kind": "date",
@@ -93,11 +93,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "2,000.00"
+        "text": "$2,000.00"
       },
       "share": {
         "kind": "value",
-        "text": "1.9 %"
+        "text": "1.9%"
       },
       "earnings": {
         "kind": "date",
@@ -116,11 +116,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "500.00"
+        "text": "$500.00"
       },
       "share": {
         "kind": "value",
-        "text": "0.5 %"
+        "text": "0.5%"
       },
       "earnings": {
         "kind": "gap",
@@ -138,11 +138,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "400.00"
+        "text": "$400.00"
       },
       "share": {
         "kind": "value",
-        "text": "0.4 %"
+        "text": "0.4%"
       },
       "earnings": {
         "kind": "gap",
@@ -160,11 +160,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "300.00"
+        "text": "$300.00"
       },
       "share": {
         "kind": "value",
-        "text": "0.3 %"
+        "text": "0.3%"
       },
       "earnings": {
         "kind": "gap",
@@ -182,11 +182,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "200.00"
+        "text": "$200.00"
       },
       "share": {
         "kind": "value",
-        "text": "0.2 %"
+        "text": "0.2%"
       },
       "earnings": {
         "kind": "gap",
@@ -204,11 +204,11 @@
       ],
       "value": {
         "kind": "value",
-        "text": "−300.00"
+        "text": "-$300.00"
       },
       "share": {
         "kind": "value",
-        "text": "−0.3 %"
+        "text": "−0.3%"
       },
       "earnings": {
         "kind": "gap",
@@ -243,7 +243,7 @@
   ],
   "rows_sum": {
     "kind": "value",
-    "text": "10,600.00 USD"
+    "text": "$10,600.00"
   },
   "lead_notes": [
     "市值 = 持股数 x 最近一次收盘价（最多早 5 天，日元按全家同一个 JPY 折成美元）；总资产 = 各账户采集日的净值之和（含现金和期权），所以各行占比之和小于 100 %。",

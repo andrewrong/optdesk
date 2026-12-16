@@ -270,7 +270,7 @@ func (b *builder) fill(vm *detailModel) {
 func (b *builder) sentence() string {
 	switch v := b.money(b.s.Figures.UnrealizedPnL).(type) {
 	case usd:
-		return clip("Current P&L " + v.Text + " USD, valued at mid price")
+		return clip("Current P&L " + v.Text + ", valued at mid price")
 	default:
 		return "Current P&L: no data yet"
 	}
@@ -329,7 +329,26 @@ func intText(s string) (int, bool) {
 // usdCell is the Usd cell of a stored decimal text that is a JSON number.
 func usdCell(text string) (usd, bool) {
 	n, ok := numberLiteral(text)
-	return usd{Value: n, Text: text, Unit: "usd"}, ok
+	return usd{Value: n, Text: priceText(text), Unit: "usd"}, ok
+}
+
+// amountCell is the Usd cell of a stored decimal text shown as money ("$130.00"); the value stays the stored number.
+func amountCell(text string) (usd, bool) {
+	n, ok := numberLiteral(text)
+	d, err := decimal.NewFromString(text)
+	if !ok || err != nil {
+		return usd{}, false
+	}
+	return usd{Value: n, Text: siteMoney(d), Unit: "usd"}, true
+}
+
+// priceText is a stored price with at most 2 decimals and no trailing zeros ("2.5", "150").
+func priceText(text string) string {
+	d, err := decimal.NewFromString(text)
+	if err != nil {
+		return text
+	}
+	return d.Round(2).String()
 }
 
 // spotMark is the stale mark of the cached price for the aria text, empty for a fresh price.

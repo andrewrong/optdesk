@@ -5,10 +5,10 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 const (
@@ -24,26 +24,12 @@ var (
 
 var errBadDecimal = errors.New("structures_page: bad decimal text")
 
-// percentText writes the stored decimal text "0.123456" as "12.3456%": the decimal point moves two
-// places in the text, the digits are kept and nothing is rounded.
+// percentText writes the stored ratio text "0.123456" as "12.3%" (the shared text of every page).
 func percentText(text string) (string, error) {
-	m := decimalPattern.FindStringSubmatch(text)
-	if m == nil {
+	if !decimalPattern.MatchString(text) {
 		return "", errBadDecimal
 	}
-	sign, whole, frac := m[1], m[2], m[3]
-	if len(frac) < 2 {
-		frac += strings.Repeat("0", 2-len(frac))
-	}
-	whole = strings.TrimLeft(whole+frac[:2], "0")
-	if whole == "" {
-		whole = "0"
-	}
-	out := whole
-	if rest := frac[2:]; rest != "" {
-		out += "." + rest
-	}
-	return sign + out + "%", nil
+	return shared.PercentText(text)
 }
 
 // numberLiteral is the stored decimal text as a JSON number, when the text is one.

@@ -29,7 +29,7 @@ func TestPayoffPointsFromCompute(t *testing.T) {
 	if spot := obj(t, p["spot"]); spot["text"] != "320" || spot["unit"] != "usd" {
 		t.Errorf("spot = %v", spot)
 	}
-	if be := obj(t, p["break_even"]); be["text"] != "308.5000" {
+	if be := obj(t, p["break_even"]); be["text"] != "$308.50" {
 		t.Errorf("break_even = %v", be)
 	}
 	if b := obj(t, p["band"]); b["low"] != 238.0 || b["high"] != 372.0 || !strings.Contains(b["text"].(string), "not a one standard deviation band") {
@@ -183,7 +183,7 @@ func TestStructuresLevelDistanceFromCurrentPrice(t *testing.T) {
 	for _, l := range list(t, buildWith(t, c, spreadID)["key_levels"]) {
 		got = append(got, obj(t, l)["distance"].(string))
 	}
-	want := []string{"-9.0909%", "-6.0606%", "-6.5152%"}
+	want := []string{"-9.1%", "-6.1%", "-6.5%"}
 	if len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Errorf("distances = %v, want %v from the cached 330", got, want)
 	}

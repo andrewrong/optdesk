@@ -69,12 +69,16 @@ func (c cells) reasonOf(f compute.FigureValue) string {
 	return f.Gap
 }
 
-// text copies the money text of a figure, or a gap.
-func (c cells) text(f compute.FigureValue) any {
+// moneyText is a figure as a money text with its currency symbol and 2 decimals; a text that is not a number is a gap.
+func (c cells) moneyText(f compute.FigureValue, currency string) any {
 	if r := c.reasonOf(f); r != "" {
 		return mkGap(r)
 	}
-	return f.Value
+	t, err := shared.MoneyText(f.Value, currency)
+	if err != nil {
+		return mkGap(reasonMissing)
+	}
+	return t
 }
 
 // money is the Usd cell of a figure; a text that is not a number is a gap.
@@ -86,7 +90,11 @@ func (c cells) money(f compute.FigureValue) any {
 	if !ok {
 		return mkGap(reasonMissing)
 	}
-	return usd{Value: n, Text: f.Value, Unit: "usd"}
+	d, err := decimal.NewFromString(f.Value)
+	if err != nil {
+		return mkGap(reasonMissing)
+	}
+	return usd{Value: n, Text: siteMoney(d), Unit: "usd"}
 }
 
 // listMoney is the Usd cell of a list figure: Value is the stored number, Text has two decimals
@@ -178,8 +186,8 @@ func (c cells) compare(s compute.Structure) *compare {
 		captured = s.CaptureParam
 	}
 	return &compare{
-		CloseCost: c.text(s.Figures.CloseCost), RollNet: c.text(s.Figures.RollNet),
-		CashAfter: c.text(s.Figures.CashAfter), RecentCommission: c.text(s.Figures.RecentCommission),
+		CloseCost: c.moneyText(s.Figures.CloseCost, s.Currency), RollNet: c.moneyText(s.Figures.RollNet, s.Currency),
+		CashAfter: c.moneyText(s.Figures.CashAfter, s.Currency), RecentCommission: c.moneyText(s.Figures.RecentCommission, s.Currency),
 		CapturedParam: "Earned ratio " + captured, ExitDTEParam: "Days before expiry " + s.ExitDTEParam,
 	}
 }

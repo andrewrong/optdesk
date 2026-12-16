@@ -219,8 +219,8 @@
         "rows": [
           {
             "code": {
-              "text": "XYZ 11-20 P100",
-              "value": "XYZ 11-20 P100"
+              "text": "XYZ 2026-11-20 put 100",
+              "value": "XYZ 2026-11-20 put 100"
             },
             "name": {
               "text": "XYZ 卖出看跌 Sell put",
@@ -279,8 +279,8 @@
           },
           {
             "code": {
-              "text": "ZZZ 12-18 C50",
-              "value": "ZZZ 12-18 C50"
+              "text": "ZZZ 2026-12-18 call 50",
+              "value": "ZZZ 2026-12-18 call 50"
             },
             "name": {
               "text": "ZZZ 买入看涨 Buy call",
