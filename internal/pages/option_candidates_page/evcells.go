@@ -46,14 +46,14 @@ func evidenceCols(set evidenceSet) []colDef {
 	}
 }
 
-// evCell reads the evidence of the row at position i; a row with no evidence, no spot, no reader or
+// evCell reads the evidence of the row c by its identity; a row with no evidence, no spot, no reader or
 // an unreadable answer has the same gap in every column.
 func evCell(set evidenceSet, f func(rowEvidence, store.Candidate) any) func(int, store.Candidate) any {
-	return func(i int, c store.Candidate) any {
-		if i < 0 || i >= len(set.rows) {
+	return func(_ int, c store.Candidate) any {
+		r, found := set.at(c)
+		if !found {
 			return mkGap("no_reader", gapNoReader)
 		}
-		r := set.rows[i]
 		switch r.state {
 		case evNoSpot:
 			return mkGap("no_data", gapNoSpot)
