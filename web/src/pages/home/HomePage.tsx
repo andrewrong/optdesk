@@ -17,6 +17,7 @@ import { MarketSummaryCard } from './MarketSummaryCard'
 import { OptionsSummaryCard } from './OptionsSummaryCard'
 import { OverviewCard } from './OverviewCard'
 import { StaleAlert, useClock } from './StaleAlert'
+import { TodayCard } from './TodayCard'
 
 type Validation = { ok: true; payload: Payload } | { ok: false; gap: Gap; errors: never[] }
 
@@ -92,6 +93,7 @@ export function HomePage({ payload }: { payload: Payload }) {
   return (
     <div className="space-y-4" data-page="home-page">
       <FreshnessBanner payload={payload} />
+      {payload.today ? <TodayCard today={payload.today} /> : null}
       <OverviewCard payload={payload} />
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
         <div className="min-w-0">
