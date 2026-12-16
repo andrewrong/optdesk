@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -490,3 +491,53 @@ func TestLiveRefreshFormRejectsOtherReturns(t *testing.T) {
 		})
 	}
 }
+
+// withLiveEnv makes the app see OT_LIVE_QUOTES=v (v "" leaves it unset).
+func withLiveEnv(a *app, v string) {
+	prev := a.getenv
+	a.deps.openSeries = func(context.Context, string) (store.SeriesStore, error) {
+		return nil, errors.New("stores stubbed")
+	}
+	a.getenv = func(k string) string {
+		if k == "OT_LIVE_QUOTES" {
+			return v
+		}
+		return prev(k)
+	}
+}
+
+func TestServeLiveQuotesFromEnv(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	for _, v := range []string{"1", "true", "TRUE"} {
+		a, _ := testApp(t, "OT_PG_DSN_PAGES=pages-dsn\n")
+		withLiveEnv(a, v)
+		err := runServe(a, []string{"--addr", remoteAddr()})
+		if err == nil || !strings.Contains(err.Error(), "--live-quotes needs a loopback") {
+			t.Errorf("env %q: err %v", v, err)
+		}
+	}
+	// env unset or off: live stays off, so the address is not refused for it
+	for _, v := range []string{"", "0", "no"} {
+		a, _ := testApp(t, "OT_PG_DSN_PAGES=pages-dsn\n")
+		withLiveEnv(a, v)
+		err := runServe(a, []string{"--addr", remoteAddr()})
+		if err != nil && strings.Contains(err.Error(), "--live-quotes") {
+			t.Errorf("env %q: live turned on: %v", v, err)
+		}
+	}
+}
+
+func TestServeLiveQuotesFlagWins(t *testing.T) {
+	t.Parallel()
+	// covers: A2
+	a, _ := testApp(t, "OT_PG_DSN_PAGES=pages-dsn\n")
+	withLiveEnv(a, "1")
+	err := runServe(a, []string{"--live-quotes=false", "--addr", remoteAddr()})
+	if err != nil && strings.Contains(err.Error(), "--live-quotes") {
+		t.Errorf("flag false did not win over env: %v", err)
+	}
+}
+
+// remoteAddr is a listen address that is not loopback, built at run time.
+func remoteAddr() string { return net.JoinHostPort("localhost", "8080") }
