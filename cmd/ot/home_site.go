@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/pages/shared"
@@ -208,13 +209,8 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 	if err != nil {
 		return nil, err
 	}
-	var notices []hoursnotice.Notice
-	if rd.hours != nil {
-		// A failed read leaves the overview without notices; the page is built as it is without the reader.
-		if n, err := rd.hours.Notices(ctx); err == nil {
-			notices = n
-		}
-	}
+	hours := homeHours(ctx, rd)
+	tm := homeTodayMembers(ctx, a, rd, day, now)
 	return home_page.Compose(home_page.Input{
 		RunID: runID, BuildID: build, Scope: scope, Zone: zone,
 		Title: "Today", Say: "Five cards, one page.",
@@ -222,8 +218,54 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 			Macro: "/macro", Market: "/" + siteMarketStateRoute, Household: "/" + siteHouseholdRoute,
 			Companies: "/" + siteCompaniesRoute, Options: "/" + siteOptionRoute,
 		},
-		Household: hh, Companies: co, Macro: ma, Market: mk, Options: op, HoursNotices: notices,
+		Household: hh, Companies: co, Macro: ma, Market: mk, Options: op, HoursNotices: hours,
+		Notices: tm.notices, NoticesErr: tm.noticesErr, Structures: tm.structures, StructuresErr: tm.structuresErr,
 	}, now)
+}
+
+// homeHours reads the hours notices; a failed read leaves the overview without notices, and so does no reader.
+func homeHours(ctx context.Context, rd siteReaders) []hoursnotice.Notice {
+	if rd.hours == nil {
+		return nil
+	}
+	n, err := rd.hours.Notices(ctx)
+	if err != nil {
+		return nil
+	}
+	return n
+}
+
+type todayMembers struct {
+	notices, structures       []byte
+	noticesErr, structuresErr string
+}
+
+// homeTodayMembers builds the notices and structures pages for the today block. A deps without the page builders
+// (a test app) leaves a member out without a gap.
+func homeTodayMembers(ctx context.Context, a *app, rd siteReaders, day contracts.Day, now time.Time) todayMembers {
+	clk := homeClock{now}
+	var m todayMembers
+	if a.deps.optionNoticesPage != nil {
+		m.notices, m.noticesErr = homeMember(buildNotices(ctx, a, clk, string(day), rd))
+	}
+	if a.deps.structuresListPage != nil {
+		m.structures, m.structuresErr = homeMember(buildPositions(ctx, a, clk, string(day), rd, kindList, "", url.Values{}))
+	}
+	return m
+}
+
+// homeClock is the clock of one home build: the build time.
+type homeClock struct{ now time.Time }
+
+func (c homeClock) Now() time.Time { return c.now }
+
+// homeMember turns the result of a member builder into the Input fields of home_page: a failed member gives no
+// document and a text for the error flag; the home page is built without it and shows a gap.
+func homeMember(doc []byte, err error) ([]byte, string) {
+	if err != nil {
+		return nil, err.Error()
+	}
+	return doc, ""
 }
 
 // homeIndexIDs maps SPX, NDX and RUT to the instrument ids of their IBKR index bars. With no index id reader

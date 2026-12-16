@@ -2658,6 +2658,7 @@ export interface HomePage {
   market: MarketSummaryV3;
   options: OptionsSummaryV3;
   stale_after: Timestamp;
+  today?: Today;
 }
 /**
  * The data time of one source behind the card.
@@ -3182,4 +3183,44 @@ export interface CountFigure {
   text: Text23;
   unit: Unit12;
   value: Value12;
+}
+/**
+ * What to handle today; optional, older front ends ignore it.
+ */
+export interface Today {
+  title: string;
+  text?: string;
+  /**
+   * @maxItems 6
+   */
+  items:
+    | []
+    | [TodayItem]
+    | [TodayItem, TodayItem]
+    | [TodayItem, TodayItem, TodayItem]
+    | [TodayItem, TodayItem, TodayItem, TodayItem]
+    | [TodayItem, TodayItem, TodayItem, TodayItem, TodayItem]
+    | [TodayItem, TodayItem, TodayItem, TodayItem, TodayItem, TodayItem];
+  decide: TodayDecide;
+  data_line?: BlockLink;
+}
+/**
+ * One thing to handle today.
+ */
+export interface TodayItem {
+  severity: "act" | "warn";
+  title: string;
+  text: string;
+  href: string;
+}
+/**
+ * The structures to decide this week, at most 3 rows.
+ */
+export interface TodayDecide {
+  title: string;
+  /**
+   * @maxItems 3
+   */
+  rows: [] | [BlockLink] | [BlockLink, BlockLink] | [BlockLink, BlockLink, BlockLink];
+  more_text?: string;
 }

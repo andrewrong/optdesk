@@ -9,3 +9,22 @@ const (
 	// market, day, our hours, IBKR hours.
 	calendarGapFmt = "%s %s 本站 %s，IBKR %s"
 )
+
+// The Chinese sentences of the today block.
+const (
+	todayTitle        = "今天要处理"
+	decideTitle       = "本周待决策"
+	todayNothing      = "今天没有要处理的事"
+	noticesGapText    = "提醒页没有生成，今天要处理的事可能不全"
+	structuresGapText = "结构页没有生成，本周待决策可能不全"
+	cashShortFmt      = "%s：所需现金 %s，可用 %s，缺 %s"
+	decideMoreFmt     = "还有 %d 个，见结构页"
+)
+
+// Fact labels of a cash_short notice (the Chinese part of the label) and the separator of a notice line.
+const (
+	noticeSep     = "："
+	factDue       = "所需现金"
+	factAvailable = "可用现金"
+	factLeft      = "剩余现金"
+)
