@@ -209,6 +209,12 @@ func aliasOf(ctx context.Context, c Config, alias string, main bool, day contrac
 			in.Closes = closes
 		}
 	}
+	if c.Marks != nil && in.Source == "estimate" {
+		// a failed mark read leaves the options without a mark price: the rule lists them as missing.
+		if marks, err := c.Marks.Marks(ctx, alias, string(cp.Day)); err == nil {
+			addMarkPrices(in.Positions, cp.Positions, marks)
+		}
+	}
 	note := ""
 	if c.Candidates != nil {
 		guards, found, err := guardInputs(ctx, c.Candidates, alias, cp.Day)

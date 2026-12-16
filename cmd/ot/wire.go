@@ -435,7 +435,7 @@ func newOptionNoticesPage(zone *time.Location, runID, buildID, scope, main strin
 	return option_notices_page.NewPage(option_notices_page.Config{
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone, Main: main, Aliases: aliases,
 		Account: acct, Candidates: cands, Earnings: earn, Sessions: sessions, CalendarID: instrumentclass.CalendarUS, Rule: rule, Params: params,
-		Sources: margin.sources, Closes: margin.closes,
+		Sources: margin.sources, Closes: margin.closes, Marks: margin.marks,
 	})
 }
 

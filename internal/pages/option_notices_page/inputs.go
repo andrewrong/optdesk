@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
 const kindHeldCallGuard = "held_call_guard"
@@ -131,4 +132,20 @@ func positionSymbols(rows []store.Position) []string {
 		out = append(out, p.Symbol)
 	}
 	return out
+}
+
+// addMarkPrices sets the mark price of each position of in (parallel to rows) from the mark of its conid; a
+// position with no ok mark or no price keeps none.
+func addMarkPrices(in []compute.NoticePosition, rows []store.Position, marks []mark.PositionMark) {
+	price := map[int64]string{}
+	for _, m := range marks {
+		if m.Price != "" && m.Status == "ok" {
+			price[m.ConID] = m.Price
+		}
+	}
+	for i, r := range rows {
+		if i < len(in) {
+			in[i].MarkPrice = price[r.ConID]
+		}
+	}
 }

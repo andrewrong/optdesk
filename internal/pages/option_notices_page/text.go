@@ -1,6 +1,7 @@
 package option_notices_page
 
 import (
+	"fmt"
 	"math/big"
 	"regexp"
 	"strconv"
@@ -261,20 +262,20 @@ func percentText(ratio string) string {
 
 // usageText is the margin usage line: the current and the projected ratio with the two limits, and the
 // estimate label for an estimated source.
-func usageText(m compute.MarginUsage, p compute.NoticeParams) string {
+func usageText(m compute.MarginUsage, p compute.NoticeParams, dataDay contracts.Day) string {
 	t := usageHead + percentText(m.Current) + usageArrow + percentText(m.Projected) + usageLimitOpen +
 		thresholdText(p.UsageWarn) + usageLimitSep + thresholdText(p.UsageAct) + usageLimitClose
 	if m.Source == "estimate" {
-		t += usageSep + estimateText
+		t += usageSep + fmt.Sprintf(estimateText, dataDay)
 	}
 	return t
 }
 
 // sourceText is the text of the source fact of a usage notice.
-func sourceText(source string) string {
+func sourceText(source string, dataDay contracts.Day) string {
 	switch source {
 	case "estimate":
-		return estimateText
+		return fmt.Sprintf(estimateText, dataDay)
 	case "real":
 		return realText
 	}

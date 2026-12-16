@@ -60,7 +60,7 @@ const (
 	usageLimitOpen  = "（阈值 "
 	usageLimitSep   = "/"
 	usageLimitClose = "）"
-	estimateText    = "估算（按 Flex 持仓，前一交易日）"
+	estimateText    = "估算（按 Flex 持仓，数据日 %s）"
 	realText        = "券商账户数据 Broker account values"
 	usageSep        = "；"
 )
