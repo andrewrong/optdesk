@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/shopspring/decimal"
 )
@@ -52,6 +53,7 @@ func mkGap(reason string) gap {
 // a missing quote is then the gap no_reader.
 type cells struct {
 	noQuotes bool
+	day      contracts.Day  // the page day, for the days to expiry
 	exDiv    map[string]any // the ex_dividend cell of each structure id, list only
 }
 

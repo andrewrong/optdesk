@@ -185,3 +185,14 @@ const (
 	labelWithStock = "含正股"
 	labelSep       = "；"
 )
+
+const (
+	linkPnL        = "盈亏拆分 P&L breakdown"
+	linkSpreadLegs = "价差腿 Spread legs"
+	linkTracking   = "跟踪 Tracking"
+	dteExpiredText = "已到期"
+	dteDaysFmt     = "%d 天"
+	usageHead      = "保证金占用 "
+	hintEarnedFmt  = "已赚 %d%%，可考虑平仓"
+	hintNearText   = "临近到期"
+)

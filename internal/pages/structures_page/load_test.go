@@ -90,6 +90,9 @@ type stubRule struct {
 }
 
 func (s stubRule) Evaluate(in compute.StructureInput, p compute.StructureParams) compute.StructureResult {
+	if in.Alias == "second" {
+		return compute.StructureResult{} // the second alias of the rig holds no options
+	}
 	*s.in, *s.params = in, p
 	return s.res
 }

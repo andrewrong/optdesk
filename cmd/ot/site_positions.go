@@ -159,5 +159,5 @@ func structuresConfig(a *app, rd siteReaders, aliases []string, buildID string, 
 	return structures_page.Config{RunID: "ot-serve", BuildID: buildID, Zone: a.profile.Zone, Aliases: aliases,
 		Ledger: rd.ledger, Account: rd.account, Eod: rd.eod, Sessions: rd.sessions, Terms: rd.terms,
 		Ledgers: rd.ledgers, Structures: rd.structures, Bars: rd.bars, Dividends: rd.dividends,
-		StockIDs: structuresStockIDs(rd), CurrentPrice: currentPriceFunc(price)}
+		StockIDs: structuresStockIDs(rd), CurrentPrice: currentPriceFunc(price), Notices: structuresNotices(a, rd)}
 }

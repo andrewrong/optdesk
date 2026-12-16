@@ -20,6 +20,13 @@ type StockIDReader interface {
 	StockIDs(ctx context.Context, names []string) ([]store.InstrumentName, error)
 }
 
+// AccountNotice is what the notices page says about one account: the margin usage text and the counts of its
+// act and warn notices. The list page copies it into its accounts summary.
+type AccountNotice struct {
+	MarginText          string
+	ActCount, WarnCount int
+}
+
 // Config is what the structures pages need besides the series reader. A nil reader is the gap no_reader; a nil
 // Zone or an alias not in Aliases is an error of Build.
 type Config struct {
@@ -37,6 +44,8 @@ type Config struct {
 	Ledgers        compute.NewOptionLedgerFunc
 	Structures     compute.NewOptionStructuresFunc
 	Spreads        spreadlegsapi.NewSpreadFunc // nil gives the gap no_reader on the spread legs page; the other pages ignore it
+	// Notices gives the notice summary of each alias it knows on day; nil gives accounts without margin text.
+	Notices func(ctx context.Context, day contracts.Day) (map[string]AccountNotice, error)
 	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil gives the payoff no spot.
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 }
