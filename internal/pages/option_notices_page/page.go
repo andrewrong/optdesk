@@ -24,6 +24,14 @@ type Config struct {
 	Earnings              store.EarningsDateReader // nil gives the gap no_reader
 	Rule                  compute.OptionNotices    // nil is an error of Build
 	Params                compute.NoticeParams
+	Sources               map[string]string // alias to margin source: real, estimate or cash; an alias not listed is cash
+	Closes                CloseReader       // nil gives the rule no closes
+}
+
+// CloseReader gives the latest closing price on or before day of each symbol it knows; a symbol with no
+// price is left out.
+type CloseReader interface {
+	Closes(ctx context.Context, symbols []string, day contracts.Day) ([]compute.NoticeClose, error)
 }
 
 // NewPage is the option_notices_page page for c.

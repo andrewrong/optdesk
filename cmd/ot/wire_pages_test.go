@@ -49,7 +49,8 @@ func TestOptionCandidatesPageWiresReader(t *testing.T) {
 func TestOptionNoticesPageWiresRule(t *testing.T) {
 	t.Parallel()
 	d := newDeps()
-	p := d.optionNoticesPage(time.UTC, "ot-page", "dev", "notices", "main", []string{"main"}, nil, nil, nil, nil, d.newOptionNotices(), d.noticeParams())
+	p := d.optionNoticesPage(time.UTC, "ot-page", "dev", "notices", "main", []string{"main"}, nil, nil, nil, nil,
+		d.newOptionNotices(), d.noticeParams(), noticeMargin{})
 	if p.Meta.Name != "option_notices_page" || p.Meta.Schema != "page.option_notices_page.v1" {
 		t.Fatalf("meta %+v", p.Meta)
 	}
@@ -96,7 +97,7 @@ func TestOptionNoticesPageReadsSessionDays(t *testing.T) {
 	d := newDeps()
 	s := &recordingSessions{}
 	p := d.optionNoticesPage(time.UTC, "ot-page", "dev", "notices", demoNoticesMain, []string{demoNoticesMain}, demoNoticeAccount{}, nil, nil, s,
-		d.newOptionNotices(), d.noticeParams())
+		d.newOptionNotices(), d.noticeParams(), noticeMargin{})
 	if _, err := p.Build(t.Context(), nil, "2026-11-18", time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}

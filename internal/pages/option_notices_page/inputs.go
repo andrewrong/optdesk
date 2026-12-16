@@ -118,3 +118,17 @@ func earningsInputs(ctx context.Context, r store.EarningsDateReader, rows []stor
 	}
 	return out, nil
 }
+
+// positionSymbols are the distinct symbols of the positions in first-seen order.
+func positionSymbols(rows []store.Position) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, p := range rows {
+		if p.Symbol == "" || seen[p.Symbol] {
+			continue
+		}
+		seen[p.Symbol] = true
+		out = append(out, p.Symbol)
+	}
+	return out
+}

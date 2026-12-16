@@ -28,3 +28,15 @@ const (
 	factAvailable = "可用现金"
 	factLeft      = "剩余现金"
 )
+
+// Fact labels of a margin_usage notice, its line and the prefix of the estimate source text.
+const (
+	factUsage      = "当前占用"
+	factProjected  = "行权后占用"
+	factWarn       = "提醒阈值"
+	factAct        = "处理阈值"
+	factSource     = "来源"
+	usageFmt       = "%s：保证金占用 %s → 行权后 %s（阈值 %s/%s）"
+	usageSourceSep = "，"
+	estimatePrefix = "估算"
+)

@@ -761,28 +761,6 @@ type OptionResults interface {
 // NewOptionResultsFunc builds an OptionResults.
 type NewOptionResultsFunc func() OptionResults
 
-// NoticePosition is one held position as plain text, for the option notices.
-type NoticePosition struct {
-	Symbol, SecType, Expiry, Strike, Right, Multiplier, Quantity, Currency string
-}
-
-// NoticeGuard is a stored held-call guard verdict; Reasons are the codes of its blocked gates.
-type NoticeGuard struct {
-	Symbol, Expiry, Strike, Status string
-	Reasons                        []string
-}
-
-// NoticeEarnings is the next earnings day of an issuer; Next is nil when none is known.
-type NoticeEarnings struct {
-	Symbol string
-	Next   *contracts.Day
-}
-
-// NoticeValue is one stored account value as decimal text, such as the cushion tag.
-type NoticeValue struct {
-	Tag, Value, Currency string
-}
-
 // NoticeInput is the stored rows of one alias, converted to plain values.
 type NoticeInput struct {
 	Day           contracts.Day
@@ -794,12 +772,15 @@ type NoticeInput struct {
 	Guards        []NoticeGuard
 	Earnings      []NoticeEarnings
 	Values        []NoticeValue
+	Source        string // real, estimate or cash (empty is cash): how the margin of the alias is known
+	Closes        []NoticeClose
 }
 
-// NoticeParams holds the thresholds; the cushion limits are decimal text.
+// NoticeParams holds the thresholds; the cushion and usage limits are decimal text (usage is a ratio, 0.50 is 50%).
 type NoticeParams struct {
-	ExpiryDays              int
-	CushionWarn, CushionAct string
+	ExpiryDays                     int
+	CushionWarn, CushionAct        string
+	UsageWarn, UsageAct, UsageIdle string
 }
 
 // Notice is one open notice, with its severity (info, warn, act).
@@ -826,6 +807,7 @@ type NoticeResult struct {
 	Notices     []Notice
 	CashByDate  []CashDay
 	Cushion     string
+	Margin      *MarginUsage // nil when the source is cash or the figures are missing
 }
 
 // OptionNotices evaluates the option notices of one alias, purely: no I/O, no clock.

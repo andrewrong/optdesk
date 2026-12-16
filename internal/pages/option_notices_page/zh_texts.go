@@ -33,6 +33,8 @@ const (
 	titleCushionLow     = "Cushion 偏低 Cushion is low"
 	titleCaptureStale   = "持仓快照过旧 Position snapshot is too old"
 	titleCashShort      = "现金不足 Cash is short"
+	titleMarginUsage    = "保证金占用偏高 Margin usage is high"
+	titleMarginIdle     = "资金闲置 Funds are idle"
 
 	labelEarnings    = "财报日 Earnings date"
 	labelCaptureDay  = "快照日 Snapshot day"
@@ -42,4 +44,23 @@ const (
 	labelDue         = "所需现金 Cash needed"
 	labelLeft        = "剩余现金 Cash left"
 	labelShortDays   = "不足的天数 Days short"
+	labelSource      = "来源 Source"
+	labelCurrent     = "当前占用 Current usage"
+	labelProjected   = "行权后占用 After exercise"
+	labelUsageWarn   = "提醒阈值 Warn limit"
+	labelUsageAct    = "处理阈值 Act limit"
+	labelUsageIdle   = "闲置阈值 Idle limit"
+	labelMissing     = "缺收盘价 No close"
+)
+
+// Texts of the margin usage line and the source fact.
+const (
+	usageHead       = "保证金占用 "
+	usageArrow      = " → 行权后 "
+	usageLimitOpen  = "（阈值 "
+	usageLimitSep   = "/"
+	usageLimitClose = "）"
+	estimateText    = "估算（按 Flex 持仓，前一交易日）"
+	realText        = "券商账户数据 Broker account values"
+	usageSep        = "；"
 )

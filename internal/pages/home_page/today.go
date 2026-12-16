@@ -37,6 +37,7 @@ type today struct {
 
 type noticesView struct {
 	Accounts []struct {
+		Alias   string `json:"alias"`
 		Notices []struct {
 			Severity string `json:"severity"`
 			Title    string `json:"title"`
@@ -132,6 +133,9 @@ func noticeItems(doc []byte) ([]todayItem, error) {
 				if due, ok := facts[factDue]; ok {
 					text = fmt.Sprintf(cashShortFmt, who, due, facts[factAvailable], strings.TrimPrefix(facts[factLeft], "-"))
 				}
+				if cur, ok := facts[factUsage]; ok {
+					text = usageItemText(a.Alias, facts, cur)
+				}
 				out = append(out, todayItem{Severity: sev, Title: zhPart(n.Title), Text: text, Href: noticesHref})
 			}
 		}
@@ -167,4 +171,15 @@ func decideRows(doc []byte) ([]Link, string, error) {
 		more = fmt.Sprintf(decideMoreFmt, len(all)-maxDecideRows)
 	}
 	return rows, more, nil
+}
+
+// usageItemText is the line of a margin_usage notice: the alias, the current and the projected ratio with the
+// two limits, and the source text when it is an estimate.
+func usageItemText(alias string, facts map[string]string, current string) string {
+	limit := func(s string) string { return strings.Replace(s, ".0%", "%", 1) }
+	text := fmt.Sprintf(usageFmt, alias, current, facts[factProjected], limit(facts[factWarn]), limit(facts[factAct]))
+	if src := facts[factSource]; strings.HasPrefix(src, estimatePrefix) {
+		text += usageSourceSep + src
+	}
+	return text
 }

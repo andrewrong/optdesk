@@ -202,7 +202,13 @@ func sessionDays(ctx context.Context, c Config, day contracts.Day) ([]contracts.
 func aliasOf(ctx context.Context, c Config, alias string, main bool, day contracts.Day, sessions []contracts.Day, cp capture) (aliasBlock, error) {
 	in := compute.NoticeInput{Day: day, Alias: alias, CaptureDay: cp.Day, Positions: noticePositions(cp.Positions),
 		PrevDay: cp.PrevDay, PrevPositions: noticePositions(cp.Prev), Guards: []compute.NoticeGuard{},
-		Earnings: []compute.NoticeEarnings{}, Values: noticeValues(cp.Values)}
+		Earnings: []compute.NoticeEarnings{}, Values: noticeValues(cp.Values), Source: c.Sources[alias]}
+	if c.Closes != nil {
+		// a failed close read leaves the rule without closes: the margin is then partial, never a failed page.
+		if closes, err := c.Closes.Closes(ctx, positionSymbols(cp.Positions), day); err == nil {
+			in.Closes = closes
+		}
+	}
 	note := ""
 	if c.Candidates != nil {
 		guards, found, err := guardInputs(ctx, c.Candidates, alias, cp.Day)

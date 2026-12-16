@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -24,6 +25,7 @@ type noticesReaders struct {
 	cands    store.CandidateReader
 	earn     store.EarningsDateReader
 	sessions store.SessionDayReader
+	closes   option_notices_page.CloseReader // nil: the rule gets no closes
 }
 
 // noticeAliases reads the main alias and the aliases to show as the account job reads them: the main alias
@@ -55,7 +57,8 @@ func buildNotices(ctx context.Context, a *app, clk clock.Clock, dayFlag string, 
 	if err != nil {
 		return nil, err
 	}
-	p, err := newNoticesPage(a, "ot-serve", noticesReaders{account: rd.noticeAccount, cands: rd.cands, earn: rd.earnings, sessions: rd.sessions})
+	p, err := newNoticesPage(a, "ot-serve", noticesReaders{account: rd.noticeAccount, cands: rd.cands, earn: rd.earnings, sessions: rd.sessions,
+		closes: noticeCloses(a, rd)})
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +74,13 @@ func newNoticesPage(a *app, runID string, r noticesReaders) (pages.Page, error) 
 	}
 	var rule compute.OptionNotices = demoNoticeRule{}
 	params := compute.NoticeParams{}
+	var margin noticeMargin
 	if a.profile.Name != "demo" {
 		rule, params = a.deps.newOptionNotices(), a.deps.noticeParams()
+		margin = noticeMargin{sources: marginSources(a.getenv(marginSourcesEnv), main, aliases), closes: r.closes}
 	}
 	return a.deps.optionNoticesPage(a.profile.Zone, runID, buildIDOf(version), "notices", main, aliases,
-		r.account, r.cands, r.earn, r.sessions, rule, params), nil
+		r.account, r.cands, r.earn, r.sessions, rule, params, margin), nil
 }
 
 // noticesPageNamed returns option_notices_page for ot page and a close function: the account, candidate and
