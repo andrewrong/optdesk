@@ -229,7 +229,7 @@ func TestBuildHeldJpyUsesFamilyRate(t *testing.T) {
 	t.Parallel()
 	m, _ := buildHeld(t, heldConfig())
 	row := heldRows(m)["4063"]
-	if v := row["value"].(map[string]any); v["text"] != "2,000.00" {
+	if v := row["value"].(map[string]any); v["text"] != "$2,000.00" {
 		t.Fatalf("value = %v", v)
 	}
 }
@@ -242,7 +242,7 @@ func TestBuildHeldMergesAccountsAndLeavesOutExcluded(t *testing.T) {
 	if len(accs) != 2 || accs[0].(map[string]any)["alias"] != "main" || accs[1].(map[string]any)["alias"] != "wife" {
 		t.Fatalf("accounts = %v", accs)
 	}
-	if v := aaa["value"].(map[string]any); v["text"] != "7,500.00" {
+	if v := aaa["value"].(map[string]any); v["text"] != "$7,500.00" {
 		t.Fatalf("value = %v", v)
 	}
 	if !has(strs(m["lead_notes"]), "daughter") {
@@ -378,16 +378,16 @@ func TestBuildHeldYenStockInUsdAccount(t *testing.T) {
 	var calls [][2]string
 	m, _ := buildHeld(t, yenInUsdConfig(countFx{rate: "150", calls: &calls}, true))
 	rows := heldRows(m)
-	if v := cellOf(rows["9999"], "value"); v["text"] != "2,000.00" {
+	if v := cellOf(rows["9999"], "value"); v["text"] != "$2,000.00" {
 		t.Fatalf("yen value = %v", v)
 	}
-	if s := cellOf(rows["9999"], "share"); s["text"] != "20.0 %" {
+	if s := cellOf(rows["9999"], "share"); s["text"] != "20.0%" {
 		t.Fatalf("yen share = %v", s)
 	}
-	if s := cellOf(rows["USDA"], "share"); s["text"] != "5.0 %" {
+	if s := cellOf(rows["USDA"], "share"); s["text"] != "5.0%" {
 		t.Fatalf("usd share = %v", s)
 	}
-	if sum := m["rows_sum"].(map[string]any); sum["text"] != "2,500.00 USD" {
+	if sum := m["rows_sum"].(map[string]any); sum["text"] != "$2,500.00" {
 		t.Fatalf("rows_sum = %v", sum)
 	}
 }
@@ -402,7 +402,7 @@ func TestBuildHeldYenStockNoRate(t *testing.T) {
 			t.Fatalf("yen %s = %v", k, c)
 		}
 	}
-	if sum := m["rows_sum"].(map[string]any); sum["text"] != "500.00 USD" {
+	if sum := m["rows_sum"].(map[string]any); sum["text"] != "$500.00" {
 		t.Fatalf("rows_sum = %v", sum)
 	}
 	if m["run_status"] != "partial" {

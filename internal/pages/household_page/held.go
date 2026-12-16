@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
@@ -407,7 +408,7 @@ func (c Config) assembleHeld(p *HeldPage, res blockapi.FamilyResult, caps map[st
 		p.Total.AccountsText = heldShareGap
 	}
 	if res.Net.Gap == "" && decimalText.MatchString(res.Net.Value) {
-		p.Total.Text = moneyText("", res.Net.Value)
+		p.Total.Text = heldMoney(res.Net.Value)
 	}
 	for _, alias := range res.Included {
 		if t := capturedOf(caps[alias]); !t.IsZero() {
@@ -417,9 +418,6 @@ func (c Config) assembleHeld(p *HeldPage, res blockapi.FamilyResult, caps map[st
 
 	old, noDate := heldRows(p, out, dataDay)
 	p.RowsSum = heldCell(out.RowsSum, false)
-	if p.RowsSum.Kind == "value" {
-		p.RowsSum.Text += " USD"
-	}
 
 	p.LeadNotes = append(p.LeadNotes, heldNoteBasis, heldNoteShort, heldNoteOptions)
 	for _, x := range res.Excluded {
@@ -474,7 +472,7 @@ func capturedOf(cp capture) time.Time {
 // heldCell is the cell of a figure: its text, or the words of its gap. forValue picks the words of a value cell.
 func heldCell(f compute.FigureValue, forValue bool) HeldCell {
 	if f.Gap == "" && decimalText.MatchString(f.Value) {
-		return HeldCell{Kind: "value", Text: moneyText("", f.Value)}
+		return HeldCell{Kind: "value", Text: heldMoney(f.Value)}
 	}
 	reason := f.Gap
 	if reason == "" {
@@ -494,7 +492,7 @@ func heldCell(f compute.FigureValue, forValue bool) HeldCell {
 func heldShare(f compute.FigureValue) HeldCell {
 	c := heldCell(f, false)
 	if c.Kind == "value" {
-		c.Text = strings.Replace(shareLabel(f.Value), "%", " %", 1)
+		c.Text = shareLabel(f.Value)
 	}
 	return c
 }
@@ -517,4 +515,13 @@ func heldEarningsCell(r blockapi.HeldRow) HeldEarnings {
 		words = string(r.Next) + " (in 1 day)"
 	}
 	return HeldEarnings{Kind: "date", Date: string(r.Next), DaysTo: &n, Text: words}
+}
+
+// heldMoney is a stored amount as the shared money text of USD, "$355,088.29".
+func heldMoney(value string) string {
+	t, err := shared.MoneyText(value, "USD")
+	if err != nil {
+		return value
+	}
+	return t
 }

@@ -282,11 +282,7 @@ func optionName(p store.Position) string {
 }
 
 func optionCode(p store.Position) string {
-	expiry := p.Expiry
-	if len(expiry) == len("2006-01-02") {
-		expiry = expiry[5:]
-	}
-	return p.Symbol + " " + expiry + " " + rightLetter(p.Right) + strikeKey(p.Strike)
+	return shared.ContractText(p.Symbol, p.Expiry, p.Right, p.Strike, p.Currency)
 }
 
 // daysLeft is the cell of whole days from day to the expiry.

@@ -196,7 +196,7 @@ func TestTilesFromFigures(t *testing.T) {
 	t.Parallel()
 	m := readFixture(t, "detail_spread").build(t, spreadID, true)
 	tl := obj(t, m["tiles"])
-	for key, want := range map[string]string{"pnl": "140.0000", "max_gain": "150.0000", "max_loss": "-850.0000", "break_even": "308.5000"} {
+	for key, want := range map[string]string{"pnl": "$140.00", "max_gain": "$150.00", "max_loss": "−$850.00", "break_even": "$308.50"} {
 		fig := obj(t, obj(t, tl[key])["figure"])
 		if fig["text"] != want || fig["unit"] != "usd" {
 			t.Errorf("%s = %v, want %s", key, fig, want)
@@ -224,7 +224,7 @@ func TestLevelsDistance(t *testing.T) {
 		lv := obj(t, l)
 		got = append(got, lv["name"].(string)+"="+obj(t, lv["price"])["text"].(string)+" "+lv["distance"].(string))
 	}
-	want := []string{"Long strike=300 -6.2500%", "Short strike=310 -3.1250%", "Breakeven=308.5000 -3.5938%"}
+	want := []string{"Long strike=300 -6.3%", "Short strike=310 -3.1%", "Breakeven=308.5 -3.6%"}
 	if len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Fatalf("levels = %v, want %v", got, want)
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 type leg struct {
@@ -44,6 +45,9 @@ func rightText(r string) string {
 
 // legLabel names a leg by its terms.
 func (b *builder) legLabel(l compute.StructureLeg) string {
+	if l.Right == "P" || l.Right == "C" {
+		return clip(shared.ContractText(b.s.Underlying, l.Expiry, l.Right, l.Strike, b.s.Currency))
+	}
 	return clip(strings.TrimSpace(b.s.Underlying + " " + l.Expiry + " " + l.Strike + " " + rightText(l.Right)))
 }
 
@@ -92,7 +96,7 @@ func (b *builder) legMoney(l compute.StructureLeg, text string) any {
 	if l.MarkStatus != "ok" || text == "" {
 		return b.missingQuote()
 	}
-	u, ok := usdCell(text)
+	u, ok := amountCell(text)
 	if !ok {
 		return mkGap(reasonMissing)
 	}
@@ -144,7 +148,7 @@ func (b *builder) fillRow(l compute.StructureLeg, f compute.LedgerFill) (fill, b
 		day = "Time unknown"
 	}
 	var fee any
-	if u, ok := usdCell(f.Commission); ok {
+	if u, ok := amountCell(f.Commission); ok {
 		fee = u
 	} else {
 		fee = b.note(mkGap(reasonNoData))

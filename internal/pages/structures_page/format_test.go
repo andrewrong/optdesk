@@ -5,7 +5,7 @@ import "testing"
 func TestPercentTextShift(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"0.123456": "12.3456%", "-0.0912": "-9.12%", "0.5": "50%", "1": "100%", "0.000100": "0.0100%",
+		"0.123456": "12.3%", "-0.0912": "-9.1%", "0.5": "50.0%", "1": "100.0%", "0.000100": "0.0%",
 	} {
 		got, err := percentText(in)
 		if err != nil || got != want {

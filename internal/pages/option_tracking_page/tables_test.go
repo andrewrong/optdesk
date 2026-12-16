@@ -95,7 +95,7 @@ func TestReconColumns(t *testing.T) {
 	if got := colIDs(a.Recon); !reflect.DeepEqual(got, want) {
 		t.Fatalf("columns = %v", got)
 	}
-	if c := cellMap(t, a.Recon.Rows[0], "contract"); c["text"] != "P 300 2026-12-18" {
+	if c := cellMap(t, a.Recon.Rows[0], "contract"); c["text"] != "MSFT 2026-12-18 put 300" {
 		t.Fatalf("contract = %v", c)
 	}
 }

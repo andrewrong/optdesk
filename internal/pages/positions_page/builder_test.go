@@ -298,7 +298,7 @@ func TestOptionWithoutLedgerMatchHasAGapPremium(t *testing.T) {
 	if g := at0(t, m, "views", 0, "options", "rows", 1, "open_premium", "reason"); g != "no_data" {
 		t.Fatalf("premium = %v", g)
 	}
-	if c := at0(t, m, "views", 0, "options", "rows", 1, "code", "text"); c != "ZZZ 12-18 C50" {
+	if c := at0(t, m, "views", 0, "options", "rows", 1, "code", "text"); c != "ZZZ 2026-12-18 call 50" {
 		t.Fatalf("code = %v", c)
 	}
 }

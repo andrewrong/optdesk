@@ -18,12 +18,12 @@ func TestLegsTotalEqualsTile(t *testing.T) {
 	for _, l := range legs {
 		texts = append(texts, obj(t, obj(t, l)["pnl"])["text"].(string))
 	}
-	if texts[0] != "10.0000" || texts[1] != "130.0000" {
+	if texts[0] != "$10.00" || texts[1] != "$130.00" {
 		t.Fatalf("leg pnl = %v", texts)
 	}
 	total := obj(t, obj(t, m["legs_total"])["pnl"])["text"]
 	tile := obj(t, obj(t, obj(t, m["tiles"])["pnl"])["figure"])["text"]
-	if total != tile || total != "140.0000" || obj(t, m["legs_total"])["label"] != "Total" {
+	if total != tile || total != "$140.00" || obj(t, m["legs_total"])["label"] != "Total" {
 		t.Fatalf("total = %v, tile = %v", total, tile)
 	}
 }
@@ -33,13 +33,13 @@ func TestLegMidAndPnL(t *testing.T) {
 	m := readFixture(t, "detail_spread").build(t, spreadID, true)
 	short := obj(t, list(t, m["legs"])[1])
 	if short["side_text"] != "Sell" || short["right_text"] != "Put" || short["quantity"] != -1.0 || short["expiry_text"] != "2026-12-18" ||
-		short["label"] != "MSFT 2026-12-18 310 Put" {
+		short["label"] != "MSFT 2026-12-18 put 310" {
 		t.Fatalf("leg = %v", short)
 	}
 	if p := obj(t, short["price"]); p["text"] != "2.5" || p["value"] != 2.5 {
 		t.Errorf("price = %v", p)
 	}
-	if mk := obj(t, short["mark"]); mk["text"] != "1.2" || mk["value"] != 1.2 || mk["unit"] != "usd" {
+	if mk := obj(t, short["mark"]); mk["text"] != "$1.20" || mk["value"] != 1.2 || mk["unit"] != "usd" {
 		t.Errorf("mark = %v", mk)
 	}
 	if long := obj(t, list(t, m["legs"])[0]); long["side_text"] != "Buy" || long["quantity"] != 1.0 {
@@ -73,8 +73,8 @@ func TestFillsFromRows(t *testing.T) {
 		t.Fatalf("fills = %v", fills)
 	}
 	first := obj(t, fills[0])
-	if first["time_text"] != "2026-10-19" || first["action_text"] != "Open" || first["leg_text"] != "MSFT 2026-12-18 300 Put" ||
-		first["quantity"] != 1.0 || obj(t, first["price"])["text"] != "1" || obj(t, first["fee"])["text"] != "0.6500" {
+	if first["time_text"] != "2026-10-19" || first["action_text"] != "Open" || first["leg_text"] != "MSFT 2026-12-18 put 300" ||
+		first["quantity"] != 1.0 || obj(t, first["price"])["text"] != "1" || obj(t, first["fee"])["text"] != "$0.65" {
 		t.Fatalf("first fill = %v", first)
 	}
 	closeRow := obj(t, fills[2])
