@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 )
 
@@ -38,6 +39,13 @@ func serveHandler(ctx context.Context, ln net.Listener, h http.Handler) error {
 	return nil
 }
 
+// liveFromEnv reports whether OT_LIVE_QUOTES turns live quotes on by default (1 or true, any case);
+// an explicit --live-quotes flag overrides it either way.
+func liveFromEnv(v string) bool {
+	v = strings.TrimSpace(v)
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
 // runServe serves the whole site: the six stores are opened once and closed on exit.
 func runServe(a *app, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
@@ -45,7 +53,7 @@ func runServe(a *app, args []string) error {
 	dayFlag := fs.String("day", "", "day YYYY-MM-DD (default: today in "+marketZone+")")
 	addr := fs.String("addr", "127.0.0.1:8080", "listen address")
 	edit := fs.Bool("owner-edit", false, "accepted and ignored: the owner forms are on whenever the settings DSN line exists")
-	live := fs.Bool("live-quotes", false, "serve POST /options/refresh, live quotes through pyside (loopback address only)")
+	live := fs.Bool("live-quotes", liveFromEnv(a.getenv("OT_LIVE_QUOTES")), "serve POST /options/refresh, live quotes through pyside (loopback address only)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
