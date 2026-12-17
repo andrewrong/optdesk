@@ -273,7 +273,7 @@ var (
 	colITM       = colDef{ID: itmID, Label: "ITM probability", Align: "right", Hint: new(itmHint)}
 	colExcess    = colDef{ID: excessID, Label: "Vs cash", Align: "right"}
 	colMarks     = col("marks", "Marks", "left", marksCell)
-	colFit       = col("fit", "Account cash", "left", fitCell)
+	colFit       = col("fit", fundsLabel, "left", fitCell)
 	colEarnings  = col("next_earnings", "Next earnings", "left", earningsCell)
 	colExtrinsic = col("extrinsic", "Extrinsic value", "right", func(c store.Candidate) any { return numCellPtr(c.Extrinsic) })
 	colExDate    = col("next_ex_date", "Next ex-dividend date", "left", func(c store.Candidate) any { return dayCellPtr(c.NextExDate) })

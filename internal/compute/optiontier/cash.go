@@ -99,42 +99,63 @@ func (n numbers) need() (decimal.Decimal, bool) {
 	return n.strike.Mul(n.mult), true
 }
 
-// writeCash fills the cash cells, the FitAlias and, with no figure built, the info cash_unknown.
-func writeCash(s *rowState, n numbers, accts []aliasCash, built bool) {
+// fundsEnv is what the funds verdict of a row reads: the cash figure and the margin figure of each alias.
+type fundsEnv struct {
+	accts   []aliasCash
+	margins []marginAcct
+	built   bool // some alias has a figure
+}
+
+// writeCash fills the cash cells (cash and margin accounts), the FitAlias, the Funds and, with no figure built,
+// the info cash_unknown.
+func writeCash(s *rowState, n numbers, env fundsEnv, p optiontierapi.Params) {
 	need, haveNeed := n.need()
 	usd := isUSD(s.row)
-	s.v.Cash = make([]optiontierapi.CashCell, 0, len(accts))
-	for _, a := range accts {
-		cell := optiontierapi.CashCell{Alias: a.alias, Verdict: "unknown", Why: a.why}
-		switch {
-		case !a.known:
-		case !usd:
-			cell.Why = whyOtherCurrency
-		case !haveNeed:
-			cell.Why = greyBadInput
-			cell.Free, cell.Committed = a.free.String(), a.committed.String()
-		default:
-			cell.Why = ""
-			cell.Free, cell.Committed = a.free.String(), a.committed.String()
-			cell.Verdict = "short"
-			if a.free.GreaterThanOrEqual(need) {
-				cell.Verdict = "fits"
-				if s.v.FitAlias == "" {
-					s.v.FitAlias = a.alias
-				}
-			}
+	s.v.Cash = make([]optiontierapi.CashCell, 0, len(env.accts)+len(env.margins))
+	for _, a := range env.accts {
+		if m, ok := marginOf(env.margins, a.alias); ok {
+			s.v.Cash = append(s.v.Cash, marginCell(m, s.row, n, usd, p))
+			continue
 		}
-		s.v.Cash = append(s.v.Cash, cell)
+		s.v.Cash = append(s.v.Cash, cashCell(a, need, haveNeed, usd))
 	}
-	if !built {
+	for _, m := range env.margins {
+		if !hasAlias(env.accts, m.alias) {
+			s.v.Cash = append(s.v.Cash, marginCell(m, s.row, n, usd, p))
+		}
+	}
+	s.v.Funds, s.v.FitAlias = fundsOf(s.v.Cash)
+	if !env.built {
 		s.infos[infoCashUnknown] = true
 	}
 }
 
-// cashFits: some known alias has free cash of at least strike x multiplier.
-func (s *rowState) cashFits(n numbers) bool {
-	if _, ok := n.need(); !ok {
-		return false
+// cashCell is the cash verdict of one alias: free cash against the full strike x multiplier.
+func cashCell(a aliasCash, need decimal.Decimal, haveNeed, usd bool) optiontierapi.CashCell {
+	cell := optiontierapi.CashCell{Alias: a.alias, Verdict: "unknown", Why: a.why}
+	switch {
+	case !a.known:
+	case !usd:
+		cell.Why = whyOtherCurrency
+	case !haveNeed:
+		cell.Why = greyBadInput
+		cell.Free, cell.Committed = a.free.String(), a.committed.String()
+	default:
+		cell.Why = ""
+		cell.Free, cell.Committed = a.free.String(), a.committed.String()
+		cell.Verdict = "short"
+		if a.free.GreaterThanOrEqual(need) {
+			cell.Verdict = "fits"
+		}
 	}
-	return s.v.FitAlias != ""
+	return cell
+}
+
+func hasAlias(accts []aliasCash, alias string) bool {
+	for _, a := range accts {
+		if a.alias == alias {
+			return true
+		}
+	}
+	return false
 }

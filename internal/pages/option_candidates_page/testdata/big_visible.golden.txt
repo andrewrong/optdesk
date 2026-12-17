@@ -32,7 +32,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -75,7 +75,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -118,7 +118,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -211,7 +211,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -254,7 +254,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -297,7 +297,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -390,7 +390,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -433,7 +433,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -476,7 +476,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -569,7 +569,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -612,7 +612,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -655,7 +655,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -748,7 +748,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -791,7 +791,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -834,7 +834,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -927,7 +927,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -970,7 +970,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -1013,7 +1013,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -1106,7 +1106,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -1149,7 +1149,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -1192,7 +1192,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -1285,7 +1285,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -1328,7 +1328,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -1371,7 +1371,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -1464,7 +1464,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -1507,7 +1507,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -1550,7 +1550,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -1643,7 +1643,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -1686,7 +1686,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -1729,7 +1729,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -1822,7 +1822,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -1865,7 +1865,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -1908,7 +1908,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -2001,7 +2001,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -2044,7 +2044,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -2087,7 +2087,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -2180,7 +2180,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -2223,7 +2223,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -2266,7 +2266,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -2359,7 +2359,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -2402,7 +2402,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -2445,7 +2445,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -2538,7 +2538,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -2581,7 +2581,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -2624,7 +2624,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -2717,7 +2717,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -2760,7 +2760,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -2803,7 +2803,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -2896,7 +2896,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -2939,7 +2939,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -2982,7 +2982,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -3075,7 +3075,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -3118,7 +3118,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -3161,7 +3161,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -3254,7 +3254,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -3297,7 +3297,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -3340,7 +3340,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -3433,7 +3433,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -3476,7 +3476,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -3519,7 +3519,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -3612,7 +3612,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -3655,7 +3655,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -3698,7 +3698,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -3791,7 +3791,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -3834,7 +3834,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -3877,7 +3877,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -3970,7 +3970,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -4013,7 +4013,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -4056,7 +4056,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -4149,7 +4149,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -4192,7 +4192,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -4235,7 +4235,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -4328,7 +4328,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -4371,7 +4371,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -4414,7 +4414,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -4507,7 +4507,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -4550,7 +4550,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -4593,7 +4593,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -4686,7 +4686,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -4729,7 +4729,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -4772,7 +4772,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -4865,7 +4865,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -4908,7 +4908,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -4951,7 +4951,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -5044,7 +5044,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -5087,7 +5087,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -5130,7 +5130,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -5223,7 +5223,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -5266,7 +5266,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -5309,7 +5309,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -5402,7 +5402,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -5445,7 +5445,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -5488,7 +5488,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -5581,7 +5581,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -5624,7 +5624,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -5667,7 +5667,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -5760,7 +5760,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -5803,7 +5803,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -5846,7 +5846,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -5939,7 +5939,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -5982,7 +5982,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -6025,7 +6025,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -6118,7 +6118,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -6161,7 +6161,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -6204,7 +6204,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -6297,7 +6297,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -6340,7 +6340,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -6383,7 +6383,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -6476,7 +6476,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -6519,7 +6519,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -6562,7 +6562,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -6655,7 +6655,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -6698,7 +6698,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -6741,7 +6741,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -6834,7 +6834,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -6877,7 +6877,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -6920,7 +6920,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14
@@ -7013,7 +7013,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.10
@@ -7056,7 +7056,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.11
@@ -7099,7 +7099,7 @@ field-value | 21.8%
 field | vs_cash | Vs cash | 存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09
 field-value | below 8.0%
 field | account_cash | Account cash | 每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09
-field-value | fits: A
+field-value | 现金够：A
 field-badge | cash_A | A: enough, $120,000.00 free after $0.00 committed (2026-11-09) | 各账户的现金情况：每一行单独对照，不在各行之间扣减。 | none
 field | bid_per_share | Bid per share | 收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09
 field-value | $0.14

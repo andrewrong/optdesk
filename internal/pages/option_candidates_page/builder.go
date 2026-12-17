@@ -135,7 +135,10 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 			firstRow := rows[0]
 			rows, dist := visibleRows(ctx, c, s, rows, view)
 			gr.rows = rows
-			g := buildGroup(s, gd, bday, rows, c.Figures, gr.rate, gr.ev)
+			g, err := buildJudgedGroup(ctx, c, s, &gr, bday, generatedAt)
+			if err != nil {
+				return viewModel{}, err
+			}
 			g.NameOutcomes = gr.outcomes
 			vm.Groups = append(vm.Groups, g)
 			if err := fillShortPut(ctx, c, &vm, s, gr, dist, bday, generatedAt); err != nil {
@@ -162,6 +165,20 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 	}
 	vm.fillStatus()
 	return vm, nil
+}
+
+// buildJudgedGroup judges the visible rows of a short-put group once (gr.judged) and builds the group with the
+// funds column of that answer.
+func buildJudgedGroup(ctx context.Context, c Config, s groupSpec, gr *groupRead, bday contracts.Day, at time.Time) (group, error) {
+	if s.kind == kindShortPut {
+		var err error
+		if gr.judged, err = judgeGroup(ctx, c, *gr, at); err != nil {
+			return group{}, err
+		}
+	}
+	g := buildGroup(s, gr.day, bday, gr.rows, c.Figures, gr.rate, gr.ev)
+	applyFunds(&g, gr.rows, gr.judged)
+	return g, nil
 }
 
 // readGroups reads every group of specs, each for the build day of its market.
@@ -231,6 +248,8 @@ type groupRead struct {
 	tickers map[int]string
 	// outcomes are the name outcomes of the yen group (nameoutcome.go); nil for every other group.
 	outcomes []nameOutcome
+	// judged is the tier answer of the visible rows of a short-put group; nil without a Tierer or rows.
+	judged *judged
 }
 
 // specsOf are the groups in page order: the yen short-put group follows the US one when a yen reader is set.

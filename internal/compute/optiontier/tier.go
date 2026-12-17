@@ -37,6 +37,8 @@ func DefaultParams() optiontierapi.Params {
 		BandOTMMaxPct:  "15",   // trial
 		BandDeltaMin:   "0.15", // trial
 		PerCompany:     3,      // trial
+		UsageWarn:      "0.50", // the same as optionnotice DefaultParams
+		UsageAct:       "0.70", // the same as optionnotice DefaultParams
 	}
 }
 
@@ -78,6 +80,12 @@ func fillParams(p optiontierapi.Params) optiontierapi.Params {
 	if p.PerCompany <= 0 {
 		p.PerCompany = def.PerCompany
 	}
+	if _, ok := parse(p.UsageWarn); !ok {
+		p.UsageWarn = def.UsageWarn
+	}
+	if _, ok := parse(p.UsageAct); !ok {
+		p.UsageAct = def.UsageAct
+	}
 	return p
 }
 
@@ -92,20 +100,20 @@ type rowState struct {
 // Judge judges every row; no row is dropped.
 func (t *tierer) Judge(in optiontierapi.Input) (optiontierapi.Result, error) {
 	p := fillParams(in.Params)
-	accts := buildAccounts(in.Accounts, p)
-	built := cashBuilt(accts)
+	env := fundsEnv{accts: buildAccounts(in.Accounts, p), margins: buildMargins(in.Margins, p)}
+	env.built = cashBuilt(env.accts) || marginBuilt(env.margins)
 	states := make([]*rowState, 0, len(in.Rows))
 	for _, r := range in.Rows {
-		s, err := t.judgeRow(r, p, accts, built)
+		s, err := t.judgeRow(r, p, env)
 		if err != nil {
 			return optiontierapi.Result{}, fmt.Errorf("judge %s: %w", r.Key, err)
 		}
 		states = append(states, s)
 	}
-	return assemble(states, p, built), nil
+	return assemble(states, p, env.built), nil
 }
 
-func (t *tierer) judgeRow(r optiontierapi.Row, p optiontierapi.Params, accts []aliasCash, built bool) (*rowState, error) {
+func (t *tierer) judgeRow(r optiontierapi.Row, p optiontierapi.Params, env fundsEnv) (*rowState, error) {
 	s := &rowState{row: r, look: storedLookAt(r), infos: storedInfos(r)}
 	s.v = optiontierapi.Verdict{Key: r.Key, Why: map[string]string{}}
 	n := readNumbers(r)
@@ -128,21 +136,19 @@ func (t *tierer) judgeRow(r optiontierapi.Row, p optiontierapi.Params, accts []a
 	}
 	writeFigures(&s.v, r, n, p, ev, evaluated, grey)
 	// A yen row is never compared with USD funds: its cash cells are unknown and the row has no cash figure.
-	built = built && isUSD(r)
-	writeCash(s, n, accts, built)
+	env.built = env.built && isUSD(r)
+	writeCash(s, n, env, p)
 	if grey != "" {
 		s.v.Tier, s.v.Grey = tierGrey, grey
 		return s, nil
 	}
-	s.rule(n, p, built)
+	s.rule(n, p, env.built)
 	return s, nil
 }
 
 // rule decides fits or check of a row whose first two conditions hold (buy price set, out of the money), and adds the derived badges.
 func (s *rowState) rule(n numbers, p optiontierapi.Params, built bool) {
-	if built && !s.cashFits(n) {
-		s.look[badgeCashShort] = true
-	}
+	s.fundsBadges(built)
 	ceiling, _ := parse(p.DeltaMax)
 	thin, _ := parse(p.ThinDelta)
 	if d, ok := parse(s.row.Delta); !ok {

@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/optioncandapi"
 	"github.com/andrewrong/optdesk/internal/compute/optionevidence"
 	"github.com/andrewrong/optdesk/internal/compute/optionevidenceapi"
@@ -18,6 +19,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
+	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
@@ -51,6 +53,14 @@ type candidateReaders struct {
 	Aliases    []string
 	Owner      ownerset.Reader
 	RuleParams settingsapi.RuleParams
+	// MarginSources, Notices, NoticeParams, Closes and Marks give the tier view the margin usage of the aliases
+	// whose OT_MARGIN_SOURCES source is real or estimate; all unset on the named path and in the demo profile,
+	// where every alias is judged by cash.
+	MarginSources map[string]string
+	Notices       compute.OptionNotices
+	NoticeParams  compute.NoticeParams
+	Closes        func(context.Context, []string, contracts.Day) ([]compute.NoticeClose, error)
+	Marks         mark.Reader
 	// Valuation is the valuation reader of the site, for the valuation line of the company strips; nil on the
 	// named path (ot page), in the demo profile and on a site with no pages line.
 	Valuation valuation.Reader
@@ -101,6 +111,7 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		ATMFor:   newATMFor(r.Days, r.Terms, optionevidence.NewATMPicker()),
 		Readings: r.View,
 		Tiers:    r.Tiers, Account: r.Account, Aliases: r.Aliases, Owner: r.Owner, RuleParams: r.RuleParams,
+		MarginSources: r.MarginSources, Notices: r.Notices, NoticeParams: r.NoticeParams, Closes: r.Closes, Marks: r.Marks,
 		Valuation: r.Valuation, Buy: newBuyPriceResolver(),
 		Shortlist: r.Shortlist,
 		OpenRows:  r.OpenRows, NameOpen: r.NameOpen, JPNames: r.JPNames,

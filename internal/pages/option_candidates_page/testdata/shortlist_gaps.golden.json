@@ -128,7 +128,7 @@
           },
           {
             "id": "fit",
-            "label": "Account cash",
+            "label": "资金",
             "align": "left",
             "hint": null
           },

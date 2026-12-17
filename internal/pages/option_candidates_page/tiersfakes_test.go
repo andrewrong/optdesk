@@ -100,7 +100,7 @@ func fitsVerdict(key string) optiontierapi.Verdict {
 		BreakEven: "84.58", BelowBuy: "5.42", MarginPct: "6.0111", BelowSpotPct: "12.3834", Moves: "1.2900",
 		PerContract: "42.00", Intrinsic: "0", TimeValue: "0.42", YieldPct: "5.8000",
 		Cash:     []optiontierapi.CashCell{{Alias: "A", Verdict: "fits", Free: "120000.00", Committed: "0.00"}},
-		FitAlias: "A",
+		FitAlias: "A", Funds: optiontierapi.FundsCashOK,
 	}
 }
 
