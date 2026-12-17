@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
 const (
@@ -241,23 +242,21 @@ func dollarCell(v compute.FigureValue, cur string, perPct bool) (moneyCell, bool
 	if cur == "" {
 		cur = currency
 	}
-	unit := unitDollarUSD
-	if cur == "JPY" {
-		unit = unitDollarJPY
-	}
-	text := signed(cents) + unit
+	text := moneyText(cents, cur)
 	if pct, ok := onePercent(cents); ok && perPct {
-		text += fmt.Sprintf(textPerPercent, signed(pct), unit)
+		text += fmt.Sprintf(textPerPercent, moneyText(pct, cur))
 	}
 	return moneyCell{Value: json.Number(cents), Text: text, Unit: "usd_signed", Currency: cur}, true
 }
 
-// signed puts a plus sign before a positive cents text.
-func signed(cents string) string {
-	if !strings.HasPrefix(cents, "-") && strings.Trim(cents, "0.") != "" {
-		return "+" + cents
+// moneyText writes a decimal text as money like the rest of the site: symbol, thousands groups, two places
+// (none for JPY) and U+2212 for a negative. An unreadable text is kept.
+func moneyText(amount, cur string) string {
+	t, err := shared.MoneyText(amount, cur)
+	if err != nil {
+		return amount
 	}
-	return cents
+	return strings.Replace(t, "-", "−", 1)
 }
 
 // onePercent is a hundredth of a cents text, in cents: the decimal point moves two places left.

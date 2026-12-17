@@ -177,6 +177,28 @@ func gateReasonText(reason string) (string, bool) {
 		return gateReasonNoFreeShares, true
 	case "below_floor":
 		return gateReasonBelowFloor, true
+	case "no_quote":
+		return gateReasonNoQuote, true
+	case "no_bid":
+		return gateReasonNoBid, true
+	case "no_ask":
+		return gateReasonNoAsk, true
+	case "bad_quote":
+		return gateReasonBadQuote, true
+	case "small_bid_size":
+		return gateReasonSmallBidSize, true
+	case "wide_spread":
+		return gateReasonWideSpread, true
+	case "no_open_interest":
+		return gateReasonNoOpenInterest, true
+	case "low_open_interest":
+		return gateReasonLowOpenInterest, true
+	case "stale_quote":
+		return gateReasonStaleQuote, true
+	case "frozen_quote":
+		return gateReasonFrozenQuote, true
+	case "stale_chain":
+		return gateReasonStaleChain, true
 	}
 	return "", false
 }

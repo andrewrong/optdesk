@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/shopspring/decimal"
 )
 
 // maxFieldRunes is the schema's limit of a note, a gap text and a lead note.
@@ -24,6 +25,7 @@ type riskBlocks struct {
 // riskItem is one row of a block before it is laid out; amount is the figure of the row.
 type riskItem struct {
 	name, scope, note string
+	words             string // when set, the amount cell shows these words instead of the money text
 	amount            compute.FigureValue
 	share             *shareFigure
 }
@@ -110,6 +112,14 @@ func usdCell(f compute.FigureValue) (moneyCell, bool) {
 	return cell(blockapi.MoneyLine{Amount: f, Currency: currencyUSD})
 }
 
+// marginUsage is the first clause of a margin usage text (usage now and after assignment), without limits and source.
+func marginUsage(text string) string {
+	if i := strings.IndexAny(text, marginClauseEnds); i > 0 {
+		text = text[:i]
+	}
+	return clip(strings.TrimSpace(text))
+}
+
 func clip(s string) string {
 	if r := []rune(s); len(r) > maxFieldRunes {
 		return string(r[:maxFieldRunes-1]) + "…"
@@ -139,6 +149,9 @@ func riskBlock(title, meaning string, items []riskItem, total *compute.FigureVal
 			}
 			parts = append(parts, fmt.Sprintf(riskGapRow, it.name))
 			continue
+		}
+		if it.words != "" {
+			c.Text, c.Tone = it.words, "none"
 		}
 		b.Rows = append(b.Rows, moneyRow{Name: it.name, Amount: c, Note: clip(it.note), Share: it.share, Scope: it.scope})
 	}
@@ -173,10 +186,13 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 
 	var accts []riskItem
 	shortCash, overMargin := out.ShortCount, 0
+	cashSum, cashSumOK, marginRows := decimal.Zero, true, 0
 	for _, a := range out.Accounts {
 		it := riskItem{name: familyAccountLabel(a.Alias), scope: a.Alias, amount: a.CashAfter}
 		if m, ok := margin[a.Alias]; ok {
 			it.note = clip(m.Text)
+			it.words = marginUsage(m.Text)
+			marginRows++
 			if a.Short {
 				shortCash--
 			}
@@ -185,6 +201,11 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 			}
 			accts = append(accts, it)
 			continue
+		}
+		if d, err := decimal.NewFromString(a.CashAfter.Value); err != nil || a.CashAfter.Gap != "" {
+			cashSumOK = false
+		} else {
+			cashSum = cashSum.Add(d)
 		}
 		cashC, cok := usdCell(a.Cash)
 		needC, nok := usdCell(a.Need)
@@ -196,7 +217,7 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 		}
 		accts = append(accts, it)
 	}
-	r.cashAfter = riskBlock(riskTitleCashAfter, riskMeaningCashAfter, accts, &out.AfterTotal, unread)
+	r.cashAfter = cashAfterBlock(out, accts, marginRows, cashSum, cashSumOK, unread)
 	if shortCash > 0 {
 		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineShort, shortCash))
 	}
@@ -231,6 +252,23 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineHidden, out.Hidden))
 	}
 	return r
+}
+
+// cashAfterBlock lays out the accounts; with margin accounts among them the total adds the cash accounts only.
+func cashAfterBlock(out blockapi.FamilyRiskResult, accts []riskItem, marginRows int, cashSum decimal.Decimal, cashSumOK bool,
+	unread []string) moneyBlock {
+	total, meaning := out.AfterTotal, riskMeaningCashAfter
+	if marginRows > 0 {
+		meaning = riskMeaningCashAfterMargin
+		if cashSumOK {
+			total = compute.FigureValue{Value: cashSum.StringFixed(2)}
+		}
+	}
+	b := riskBlock(riskTitleCashAfter, meaning, accts, &total, unread)
+	if marginRows > 0 && len(b.Totals) > 0 {
+		b.TotalLabels = []string{riskTotalCashOnly}
+	}
+	return b
 }
 
 // layoutObligations is the worst loss block; a total that differs from the full assignment cash adds a lead note.

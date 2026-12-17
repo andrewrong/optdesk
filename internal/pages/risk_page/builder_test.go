@@ -186,7 +186,7 @@ func TestDeltaByUnderlyingVegaByExpiry(t *testing.T) {
 		t.Fatalf("status/scope = %v/%v", m["run_status"], m["scope"])
 	}
 	// AAA: (100 - 30.5) x 10 = 695.00; BBB: (50 - 10.004) x 10 = 399.96; total 1094.96; spot 10 each
-	want := map[string]string{"AAA　股数 Delta +69.50": "+695.00 美元；每 1% 约 +6.95 美元", "BBB　股数 Delta +40.00": "+399.96 美元；每 1% 约 +4.00 美元"}
+	want := map[string]string{"AAA　股数 Delta +69.50": "$695.00；每 1% 约 $6.95", "BBB　股数 Delta +40.00": "$399.96；每 1% 约 $4.00"}
 	rows := block(m, "delta")["rows"].([]any)
 	if len(rows) != 2 {
 		t.Fatalf("delta rows = %v", rows)
@@ -279,7 +279,7 @@ func TestForeignStockCountedInDelta(t *testing.T) {
 	}}, stk("AAA", 1, "100", "USD"), stk("JJJ", 3, "10", "JPY")), "AAA", "JJJ")
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
-	if d["gap"] != nil || d["total"].(map[string]any)["text"] != "+695.00 美元；+90.00 日元" {
+	if d["gap"] != nil || d["total"].(map[string]any)["text"] != "$695.00；¥90" {
 		t.Fatalf("delta = %v", d)
 	}
 	if len(d["rows"].([]any)) != 2 {
@@ -310,12 +310,12 @@ func TestDeltaTotalPerCurrency(t *testing.T) {
 	for _, r := range d["rows"].([]any) {
 		row := r.(map[string]any)
 		cell := row["delta"].(map[string]any)
-		if row["name"] == "JJJ　股数 Delta +9.00" && (cell["text"] != "+90.00 日元；每 1% 约 +0.90 日元" || cell["currency"] != "JPY") {
+		if row["name"] == "JJJ　股数 Delta +9.00" && (cell["text"] != "¥90；每 1% 约 ¥1" || cell["currency"] != "JPY") {
 			t.Errorf("JPY row = %v", cell)
 		}
 	}
 	tot := d["total"].(map[string]any)
-	if tot["text"] != "+695.00 美元；+90.00 日元" || tot["currency"] != "USD" || tot["value"] != 695.0 {
+	if tot["text"] != "$695.00；¥90" || tot["currency"] != "USD" || tot["value"] != 695.0 {
 		t.Errorf("total = %v", tot)
 	}
 }
@@ -685,7 +685,7 @@ func TestDeltaGapLineKeepsOtherCurrencyTotal(t *testing.T) {
 		t.Fatalf("a gap line must set the block gap: %v", d)
 	}
 	tot, ok := d["total"].(map[string]any)
-	if !ok || tot["currency"] != "JPY" || tot["text"] != "+90.00 日元" {
+	if !ok || tot["currency"] != "JPY" || tot["text"] != "¥90" {
 		t.Fatalf("the JPY total must stay, without the gap USD total in its text: %v", d)
 	}
 }
@@ -752,13 +752,13 @@ func TestDeltaBlockDollar(t *testing.T) {
 	}
 	row := rows[0].(map[string]any)
 	cell := row["delta"].(map[string]any)
-	if cell["value"] != 6255.0 || cell["text"] != "+6255.00 美元；每 1% 约 +62.55 美元" {
+	if cell["value"] != 6255.0 || cell["text"] != "$6,255.00；每 1% 约 $62.55" {
 		t.Errorf("dollar cell = %v", cell)
 	}
 	if name := row["name"].(string); name != "AAA　股数 Delta +69.50" {
 		t.Errorf("name keeps the share Delta: %q", name)
 	}
-	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 || tot["text"] != "+6255.00 美元" {
+	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 || tot["text"] != "$6,255.00" {
 		t.Errorf("total = %v", tot)
 	}
 	if d["title"] != "按标的的美元 Delta（等值股票市值）" {

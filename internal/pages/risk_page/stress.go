@@ -132,9 +132,9 @@ func stressRowOf(name string, r strategyresult.Row) (stressRow, bool) {
 		return stressRow{}, false
 	}
 	row := stressRow{Name: name, DataDay: string(r.SessionDay), Ladder: []stressPoint{},
-		WorstLoss: stressMoney{Value: json.Number(cents), Text: cents + unitStress}}
+		WorstLoss: stressMoney{Value: json.Number(cents), Text: moneyText(cents, currency)}}
 	if cash, ok := roundCents(facts["assignment_cash"]); ok {
-		row.AssignmentCash = &stressMoney{Value: json.Number(cash), Text: cash + unitStress}
+		row.AssignmentCash = &stressMoney{Value: json.Number(cash), Text: moneyText(cash, currency)}
 	}
 	var moves []string
 	for _, k := range sortedKeys(facts) {
@@ -142,7 +142,7 @@ func stressRowOf(name string, r strategyresult.Row) (stressRow, bool) {
 		if isWorst && !strings.HasPrefix(k, "worst_loss_") {
 			var p pointFact
 			if json.Unmarshal([]byte(facts[k]), &p) == nil {
-				moves = append(moves, class+" "+percent(p.Move))
+				moves = append(moves, classText(class)+" "+percent(p.Move))
 			}
 		}
 		if class, isLadder := strings.CutPrefix(k, "ladder_"); isLadder {
@@ -163,7 +163,8 @@ func ladderOf(class, text string) []stressPoint {
 	for _, p := range pts {
 		pnl, _ := roundCents(p.PnL)
 		cash, _ := roundCents(p.AssignmentCash)
-		out = append(out, stressPoint{MoveText: class + " " + percent(p.Move), PnLText: pnl, AssignmentCashText: cash})
+		out = append(out, stressPoint{MoveText: classText(class) + " " + percent(p.Move),
+			PnLText: moneyText(pnl, currency), AssignmentCashText: moneyText(cash, currency)})
 	}
 	return out
 }
@@ -177,8 +178,21 @@ func sortedKeys(m map[string]string) []string {
 	return keys
 }
 
-// percent writes a fraction text ("-0.20") as a percentage ("-20.00%") by moving the decimal point two places; an
-// unreadable text is kept.
+// classText is the Chinese name of a risk class; an unknown class is kept.
+func classText(class string) string {
+	switch class {
+	case "equity":
+		return classEquityZh
+	case "broad_high":
+		return classBroadHighZh
+	case "broad_other":
+		return classBroadOtherZh
+	}
+	return class
+}
+
+// percent writes a fraction text ("-0.20") as a percentage ("−20%") by moving the decimal point two places and
+// dropping trailing zeros; an unreadable text is kept.
 func percent(fraction string) string {
 	m := decimalParts.FindStringSubmatch(fraction)
 	if m == nil {
@@ -190,8 +204,13 @@ func percent(fraction string) string {
 		head = "0"
 	}
 	out := head
-	if rest := frac[2:]; rest != "" {
+	if rest := strings.TrimRight(frac[2:], "0"); rest != "" {
 		out += "." + rest
+	}
+	if sign == "-" && out != "0" {
+		sign = "−"
+	} else {
+		sign = ""
 	}
 	return sign + out + "%"
 }
@@ -205,5 +224,5 @@ func excessRatio(fact string) string {
 	if json.Unmarshal([]byte(fact), &p) != nil || p.WorstLoss == "" || p.ExcessLiquidity == "" {
 		return ""
 	}
-	return fmt.Sprintf(textStressRatio, p.WorstLoss, p.ExcessLiquidity)
+	return fmt.Sprintf(textStressRatio, moneyText(p.WorstLoss, currency), moneyText(p.ExcessLiquidity, currency))
 }
