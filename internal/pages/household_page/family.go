@@ -56,7 +56,7 @@ func BuildFamily(ctx context.Context, c Config, day contracts.Day, at time.Time)
 		return nil, err
 	}
 	res := c.Family().Family(in)
-	risk, err := c.familyRisk(ctx, distinct, res, caps, sessions)
+	risk, err := c.familyRisk(ctx, distinct, res, caps, sessions, day)
 	if err != nil {
 		return nil, err
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/compute/pagefig"
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/household_page"
 	"github.com/andrewrong/optdesk/internal/store"
 )
@@ -271,5 +272,54 @@ func TestFamilyRiskMatchesAccountPage(t *testing.T) {
 	want := rowText(blockRows(acct, "cash_after")[0])
 	if got := rowText(blockRows(fam, "cash_after")[0]); got != want {
 		t.Fatalf("family cash_after of main = %s, account page = %s", got, want)
+	}
+}
+
+const wifeMarginText = "保证金占用 38.6% → 行权后 72.0%（阈值 50%/70%）；估算（按 Flex 持仓，数据日 2026-11-10）"
+
+// marginRig is riskRig whose wife account is judged by margin (source), main by cash.
+func marginRig(source string, over bool) famRig {
+	r := riskRig()
+	r.c.MarginSources = map[string]string{"main": "cash", "wife": source}
+	r.c.Margin = func(context.Context, contracts.Day) (map[string]household_page.MarginNote, error) {
+		return map[string]household_page.MarginNote{"wife": {Text: wifeMarginText, Over: over}}, nil
+	}
+	return r
+}
+
+func TestFamilyRiskMarginAccountText(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	for _, src := range []string{"real", "estimate"} {
+		m, b := marginRig(src, true).build(t)
+		validate(t, b)
+		ca := blockRows(m, "cash_after")
+		if len(ca) != 2 || ca[1]["scope"] != "wife" {
+			t.Fatalf("%s: cash_after rows = %v", src, ca)
+		}
+		note := ca[1]["note"].(string)
+		if !strings.Contains(note, "保证金占用 38.6% → 行权后 72.0%（阈值 50%/70%）") || strings.Contains(note, "现金不够") {
+			t.Errorf("%s: wife note = %q", src, note)
+		}
+		if src == "estimate" && !strings.Contains(note, "估算") {
+			t.Errorf("estimate note = %q", note)
+		}
+		leads := strs(m["lead_notes"])
+		if has(leads, "现金不够") || !has(leads, "有 1 个账户保证金占用超 70%") {
+			t.Errorf("%s: lead_notes = %v", src, leads)
+		}
+	}
+}
+
+func TestFamilyRiskCashAccountUnchanged(t *testing.T) {
+	t.Parallel()
+	// A cash account keeps the cash text that exists today.
+	m, _ := marginRig("cash", false).build(t)
+	ca := blockRows(m, "cash_after")
+	if note := ca[1]["note"].(string); !strings.Contains(note, "现金 $1,000.00 − 需要 $5,000.00") || !strings.Contains(note, "缺口：现金不够") {
+		t.Errorf("wife note = %q", note)
+	}
+	if !has(strs(m["lead_notes"]), "有 1 个账户现金不够") {
+		t.Errorf("lead_notes = %v", m["lead_notes"])
 	}
 }
