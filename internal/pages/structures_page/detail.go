@@ -89,6 +89,8 @@ type detailModel struct {
 	Fills         []fill       `json:"fills"`
 	Gaps          []gap        `json:"gaps"`
 	Stale         staleLabel   `json:"stale"`
+	// OpenCandidates is the judgment of the candidate page when the short legs were opened; absent without a reader.
+	OpenCandidates *openCandidates `json:"open_candidates,omitempty"`
 }
 
 // newDetail is the page with its fixed text and empty lists; the caller fills the rest.
@@ -137,7 +139,7 @@ func buildDetail(ctx context.Context, c Config, alias, structureID string, day c
 		vm.gapPage("failed", mkGap(reasonNoReader), cannotReadText, structureID)
 		return json.Marshal(vm)
 	}
-	in, _, err := c.load(ctx, alias, day)
+	in, _, stocks, err := c.loadIDs(ctx, alias, day)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +154,9 @@ func buildDetail(ctx context.Context, c Config, alias, structureID string, day c
 		return nil, err
 	}
 	b.fill(vm)
+	if vm.OpenCandidates, err = openCandidatesOf(ctx, c, s, b.pos, stocks); err != nil {
+		return nil, err
+	}
 	return json.Marshal(vm)
 }
 

@@ -160,5 +160,5 @@ func structuresConfig(a *app, rd siteReaders, aliases []string, buildID string, 
 		Ledger: rd.ledger, Account: rd.account, Eod: rd.eod, Sessions: rd.sessions, Terms: rd.terms,
 		Ledgers: rd.ledgers, Structures: rd.structures, Bars: rd.bars, Dividends: rd.dividends,
 		StockIDs: structuresStockIDs(rd), CurrentPrice: currentPriceFunc(price), Notices: structuresNotices(a, rd),
-		Underlying: rd.underlying, Earnings: rd.earnings}
+		Underlying: rd.underlying, Earnings: rd.earnings, Candidates: rd.cands}
 }
