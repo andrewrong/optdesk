@@ -51,6 +51,9 @@ type Config struct {
 	// FamilyRisk is the figure of the family risk blocks (obligations, cash_after, stress, concentration); nil
 	// leaves them the gap not_built. Marks or Holdings nil makes only the concentration the gap no_reader.
 	FamilyRisk blockapi.NewFamilyRiskFigureFunc
+	// Structures recognises the put spreads of an account for the family risk obligations: a short put covered by a
+	// bought put of the same underlying and expiry counts its strike width. nil counts every short put in full.
+	Structures compute.NewOptionStructuresFunc
 	// Underlying, Earnings and Held are read only by BuildHeld: the underlying rows (company and issuer of a
 	// symbol), the stored earnings rows of an issuer and the figure of the held companies. A nil one gives
 	// the page gaps no_reader.

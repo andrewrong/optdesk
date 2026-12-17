@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/optionledger"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/household_page"
@@ -386,5 +387,15 @@ func TestHouseholdFamilyTrendBuilt(t *testing.T) {
 	}
 	if len(page.Trend.Series) != 3 || page.Trend.Gap != nil || len(page.Trend.Rows) != 3 || page.Trend.Series[0].Scope != "household" {
 		t.Fatalf("trend: %+v\n%s", page.Trend, b)
+	}
+}
+
+func TestHouseholdWireStructures(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	a, _ := testApp(t, "")
+	newStructures := func() compute.OptionStructures { return nil }
+	if householdConfig(a, siteReaders{structures: newStructures}).Structures == nil {
+		t.Fatal("householdConfig does not pass the structures rule to the household page")
 	}
 }

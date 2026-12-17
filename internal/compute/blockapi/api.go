@@ -24,7 +24,12 @@ type DayValue struct {
 }
 
 // ObligationIn is one open short put of the replayed ledger: strike, multiplier, contracts, premium income.
-type ObligationIn struct{ Underlying, Currency, Strike, Multiplier, Contracts, PremiumIncome string }
+// ProtectStrike is the strike of the bought put of the same account, underlying and expiry that covers these
+// contracts, "" when none: the worst loss of the obligation is then the width of the two strikes, not the strike.
+type ObligationIn struct {
+	Underlying, Currency, Strike, Multiplier, Contracts, PremiumIncome string
+	ProtectStrike                                                      string
+}
 
 // MoneyLine is one row of a money block.
 type MoneyLine struct {
@@ -569,14 +574,16 @@ type FamilyRiskPut struct {
 	Underlying string
 	Cash       compute.FigureValue
 	Aliases    []string
-	Premium    string // USD text, "" when unknown
+	Premium    string              // USD text, "" when unknown
+	MaxLoss    compute.FigureValue // Cash with protected puts counted by strike width
 }
 
 // FamilyRiskAccountOut is one account: cash, the cash its puts need, cash after (negative is a shortfall).
 type FamilyRiskAccountOut struct {
 	Alias                 string
 	Cash, Need, CashAfter compute.FigureValue
-	Short                 bool // CashAfter is below zero
+	MaxLoss               compute.FigureValue // worst loss: a protected put counts its strike width, Need counts the full strike
+	Short                 bool                // CashAfter is below zero
 }
 
 // FamilyRiskCompany is one company of the concentration: stock value, put cash, their sum and its share of Net.
@@ -593,6 +600,7 @@ type FamilyRiskResult struct {
 	Accounts                         []FamilyRiskAccountOut // input order
 	Companies                        []FamilyRiskCompany
 	NeedTotal, CashTotal, AfterTotal compute.FigureValue
+	MaxLossTotal                     compute.FigureValue
 	NeedShare, AfterShare            compute.FigureValue // of Net, percent
 	ShortCount, Hidden               int
 }
