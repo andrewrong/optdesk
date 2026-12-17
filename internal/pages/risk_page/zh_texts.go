@@ -50,11 +50,8 @@ const (
 	// unit text of a Vega cell and of the Vega total.
 	unitVega = " 美元/每波动率 1 点 USD/vol point"
 
-	// unit texts of a dollar Delta cell, one for each currency.
-	unitDollarUSD = " 美元"
-	unitDollarJPY = " 日元"
 	// textPerPercent is a format: the gain or loss of 1% of the underlying's move, with the unit.
-	textPerPercent = "；每 1%% 约 %s%s"
+	textPerPercent = "；每 1%% 约 %s"
 	// textShareDelta joins the underlying and its share Delta in a row name; textShareGap stands for an unreadable one.
 	textShareDelta = "　股数 Delta "
 	textShareGap   = "无法计算"
@@ -79,7 +76,9 @@ const (
 	headStressRatio  = "占超额流动性 vs Excess liquidity"
 	headStressDay    = "数据日 Data day"
 
-	unitStress = " 美元"
+	classEquityZh     = "个股"
+	classBroadHighZh  = "高波动宽基指数"
+	classBroadOtherZh = "宽基指数"
 
 	textStressRatio      = "最坏损失 %s / 超额流动性 %s"
 	textStressReadFailed = "压力情景暂无数据：读取 book_risk 结果失败"

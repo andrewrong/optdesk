@@ -31,7 +31,7 @@
         "name": "AAA　股数 Delta +69.50",
         "delta": {
           "value": 695.00,
-          "text": "+695.00 美元；每 1% 约 +6.95 美元",
+          "text": "$695.00；每 1% 约 $6.95",
           "unit": "usd_signed",
           "currency": "USD"
         }
@@ -40,7 +40,7 @@
         "name": "BBB　股数 Delta +40.00",
         "delta": {
           "value": 399.96,
-          "text": "+399.96 美元；每 1% 约 +4.00 美元",
+          "text": "$399.96；每 1% 约 $4.00",
           "unit": "usd_signed",
           "currency": "USD"
         }
@@ -48,7 +48,7 @@
     ],
     "total": {
       "value": 1094.96,
-      "text": "+1094.96 美元",
+      "text": "$1,094.96",
       "unit": "usd_signed",
       "currency": "USD"
     },

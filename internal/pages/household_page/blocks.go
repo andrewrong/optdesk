@@ -24,6 +24,7 @@ type moneyCell struct {
 	Text     string      `json:"text"`
 	Unit     string      `json:"unit"`
 	Currency string      `json:"currency"`
+	Tone     string      `json:"tone,omitempty"`
 }
 
 type moneyRow struct {
@@ -46,7 +47,9 @@ type moneyBlock struct {
 	Heads   []string    `json:"heads,omitempty"`
 	Rows    []moneyRow  `json:"rows"`
 	Totals  []moneyCell `json:"totals"`
-	Gap     *gapJSON    `json:"gap,omitempty"`
+	// TotalLabels has one label per total cell, for a block whose total needs a word of scope.
+	TotalLabels []string `json:"total_labels,omitempty"`
+	Gap         *gapJSON `json:"gap,omitempty"`
 }
 
 type allocationRow struct {
