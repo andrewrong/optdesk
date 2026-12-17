@@ -1,6 +1,8 @@
 package optiontier
 
 import (
+	"strconv"
+
 	"github.com/shopspring/decimal"
 
 	"github.com/andrewrong/optdesk/internal/compute/optiontierapi"
@@ -12,8 +14,10 @@ const (
 	whyNotUSD        = "not_usd"
 	whyStaleCash     = "stale_cash"
 	whyOtherCurrency = "other_currency"
+	whyNoFX          = "no_fx"
 
 	currencyUSD = "USD"
+	currencyJPY = "JPY"
 
 	// secTypeOption is the sec_type word the account store keeps for an option position.
 	secTypeOption = "option"
@@ -104,24 +108,89 @@ type fundsEnv struct {
 	accts   []aliasCash
 	margins []marginAcct
 	built   bool // some alias has a figure
+	fx      decimal.Decimal
+	fxOK    bool // the USDJPY rate is set, positive and recent
+}
+
+// readFX parses the USDJPY rate of the input; it is usable when positive and at most MaxFXAgeDays old.
+func readFX(in optiontierapi.Input) (decimal.Decimal, bool) {
+	rate, ok := parse(in.USDJPY)
+	if !ok || !rate.IsPositive() {
+		return decimal.Zero, false
+	}
+	day, ok1 := dayNumber(string(in.Day))
+	fxDay, ok2 := dayNumber(string(in.USDJPYDay))
+	if !ok1 || !ok2 {
+		return decimal.Zero, false
+	}
+	age := day - fxDay
+	if age < 0 || age > optiontierapi.MaxFXAgeDays {
+		return decimal.Zero, false
+	}
+	return rate, true
+}
+
+// dayNumber is the number of days from 1970-01-01 to a "YYYY-MM-DD" day (the proleptic Gregorian day count);
+// false when the text is not a day. The package reads no clock and imports no time, so it counts days itself.
+func dayNumber(s string) (int, bool) {
+	if len(s) != 10 || s[4] != '-' || s[7] != '-' {
+		return 0, false
+	}
+	y, err1 := strconv.Atoi(s[:4])
+	m, err2 := strconv.Atoi(s[5:7])
+	d, err3 := strconv.Atoi(s[8:])
+	if err1 != nil || err2 != nil || err3 != nil || m < 1 || m > 12 || d < 1 || d > 31 {
+		return 0, false
+	}
+	if m <= 2 {
+		y--
+	}
+	era := y / 400
+	yoe := y - era*400
+	mp := (m + 9) % 12
+	doy := (153*mp+2)/5 + d - 1
+	doe := yoe*365 + yoe/4 - yoe/100 + doy
+	return era*146097 + doe - 719468, true
+}
+
+// inUSD is n with the money figures (spot, strike, bid, buy price) divided by the yen per dollar rate.
+func (n numbers) inUSD(rate decimal.Decimal) numbers {
+	n.spot, n.strike, n.bid, n.buy = n.spot.Div(rate), n.strike.Div(rate), n.bid.Div(rate), n.buy.Div(rate)
+	return n
+}
+
+// comparable says whether the row's money can be set against USD funds, and why not when it cannot.
+func (e fundsEnv) comparable(r optiontierapi.Row) (bool, string) {
+	switch {
+	case isUSD(r):
+		return true, ""
+	case r.Currency == currencyJPY && e.fxOK:
+		return true, ""
+	case r.Currency == currencyJPY:
+		return false, whyNoFX
+	}
+	return false, whyOtherCurrency
 }
 
 // writeCash fills the cash cells (cash and margin accounts), the FitAlias, the Funds and, with no figure built,
 // the info cash_unknown.
 func writeCash(s *rowState, n numbers, env fundsEnv, p optiontierapi.Params) {
+	usd, whyNot := env.comparable(s.row)
+	if usd && !isUSD(s.row) {
+		n = n.inUSD(env.fx)
+	}
 	need, haveNeed := n.need()
-	usd := isUSD(s.row)
 	s.v.Cash = make([]optiontierapi.CashCell, 0, len(env.accts)+len(env.margins))
 	for _, a := range env.accts {
 		if m, ok := marginOf(env.margins, a.alias); ok {
-			s.v.Cash = append(s.v.Cash, marginCell(m, s.row, n, usd, p))
+			s.v.Cash = append(s.v.Cash, marginCell(m, n, usd, whyNot, p))
 			continue
 		}
-		s.v.Cash = append(s.v.Cash, cashCell(a, need, haveNeed, usd))
+		s.v.Cash = append(s.v.Cash, cashCell(a, need, haveNeed, usd, whyNot))
 	}
 	for _, m := range env.margins {
 		if !hasAlias(env.accts, m.alias) {
-			s.v.Cash = append(s.v.Cash, marginCell(m, s.row, n, usd, p))
+			s.v.Cash = append(s.v.Cash, marginCell(m, n, usd, whyNot, p))
 		}
 	}
 	s.v.Funds, s.v.FitAlias = fundsOf(s.v.Cash)
@@ -131,12 +200,12 @@ func writeCash(s *rowState, n numbers, env fundsEnv, p optiontierapi.Params) {
 }
 
 // cashCell is the cash verdict of one alias: free cash against the full strike x multiplier.
-func cashCell(a aliasCash, need decimal.Decimal, haveNeed, usd bool) optiontierapi.CashCell {
+func cashCell(a aliasCash, need decimal.Decimal, haveNeed, usd bool, whyNot string) optiontierapi.CashCell {
 	cell := optiontierapi.CashCell{Alias: a.alias, Verdict: "unknown", Why: a.why}
 	switch {
 	case !a.known:
 	case !usd:
-		cell.Why = whyOtherCurrency
+		cell.Why = whyNot
 	case !haveNeed:
 		cell.Why = greyBadInput
 		cell.Free, cell.Committed = a.free.String(), a.committed.String()

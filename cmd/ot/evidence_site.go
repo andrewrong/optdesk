@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/option_candidates_page"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -46,6 +47,9 @@ type candidateReaders struct {
 	View    store.ReadingViewReader
 	Terms   store.OptionTermsReader
 	Days    optionday.DayReader
+	// FX is the stored USDJPY rate reader: the tier judge and the dollar values beside the yen amounts read it; nil
+	// on the named path (ot page) and in the demo profile.
+	FX bar.FxRateReader
 	// The five fields of the tier view; all nil on the named path (ot page) and in the demo profile, where
 	// short_put_tiers is null.
 	Tiers      optiontierapi.Tierer
@@ -112,7 +116,7 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		Readings: r.View,
 		Tiers:    r.Tiers, Account: r.Account, Aliases: r.Aliases, Owner: r.Owner, RuleParams: r.RuleParams,
 		MarginSources: r.MarginSources, Notices: r.Notices, NoticeParams: r.NoticeParams, Closes: r.Closes, Marks: r.Marks,
-		Valuation: r.Valuation, Buy: newBuyPriceResolver(),
+		Valuation: r.Valuation, Buy: newBuyPriceResolver(), FX: r.FX,
 		Shortlist: r.Shortlist,
 		OpenRows:  r.OpenRows, NameOpen: r.NameOpen, JPNames: r.JPNames,
 		CurrentPrice: currentPriceFunc(r.Price), Recapture: r.Recapture,
