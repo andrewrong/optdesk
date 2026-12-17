@@ -33,24 +33,24 @@ func TestSixFiguresPerSection(t *testing.T) {
 	for _, f := range secs[0]["figures"].([]any) {
 		labels = append(labels, f.(map[string]any)["label"].(string))
 	}
-	if strings.Join(labels, ",") != "Realized,Premium,Retained ratio,Closed trades,Assigned trades,Expired trades" {
+	if strings.Join(labels, ",") != "已实现盈亏,权利金,权利金保留率,买回平仓,被指派,到期作废" {
 		t.Errorf("labels = %v", labels)
 	}
 	v := figureValues(secs[0])
 	want := map[string]string{
-		"Realized": "$109.50", "Premium": "$200.00", "Retained ratio": "75.0%",
-		"Closed trades": "2", "Assigned trades": "1", "Expired trades": "1",
+		"已实现盈亏": "$109.50", "权利金": "$200.00", "权利金保留率": "75.0%",
+		"买回平仓": "2", "被指派": "1", "到期作废": "1",
 	}
 	for k, w := range want {
 		if v[k] != w {
 			t.Errorf("%s = %q, want %q", k, v[k], w)
 		}
 	}
-	if v := figureValues(secs[1]); v["Retained ratio"] != "—" || v["Assigned trades"] != "0" || v["Expired trades"] != "0" {
+	if v := figureValues(secs[1]); v["权利金保留率"] != "—" || v["被指派"] != "0" || v["到期作废"] != "0" {
 		t.Errorf("bought figures = %v", v)
 	}
-	if v := figureValues(secs[2]); v["Retained ratio"] != "100.0%" {
-		t.Errorf("jpy kept = %q", v["Retained ratio"])
+	if v := figureValues(secs[2]); v["权利金保留率"] != "100.0%" {
+		t.Errorf("jpy kept = %q", v["权利金保留率"])
 	}
 }
 
@@ -96,8 +96,8 @@ func TestNotesNameNulls(t *testing.T) {
 		t.Errorf("sold_usd notes = %v", n)
 	}
 	n := strings.Join(strs(secs[1]["figure_notes"]), "|")
-	if !strings.Contains(n, "Retained ratio") {
-		t.Errorf("bought_usd notes %q miss Retained ratio", n)
+	if !strings.Contains(n, "权利金保留率") {
+		t.Errorf("bought_usd notes %q miss 权利金保留率", n)
 	}
 }
 
@@ -136,8 +136,8 @@ func TestMoneyTextGroupsAndSigns(t *testing.T) {
 			}}, in: &compute.ResultInput{}}
 		}
 		v := figureValues(sectionsOf(buildMap(t, cfg, "main"))[0])
-		if v["Realized"] != c.want || v["Premium"] != c.want {
-			t.Errorf("%s %q: realized %q premium %q, want %q", c.cur, c.in, v["Realized"], v["Premium"], c.want)
+		if v["已实现盈亏"] != c.want || v["权利金"] != c.want {
+			t.Errorf("%s %q: realized %q premium %q, want %q", c.cur, c.in, v["已实现盈亏"], v["权利金"], c.want)
 		}
 	}
 }
@@ -152,8 +152,8 @@ func TestPercentOneDecimal(t *testing.T) {
 		f.Summary.Sections[0].KeptShare = tc.share
 		c.Results = func() compute.OptionResults { return fakeResults{sum: f.Summary, in: &compute.ResultInput{}} }
 		v := figureValues(sectionsOf(buildMap(t, c, "main"))[0])
-		if v["Retained ratio"] != tc.want {
-			t.Errorf("%s = %q, want %q", tc.share, v["Retained ratio"], tc.want)
+		if v["权利金保留率"] != tc.want {
+			t.Errorf("%s = %q, want %q", tc.share, v["权利金保留率"], tc.want)
 		}
 	}
 }

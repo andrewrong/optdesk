@@ -18,11 +18,11 @@ import (
 // is looked up in option_eod. Counts only: nothing is estimated and no gap day is filled.
 const (
 	coverageID    = "coverage"
-	coverageLabel = "Quote coverage"
+	coverageLabel = zhLit01
 	coverageHint  = coverageHintZh
 
-	reasonOneSide = "one side only"
-	reasonNoQuote = "no quote stored"
+	reasonOneSide = zhLit02
+	reasonNoQuote = zhLit03
 )
 
 type dayKey struct {

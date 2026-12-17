@@ -30,7 +30,7 @@ func TestTrackingTextsAreChinese(t *testing.T) {
 	res.LongLegsLeftOut = 2
 	vm := buildPage(t, cfgFor(map[string]trackapi.TrackResult{"main": res}, "main"))
 
-	if vm.Title != "我的 short 期权跟踪 (My short option tracking)" {
+	if vm.Title != "我的卖出期权跟踪" {
 		t.Errorf("title = %q", vm.Title)
 	}
 	for _, n := range append([]string{vm.MarkNote}, vm.Notes...) {
@@ -40,8 +40,8 @@ func TestTrackingTextsAreChinese(t *testing.T) {
 	}
 	tbl := vm.Accounts[0].Open
 	for _, c := range tbl.Columns {
-		if hasHan(c.Label) {
-			t.Errorf("label %q has Chinese", c.Label)
+		if c.ID != "delta" && c.ID != "iv" && c.ID != "dte" && !hasHan(c.Label) {
+			t.Errorf("label %q has no Chinese character", c.Label)
 		}
 		if c.Hint != nil && !hasHan(*c.Hint) {
 			t.Errorf("hint of %s = %q has no Chinese character", c.ID, *c.Hint)
@@ -77,7 +77,7 @@ func TestNoOpenGapTextIsChinese(t *testing.T) {
 	c := cfgFor(map[string]trackapi.TrackResult{"main": {}}, "main")
 	c.Account = nil
 	a := buildPage(t, c).Accounts[0]
-	if a.Gap == nil || !hasHan(a.Gap.Text) || a.Gap.Text != "没有未平仓的 short 期权" {
+	if a.Gap == nil || !hasHan(a.Gap.Text) || a.Gap.Text != "没有未平仓的卖出期权" {
 		t.Fatalf("gap = %+v", a.Gap)
 	}
 }
@@ -86,28 +86,28 @@ func TestBadgesAndTitlesBuiltFromOutputAreBilingual(t *testing.T) {
 	t.Parallel()
 	o := sampleOpen("p")
 	o.Guard, o.GuardReason = "block", "early_assignment_risk"
-	if c := asValue(t, guardCell(o)); !hasBadge(c, "阻止 (Blocked)") {
+	if c := asValue(t, guardCell(o)); !hasBadge(c, "阻止") {
 		t.Errorf("block = %+v", c)
 	}
 	o.Guard, o.GuardReason = "unknown", "no_dividend_info"
-	if c := asValue(t, guardCell(o)); !hasBadge(c, "未确认 (Unconfirmed)") {
+	if c := asValue(t, guardCell(o)); !hasBadge(c, "未确认") {
 		t.Errorf("unknown = %+v", c)
 	}
 	o.Guard, o.GuardReason = "ok", ""
 	o.GuardBasis = "bid"
-	if c := asValue(t, guardCell(o)); !strings.Contains(c.Text, "依据 (Basis) bid") {
+	if c := asValue(t, guardCell(o)); !strings.Contains(c.Text, "依据：bid") {
 		t.Errorf("basis = %+v", c)
 	}
 	o.Right, o.Guard = "P", "n/a"
-	if c := asValue(t, guardCell(o)); !hasBadge(c, "不适用 (Not applicable)") || c.Text != "不适用 (Not applicable)" {
+	if c := asValue(t, guardCell(o)); !hasBadge(c, "不适用") || c.Text != "不适用" {
 		t.Errorf("put = %+v", c)
 	}
-	if c := asValue(t, resultsCell(sampleOpen("p"), "")); !hasBadge(c, "期内 (In term)") {
+	if c := asValue(t, resultsCell(sampleOpen("p"), "")); !hasBadge(c, "期内") {
 		t.Errorf("results = %+v", c)
 	}
 	e := sampleClosed("p")
 	e.Early = true
-	if c := asValue(t, statusCell(e)); !hasBadge(c, "提前 (Early)") {
+	if c := asValue(t, statusCell(e)); !hasBadge(c, "提前") {
 		t.Errorf("early = %+v", c)
 	}
 }
@@ -115,7 +115,7 @@ func TestBadgesAndTitlesBuiltFromOutputAreBilingual(t *testing.T) {
 func TestEmptyAccountTitleIsBilingual(t *testing.T) {
 	t.Parallel()
 	a := buildPage(t, cfgFor(map[string]trackapi.TrackResult{"main": {}}, "main")).Accounts[0]
-	if want := "账户 (Account: main) · 没有未平仓的 short 期权 (No open short options)"; a.Title != want {
+	if want := "账户：main · 没有未平仓的卖出期权"; a.Title != want {
 		t.Errorf("title = %q, want %q", a.Title, want)
 	}
 }

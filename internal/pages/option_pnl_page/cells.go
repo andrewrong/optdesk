@@ -161,9 +161,9 @@ func ledgerLine(prefix string, f figures, cur string, assigned, book bool) line 
 	text := money(f.LedgerPnL, cur)
 	switch {
 	case book:
-		text += " = total + assignment intrinsic + difference (" + money(f.Difference, cur) + ")"
+		text += zhLit37 + money(f.Difference, cur) + ")"
 	case assigned && f.Total != "":
-		text = "total " + money(f.Total, cur) + " + assignment intrinsic " + money(f.AssignedIntrinsic, cur) + " = " + text
+		text = zhLit38 + money(f.Total, cur) + zhLit39 + money(f.AssignedIntrinsic, cur) + " = " + text
 	}
 	l := mkLine(prefix+"-ledger", lblLedgerZh, text, "ledger")
 	if assigned && !book {

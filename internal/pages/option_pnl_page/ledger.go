@@ -87,7 +87,7 @@ func buildLedger(c Config, idx int, d time.Time, outs []outcome) *ledgerView {
 		}
 		byCompany[p.Underlying] = append(byCompany[p.Underlying], o)
 	}
-	byM := ledgerTab{ID: "by_month", Label: "By month", Groups: []groupView{}}
+	byM := ledgerTab{ID: "by_month", Label: zhLit40, Groups: []groupView{}}
 	var folded []outcome
 	var foldedMonths []string
 	for i, m := range months {
@@ -106,11 +106,11 @@ func buildLedger(c Config, idx int, d time.Time, outs []outcome) *ledgerView {
 		g.Summary = fit(g.Summary + " · " + foldedNoteZh)
 		byM.Groups = append(byM.Groups, g)
 	}
-	byC := ledgerTab{ID: "by_company", Label: "By company", Groups: []groupView{}}
+	byC := ledgerTab{ID: "by_company", Label: zhLit41, Groups: []groupView{}}
 	for _, name := range companies {
 		byC.Groups = append(byC.Groups, ledgerGroup(c, "a"+strconv.Itoa(idx)+"c", len(byC.Groups), name, byCompany[name], true))
 	}
-	return &ledgerView{Title: "Ledger", Note: ledgerNoteZh + " · " + plural(len(open), "open lot", "open lots"),
+	return &ledgerView{Title: zhLit42, Note: ledgerNoteZh + " · " + counted(len(open), zhLit43),
 		Views: []ledgerTab{byM, byC}}
 }
 
@@ -131,7 +131,7 @@ func foldedLabel(months []string, lots int) string {
 	if newest != oldest {
 		span += " ~ " + newest
 	}
-	return foldedMonthsZh + " " + span + " · " + plural(lots, "lot", "lots")
+	return foldedMonthsZh + " " + span + " · " + counted(lots, zhLit36)
 }
 
 func monthOfDay(day contracts.Day) string {
@@ -190,20 +190,20 @@ func ledgerGroup(c Config, tok string, gi int, label string, outs []outcome, spa
 		if ci > 0 {
 			summary.WriteString("; ")
 		}
-		summary.WriteString(cur + ", " + plural(b.Lots, "split lot", "split lots"))
+		summary.WriteString(cur + zhLit18 + counted(b.Lots, zhLit44))
 		if !span {
-			summary.WriteString(", " + plural(len(curOuts), "ended lot", "ended lots"))
+			summary.WriteString(zhLit18 + counted(len(curOuts), zhLit45))
 		}
 	}
 	if span {
-		summary.WriteString(", lots ended " + string(first) + " to " + string(last))
+		summary.WriteString(zhLit46 + string(first) + zhLit47 + string(last))
 	}
 	g.Summary = fit(summary.String())
 	return g
 }
 
 // lotsTail is " · n lots" (" · 1 lot").
-func lotsTail(n int) string { return " · " + plural(n, "lot", "lots") }
+func lotsTail(n int) string { return " · " + counted(n, zhLit36) }
 
 // ledgerHints maps the id suffix of a ledger line to its Chinese hint.
 var ledgerHints = map[string]string{
@@ -221,13 +221,13 @@ var ledgerHints = map[string]string{
 }
 
 // ledgerBook is the book of one currency of one group: headline, the Sample line under 20 split lots,
-// the ledger-all line, the split lines and the "Ledger says" line, each with its lot count. It does not
+// the ledger-all line, the split lines and the ledger line, each with its lot count. It does not
 // use bookCards: its empty-book test reads Total, which Combine gives as "0".
 func ledgerBook(tok string, gi, ci int, cur string, outs []outcome, b optionattrapi.Book) bookView {
 	gs, cs := strconv.Itoa(gi), strconv.Itoa(ci)
 	prefix := "lg" + tok + gs + "-" + cs
 	v := bookView{ID: "book-lg-" + tok + "-" + gs + "-" + cs, Currency: cur, Lines: []line{}}
-	v.Counts = cur + ", " + plural(b.Lots, "split lot", "split lots") + " of " + strconv.Itoa(len(outs)) + " ended"
+	v.Counts = cur + zhLit18 + counted(b.Lots, zhLit44) + zhLit48 + strconv.Itoa(len(outs)) + zhLit49
 	v.LeftOut = leftOut(outs, b, cur)
 	few := b.Lots < ledgerMinLots
 	f := figuresOfBook(b)
@@ -241,7 +241,7 @@ func ledgerBook(tok string, gi, ci int, cur string, outs []outcome, b optionattr
 	v.Headline = tone(mkLine(prefix+"-head", lblRentZh, money(f.RentMinusCost, cur)+split, ""), toneOf(f.RentMinusCost))
 	lines := []line{}
 	if few {
-		text := noConclusionZh + " (" + plural(b.Lots, "split lot", "split lots") + ", fewer than " + strconv.Itoa(ledgerMinLots) + ")"
+		text := noConclusionZh + zhLit13 + counted(b.Lots, zhLit44) + zhLit50 + strconv.Itoa(ledgerMinLots) + zhLit51
 		lines = append(lines, mkLine(prefix+"-sample", lblSampleZh, text, "").tone("muted"))
 	}
 	lines = append(lines, mkLine(prefix+"-all", lblAllZh, money(b.LedgerAllPnL, cur)+lotsTail(b.AllLots), ""))

@@ -106,7 +106,7 @@ func TestBadInputBecomesLotGap(t *testing.T) {
 	r.attr.err = optionattrapi.ErrBadInput
 	vm := r.build(t)
 	g := vm.Accounts[0].Lots[0].Gap
-	if g == nil || !strings.HasPrefix(g.Text, "input refused: ") || len(vm.Accounts[0].Lots[0].Lines) != 0 {
+	if g == nil || !strings.HasPrefix(g.Text, "输入被拒绝：") || len(vm.Accounts[0].Lots[0].Lines) != 0 {
 		t.Fatalf("lot = %+v", vm.Accounts[0].Lots[0])
 	}
 	r.attr.err = errors.New("pricer broke")

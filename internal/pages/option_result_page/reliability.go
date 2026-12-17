@@ -34,7 +34,7 @@ func idList(head string, ids []string) string {
 func reliabilityOf(secs []section, rels []compute.ResultReliability) []reliability {
 	out := []reliability{}
 	for i, r := range rels {
-		out = append(out, reliability{Key: secs[i].Key, Heading: secs[i].Heading + " reconciliation", Lines: []string{
+		out = append(out, reliability{Key: secs[i].Key, Heading: secs[i].Heading + zhLit05, Lines: []string{
 			sameLine + strconv.Itoa(r.Equal) + tradeUnit,
 			differLine + strconv.Itoa(r.Differ) + tradeUnit,
 			noBrokerLine + strconv.Itoa(r.NoBroker) + tradeUnit,
@@ -43,7 +43,7 @@ func reliabilityOf(secs []section, rels []compute.ResultReliability) []reliabili
 	if len(rels) == 0 {
 		return out
 	}
-	return append(out, reliability{Key: "account_ids", Heading: "Reconciliation, whole account", Lines: []string{
+	return append(out, reliability{Key: "account_ids", Heading: zhLit06, Lines: []string{
 		reconcileGloss,
 		idList(unpairedHead, rels[0].Unresolved),
 		idList(reviewHead, rels[0].Review),

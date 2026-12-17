@@ -8,9 +8,9 @@
   "data_times": [],
   "run_status": "ok",
   "stale": null,
-  "title": "P\u0026L split",
+  "title": "盈亏拆分",
   "notes": [
-    "模型：欧式 Black-Scholes，一年按 365 天，不含股息；除息造成的下跌会落在求解出的 IV 里；不模拟提前行权的溢价",
+    "模型：欧式期权的布莱克-斯科尔斯模型，一年按 365 天，不含股息；除息造成的下跌会落在求解出的 IV 里；不模拟提前行权的溢价",
     "报价日按账本的算法：卖价大于 0，买价不小于 0，并且有标的价格"
   ],
   "gaps": [],
@@ -22,11 +22,11 @@
         {
           "id": "book-main-USD",
           "currency": "USD",
-          "counts": "USD book, 0 lots counted",
+          "counts": "USD 账本，已计入 0 个仓位",
           "left_out": "共 1 个仓位，其中 1 个未计入合计：1 个没有存档报价的仓位（账本 $50.00；多为 2026-11-07 前已结束的仓位，当时还没有报价存档）",
           "headline": {
             "id": "b0-main-head",
-            "label": "租金减波动成本 Rent minus move cost",
+            "label": "租金减波动成本",
             "text": "$0.00",
             "hint": "卖保险赚到的钱：时间价值减去波动带来的成本，可与你的预期对比",
             "tone": "none"
@@ -34,78 +34,78 @@
           "lines": [
             {
               "id": "b0-main-time",
-              "label": "时间价值 Time (theta)",
+              "label": "时间价值（Theta）",
               "text": "$0.00",
               "hint": "随着日子过去，期权价值下降；卖方把这部分留在手里",
               "tone": "none"
             },
             {
               "id": "b0-main-move",
-              "label": "波动成本 Move cost (gamma)",
+              "label": "波动成本（Gamma）",
               "text": "$0.00",
-              "hint": "凸性：股价波动越大，卖出的看跌期权对你越不利",
+              "hint": "Gamma：股价波动越大，卖出的 put 对你越不利",
               "tone": "none"
             },
             {
               "id": "b0-main-dir",
-              "label": "方向 Direction (delta)",
+              "label": "方向（Delta）",
               "text": "$0.00",
               "hint": "赌股价不跌；这是你的估值判断，不是波动率优势",
               "tone": "none"
             },
             {
               "id": "b0-main-iv",
-              "label": "隐含波动率重估 IV re-marking (vega)",
+              "label": "隐含波动率重估（Vega）",
               "text": "$0.00",
               "hint": "隐含波动率（市场对未来波动的定价）变动带来的盈亏；它会回归",
               "tone": "none"
             },
             {
               "id": "b0-main-unsplit",
-              "label": "未拆分 Not split",
+              "label": "未拆分",
               "text": "$0.00",
               "hint": "无法求解隐含波动率的步骤；原因写在仓位上",
               "tone": "none"
             },
             {
               "id": "b0-main-entry",
-              "label": "开仓对中间价 Entry vs mid",
+              "label": "开仓价对 mid",
               "text": "$0.00",
-              "hint": "成交价与存档的买卖中间价之差 · 0 个仓位中有 0 个在第一条存档报价之前成交（报价从 2026-11-07 起存档）",
+              "hint": "成交价与存档的 mid 之差 · 0 个仓位中有 0 个在第一条存档报价之前成交（报价从 2026-11-07 起存档）",
               "tone": "none"
             },
             {
               "id": "b0-main-exit",
-              "label": "平仓对中间价 Exit vs mid",
+              "label": "平仓价对 mid",
               "text": "$0.00",
-              "hint": "买回成交价与存档的买卖中间价之差",
+              "hint": "买回成交价与存档的 mid 之差",
               "tone": "none"
             },
             {
               "id": "b0-main-comm",
-              "label": "佣金 Commissions",
+              "label": "佣金",
               "text": "$0.00",
               "hint": null,
               "tone": "none"
             },
             {
               "id": "b0-main-total",
-              "label": "期权盈亏合计 Total options P\u0026L",
+              "label": "期权盈亏合计",
               "text": "$0.00",
               "hint": "期权这一侧的盈亏；下面的行权内在价值不包含在内",
               "tone": "none"
             },
             {
               "id": "b0-main-assigned",
-              "label": "行权内在价值 Assignment intrinsic",
+              "label": "行权内在价值",
               "text": "$0.00",
-              "hint": "看跌期权被行权时转移到股票上的价值",
+              "hint": "put 被行权时转移到股票上的价值",
               "tone": "none"
             },
             {
               "id": "b0-main-ledger",
-              "label": "账本数字 Ledger says",
-              "text": "$0.00 = total + assignment intrinsic + difference ($0.00)",
+              "label": "账本数字",
+              "text": "$0.00 = 合计 + 行权内在价值 + 差额 ($0.00)",
               "hint": "账本给出的该仓位的数字",
               "tone": "none"
             }
@@ -115,26 +115,26 @@
       "lots": [
         {
           "id": "lot-main-p2",
-          "title": "BBB put 38.00 exp 2026-12-18",
-          "summary": "short 2 opened 2026-11-03 at $1.80   expired 2026-11-13",
+          "title": "BBB put 38.00，到期 2026-12-18",
+          "summary": "卖出 2 张，开仓日 2026-11-03，开仓价 $1.80   已到期 2026-11-13",
           "lines": [
             {
               "id": "a0l0-ledger",
-              "label": "账本数字 Ledger says",
+              "label": "账本数字",
               "text": "$50.00",
               "hint": "账本给出的该仓位的数字",
               "tone": "none"
             },
             {
               "id": "a0l0-comm",
-              "label": "佣金 Commissions",
+              "label": "佣金",
               "text": "−$1.30",
               "hint": null,
               "tone": "none"
             },
             {
               "id": "a0l0-reason",
-              "label": "原因 Reason",
+              "label": "原因",
               "text": "该合约在仓位持有期间没有存档报价（报价从 2026-11-07 起才开始存档），所以无法拆分，只显示账本数字。",
               "hint": null,
               "tone": "none"
@@ -142,7 +142,7 @@
           ],
           "days_line": {
             "id": "a0l0-days",
-            "label": "天数 Days",
+            "label": "天数",
             "text": "没有存档报价日",
             "hint": null,
             "tone": "muted"
@@ -151,7 +151,7 @@
           "end_line": null,
           "recon": [],
           "badges": [
-            "no quotes"
+            "没有报价"
           ],
           "gap": null
         }
@@ -159,42 +159,42 @@
       "sample_note": "1 个已结束的仓位，0 个已拆分的仓位：拆分的仓位不足 20 个：没有结论，不能据此判断这种做法是否赚钱",
       "gap": null,
       "ledger": {
-        "title": "Ledger",
-        "note": "只统计已结束的卖出看跌期权，按结束的月份归月；未结束的仓位不在其中 · 0 open lots",
+        "title": "账本",
+        "note": "只统计已结束的卖出 put，按结束的月份归月；未结束的仓位不在其中 · 0 个未结仓位",
         "views": [
           {
             "id": "by_month",
-            "label": "By month",
+            "label": "按月份",
             "groups": [
               {
                 "id": "grp-a0m0",
-                "label": "无拆分的月份 2026-11 · 1 lot",
-                "summary": "USD, 0 split lots, 1 ended lot · 2026-11-07 之前没有存档报价，这些仓位只有账本数字，无法拆分",
+                "label": "无拆分的月份 2026-11 · 1 个仓位",
+                "summary": "USD，0 个已拆分的仓位，1 个已结束的仓位 · 2026-11-07 之前没有存档报价，这些仓位只有账本数字，无法拆分",
                 "books": [
                   {
                     "id": "book-lg-a0m-0-0",
                     "currency": "USD",
-                    "counts": "USD, 0 split lots of 1 ended",
+                    "counts": "USD，0 个已拆分的仓位，共 1 个已结束",
                     "left_out": "共 1 个仓位，其中 1 个未计入合计：1 个没有存档报价的仓位（账本 $50.00；多为 2026-11-07 前已结束的仓位，当时还没有报价存档）",
                     "headline": {
                       "id": "lga0m0-0-head",
-                      "label": "租金减波动成本 Rent minus move cost",
-                      "text": "$0.00 · 0 lots",
+                      "label": "租金减波动成本",
+                      "text": "$0.00 · 0 个仓位",
                       "hint": "卖保险赚到的钱：时间价值减去波动带来的成本，可与你的预期对比",
                       "tone": "muted"
                     },
                     "lines": [
                       {
                         "id": "lga0m0-0-sample",
-                        "label": "样本 Sample",
-                        "text": "没有结论：样本太小，不能据此判断这种做法是否赚钱 (0 split lots, fewer than 20)",
+                        "label": "样本",
+                        "text": "没有结论：样本太小，不能据此判断这种做法是否赚钱（0 个已拆分的仓位，不足 20 个）",
                         "hint": null,
                         "tone": "muted"
                       },
                       {
                         "id": "lga0m0-0-all",
-                        "label": "账本盈亏（所有已结束仓位） Ledger P\u0026L, every ended lot counted",
-                        "text": "not stored · 0 lots",
+                        "label": "账本盈亏（所有已结束仓位）",
+                        "text": "未存储 · 0 个仓位",
                         "hint": "已拆分的仓位加上没有存档报价的仓位，按账本数字合计；不受 20 个仓位规则限制",
                         "tone": "none"
                       }
@@ -206,37 +206,37 @@
           },
           {
             "id": "by_company",
-            "label": "By company",
+            "label": "按公司",
             "groups": [
               {
                 "id": "grp-a0c0",
                 "label": "BBB",
-                "summary": "USD, 0 split lots, lots ended 2026-11-13 to 2026-11-13",
+                "summary": "USD，0 个已拆分的仓位，结束于 2026-11-13 至 2026-11-13",
                 "books": [
                   {
                     "id": "book-lg-a0c-0-0",
                     "currency": "USD",
-                    "counts": "USD, 0 split lots of 1 ended",
+                    "counts": "USD，0 个已拆分的仓位，共 1 个已结束",
                     "left_out": "共 1 个仓位，其中 1 个未计入合计：1 个没有存档报价的仓位（账本 $50.00；多为 2026-11-07 前已结束的仓位，当时还没有报价存档）",
                     "headline": {
                       "id": "lga0c0-0-head",
-                      "label": "租金减波动成本 Rent minus move cost",
-                      "text": "$0.00 · 0 lots",
+                      "label": "租金减波动成本",
+                      "text": "$0.00 · 0 个仓位",
                       "hint": "卖保险赚到的钱：时间价值减去波动带来的成本，可与你的预期对比",
                       "tone": "muted"
                     },
                     "lines": [
                       {
                         "id": "lga0c0-0-sample",
-                        "label": "样本 Sample",
-                        "text": "没有结论：样本太小，不能据此判断这种做法是否赚钱 (0 split lots, fewer than 20)",
+                        "label": "样本",
+                        "text": "没有结论：样本太小，不能据此判断这种做法是否赚钱（0 个已拆分的仓位，不足 20 个）",
                         "hint": null,
                         "tone": "muted"
                       },
                       {
                         "id": "lga0c0-0-all",
-                        "label": "账本盈亏（所有已结束仓位） Ledger P\u0026L, every ended lot counted",
-                        "text": "not stored · 0 lots",
+                        "label": "账本盈亏（所有已结束仓位）",
+                        "text": "未存储 · 0 个仓位",
                         "hint": "已拆分的仓位加上没有存档报价的仓位，按账本数字合计；不受 20 个仓位规则限制",
                         "tone": "none"
                       }

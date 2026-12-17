@@ -75,9 +75,9 @@ func reasonOf(c Config, l pnlLot) (class, text string) {
 	case p.Status == statusOpen && p.MarkStatus == "no_mark":
 		return classNoMark, fmt.Sprintf(noMarkGapFmtZh, p.Underlying, c.MarkMaxAgeSessions)
 	case endedKind(p.Status) && l.endClose == "":
-		return classNoClose, fmt.Sprintf("no stored close of %s on %s: no split", p.Underlying, p.ClosedOn)
+		return classNoClose, fmt.Sprintf(zhLit52, p.Underlying, p.ClosedOn)
 	case p.Status != statusOpen && p.RealizedPnL == "":
-		return classNoLedger, fmt.Sprintf("no ledger P&L of %s: no split", p.Underlying)
+		return classNoLedger, fmt.Sprintf(zhLit53, p.Underlying)
 	}
 	return "", ""
 }

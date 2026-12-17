@@ -374,8 +374,9 @@ func guardCell(o trackapi.TrackedOption) any {
 }
 
 func statusCell(o trackapi.TrackedOption) any {
-	c := textCell(o.Status)
-	c.Badges = []string{o.Status}
+	text := statusText(o.Status)
+	c := textCell(text)
+	c.Badges = []string{text}
 	if o.Early {
 		c.Badges = append(c.Badges, earlyBadge)
 	}

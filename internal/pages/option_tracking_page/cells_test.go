@@ -121,7 +121,7 @@ func TestMarkOnlyTextIsChinese(t *testing.T) {
 func TestGuardBadges(t *testing.T) {
 	t.Parallel()
 	o := sampleOpen("p")
-	if c := asValue(t, guardCell(o)); !hasBadge(c, "ok") || c.Tone != "up" || !strings.Contains(c.Text, basisHead+"bid") {
+	if c := asValue(t, guardCell(o)); !hasBadge(c, "正常") || c.Tone != "up" || !strings.Contains(c.Text, basisHead+"bid") {
 		t.Fatalf("ok = %+v", c)
 	}
 	o.Guard, o.GuardReason = "block", "early_assignment_risk"
@@ -145,11 +145,11 @@ func TestGuardBadges(t *testing.T) {
 func TestEarlyAssignmentBadge(t *testing.T) {
 	t.Parallel()
 	o := sampleClosed("p")
-	if c := asValue(t, statusCell(o)); hasBadge(c, earlyBadge) || !hasBadge(c, "assigned") {
+	if c := asValue(t, statusCell(o)); hasBadge(c, earlyBadge) || !hasBadge(c, "被指派") {
 		t.Fatalf("not early = %+v", c)
 	}
 	o.Early = true
-	if c := asValue(t, statusCell(o)); !hasBadge(c, earlyBadge) || !hasBadge(c, "assigned") {
+	if c := asValue(t, statusCell(o)); !hasBadge(c, earlyBadge) || !hasBadge(c, "被指派") {
 		t.Fatalf("early = %+v", c)
 	}
 }

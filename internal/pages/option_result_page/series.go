@@ -55,7 +55,7 @@ func monthSeries(months []compute.ResultMonth, cur string) (m, r series, err err
 		mp = append(mp, point{Label: x.Month, Value: v, Text: moneyText(x.Realized, cur), Muted: !x.Over})
 		rp = append(rp, point{Label: x.Month, Value: run, Text: moneyText(x.Running, cur), Muted: !x.Over})
 	}
-	return mkSeries("Monthly realized", emptyMonths, mp), mkSeries("Cumulative realized", emptyRunning, rp), nil
+	return mkSeries(zhLit13, emptyMonths, mp), mkSeries(zhLit14, emptyRunning, rp), nil
 }
 
 // endingSeries is one point per ending, value its realized result; endingLines are the same as lines.
@@ -68,8 +68,8 @@ func endingSeries(ends []compute.ResultEnding, cur string) (series, []string, er
 			return series{}, nil, err
 		}
 		text := strconv.Itoa(e.Count) + tradeUnit + endingRealized + moneyText(e.Realized, cur)
-		pts = append(pts, point{Label: e.Status, Value: v, Text: text})
-		lines = append(lines, e.Status+": "+text)
+		pts = append(pts, point{Label: statusText(e.Status), Value: v, Text: text})
+		lines = append(lines, statusText(e.Status)+zhLit15+text)
 	}
-	return mkSeries("Endings", emptyEndings, pts), lines, nil
+	return mkSeries(zhLit11, emptyEndings, pts), lines, nil
 }

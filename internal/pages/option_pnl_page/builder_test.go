@@ -123,7 +123,7 @@ func TestSampleBookIdentity(t *testing.T) {
 	vm := sampleRig().build(t)
 	b := vm.Accounts[0].Books[0]
 	want := map[string]string{"b0-main-total": "$335.80", "b0-main-assigned": "$190.00",
-		"b0-main-ledger": "$525.80 = total + assignment intrinsic + difference ($0.00)"}
+		"b0-main-ledger": "$525.80 = 合计 + 行权内在价值 + 差额 ($0.00)"}
 	for _, l := range b.Lines {
 		if w, ok := want[l.ID]; ok {
 			if l.Text != w {
@@ -187,7 +187,7 @@ func TestNoQuotesLotShowsLedgerOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := vm.Accounts[0].Lots[0]
-	if card.Gap != nil || card.IVLine != nil || len(card.Badges) != 1 || card.Badges[0] != "no quotes" {
+	if card.Gap != nil || card.IVLine != nil || len(card.Badges) != 1 || card.Badges[0] != "没有报价" {
 		t.Fatalf("card = %+v", card)
 	}
 }
@@ -253,7 +253,7 @@ func TestLotErrorIsCardBookSaysSo(t *testing.T) {
 	if len(lots) != 4 || lots[0].Gap != nil || lots[1].Gap != nil || len(lots[0].Lines) == 0 {
 		t.Fatalf("lots = %+v", lots)
 	}
-	if lots[2].Gap == nil || lots[2].Gap.Text != "no stored close of DDD on 2026-11-13: no split" || len(lots[2].Lines) != 0 {
+	if lots[2].Gap == nil || lots[2].Gap.Text != "DDD 在 2026-11-13 没有存档收盘价，无法拆分" || len(lots[2].Lines) != 0 {
 		t.Fatalf("DDD = %+v", lots[2])
 	}
 	if lots[3].Gap == nil || lots[3].Gap.Text != "EEE 在 3 个交易日内没有存档报价，无法拆分" {
@@ -310,7 +310,7 @@ func TestCallLotsSkippedAndCounted(t *testing.T) {
 	r.days.rows[101] = []optionday.Day{dayRow(101, "2026-11-17", "1.20", "1.30", "95")}
 	r.attr.results["90.00"] = res("1", "1", "1", "1", "1", "", "-1", "0", "100")
 	vm := r.build(t)
-	if len(vm.Accounts[0].Lots) != 1 || !strings.Contains(strings.Join(vm.Notes, "|"), "main: 1 个看涨期权仓位已跳过") {
+	if len(vm.Accounts[0].Lots) != 1 || !strings.Contains(strings.Join(vm.Notes, "|"), "main: 1 个 call 仓位已跳过") {
 		t.Fatalf("lots = %d, notes = %v", len(vm.Accounts[0].Lots), vm.Notes)
 	}
 }
@@ -358,7 +358,7 @@ func TestRollBadge(t *testing.T) {
 	r.attr.results["38.00"] = optionattrapi.Result{Currency: "USD", NoQuotes: true, LedgerPnL: "50", Commission: "-1"}
 	lots := r.build(t).Accounts[0].Lots
 	has := func(l lotView) bool {
-		return slices.Contains(l.Badges, "looks like a roll")
+		return slices.Contains(l.Badges, "像是展期")
 	}
 	if !has(lots[0]) || !has(lots[1]) || has(lots[2]) {
 		t.Fatalf("badges = %v %v %v", lots[0].Badges, lots[1].Badges, lots[2].Badges)
@@ -385,7 +385,7 @@ func TestLongPutNoteCount(t *testing.T) {
 		r.replay.positions = append(r.replay.positions, p)
 	}
 	vm := r.build(t)
-	want := "main: 2 个买入的看跌期权仓位已跳过：本页只显示卖出的看跌期权"
+	want := "main: 2 个买入的 put 仓位已跳过：本页只显示卖出的 put"
 	if !strings.Contains(strings.Join(vm.Notes, "|"), want) || len(vm.Accounts[0].Lots) != 0 {
 		t.Fatalf("lots = %d, notes = %v", len(vm.Accounts[0].Lots), vm.Notes)
 	}
@@ -431,7 +431,7 @@ func TestNoQuotesTextsAreChinese(t *testing.T) {
 	if got := *acc.Books[0].LeftOut; !strings.Contains(got, "2 个没有存档报价的仓位（账本 $5.00；"+leftOutNoQuotesZh+"）") {
 		t.Errorf("left_out = %q", got)
 	}
-	if !strings.Contains(strings.Join(vm.Notes, "|"), "main: 1 个买入的看跌期权仓位已跳过：本页只显示卖出的看跌期权") {
+	if !strings.Contains(strings.Join(vm.Notes, "|"), "main: 1 个买入的 put 仓位已跳过：本页只显示卖出的 put") {
 		t.Errorf("notes = %v", vm.Notes)
 	}
 }

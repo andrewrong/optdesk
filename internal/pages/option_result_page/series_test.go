@@ -48,10 +48,10 @@ func TestEndingsSeries(t *testing.T) {
 	for _, x := range p {
 		labels = append(labels, x["label"].(string))
 	}
-	if strings.Join(labels, ",") != "closed,expired,assigned" || p[2]["value"] != -50.5 || p[0]["muted"] != false {
+	if strings.Join(labels, ",") != "买回平仓,到期作废,被指派" || p[2]["value"] != -50.5 || p[0]["muted"] != false {
 		t.Errorf("endings = %v", p)
 	}
-	if lines := strs(s["endings_lines"]); len(lines) != 3 || !strings.HasPrefix(lines[0], "closed") {
+	if lines := strs(s["endings_lines"]); len(lines) != 3 || !strings.HasPrefix(lines[0], "买回平仓") {
 		t.Errorf("lines = %v", lines)
 	}
 }
@@ -73,11 +73,11 @@ func TestEndingsTextIsMoney(t *testing.T) {
 	c, _ := testConfig(t, "result_ok.json")
 	s := sectionsOf(buildMap(t, c, "main"))[0]
 	p := points(seriesOf(s, "endings"))
-	if p[2]["text"] != "1 笔，realized −$50.50" || p[0]["text"] != "2 笔，realized $60.00" {
+	if p[2]["text"] != "1 笔，已实现盈亏 −$50.50" || p[0]["text"] != "2 笔，已实现盈亏 $60.00" {
 		t.Errorf("endings points = %v", p)
 	}
 	lines := strs(s["endings_lines"])
-	if len(lines) != 3 || lines[2] != "assigned: 1 笔，realized −$50.50" {
+	if len(lines) != 3 || lines[2] != "被指派：1 笔，已实现盈亏 −$50.50" {
 		t.Errorf("lines = %v", lines)
 	}
 }

@@ -95,10 +95,10 @@ func TestLedgerByMonthGroups(t *testing.T) {
 	if got := strings.Join(groupLabels(m), ","); got != "2026-11,2026-09" {
 		t.Fatalf("groups = %s", got)
 	}
-	if c := m.Groups[0].Books[0].Counts; c != "USD, 2 split lots of 2 ended" {
+	if c := m.Groups[0].Books[0].Counts; c != "USD，2 个已拆分的仓位，共 2 个已结束" {
 		t.Errorf("counts = %q", c)
 	}
-	if tm, _ := m.Groups[0].Books[0].line(lblTimeZh); tm.Text != "$40.00 · 2 lots" {
+	if tm, _ := m.Groups[0].Books[0].line(lblTimeZh); tm.Text != "$40.00 · 2 个仓位" {
 		t.Errorf("time = %q", tm.Text)
 	}
 }
@@ -109,7 +109,7 @@ func TestLedgerByCompanyGroups(t *testing.T) {
 	r.closed("p1", "AAA", "38.00", "2026-09-10")
 	r.closed("p2", "AAA", "38.00", "2026-11-13")
 	c := r.ledger(t).view("by_company")
-	if len(c.Groups) != 1 || c.Groups[0].Label != "AAA" || c.Groups[0].Books[0].Counts != "USD, 2 split lots of 2 ended" {
+	if len(c.Groups) != 1 || c.Groups[0].Label != "AAA" || c.Groups[0].Books[0].Counts != "USD，2 个已拆分的仓位，共 2 个已结束" {
 		t.Fatalf("groups = %+v", c.Groups)
 	}
 }
@@ -139,7 +139,7 @@ func TestLedgerOpenLotsNotCounted(t *testing.T) {
 	if len(l.view("by_company").Groups) != 0 {
 		t.Fatalf("by company = %+v", l.view("by_company").Groups)
 	}
-	if !strings.HasSuffix(l.Note, "2 open lots") {
+	if !strings.HasSuffix(l.Note, "2 个未结仓位") {
 		t.Errorf("note = %q", l.Note)
 	}
 }
@@ -154,7 +154,7 @@ func TestLedgerSumsFromBooker(t *testing.T) {
 	b := r.ledger(t).view("by_month").Groups[0].Books[0]
 	all, _ := b.line(lblAllZh)
 	tot, _ := b.line(lblTotalZh)
-	if all.Text != "$537.80 · 6 lots" || tot.Text != "$999.99 · 3 lots" || b.Headline.Text != "$1.50 · 3 lots" {
+	if all.Text != "$537.80 · 6 个仓位" || tot.Text != "$999.99 · 3 个仓位" || b.Headline.Text != "$1.50 · 3 个仓位" {
 		t.Fatalf("all = %q, total = %q, headline = %q", all.Text, tot.Text, b.Headline.Text)
 	}
 }
@@ -186,7 +186,7 @@ func TestLedgerNoConclusionUnder20(t *testing.T) {
 		if muted != few {
 			t.Errorf("n = %d: headline tone %q", n, b.Headline.Tone)
 		}
-		if few && s.Text != noConclusionZh+" (19 split lots, fewer than 20)" {
+		if few && s.Text != noConclusionZh+"（19 个已拆分的仓位，不足 20 个）" {
 			t.Errorf("sample = %q", s.Text)
 		}
 	}
@@ -199,17 +199,17 @@ func TestLedgerSampleBesideFigure(t *testing.T) {
 		r.closed(id, "AAA", "38.00", "2026-11-13")
 	}
 	b := r.ledger(t).view("by_month").Groups[0].Books[0]
-	if !strings.HasSuffix(b.Headline.Text, " · 3 lots") {
+	if !strings.HasSuffix(b.Headline.Text, " · 3 个仓位") {
 		t.Errorf("headline = %q", b.Headline.Text)
 	}
 	for _, l := range b.Lines {
-		if l.Label != lblSampleZh && !strings.HasSuffix(l.Text, " · 3 lots") {
+		if l.Label != lblSampleZh && !strings.HasSuffix(l.Text, " · 3 个仓位") {
 			t.Errorf("line %q = %q", l.Label, l.Text)
 		}
 	}
 	one := ledgerRig()
 	one.closed("p1", "AAA", "38.00", "2026-11-13")
-	if tm, _ := one.ledger(t).view("by_month").Groups[0].Books[0].line(lblTimeZh); !strings.HasSuffix(tm.Text, " · 1 lot") {
+	if tm, _ := one.ledger(t).view("by_month").Groups[0].Books[0].line(lblTimeZh); !strings.HasSuffix(tm.Text, " · 1 个仓位") {
 		t.Errorf("time = %q", tm.Text)
 	}
 }
@@ -273,7 +273,7 @@ func TestLedgerLeftOutPerGroup(t *testing.T) {
 		t.Fatalf("left_out = %v", b.LeftOut)
 	}
 	all, _ := b.line(lblAllZh)
-	if all.Text != "$64.00 · 2 lots" {
+	if all.Text != "$64.00 · 2 个仓位" {
 		t.Errorf("ledger-all = %q: the gap lot must be in no sum", all.Text)
 	}
 	for _, call := range r.book.calls {
@@ -365,7 +365,7 @@ func TestLedgerCompanySummaryRealSpan(t *testing.T) {
 	r.closed("p1", "AAA", "38.00", "2026-08-14")
 	r.closed("p2", "AAA", "38.00", "2026-11-17")
 	g := r.ledger(t).view("by_company").Groups[0]
-	if !strings.Contains(g.Summary, "lots ended 2026-08-14 to 2026-11-17") || strings.Contains(g.Summary, "2026-06") {
+	if !strings.Contains(g.Summary, "结束于 2026-08-14 至 2026-11-17") || strings.Contains(g.Summary, "2026-06") {
 		t.Fatalf("summary = %q", g.Summary)
 	}
 }
@@ -441,14 +441,14 @@ func TestCardsStayThirtyDays(t *testing.T) {
 	vm := r.build(t)
 	a := vm.Accounts[0]
 	if len(a.Lots) != 1 || !strings.HasPrefix(a.SampleNote, "2 个已结束的仓位，2 个已拆分的仓位") || len(a.Books) != 1 ||
-		!strings.HasPrefix(a.Books[0].Counts, "USD book, 1 lot counted") {
+		!strings.HasPrefix(a.Books[0].Counts, "USD 账本，已计入 1 个仓位") {
 		t.Fatalf("lots = %d, note = %q, books = %+v", len(a.Lots), a.SampleNote, a.Books)
 	}
 	if n := strings.Join(vm.Notes, "|"); strings.Contains(n, "skipped") {
 		t.Errorf("notes = %s", n)
 	}
 	m := a.Ledger.view("by_month")
-	if got := strings.Join(groupLabels(m), ","); got != "2026-11,2026-10" || m.Groups[1].Books[0].Counts != "USD, 1 split lot of 1 ended" {
+	if got := strings.Join(groupLabels(m), ","); got != "2026-11,2026-10" || m.Groups[1].Books[0].Counts != "USD，1 个已拆分的仓位，共 1 个已结束" {
 		t.Errorf("months = %s, group = %+v", got, m.Groups[1])
 	}
 	var g gathered
@@ -496,10 +496,10 @@ func TestLedgerValidatesSchema(t *testing.T) {
 	}
 	validate(t, "ledger", onDisk)
 	b := r.ledger(t).view("by_month").Groups[0].Books[0]
-	if tot, _ := b.line(lblTotalZh); tot.Text != "$335.80 · 5 lots" {
+	if tot, _ := b.line(lblTotalZh); tot.Text != "$335.80 · 5 个仓位" {
 		t.Errorf("total = %q", tot.Text)
 	}
-	if all, _ := b.line(lblAllZh); all.Text != "$537.80 · 6 lots" {
+	if all, _ := b.line(lblAllZh); all.Text != "$537.80 · 6 个仓位" {
 		t.Errorf("ledger-all = %q", all.Text)
 	}
 }
@@ -548,7 +548,7 @@ func TestLedgerFoldedGroupSumsMonths(t *testing.T) {
 	}
 	g := r.ledger(t).view("by_month").Groups
 	line, _ := g[len(g)-1].Books[0].line(lblAllZh)
-	if line.Text != "$60.00 · 3 lots" {
+	if line.Text != "$60.00 · 3 个仓位" {
 		t.Errorf("ledger-all = %q", line.Text)
 	}
 }

@@ -2,7 +2,7 @@ package option_pnl_page
 
 // Texts of the page. Design: docs/design/options-pnl-page.md#Decisions.
 const (
-	pageTitle = "P&L split"
+	pageTitle = zhLit54
 
 	modelNote    = modelNoteZh
 	quoteDayNote = quoteDayNoteZh
@@ -25,7 +25,7 @@ const (
 	reasonQuote    = "missing_quote"
 	reasonInput    = "missing_input"
 
-	notStored  = "not stored"
+	notStored  = zhLit55
 	minusSign  = "−"
 	statusOpen = "open"
 )
@@ -50,20 +50,20 @@ const (
 	classNoClose   = "no_close"
 	classNoLedger  = "no_ledger"
 	classRefused   = "refused"
-	refusedPrefix  = "input refused: "
-	noQuotesBadge  = "no quotes"
-	ledgerMissing  = "not stored"
-	markedAtMid    = "marked at the stored mid of "
+	refusedPrefix  = zhLit56
+	noQuotesBadge  = zhLit57
+	ledgerMissing  = zhLit55
+	markedAtMid    = zhLit58
 	circularNote   = circularNoteZh
 	leftOutHead    = leftOutHeadZh
 	noBookLine     = noBookLineZh
 	brokerDiffers  = brokerDiffersZh
 	brokerSame     = "same"
-	badgeTwoDay    = "2-day step"
-	badgeWide      = "wide quote"
-	badgeLate      = "late entry"
-	badgeRoll      = "looks like a roll"
-	badgeUnsplit   = "not split: "
+	badgeTwoDay    = zhLit59
+	badgeWide      = zhLit60
+	badgeLate      = zhLit61
+	badgeRoll      = zhLit62
+	badgeUnsplit   = zhLit63
 	noQuoteDays    = noQuoteDaysZh
 	notComputed    = notComputedZh
 	assignmentText = cardHintAssignmentZh

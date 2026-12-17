@@ -19,7 +19,7 @@ func TestMoneyText(t *testing.T) {
 		{"-0.004", "USD", "$0.00"},
 		{"1234.5", "JPY", "¥1,234.50"},
 		{"1234567.891", "USD", "$1,234,567.89"},
-		{"", "USD", "not stored"},
+		{"", "USD", "未存储"},
 	}
 	for _, c := range cases {
 		if got := money(c.in, c.cur); got != c.want {
@@ -30,7 +30,7 @@ func TestMoneyText(t *testing.T) {
 
 func TestPercentText(t *testing.T) {
 	t.Parallel()
-	cases := map[string]string{"0.286": "28.6%", "0.30949": "30.9%", "-0.0005": "−0.1%", "": "not stored"}
+	cases := map[string]string{"0.286": "28.6%", "0.30949": "30.9%", "-0.0005": "−0.1%", "": "未存储"}
 	for in, want := range cases {
 		if got := percent(in); got != want {
 			t.Errorf("percent(%q) = %q, want %q", in, got, want)
@@ -41,7 +41,7 @@ func TestPercentText(t *testing.T) {
 func TestEmptyRefIsNotStored(t *testing.T) {
 	t.Parallel()
 	l := ivLine("x", optionattrapi.Result{Steps: []optionattrapi.Step{{IVFrom: "0.309", IVTo: "0.286"}}})
-	if l == nil || !strings.Contains(l.Text, "stored IBKR IV not stored") || strings.Contains(l.Text, "0.0%") {
+	if l == nil || !strings.Contains(l.Text, "券商存档的 IV 未存储") || strings.Contains(l.Text, "0.0%") {
 		t.Fatalf("iv line = %+v", l)
 	}
 }
@@ -61,7 +61,7 @@ func TestAssignmentLedgerLine(t *testing.T) {
 	t.Parallel()
 	f := figures{Total: "78.2", AssignedIntrinsic: "190", LedgerPnL: "268.2"}
 	l := ledgerLine("p", f, "USD", true, false)
-	if l.Text != "total $78.20 + assignment intrinsic $190.00 = $268.20" || l.Hint == nil || *l.Hint != "合计加行权内在价值等于账本" {
+	if l.Text != "合计 $78.20 + 行权内在价值 $190.00 = $268.20" || l.Hint == nil || *l.Hint != "合计加行权内在价值等于账本" {
 		t.Fatalf("line = %+v", l)
 	}
 }
