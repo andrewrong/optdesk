@@ -87,3 +87,22 @@ export function Timeline({ title, stages }: { title: string; stages: Payload['ti
     </Card>
   )
 }
+
+export function OpenCandidates({ block }: { block: Payload['open_candidates'] }) {
+  if (!block) return null
+  return (
+    <Card data-open-candidates>
+      <CardHeader>
+        <CardTitle>{block.title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {block.items.map((item, index) => (
+          <div key={`${index}-${item.leg_text}`} className="flex flex-wrap items-baseline gap-2" data-open-candidate>
+            <span className="font-medium">{item.leg_text}</span>
+            <span>{item.text}</span>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}

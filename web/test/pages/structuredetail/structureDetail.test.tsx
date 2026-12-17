@@ -118,6 +118,32 @@ describe('structure detail page', () => {
     expect(host.querySelector('[data-chart="payoff"]')).toBeNull()
   })
 
+  it('shows the open-day candidate section with the backend texts', async () => {
+    // covers: A1
+    const payload: Payload = {
+      ...ok,
+      open_candidates: {
+        title: '开仓时候选',
+        items: [
+          { leg_text: '卖出 PUT 90 腿', text: '状态：入选；原因：IV 分位偏高；权利金 1.25' },
+          { leg_text: '卖出 CALL 120 腿', text: '状态：未入选；原因：Delta 超限' },
+        ],
+      },
+    }
+    const text = await show(payload)
+    expect(host.querySelector('[data-open-candidates]')).not.toBeNull()
+    expect(text).toContain('开仓时候选')
+    expect(text).toContain('卖出 PUT 90 腿')
+    expect(text).toContain('状态：入选；原因：IV 分位偏高；权利金 1.25')
+    expect(text).toContain('卖出 CALL 120 腿')
+    expect(text).toContain('状态：未入选；原因：Delta 超限')
+  })
+
+  it('shows no open-day candidate section without the field', async () => {
+    await show(ok)
+    expect(host.querySelector('[data-open-candidates]')).toBeNull()
+  })
+
   it('refuses a schema_version it does not read and registers under its schema', () => {
     const result = validate(badVersion)
     expect(result.ok).toBe(false)
