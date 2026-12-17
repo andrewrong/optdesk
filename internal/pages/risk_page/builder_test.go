@@ -116,10 +116,10 @@ func okConfig(res compute.StructureResult, stocks ...store.Position) risk_page.C
 }
 
 func defaultConfig() risk_page.Config {
-	return okConfig(compute.StructureResult{Structures: []compute.Structure{
+	return withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{
 		structure("AAA", "USD", "2026-12-18", "-30.5", "12.25"),
 		structure("BBB", "USD", "2026-12-18", "-10.004", "3.5"),
-	}}, stk("AAA", 1, "100", "USD"), stk("BBB", 2, "50", "USD"))
+	}}, stk("AAA", 1, "100", "USD"), stk("BBB", 2, "50", "USD")), "AAA", "BBB")
 }
 
 func build(t *testing.T, c risk_page.Config, alias string) (map[string]any, []byte) {
@@ -185,8 +185,8 @@ func TestDeltaByUnderlyingVegaByExpiry(t *testing.T) {
 	if m["run_status"] != "partial" || m["scope"] != "main" {
 		t.Fatalf("status/scope = %v/%v", m["run_status"], m["scope"])
 	}
-	// AAA: 100 shares - 30.5 = 69.5; BBB: 50 - 10.004 = 39.996 -> 40.00 (cents, half up); total 109.496 -> 109.50
-	want := map[string]string{"AAA": "+69.50 美元/每 $1", "BBB": "+40.00 美元/每 $1"}
+	// AAA: (100 - 30.5) x 10 = 695.00; BBB: (50 - 10.004) x 10 = 399.96; total 1094.96; spot 10 each
+	want := map[string]string{"AAA　股数 Delta +69.50": "+695.00 美元；每 1% 约 +6.95 美元", "BBB　股数 Delta +40.00": "+399.96 美元；每 1% 约 +4.00 美元"}
 	rows := block(m, "delta")["rows"].([]any)
 	if len(rows) != 2 {
 		t.Fatalf("delta rows = %v", rows)
@@ -198,7 +198,7 @@ func TestDeltaByUnderlyingVegaByExpiry(t *testing.T) {
 			t.Errorf("%v delta = %v", row["name"], cell)
 		}
 	}
-	if tot := block(m, "delta")["total"].(map[string]any); tot["value"] != 109.5 {
+	if tot := block(m, "delta")["total"].(map[string]any); tot["value"] != 1094.96 {
 		t.Errorf("delta total = %v", tot)
 	}
 	// one expiry: the nearest leg of each structure, 15.75 in all
@@ -273,13 +273,13 @@ func TestUnknownAliasIsNoData(t *testing.T) {
 
 func TestForeignStockCountedInDelta(t *testing.T) {
 	t.Parallel()
-	c := okConfig(compute.StructureResult{Structures: []compute.Structure{
+	c := withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{
 		structure("AAA", "USD", "2026-12-18", "-30.5", "12.25"),
 		structure("JJJ", "JPY", "2026-12-18", "-1", "1"),
-	}}, stk("AAA", 1, "100", "USD"), stk("JJJ", 3, "10", "JPY"))
+	}}, stk("AAA", 1, "100", "USD"), stk("JJJ", 3, "10", "JPY")), "AAA", "JJJ")
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
-	if d["gap"] != nil || d["total"].(map[string]any)["text"] != "+69.50 美元/每 $1；+9.00 日元/每 ¥1" {
+	if d["gap"] != nil || d["total"].(map[string]any)["text"] != "+695.00 美元；+90.00 日元" {
 		t.Fatalf("delta = %v", d)
 	}
 	if len(d["rows"].([]any)) != 2 {
@@ -294,28 +294,28 @@ func TestForeignStockCountedInDelta(t *testing.T) {
 	if v := block(m, "vega"); v["gap"] != nil || len(v["rows"].([]any)) != 1 || v["total"] == nil {
 		t.Fatalf("with a rate the JPY structure counts in vega: %v", v)
 	}
-	if d := block(m, "delta"); d["total"].(map[string]any)["value"] != 69.5 {
+	if d := block(m, "delta"); d["total"].(map[string]any)["value"] != 695.0 {
 		t.Fatalf("delta = %v", d)
 	}
 }
 
 func TestDeltaTotalPerCurrency(t *testing.T) {
 	t.Parallel()
-	c := okConfig(compute.StructureResult{Structures: []compute.Structure{
+	c := withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{
 		structure("AAA", "USD", "2026-12-18", "-30.5", "12.25"),
 		structure("JJJ", "JPY", "2026-12-18", "-1", "1"),
-	}}, stk("AAA", 1, "100", "USD"), stk("JJJ", 3, "10", "JPY"))
+	}}, stk("AAA", 1, "100", "USD"), stk("JJJ", 3, "10", "JPY")), "AAA", "JJJ")
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
 	for _, r := range d["rows"].([]any) {
 		row := r.(map[string]any)
 		cell := row["delta"].(map[string]any)
-		if row["name"] == "JJJ" && (cell["text"] != "+9.00 日元/每 ¥1" || cell["currency"] != "JPY") {
+		if row["name"] == "JJJ　股数 Delta +9.00" && (cell["text"] != "+90.00 日元；每 1% 约 +0.90 日元" || cell["currency"] != "JPY") {
 			t.Errorf("JPY row = %v", cell)
 		}
 	}
 	tot := d["total"].(map[string]any)
-	if tot["text"] != "+69.50 美元/每 $1；+9.00 日元/每 ¥1" || tot["currency"] != "USD" || tot["value"] != 69.5 {
+	if tot["text"] != "+695.00 美元；+90.00 日元" || tot["currency"] != "USD" || tot["value"] != 695.0 {
 		t.Errorf("total = %v", tot)
 	}
 }
@@ -360,7 +360,7 @@ func gapStructure(under string) compute.Structure {
 
 func TestGreekGapGivesMissingInput(t *testing.T) {
 	t.Parallel()
-	m, _ := build(t, okConfig(compute.StructureResult{Structures: []compute.Structure{gapStructure("AAA")}}, stk("AAA", 1, "100", "USD")), "main")
+	m, _ := build(t, withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{gapStructure("AAA")}}, stk("AAA", 1, "100", "USD")), "AAA"), "main")
 	d := block(m, "delta")
 	if d["gap"] != nil || d["total"] == nil || len(d["rows"].([]any)) != 1 {
 		t.Fatalf("delta = %v", d)
@@ -376,9 +376,9 @@ func TestGreekGapGivesMissingInput(t *testing.T) {
 
 func TestGapStructureLeftOutOthersKept(t *testing.T) {
 	t.Parallel()
-	c := okConfig(compute.StructureResult{Structures: []compute.Structure{
+	c := withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{
 		structure("AAA", "USD", "2026-12-18", "-30.5", "12.25"), gapStructure("BBB"),
-	}}, stk("AAA", 1, "100", "USD"))
+	}}, stk("AAA", 1, "100", "USD")), "AAA")
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
 	if d["total"] == nil || d["gap"] != nil || len(d["rows"].([]any)) != 1 {
@@ -448,12 +448,12 @@ func TestStoredWordsStockAndOption(t *testing.T) {
 			structure("AAA", "USD", "2026-12-18", "-30.5", "12.25"),
 		}}, seen: &seen}
 	}
-	m, _ := build(t, c, "main")
+	m, _ := build(t, withSpot(c, "AAA"), "main")
 	if len(seen.Held) != 1 || seen.Held[0].Underlying != "AAA" || seen.Held[0].Right != "P" || seen.Held[0].Expiry != "2026-12-18" {
 		t.Fatalf("held options = %+v", seen.Held)
 	}
 	drows := block(m, "delta")["rows"].([]any)
-	if len(drows) != 1 || drows[0].(map[string]any)["name"] != "AAA" {
+	if len(drows) != 1 || drows[0].(map[string]any)["name"] != "AAA　股数 Delta +69.50" {
 		t.Fatalf("delta rows = %v", drows)
 	}
 	vrows := block(m, "vega")["rows"].([]any)
@@ -637,7 +637,7 @@ func TestRiskTextsChinese(t *testing.T) {
 	t.Parallel()
 	english := regexp.MustCompile(`[A-Za-z]+(?: [A-Za-z]+){2,}`)
 	ok, _ := build(t, defaultConfig(), "main")
-	if d := block(ok, "delta"); d["title"] != "按标的的 Delta Delta by underlying" {
+	if d := block(ok, "delta"); d["title"] != "按标的的美元 Delta（等值股票市值）" {
 		t.Errorf("delta title = %v", d["title"])
 	}
 	if ok["vega_title"] != "按到期日的 Vega Vega by expiry" {
@@ -649,7 +649,7 @@ func TestRiskTextsChinese(t *testing.T) {
 			t.Errorf("%s meaning = %q", name, mean)
 		}
 	}
-	if mean := block(ok, "delta")["meaning"].(string); !strings.Contains(mean, "1 美元") || !strings.Contains(mean, "股票按股数计") {
+	if mean := block(ok, "delta")["meaning"].(string); !strings.Contains(mean, "标的涨 1%") || !strings.Contains(mean, "股数 Delta") {
 		t.Errorf("delta meaning = %q", mean)
 	}
 	if mean := block(ok, "vega")["meaning"].(string); !strings.Contains(mean, "1 个点") {
@@ -675,17 +675,17 @@ func TestRiskTextsChinese(t *testing.T) {
 
 func TestDeltaGapLineKeepsOtherCurrencyTotal(t *testing.T) {
 	t.Parallel()
-	c := okConfig(compute.StructureResult{Structures: []compute.Structure{
+	c := withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{
 		structure("EEE", "EUR", "2026-12-18", "-1", "1"),
 		structure("JJJ", "JPY", "2026-12-18", "-1", "1"),
-	}}, stk("EEE", 1, "100", "EUR"), stk("JJJ", 3, "10", "JPY"))
+	}}, stk("EEE", 1, "100", "EUR"), stk("JJJ", 3, "10", "JPY")), "EEE", "JJJ")
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
 	if d["gap"] == nil || d["gap"].(map[string]any)["reason"] == "" {
 		t.Fatalf("a gap line must set the block gap: %v", d)
 	}
 	tot, ok := d["total"].(map[string]any)
-	if !ok || tot["currency"] != "JPY" || tot["text"] != "+9.00 日元/每 ¥1" {
+	if !ok || tot["currency"] != "JPY" || tot["text"] != "+90.00 日元" {
 		t.Fatalf("the JPY total must stay, without the gap USD total in its text: %v", d)
 	}
 }
@@ -698,5 +698,93 @@ func TestDeltaAllTotalsGapHasNoTotal(t *testing.T) {
 	d := block(m, "delta")
 	if d["total"] != nil || d["gap"] == nil {
 		t.Fatalf("with no numeric total there is a gap and no total: %v", d)
+	}
+}
+
+// dollarConfig is one stock AAA of 100 shares with a short put worth -30.5 shares, and AAA's print 90 as its spot.
+func dollarConfig(stocks ...store.Position) risk_page.Config {
+	var seen compute.StructureInput
+	c := closeConfig(&seen, barsOf{})
+	p, d := 90.0, time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	c.Eod = eodRows{{InstrumentID: 11, SessionDay: types.SerializableDate{Time: d}, UnderlyingPrice: &p}}
+	res := compute.StructureResult{Structures: []compute.Structure{structure("AAA", "USD", "2026-12-18", "-30.5", "12.25")}}
+	c.Structures = func() compute.OptionStructures { return structures{res: res} }
+	if len(stocks) > 0 {
+		c.Account = fakeAccount{rows: map[string][]store.Position{"2026-11-10": stocks}}
+	}
+	return c
+}
+
+type openNames []string
+
+func (o openNames) Replay(compute.LedgerInput, compute.LedgerParams) compute.LedgerResult {
+	var r compute.LedgerResult
+	for _, n := range o {
+		r.Positions = append(r.Positions, compute.LedgerPosition{Underlying: n, Status: "open"})
+	}
+	return r
+}
+
+// withSpot gives each named underlying the spot 10 through the stored print of its stock instrument.
+func withSpot(c risk_page.Config, names ...string) risk_page.Config {
+	p, d := 10.0, time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	rows := map[int64][]contracts.OptionEod{}
+	var ids stockIDsOf
+	for i, n := range names {
+		id := int64(2080 + i)
+		ids = append(ids, store.InstrumentName{InstrumentID: id, Type: "stock", Name: n})
+		rows[id] = []contracts.OptionEod{{InstrumentID: int(11 + id), SessionDay: types.SerializableDate{Time: d}, UnderlyingPrice: &p}}
+	}
+	c.Ledgers = func() compute.OptionLedger { return openNames(names) }
+	c.StockIDs, c.Eod, c.Terms, c.Bars = ids, eodByID{rows: rows}, termsOf{}, barsOf{}
+	return c
+}
+
+func TestDeltaBlockDollar(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	m, _ := build(t, dollarConfig(), "main")
+	d := block(m, "delta")
+	// 69.5 shares x 90 = 6255.00 dollars; 1% of it is 62.55
+	rows := d["rows"].([]any)
+	if len(rows) != 1 {
+		t.Fatalf("rows = %v", rows)
+	}
+	row := rows[0].(map[string]any)
+	cell := row["delta"].(map[string]any)
+	if cell["value"] != 6255.0 || cell["text"] != "+6255.00 美元；每 1% 约 +62.55 美元" {
+		t.Errorf("dollar cell = %v", cell)
+	}
+	if name := row["name"].(string); name != "AAA　股数 Delta +69.50" {
+		t.Errorf("name keeps the share Delta: %q", name)
+	}
+	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 || tot["text"] != "+6255.00 美元" {
+		t.Errorf("total = %v", tot)
+	}
+	if d["title"] != "按标的的美元 Delta（等值股票市值）" {
+		t.Errorf("title = %v", d["title"])
+	}
+	if mean := d["meaning"].(string); !strings.Contains(mean, "标的涨 1% 约赚/亏 美元 Delta 的 1%") {
+		t.Errorf("meaning = %q", mean)
+	}
+	if d["gap"] != nil {
+		t.Errorf("gap = %v", d["gap"])
+	}
+}
+
+func TestDeltaBlockDollarMissingSpot(t *testing.T) {
+	t.Parallel()
+	c := dollarConfig(stk("AAA", 1, "100", "USD"), stk("ZZZ", 9, "5", "USD"))
+	m, _ := build(t, c, "main")
+	d := block(m, "delta")
+	if rows := d["rows"].([]any); len(rows) != 1 {
+		t.Fatalf("rows = %v", rows)
+	}
+	g, _ := d["gap"].(map[string]any)
+	if g["reason"] != "missing_quote" || !strings.Contains(g["text"].(string), "1 个标的缺现价") {
+		t.Errorf("gap = %v", d["gap"])
+	}
+	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 {
+		t.Errorf("total = %v", tot)
 	}
 }

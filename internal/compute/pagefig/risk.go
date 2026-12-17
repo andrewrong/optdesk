@@ -87,6 +87,7 @@ func risk(in blockapi.RiskIn) blockapi.RiskResult {
 	var out blockapi.RiskResult
 	out.Delta, out.DeltaTotal = lines(delta, "")
 	out.Delta, out.DeltaTotals = deltaCurrencies(delta, out.Delta)
+	out.DollarTotals, out.DollarMissing = dollarDelta(delta, out.Delta, in.Spots)
 	out.Vega, out.VegaTotal = lines(vega, "")
 	return out
 }
@@ -125,6 +126,55 @@ func deltaCurrencies(m map[string]*bucket, ls []blockapi.RiskLine) ([]blockapi.R
 		}
 	}
 	return ls, totals
+}
+
+// dollarDelta sets Spot and DollarDelta on each Delta line (share Delta x spot, in the currency of the line) and sums
+// them for each of USD and JPY. A line with no readable spot is the gap missing_quote, is left out of the total and is
+// counted in the second result; a line that is a gap already keeps its gap. A currency with lines but no counted one
+// has a gap total.
+func dollarDelta(m map[string]*bucket, ls []blockapi.RiskLine, spots map[string]string) ([]blockapi.RiskTotal, int) {
+	sums := map[string]*big.Rat{"USD": new(big.Rat), "JPY": new(big.Rat)}
+	counted, seen := map[string]int{}, map[string]bool{}
+	gaps := map[string]string{}
+	missing := 0
+	for i := range ls {
+		cur := ls[i].Currency
+		if ls[i].Value.Gap != "" || (cur != "USD" && cur != "JPY") {
+			ls[i].DollarDelta = gap(ls[i].Value.Gap)
+			if cur == "USD" || cur == "JPY" {
+				seen[cur] = true
+				if gaps[cur] == "" {
+					gaps[cur] = ls[i].Value.Gap
+				}
+			}
+			continue
+		}
+		seen[cur] = true
+		spot, ok := parse(spots[ls[i].Key])
+		if !ok {
+			ls[i].DollarDelta = gap("missing_quote")
+			missing++
+			continue
+		}
+		ls[i].Spot = strings.TrimSpace(spots[ls[i].Key])
+		d := new(big.Rat).Mul(m[ls[i].Key].sum, spot)
+		ls[i].DollarDelta = total(d, "")
+		sums[cur].Add(sums[cur], d)
+		counted[cur]++
+	}
+	var totals []blockapi.RiskTotal
+	for _, c := range []string{"USD", "JPY"} {
+		switch {
+		case !seen[c]:
+		case gaps[c] != "":
+			totals = append(totals, blockapi.RiskTotal{Currency: c, Value: gap(gaps[c])})
+		case counted[c] == 0:
+			totals = append(totals, blockapi.RiskTotal{Currency: c, Value: gap("missing_quote")})
+		default:
+			totals = append(totals, blockapi.RiskTotal{Currency: c, Value: total(sums[c], "")})
+		}
+	}
+	return totals, missing
 }
 
 // lines turns buckets into lines sorted by key and a total; g is a gap already known for it.

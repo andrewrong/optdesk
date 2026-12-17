@@ -174,6 +174,9 @@ type RiskIn struct {
 	UsdJpy   string
 	Stocks   []HoldingIn
 	Greeks   []GreekIn
+	// Spots is the spot price of each underlying, decimal text; an underlying with no entry (or an empty or unreadable
+	// one) has no spot, and its dollar Delta is the gap missing_quote.
+	Spots map[string]string
 }
 
 // RiskLine is one line of delta (Key is the underlying) or of vega (Key is the expiry day).
@@ -182,6 +185,10 @@ type RiskLine struct {
 	Key      string
 	Currency string
 	Value    compute.FigureValue
+	// Spot and DollarDelta are set on a Delta line: the spot used ("" when none) and Value x Spot in the line's currency,
+	// the gap missing_quote when the spot is missing (or Value's own gap when Value is one).
+	Spot        string
+	DollarDelta compute.FigureValue
 }
 
 // RiskTotal is the Delta total of one currency; Value is a gap when a line of that currency is a gap.
@@ -200,6 +207,10 @@ type RiskResult struct {
 	// meaningful figure. DeltaTotals is the per-currency field to read.
 	DeltaTotal compute.FigureValue
 	VegaTotal  compute.FigureValue
+	// DollarTotals is the dollar Delta total of each currency, in the order of DeltaTotals; a line with no spot is left
+	// out of it. DollarMissing counts the Delta lines left out for lack of a spot.
+	DollarTotals  []RiskTotal
+	DollarMissing int
 }
 
 // MoverIn is one contract held on both days, all numbers decimal text. Quantity is q_prev, signed; Multiplier is

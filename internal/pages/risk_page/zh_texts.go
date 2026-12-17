@@ -11,17 +11,18 @@ const (
 	pageSentence = "Delta 和 Vega 来自最新采集；Beta 加权 Delta、波动率区间和标准风险指标尚未建成：没有任务存储 Beta、基准指数价格或风险指标。"
 	vegaTitle    = "按到期日的 Vega Vega by expiry"
 
-	titleDelta   = "按标的的 Delta Delta by underlying"
+	titleDelta   = "按标的的美元 Delta（等值股票市值）"
 	titleBeta    = "Beta 加权 Delta Beta-weighted Delta"
 	titleSigma   = "波动率区间 Volatility range"
 	titleMetrics = "标准风险指标 Standard risk metrics"
 
-	meaningDelta = "Delta：每个标的价格变动 1 美元，持仓盈亏变多少美元；股票按股数计。"
+	meaningDelta = "美元 Delta = 股数 Delta × 标的现价：标的涨 1% 约赚/亏 美元 Delta 的 1%；标的名后为股数 Delta。"
 	meaningVega  = "Vega：波动率变动 1 个点，期权盈亏变多少美元。"
 	meaningBeta  = "Beta 加权 Delta：把各标的的 Delta 按 Beta 折算为基准指数的 Delta。"
 	meaningSigma = "波动率区间：一个和两个标准差下的盈亏范围。"
 
 	headName     = "标的 Underlying"
+	headDelta    = "美元 Delta"
 	headExpiry   = "到期日 Expiry"
 	headWeighted = "加权 Delta Weighted Delta"
 
@@ -46,11 +47,19 @@ const (
 	textStaleLabel = "按采集日 "
 	textNoVega     = "没有期权组合计入 Vega"
 
-	// unit texts of a Delta cell, one for each currency.
-	unitDeltaUSD = "美元/每 $1"
-	unitDeltaJPY = "日元/每 ¥1"
 	// unit text of a Vega cell and of the Vega total.
 	unitVega = " 美元/每波动率 1 点 USD/vol point"
+
+	// unit texts of a dollar Delta cell, one for each currency.
+	unitDollarUSD = " 美元"
+	unitDollarJPY = " 日元"
+	// textPerPercent is a format: the gain or loss of 1% of the underlying's move, with the unit.
+	textPerPercent = "；每 1%% 约 %s%s"
+	// textShareDelta joins the underlying and its share Delta in a row name; textShareGap stands for an unreadable one.
+	textShareDelta = "　股数 Delta "
+	textShareGap   = "无法计算"
+	// textMissingSpot is a format: the count of underlyings left out of the dollar Delta for lack of a spot.
+	textMissingSpot = "%d 个标的缺现价，未计入美元 Delta 和合计"
 
 	// textTotalSeparator joins the Delta totals of the currencies in the total cell.
 	textTotalSeparator = "；"
