@@ -15,6 +15,8 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/compute/optionresult"
+	"github.com/andrewrong/optdesk/internal/compute/optionresultapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -197,6 +199,7 @@ type siteReaders struct {
 	ledgers    compute.NewOptionLedgerFunc
 	structures compute.NewOptionStructuresFunc
 	results    compute.NewOptionResultsFunc
+	review     optionresultapi.NewReviewerFunc
 
 	// aliases is the alias list of the account pages, read once at serve start from the gateways file (empty: ["main"]).
 	aliases []string
@@ -414,6 +417,7 @@ func openSessionReader(ctx context.Context, a *app, dsn string, track func(io.Cl
 // readers are set by openSiteReaders.
 func withPositionsRules(a *app, rd siteReaders) siteReaders {
 	rd.ledgers, rd.structures, rd.results = a.deps.newOptionLedger, a.deps.newOptionStructures, a.deps.newOptionResults
+	rd.review = optionresult.NewReview
 	return rd
 }
 

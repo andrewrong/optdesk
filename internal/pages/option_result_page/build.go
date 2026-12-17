@@ -30,6 +30,7 @@ type viewModel struct {
 	Reliability   []reliability `json:"reliability"`
 	Facts         []pair        `json:"facts"`
 	Notes         []string      `json:"notes"`
+	reviewBlocks
 }
 
 // sessionSpan is how many days back from the build day the session days start: 366 days up to the build day.
@@ -90,6 +91,11 @@ func build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 		}
 		vm.Sections = append(vm.Sections, sec)
 		rels = append(rels, s.Reliability)
+	}
+	if c.Review != nil {
+		if vm.reviewBlocks, err = c.review(ctx, rep.Positions, day); err != nil {
+			return nil, err
+		}
 	}
 	vm.Reliability = reliabilityOf(vm.Sections, rels)
 	vm.Notes = append(vm.Notes, scopeOf(alias, c.Aliases), countGloss)
