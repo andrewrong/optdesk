@@ -40,7 +40,7 @@ func buildContractRows(rows []stockRow) ([]contractLine, string, error) {
 			}
 		}
 		if c.AnnualizedYield != nil {
-			if yield, err = shiftPercent(*c.AnnualizedYield); err != nil {
+			if yield, err = percentOne(*c.AnnualizedYield); err != nil {
 				return nil, "", fmt.Errorf("option_boards: yield of instrument %d: %w", c.InstrumentID, err)
 			}
 		}

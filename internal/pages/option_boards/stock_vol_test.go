@@ -160,7 +160,7 @@ func TestVolViewDataDay(t *testing.T) {
 			t.Errorf("%s data_day %q, want %q", r.Label, r.DataDay, want)
 		}
 	}
-	if v.Rows[2].Text != "0.250000" {
+	if v.Rows[2].Text != "25.0%" {
 		t.Errorf("rv60 text %q", v.Rows[2].Text)
 	}
 }
@@ -191,7 +191,7 @@ func TestVolViewWindow(t *testing.T) {
 	if r := v.Rows[1]; r.Gap != "no_input" || r.DataDay != "" {
 		t.Errorf("rv20 %+v", r)
 	}
-	if r := v.Rows[2]; r.Gap != "" || r.DataDay != "2026-11-07" || r.Text != "0.210000" {
+	if r := v.Rows[2]; r.Gap != "" || r.DataDay != "2026-11-07" || r.Text != "21.0%" {
 		t.Errorf("rv60 %+v", r)
 	}
 }
