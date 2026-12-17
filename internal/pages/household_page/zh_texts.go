@@ -78,12 +78,12 @@ const (
 // The Chinese words of the family risk blocks (design docs/design/household-risk.md). A term is explained
 // next to it: 指派, 行权价, 缺口, 现金结算.
 const (
-	riskTitleObligations   = "家庭风险 · 期权义务 Option obligations"
+	riskTitleObligations   = "家庭风险 · 最坏损失 Worst loss"
 	riskTitleCashAfter     = "家庭风险 · 指派后现金 Cash after assignment"
 	riskTitleStress        = "家庭风险 · 压力测试 Stress test"
 	riskTitleConcentration = "家庭风险 · 集中度 Concentration"
 
-	riskMeaningObligations = "每张未平仓卖出看跌（short put）一旦被指派（对方要你按行权价买入股票），要付多少现金：行权价（约定的买入价）x 每张股数 x 张数，按公司合并，美元。"
+	riskMeaningObligations = "每张未平仓卖出看跌（short put）最坏会亏多少：无保护按行权价 x 每张股数 x 张数；有同标的同到期买入看跌保护的价差，只按两个行权价之差 x 每张股数 x 配对张数。按公司合并，美元。"
 	riskMeaningCashAfter   = "各账户现金减去本账户全部卖出看跌被指派所需现金，负数是缺口（现金不够的部分）。现金分放在各账户，不能互相担保。"
 	riskMeaningStress      = "全部卖出看跌都被指派的情形；跌幅 -10 / -20 / -30 % 的档位还没有，因为没有存下标的最新价。"
 	riskMeaningConc        = "若全部被指派，每家公司占全家净值几成：股票市值 + 被指派要买入的金额（行权价计）。注：现金结算（只收付现金、不交割股票）的指数期权仍按行权价全额计入，数字偏高。"
@@ -92,6 +92,7 @@ const (
 	riskNoteAccounts = "；权利金 "
 	riskNoteList     = "、"
 	riskNoteCash     = "现金 %s − 需要 %s"
+	riskNoteAssign   = "；被指派需现金 %s"
 	riskNoteShort    = "；缺口：现金不够"
 	riskNoteStock    = "股票 %s + 指派 %s"
 
@@ -107,6 +108,7 @@ const (
 	riskGapNoAccts  = "没有计入的账户"
 	riskGapSeparate = "；"
 
+	riskLineAssign     = "最坏损失按价差宽度计；被指派需现金 %s（按全额行权价，两者不同）"
 	riskLineNotCounted = "家庭风险各块不含 %d 个账户"
 	riskLineShort      = "指派后现金：有 %d 个账户现金不够"
 	riskLineMarginOver = "有 %d 个账户保证金占用超 70%%"

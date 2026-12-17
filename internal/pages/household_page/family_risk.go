@@ -60,7 +60,7 @@ func (c Config) familyRisk(ctx context.Context, aliases []string, res blockapi.F
 		a := blockapi.FamilyRiskAccountIn{Alias: alias, Cash: cash[alias], Read: true}
 		var lines []blockapi.HeldLineIn
 		var err error
-		a.Obligations, _, _, err = c.obligations(ctx, alias, sessions, contracts.Day(caps[alias].day))
+		a.Obligations, _, _, err = c.obligationsOf(ctx, alias, sessions, contracts.Day(caps[alias].day), true)
 		if err == nil && haveMarks {
 			lines, err = c.heldLines(ctx, alias, caps[alias].day, rate)
 		}
@@ -169,19 +169,7 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 	margin map[string]MarginNote) *riskBlocks {
 	r := &riskBlocks{leadNotes: lead}
 
-	var puts []riskItem
-	for _, p := range out.Puts {
-		labels := make([]string, 0, len(p.Aliases))
-		for _, a := range p.Aliases {
-			labels = append(labels, familyAccountLabel(a))
-		}
-		note := strings.Join(labels, riskNoteList)
-		if _, ok := usdCell(compute.FigureValue{Value: p.Premium}); ok && p.Premium != "" {
-			note += riskNoteAccounts + moneyText("$", p.Premium)
-		}
-		puts = append(puts, riskItem{name: p.Underlying + riskNameSuffix, amount: p.Cash, note: note})
-	}
-	r.obligations = riskBlock(riskTitleObligations, riskMeaningObligations, puts, &out.NeedTotal, unread)
+	r.obligations = layoutObligations(out, unread, &r.leadNotes)
 
 	var accts []riskItem
 	shortCash, overMargin := out.ShortCount, 0
@@ -243,6 +231,36 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineHidden, out.Hidden))
 	}
 	return r
+}
+
+// layoutObligations is the worst loss block; a total that differs from the full assignment cash adds a lead note.
+func layoutObligations(out blockapi.FamilyRiskResult, unread []string, lead *[]string) moneyBlock {
+	var puts []riskItem
+	for _, p := range out.Puts {
+		labels := make([]string, 0, len(p.Aliases))
+		for _, a := range p.Aliases {
+			labels = append(labels, familyAccountLabel(a))
+		}
+		note := strings.Join(labels, riskNoteList)
+		if _, ok := usdCell(compute.FigureValue{Value: p.Premium}); ok && p.Premium != "" {
+			note += riskNoteAccounts + moneyText("$", p.Premium)
+		}
+		it := riskItem{name: p.Underlying + riskNameSuffix, amount: p.MaxLoss, note: note}
+		if p.MaxLoss != p.Cash {
+			if c, ok := usdCell(p.Cash); ok {
+				it.note += fmt.Sprintf(riskNoteAssign, c.Text)
+			}
+		}
+		puts = append(puts, it)
+	}
+	b := riskBlock(riskTitleObligations, riskMeaningObligations, puts, &out.MaxLossTotal, unread)
+	if out.MaxLossTotal != out.NeedTotal {
+		if c, ok := usdCell(out.NeedTotal); ok {
+			*lead = append(*lead, fmt.Sprintf(riskLineAssign, c.Text))
+		}
+	}
+
+	return b
 }
 
 // setRisk replaces the four blocks of p and the page gap lines that named them not_built; a block that is

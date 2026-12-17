@@ -323,3 +323,49 @@ func TestFamilyRiskCashAccountUnchanged(t *testing.T) {
 		t.Errorf("lead_notes = %v", m["lead_notes"])
 	}
 }
+
+// spreadStructures recognises main's AAA 50/40 put spread (2 contracts) whatever the input.
+type spreadStructures struct{}
+
+func (spreadStructures) Evaluate(in compute.StructureInput, _ compute.StructureParams) compute.StructureResult {
+	if in.Alias != "main" {
+		return compute.StructureResult{}
+	}
+	return compute.StructureResult{Structures: []compute.Structure{{
+		Alias: "main", Underlying: "AAA", Kind: "put_spread",
+		Legs: []compute.StructureLeg{
+			{Right: "P", Strike: "50", Quantity: "-2", Multiplier: "100"},
+			{Right: "P", Strike: "40", Quantity: "2", Multiplier: "100"},
+		},
+	}}}
+}
+
+func TestFamilyRiskTwoMeasures(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	r := riskRig()
+	r.c.Structures = func() compute.OptionStructures { return spreadStructures{} }
+	m, b := r.build(t)
+	validate(t, b)
+
+	ob := blockRows(m, "obligations")
+	if len(ob) != 2 || ob[0]["name"] != "AAA 卖出看跌" || rowText(ob[0]) != "$2,000.00" || rowText(ob[1]) != "$5,000.00" {
+		t.Fatalf("worst loss rows = %v", ob)
+	}
+	if note := ob[0]["note"].(string); !strings.Contains(note, "被指派需现金 $10,000.00") {
+		t.Errorf("spread row note lacks the full assignment cash: %q", note)
+	}
+	if tt := totalTexts(m, "obligations"); len(tt) != 1 || tt[0] != "$7,000.00" {
+		t.Errorf("worst loss total = %v", tt)
+	}
+	if !strings.Contains(block(m, "obligations")["title"].(string), "最坏损失") {
+		t.Errorf("title = %v", block(m, "obligations")["title"])
+	}
+	st := blockRows(m, "stress")
+	if rowText(st[0]) != "$15,000.00" {
+		t.Errorf("assignment cash must stay full: %v", st)
+	}
+	if !has(strs(m["lead_notes"]), "被指派需现金 $15,000.00") {
+		t.Errorf("lead_notes = %v", m["lead_notes"])
+	}
+}
