@@ -75,7 +75,7 @@ export function CandidateGroup({ group, staleText }: { group: Group; staleText: 
             <AccordionTrigger>
               {summary
                 ? `未通过 / 未确认 ${summary.total}${summary.reasons.length > 0 ? ' · ' + summary.reasons.map((r) => `${r.text} ${r.count}`).join(' · ') : ''}`
-                : `Not passed / unconfirmed (${group.other?.rows.length ?? 0})`}
+                : `未通过 / 未确认 (${group.other?.rows.length ?? 0})`}
             </AccordionTrigger>
             <AccordionContent className="space-y-3">
               {group.other ? <GroupTable table={group.other} name="other" /> : null}

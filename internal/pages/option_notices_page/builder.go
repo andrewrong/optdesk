@@ -168,13 +168,13 @@ func finish(vm *viewModel, zone *time.Location, stale []staleAccount) error {
 			if s.day < oldest {
 				oldest = s.day
 			}
-			parts = append(parts, s.alias+staleMid+string(s.day))
+			parts = append(parts, staleHead+s.alias+staleMid+string(s.day)+staleTail)
 		}
 		at, err := midnight(oldest, zone)
 		if err != nil {
 			return fmt.Errorf("option_notices_page: bad day %q: %w", oldest, err)
 		}
-		vm.Stale = &staleLabel{DataTime: at, IsStale: true, Text: staleHead + strings.Join(parts, "; ") + staleTail}
+		vm.Stale = &staleLabel{DataTime: at, IsStale: true, Text: strings.Join(parts, zhText1)}
 	}
 	for _, b := range vm.Accounts {
 		if b.Status == "no_capture" {

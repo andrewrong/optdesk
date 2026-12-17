@@ -32,7 +32,7 @@ func TestPayoffPointsFromCompute(t *testing.T) {
 	if be := obj(t, p["break_even"]); be["text"] != "$308.50" {
 		t.Errorf("break_even = %v", be)
 	}
-	if b := obj(t, p["band"]); b["low"] != 238.0 || b["high"] != 372.0 || !strings.Contains(b["text"].(string), "not a one standard deviation band") {
+	if b := obj(t, p["band"]); b["low"] != 238.0 || b["high"] != 372.0 || !strings.Contains(b["text"].(string), "不是一个标准差区间") {
 		t.Errorf("band = %v", b)
 	}
 	// a block with a gap number is that gap: the naked call has no max loss
@@ -73,7 +73,7 @@ func TestGreeksModelText(t *testing.T) {
 	t.Parallel()
 	m := readFixture(t, "detail_spread").build(t, spreadID, true)
 	g := obj(t, m["greeks"])
-	if mt := g["model_text"].(string); !strings.Contains(mt, "IBKR model value") || !strings.Contains(mt, "2026-11-06") {
+	if mt := g["model_text"].(string); !strings.Contains(mt, "券商模型值") || !strings.Contains(mt, "2026-11-06") {
 		t.Fatalf("model_text = %q", mt)
 	}
 	rows := list(t, g["rows"])
@@ -81,7 +81,7 @@ func TestGreeksModelText(t *testing.T) {
 		t.Fatalf("rows = %v", rows)
 	}
 	total := obj(t, rows[2])
-	if total["label"] != "Total, with contracts and multiplier" {
+	if total["label"] != "合计（含合约数和乘数）" {
 		t.Errorf("total label = %v", total["label"])
 	}
 	want := []string{"12.5", "-0.4", "3.1", "-8.2"}
@@ -101,7 +101,7 @@ func TestGreekGapNamed(t *testing.T) {
 	t.Parallel()
 	fx := readFixture(t, "detail_gaps")
 	g := obj(t, fx.build(t, gapsID, true)["greeks"])
-	if !strings.Contains(g["model_text"].(string), "IBKR model value") {
+	if !strings.Contains(g["model_text"].(string), "券商模型值") {
 		t.Errorf("model_text = %v", g["model_text"])
 	}
 	for _, r := range list(t, g["rows"]) {

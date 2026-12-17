@@ -86,7 +86,7 @@ func TestGuardReasonsAndFacts(t *testing.T) {
 	if len(n.Reasons) != 2 || n.Reasons[0] != reasonTexts["strike_floor"] || n.Reasons[1] != "odd_code" {
 		t.Errorf("reasons = %v", n.Reasons)
 	}
-	if len(n.Facts) != 1 || n.Facts[0] != (fact{Label: "财报日 Earnings date", Text: "2026-12-01"}) {
+	if len(n.Facts) != 1 || n.Facts[0] != (fact{Label: "财报日", Text: "2026-12-01"}) {
 		t.Errorf("facts = %v", n.Facts)
 	}
 }
@@ -245,16 +245,16 @@ func factText(r noticeRow, label string) string {
 func TestCashShortRow(t *testing.T) {
 	t.Parallel()
 	r := noticeRowOf("main", 0, cashShortNotice("USD", "-30553"), "2026-11-09")
-	if r.Title != "现金不足 Cash is short" {
+	if r.Title != "现金不足" {
 		t.Errorf("title = %q", r.Title)
 	}
-	if got := factText(r, "剩余现金 Cash left"); got != "-$30,553" {
+	if got := factText(r, "剩余现金"); got != "-$30,553" {
 		t.Errorf("left = %q", got)
 	}
-	if got := factText(r, "币种 Currency"); got != "USD" {
+	if got := factText(r, "币种"); got != "USD" {
 		t.Errorf("currency = %q", got)
 	}
-	if got := factText(r, "不足的天数 Days short"); got != "2" {
+	if got := factText(r, "不足的天数"); got != "2" {
 		t.Errorf("short days = %q", got)
 	}
 	if len(r.Reasons) != 1 || !strings.HasPrefix(r.Reasons[0], "剩余现金 = 可用现金 - ") {
@@ -268,7 +268,7 @@ func TestCashShortRow(t *testing.T) {
 func TestCashShortJPY(t *testing.T) {
 	t.Parallel()
 	r := noticeRowOf("main", 0, cashShortNotice("JPY", "-1200000"), "2026-11-09")
-	if got := factText(r, "剩余现金 Cash left"); got != "-¥1,200,000" {
+	if got := factText(r, "剩余现金"); got != "-¥1,200,000" {
 		t.Errorf("left = %q", got)
 	}
 }
@@ -276,10 +276,10 @@ func TestCashShortJPY(t *testing.T) {
 func TestCashShortUnknownCurrencyKeepsFallback(t *testing.T) {
 	t.Parallel()
 	r := noticeRowOf("main", 0, cashShortNotice("", "-30553"), "2026-11-09")
-	if got := factText(r, "剩余现金 Cash left"); got != "-30553" {
+	if got := factText(r, "剩余现金"); got != "-30553" {
 		t.Errorf("left = %q", got)
 	}
-	if got := factText(r, "可用现金 Cash available"); got != "100000" {
+	if got := factText(r, "可用现金"); got != "100000" {
 		t.Errorf("available = %q", got)
 	}
 }
@@ -287,7 +287,7 @@ func TestCashShortUnknownCurrencyKeepsFallback(t *testing.T) {
 func TestCashShortKeepsCents(t *testing.T) {
 	t.Parallel()
 	n := cashShortNotice("USD", "-30553.5")
-	if got := factText(noticeRowOf("main", 0, n, "2026-11-09"), "剩余现金 Cash left"); got != "-$30,553.50" {
+	if got := factText(noticeRowOf("main", 0, n, "2026-11-09"), "剩余现金"); got != "-$30,553.50" {
 		t.Errorf("left = %q", got)
 	}
 }

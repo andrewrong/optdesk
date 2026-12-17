@@ -477,13 +477,13 @@ func TestStaleLabelNamesTheAccount(t *testing.T) {
 	if p.Stale == nil {
 		t.Fatal("no stale label")
 	}
-	if !strings.Contains(p.Stale.Text, "other is from 2026-11-06") || strings.Contains(p.Stale.Text, "main") {
+	if !strings.Contains(p.Stale.Text, "账户 other 的持仓快照是 2026-11-06") || strings.Contains(p.Stale.Text, "main") {
 		t.Errorf("text = %q", p.Stale.Text)
 	}
 	a.positions["main/2026-11-09"] = nil
 	a.positions["main/2026-11-05"] = []store.Position{stock("ACME")}
 	p = buildPage(t, testConfig(a, &fakeRule{}))
-	if p.Stale == nil || !strings.Contains(p.Stale.Text, "main is from 2026-11-05") || !strings.Contains(p.Stale.Text, "other is from 2026-11-06") {
+	if p.Stale == nil || !strings.Contains(p.Stale.Text, "账户 main 的持仓快照是 2026-11-05") || !strings.Contains(p.Stale.Text, "账户 other 的持仓快照是 2026-11-06") {
 		t.Errorf("stale = %+v", p.Stale)
 	}
 }

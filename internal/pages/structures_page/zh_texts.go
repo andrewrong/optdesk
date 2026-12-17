@@ -29,15 +29,15 @@ const (
 	emptySentenceTail = " 当前没有持仓结构"
 )
 
-// The parts of the note line written by noteOf; the option term Flex stays English.
+// The parts of the note line written by noteOf.
 const (
 	otherNote         = "未识别的结构，按单腿逐条列出"
 	noReaderNote      = "账本或交易日读取器未连接（no_reader）"
-	noCaptureNote     = "没有持仓快照，未与 Flex 比对"
-	oldCaptureNote    = "持仓快照已超过 3 个交易日，未与 Flex 比对"
-	noAccountNote     = "持仓快照读取器未连接（no_reader），未与 Flex 比对"
-	captureOnlyPrefix = "尚未进入 Flex 的持仓："
-	ledgerOnlyPrefix  = "Flex 中有而持仓快照缺失的持仓："
+	noCaptureNote     = "没有持仓快照，未与报表比对"
+	oldCaptureNote    = "持仓快照已超过 3 个交易日，未与报表比对"
+	noAccountNote     = "持仓快照读取器未连接（no_reader），未与报表比对"
+	captureOnlyPrefix = "尚未进入报表的持仓："
+	ledgerOnlyPrefix  = "报表中有而持仓快照缺失的持仓："
 )
 
 // The gloss of each recognised kind: what the legs are, nothing on premium. detail.go maps them by kind;
@@ -58,9 +58,9 @@ const (
 
 // The texts of the spread legs page (docs/design/spread-legs.md, Decision 10).
 const (
-	spreadsTitle        = "价差腿 Spread legs"
-	spreadsGroupSpreads = "价差组合 Spreads"
-	spreadsGroupOther   = "Unidentified"
+	spreadsTitle        = "价差腿"
+	spreadsGroupSpreads = "价差组合"
+	spreadsGroupOther   = "未识别"
 	spreadsStaleHead    = "数据日 "
 	spreadsNoReader     = "价差腿的账本、交易日读取器或计算器未连接（no_reader）"
 	spreadsUnknownAcct  = "未知账户"
@@ -70,7 +70,7 @@ const (
 	spreadsSentenceMid  = " 个组合，另有 "
 	spreadsSentenceTail = " 个单腿持仓不在此页（见“持仓结构”页）；按到期天数由近到远排列。"
 	spreadsNote         = "净收入 = 各腿（-数量 x 开仓价 x 合约乘数）之和，只含开仓价，不含手续费和平仓。"
-	spreadsLegHeads     = "腿列：数量 Qty（负数为卖出）、行权价 Strike、开仓价 Open price（成交时的价格）。"
+	spreadsLegHeads     = "腿列：数量（负数为卖出）、行权价、开仓价（成交时的价格）。"
 	spreadsExpiryHead   = "到期 "
 	spreadsDaysOpen     = "（"
 	spreadsDaysClose    = " 天）"
@@ -131,45 +131,45 @@ const (
 // The sides of a leg.
 const (
 	sideShortPut  = "Short put"
-	sideLongPut   = "Long put"
-	sideShortCall = "Short call"
-	sideLongCall  = "Long call"
-	sideOther     = "Leg"
+	sideLongPut   = "买入 put"
+	sideShortCall = "卖出 call"
+	sideLongCall  = "买入 call"
+	sideOther     = "腿"
 )
 
 // The kind names with their gloss.
 const (
-	kindPutSpread         = "Put spread"
+	kindPutSpread         = "put 价差"
 	glossPutSpread        = "卖出价格较高的put、买入价格较低的put"
-	kindCallSpread        = "Call spread"
+	kindCallSpread        = "call 价差"
 	glossCallSpread       = "卖出价格较低的call、买入价格较高的call"
-	kindPutDebitSpread    = "Put debit spread"
-	kindCallDebitSpread   = "Call debit spread"
-	kindCalendarSpread    = "Calendar spread"
-	kindDiagonalSpread    = "Diagonal spread"
-	kindLongStraddle      = "Long straddle"
-	kindShortStraddle     = "Short straddle"
-	kindLongStrangle      = "Long strangle"
-	kindShortStrangle     = "Short strangle"
-	kindIronCondor        = "Iron condor"
-	kindReverseIronCondor = "Reverse iron condor"
-	kindCollar            = "Collar"
-	kindCoveredCall       = "Covered call"
+	kindPutDebitSpread    = "put 借方价差"
+	kindCallDebitSpread   = "call 借方价差"
+	kindCalendarSpread    = "日历价差"
+	kindDiagonalSpread    = "对角价差"
+	kindLongStraddle      = "买入跨式"
+	kindShortStraddle     = "卖出跨式"
+	kindLongStrangle      = "买入宽跨式"
+	kindShortStrangle     = "卖出宽跨式"
+	kindIronCondor        = "铁鹰"
+	kindReverseIronCondor = "反向铁鹰"
+	kindCollar            = "领口"
+	kindCoveredCall       = "covered call"
 	glossCoveredCall      = "持有正股、卖出call"
-	kindOther             = "Unidentified"
+	kindOther             = "未识别"
 	kindShortPut          = "Short put"
-	kindNakedCall         = "Naked call"
-	kindLongPut           = "Long put"
-	kindLongCall          = "Long call"
-	moneyIn               = "价内 In the money"
-	moneyOut              = "价外 Out of the money"
-	moneyAt               = "平值 At the money"
+	kindNakedCall         = "裸卖 call"
+	kindLongPut           = "买入 put"
+	kindLongCall          = "买入 call"
+	moneyIn               = "价内"
+	moneyOut              = "价外"
+	moneyAt               = "平值"
 	glossOther            = "匹配器未能命名的一组期权腿"
 	kindUnknown           = "其他结构"
 	glossUnknown          = "此类型没有说明"
 )
 
-// The Chinese parts of the titles of the list and detail pages; each is written with the English phrase beside it.
+// The Chinese parts of the titles of the list and detail pages.
 const (
 	zhPageTitle   = "持仓结构"
 	zhDecideTitle = "本周待决策"
@@ -187,9 +187,9 @@ const (
 )
 
 const (
-	linkPnL        = "盈亏拆分 P&L breakdown"
-	linkSpreadLegs = "价差腿 Spread legs"
-	linkTracking   = "跟踪 Tracking"
+	linkPnL        = "盈亏拆分"
+	linkSpreadLegs = "价差腿"
+	linkTracking   = "跟踪"
 	dteExpiredText = "已到期"
 	dteDaysFmt     = "%d 天"
 	usageHead      = "保证金占用 "
@@ -246,4 +246,48 @@ const (
 	gateReasonStaleQuote           = "报价过期"
 	gateReasonFrozenQuote          = "报价冻结"
 	gateReasonStaleChain           = "期权链数据过期"
+)
+
+// Chinese display texts that sit in code lines; one constant each.
+const (
+	zhText1  = "已赚比例 "
+	zhText2  = "到期前天数 "
+	zhText3  = "结构详情"
+	zhText4  = "时间线"
+	zhText5  = "成交记录"
+	zhText6  = "账本与收盘价截至 "
+	zhText7  = "结构 "
+	zhText8  = "当前盈亏"
+	zhText9  = "最大盈利"
+	zhText10 = "最大亏损"
+	zhText11 = "盈亏平衡价"
+	zhText12 = "合计"
+	zhText13 = " · 到期 "
+	zhText14 = " · 账户 "
+	zhText15 = "当前盈亏 "
+	zhText16 = "，按中间价估值"
+	zhText17 = "当前盈亏：暂无数据"
+	zhText18 = "行权价"
+	zhText19 = "卖出腿行权价"
+	zhText20 = "买入腿行权价"
+	zhText21 = "开仓"
+	zhText22 = "平仓"
+	zhText23 = "到期"
+	zhText24 = "被行权"
+	zhText25 = "行权"
+	zhText26 = "买入"
+	zhText27 = "卖出"
+	zhText28 = "时间未知"
+	zhText29 = "图表价格范围 "
+	zhText30 = " 至 "
+	zhText31 = "，没有波动率输入，不是一个标准差区间"
+	zhText32 = "到期盈亏图，价格 "
+	zhText33 = "，盈亏平衡价 "
+	zhText34 = "，现价 "
+	zhText35 = "券商模型值，没有报价日"
+	zhText36 = "券商模型值，取自 "
+	zhText37 = "（每股）"
+	zhText38 = "合计（含合约数和乘数）"
+	zhText39 = "开仓日"
+	zhText40 = "到期日"
 )

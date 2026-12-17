@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	pageTitle          = zhPageTitle + " (Position structures)"
-	decideTitle        = zhDecideTitle + " (To decide this week)"
-	othersTitle        = zhOthersTitle + " (Other structures)"
+	pageTitle          = zhPageTitle
+	decideTitle        = zhDecideTitle
+	othersTitle        = zhOthersTitle
 	shownContracts     = 2
 	exDividendLookback = 10 // days before the page day of the dividend rows read
 )
@@ -114,7 +114,7 @@ func buildList(ctx context.Context, c Config, alias string, day contracts.Day, a
 		GeneratedAt: at.In(c.Zone).Format(time.RFC3339), DataTimes: []sourceTime{},
 		RunStatus: "ok", Title: pageTitle,
 		Groups: []group{{Title: decideTitle, Rows: []row{}}, {Title: othersTitle, Rows: []row{}}},
-		Stale:  staleLabel{DataTime: dayAt, StaleAfter: staleAt, Text: "Ledger and closing prices as of " + string(day)},
+		Stale:  staleLabel{DataTime: dayAt, StaleAfter: staleAt, Text: zhText6 + string(day)},
 	}
 	if c.Ledger == nil || c.Sessions == nil {
 		vm.RunStatus, vm.Sentence, vm.Note = "failed", cannotReadText, new(noReaderNote)

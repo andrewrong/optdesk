@@ -44,5 +44,5 @@ it('shows the total and the reason counts in the fold title', async () => {
 
 it('keeps the old title when other_summary is absent', async () => {
   const host = await show(base)
-  expect(host.querySelector('[data-other] button')?.textContent).toBe('Not passed / unconfirmed (1)')
+  expect(host.querySelector('[data-other] button')?.textContent).toBe('未通过 / 未确认 (1)')
 })

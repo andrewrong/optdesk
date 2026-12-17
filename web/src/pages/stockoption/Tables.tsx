@@ -36,7 +36,7 @@ export function MatrixTable({ matrix }: { matrix: Matrix }) {
           size="sm"
           pressed={showPremium}
           onPressedChange={setShowPremium}
-          aria-label="Annualised / premium"
+          aria-label="年化 / 权利金"
         >
           {showPremium ? '权利金' : '年化'}
         </Toggle>

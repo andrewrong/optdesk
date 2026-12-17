@@ -72,7 +72,7 @@ describe('OptionCandidatesPage', () => {
     const page = await show(blocked)
     await act(async () => page.querySelector<HTMLElement>('[data-other] button')!.click())
     const text = page.textContent ?? ''
-    expect(text).toContain(`Not passed / unconfirmed (${blocked.groups[0].other.rows.length})`)
+    expect(text).toContain(`未通过 / 未确认 (${blocked.groups[0].other.rows.length})`)
     for (const row of blocked.groups[0].other.rows) {
       for (const reason of row.reasons) expect(text).toContain(reason.text)
     }

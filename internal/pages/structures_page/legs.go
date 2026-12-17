@@ -30,15 +30,15 @@ type fill struct {
 }
 
 var actionTexts = map[string]string{
-	"open": "Open", "close": "Close", "expire": "Expire", "assign": "Assigned", "exercise": "Exercise",
+	"open": zhText21, "close": zhText22, "expire": zhText23, "assign": zhText24, "exercise": zhText25,
 }
 
 func rightText(r string) string {
 	if r == "P" {
-		return "Put"
+		return "put"
 	}
 	if r == "C" {
-		return "Call"
+		return "call"
 	}
 	return "-"
 }
@@ -80,9 +80,9 @@ func (b *builder) legRow(l compute.StructureLeg) any {
 	if !okQ || !okS || !okP || l.Expiry == "" {
 		return mkGap(reasonMissing)
 	}
-	side := "Buy"
+	side := zhText26
 	if qty < 0 {
-		side = "Sell"
+		side = zhText27
 	}
 	return leg{
 		SideText: side, RightText: rightText(l.Right), Strike: strike,
@@ -145,7 +145,7 @@ func (b *builder) fillRow(l compute.StructureLeg, f compute.LedgerFill) (fill, b
 	}
 	day := string(f.Day)
 	if day == "" {
-		day = "Time unknown"
+		day = zhText28
 	}
 	var fee any
 	if u, ok := amountCell(f.Commission); ok {

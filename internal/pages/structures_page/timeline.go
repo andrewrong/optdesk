@@ -37,7 +37,7 @@ func (b *builder) timeline() []stage {
 		return []stage{}
 	}
 	return []stage{
-		{Name: "Open", DateText: opened, Elapsed: startShare, DaysText: "Open day"},
-		{Name: "Expiry", DateText: expiry, Elapsed: endShare, DaysText: "Expiry day"},
+		{Name: zhText21, DateText: opened, Elapsed: startShare, DaysText: zhText39},
+		{Name: zhText23, DateText: expiry, Elapsed: endShare, DaysText: zhText40},
 	}
 }
