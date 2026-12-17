@@ -83,7 +83,17 @@ func moneyText(s, currency string) string {
 	return out
 }
 
-// orGap is s, or the gap text when s is "".
+// priceText is the decimal text s as a price of currency: like moneyText, but JPY has no decimals (a yen price is
+// whole yen). A text that is not a decimal is returned unchanged.
+func priceText(s, currency string) string {
+	out := moneyText(s, currency)
+	if currency == instrumentclass.CurrencyJPY {
+		return strings.TrimSuffix(out, ".00")
+	}
+	return out
+}
+
+// orGap is s,or the gap text when s is "".
 func orGap(s string) string {
 	if s == "" {
 		return gapText

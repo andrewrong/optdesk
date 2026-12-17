@@ -174,7 +174,7 @@ func earlyOf(e optionresultapi.EarlyVsHold) *earlyBlock {
 	for _, r := range e.Trades {
 		row := []string{r.Underlying, rightName(r.Right), r.Strike, r.Expiry, gapCell, moneyText(r.Realized, r.Currency), gapCell, gapCell}
 		if !r.Gap {
-			row[4], row[6], row[7] = r.Close, moneyText(r.Hold, r.Currency), moneyText(r.Diff, r.Currency)
+			row[4], row[6], row[7] = priceText(r.Close, r.Currency), moneyText(r.Hold, r.Currency), moneyText(r.Diff, r.Currency)
 		}
 		t.Rows = append(t.Rows, row)
 	}
