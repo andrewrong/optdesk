@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -94,6 +95,7 @@ type liveDeps struct {
 	Names     store.InstrumentNameReader // the ticker of a card; nil: none
 	Dial      func(ctx context.Context) (broker.Broker, error)
 	After     func(time.Duration) <-chan time.Time // nil: time.After
+	Log       *slog.Logger                         // nil: slog.Default
 }
 
 // liveAnswer is the answer of one refresh call.
@@ -543,6 +545,13 @@ func (l *liveQuotes) cardIDs(ctx context.Context, day contracts.Day) map[int]boo
 	return out
 }
 
+func (l *liveQuotes) log() *slog.Logger {
+	if l.d.Log != nil {
+		return l.d.Log
+	}
+	return slog.Default()
+}
+
 // targets reads today's plan of the open markets for syms and returns the contracts to ask in the order of
 // Decision 14: held first, then the card contract of each symbol, then the rest by plan rank.
 func (l *liveQuotes) targets(ctx context.Context, open []liveMarket, now time.Time, syms []string) ([]optionopen.Target, error) {
@@ -551,6 +560,7 @@ func (l *liveQuotes) targets(ctx context.Context, open []liveMarket, now time.Ti
 		day := m.dayOf(now)
 		ts, err := l.marketTargets(ctx, m, day, syms)
 		if err != nil {
+			l.log().Error("live quotes: reading the plan or contracts failed", "market", m.name, "symbols", syms, "day", day, "err", err)
 			return nil, err
 		}
 		cards := l.cardIDs(ctx, day)

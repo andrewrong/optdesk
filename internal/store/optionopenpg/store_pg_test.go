@@ -590,6 +590,10 @@ func applyListingTables(t *testing.T, ctx context.Context, c *pgx.Conn) {
 	if _, err := c.Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
 		t.Fatalf("apply 0084: %v", err)
 	}
+	if _, err := c.Exec(ctx, `CREATE SCHEMA IF NOT EXISTS rd`); err != nil {
+		t.Fatal(err)
+	}
+	applyUp(t, ctx, c, "0106_option_contract_view.sql")
 }
 
 // TestOptionOpenUpsertOnCompressedChunk writes a row, compresses its chunk by hand (the background policy is removed in
@@ -620,5 +624,32 @@ func TestOptionOpenUpsertOnCompressedChunk(t *testing.T) {
 	}
 	if got := readOpen(t, c, 3); got.n != 1 || got.bid != "3.3" {
 		t.Fatalf("new key not written: %+v", got)
+	}
+}
+
+// TestListOptionsReadsView: ListOptions answers from rd.option_contract_r1 with the rows of the table, retired flag
+// included, and the page role that cannot read the table gets them.
+// covers: A2
+func TestListOptionsReadsView(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	w, c := openWriter(t, name), adminConn(t, name)
+	r := openquote.OptionRef{UnderlyingID: 1, Currency: "USD", Exchange: "SMART", TradingClass: "X", Multiplier: "100",
+		Expiry: "2026-12-18", Strike: "100", Right: "P", InstrumentID: 2}
+	if err := w.PutOption(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Exec(ctx, `UPDATE master.option_contract SET retired_at = now() WHERE instrument_id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := c.QueryRow(ctx, `SELECT count(*) FROM rd.option_contract_r1 WHERE instrument_id = 2 AND retired`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("view rows = %d, %v", n, err)
+	}
+	got, err := w.ListOptions(ctx, 1)
+	r.Retired = true
+	if err != nil || len(got) != 1 || got[0] != r {
+		t.Fatalf("got %+v, %v; want %+v", got, err, r)
 	}
 }

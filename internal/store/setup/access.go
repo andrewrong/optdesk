@@ -46,7 +46,7 @@ var accessRegistry = map[string]roleAccess{
 			"rd.rule_param_r1", "rd.option_exclusion_r1", "rd.underlying_r1", "rd.session_day_r1", "rd.job_request_r1",
 			"rd.capture_run_r1", "rd.option_run_reason_r1", "rd.stock", "rd.option", "rd.option_day_r1", "rd.job_run_r1",
 			"rd.job_usual_r1", "rd.observation_view_r1", "rd.price_bar_r1", "rd.fx_rate_r1", "rd.account_capture_r1",
-			"rd.account_value_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1",
+			"rd.account_value_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1", "rd.option_contract_r1",
 		},
 	},
 	roleSeriesFred: {
@@ -75,7 +75,7 @@ var accessRegistry = map[string]roleAccess{
 			"rd.base_fact_other_r1", "rd.base_fact_account_r1", "rd.recon_latest_r1", "rd.job_run_r1", "rd.job_usual_r1",
 			"rd.stock_id_r1", "rd.data_check_run_r1", "rd.data_finding_r1", "rd.gateway_state_r1",
 			"rd.observation_view_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1", "rd.option_capture_exclusion_r1",
-			"rd.spot_price_r1",
+			"rd.spot_price_r1", "rd.option_contract_r1",
 		},
 	},
 	roleLoader: {
@@ -87,6 +87,7 @@ var accessRegistry = map[string]roleAccess{
 			w("INSERT,UPDATE", "obs.option_eod", "obs.option_day", "master.option_contract"),
 			w("REFERENCES", "ops.capture_run"),
 		),
+		Reads: []string{"rd.option_contract_r1"},
 	},
 	roleQuoteSnapshot: {
 		Writes: cat(
@@ -162,7 +163,7 @@ var accessRegistry = map[string]roleAccess{
 			w("INSERT", "plan.option_open_item"),
 			w("INSERT,UPDATE,DELETE", "master.option_not_listed"),
 		),
-		Reads: []string{"rd.option_open_r1", "rd.option_open_item_r1"},
+		Reads: []string{"rd.option_open_r1", "rd.option_open_item_r1", "rd.option_contract_r1"},
 	},
 	roleUnderlyingResolve: {
 		Writes: w("INSERT", "settings.underlying"),
