@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
+	"github.com/andrewrong/optdesk/internal/store/strategyresult"
 )
 
 // StockIDReader reads the instruments of type stock whose name is in names; a name returned once is one
@@ -42,6 +43,8 @@ type Config struct {
 	Structures     compute.NewOptionStructuresFunc
 	StockIDs       StockIDReader    // nil gives no quotes, as a nil Eod
 	Fx             bar.FxRateReader // nil gives no JPY rate: the Vega of a JPY structure is then a gap
+	// StrategyResults reads the book_risk rows of the day for the stress block; nil leaves the block out.
+	StrategyResults strategyresult.Reader
 }
 
 // NewPage is the household_risk page of one account; alias "" means the main account.

@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/compute/pagefig"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/pages/risk_page"
+	"github.com/andrewrong/optdesk/internal/store/strategyresult"
 )
 
 // Design: docs/design/pages-real-data.md#10 ot-risk-route.
@@ -21,6 +23,27 @@ const riskName = "household_risk"
 
 func init() {
 	registerPage(pageFamily{name: riskName, route: siteRiskRoute, order: 80, build: buildRisk, named: riskPageNamed})
+	siteOpeners[siteRiskResultsKey] = openRiskResults
+}
+
+// openRiskResults opens strategy.result with the pages line for the stress block. Without an opener or the line it
+// gives no reader and goes on: the block is then left out.
+func openRiskResults(ctx context.Context, a *app, track func(io.Closer, error) bool) (any, bool) {
+	if a.deps.openStrategyResults == nil {
+		return nil, true
+	}
+	env, err := a.envFile()
+	if err != nil {
+		return nil, false
+	}
+	if env[pagesDSNName] == "" {
+		return nil, true
+	}
+	r, err := a.deps.openStrategyResults(ctx, env[pagesDSNName])
+	if !track(r, err) {
+		return nil, false
+	}
+	return r, true
 }
 
 // riskConfig is the config of household_risk from the readers of the site; a reader that is nil gives the
@@ -38,6 +61,9 @@ func riskConfig(a *app, rd siteReaders) risk_page.Config {
 	}
 	if rd.fx != nil {
 		c.Fx = rd.fx
+	}
+	if res, ok := siteReaderOf[strategyresult.Reader](rd, siteRiskResultsKey); ok && res != nil {
+		c.StrategyResults = res
 	}
 	return c
 }
@@ -85,3 +111,6 @@ func riskPageNamed(ctx context.Context, a *app) (pages.Page, func(), error) {
 	cfg.RunID = "ot-page"
 	return risk_page.NewPage(cfg, rd.aliasList()[0]), closeFn, nil
 }
+
+// siteRiskResultsKey is the key of the strategy.result reader in siteReaders.ext, which the stress block reads.
+const siteRiskResultsKey = "risk_strategy_results"
