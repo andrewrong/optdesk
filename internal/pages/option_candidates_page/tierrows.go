@@ -53,6 +53,8 @@ type tierRow struct {
 	Line      *string      `json:"line"`
 	// Tier is the badge of a shown row of the company blocks; nil for every other row.
 	Tier *tierBadge `json:"tier,omitempty"`
+	// LimitHint is the order guidance of a row of the wide-spread tier; omitted for every other row.
+	LimitHint *string `json:"limit_hint,omitempty"`
 	// shortSub is the English margin sub text the short list prints under its buy price; the short list keeps
 	// its texts (candidates-zh.md Decision 4).
 	shortSub *string
