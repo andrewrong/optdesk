@@ -30,13 +30,13 @@ func seedLiveInstruments(ctx context.Context, t *testing.T, name string) {
 	for _, q := range []string{
 		`INSERT INTO master.instrument (instrument_id, instrument_type, name, currency, mic, calendar_id, status, price_increment, lot_size, recorded_at)
 		 OVERRIDING SYSTEM VALUE VALUES
-		 (1, 'stock', 'AAPL', 'USD', 'XNAS', 'XNYS', 'active', 0.01, 1, now()),
-		 (100, 'option', 'AAPL 261218P00100000', 'USD', 'XCBO', 'XNYS', 'active', 0.01, 100, now()),
-		 (101, 'option', 'AAPL 261218P00101000', 'USD', 'XCBO', 'XNYS', 'active', 0.01, 100, now()),
-		 (102, 'option', 'AAPL 261218P00102000', 'USD', 'XCBO', 'XNYS', 'active', 0.01, 100, now())`,
+		 (9001, 'stock', 'AAPL', 'USD', 'XNAS', 'XNYS', 'active', 0.01, 1, now()),
+		 (900100, 'option', 'AAPL 261218P00100000', 'USD', 'XCBO', 'XNYS', 'active', 0.01, 100, now()),
+		 (900101, 'option', 'AAPL 261218P00101000', 'USD', 'XCBO', 'XNYS', 'active', 0.01, 100, now()),
+		 (900102, 'option', 'AAPL 261218P00102000', 'USD', 'XCBO', 'XNYS', 'active', 0.01, 100, now())`,
 		`INSERT INTO master.instrument_identifier (instrument_id, scheme, value, valid_from, valid_to) VALUES
-		 (1, 'ibkr_conid', '265598', now(), NULL), (1, 'ticker_exchange', 'AAPL.XNAS', now(), NULL),
-		 (1, 'ticker_exchange', 'OLD.XNAS', now() - interval '1 day', now()), (100, 'ibkr_conid', '777', now(), NULL), (101, 'ibkr_conid', '778', now(), NULL), (102, 'ibkr_conid', '779', now(), NULL)`,
+		 (9001, 'ibkr_conid', '9265598', now(), NULL), (9001, 'ticker_exchange', 'ZZTEST.XNAS', now(), NULL),
+		 (9001, 'ticker_exchange', 'ZZOLD.XNAS', now() - interval '1 day', now()), (900100, 'ibkr_conid', '99777', now(), NULL), (900101, 'ibkr_conid', '99778', now(), NULL), (900102, 'ibkr_conid', '99779', now(), NULL)`,
 	} {
 		if _, err := c.Exec(ctx, q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -80,7 +80,7 @@ func TestInstrumentsFromViewsMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = view.Close() }()
-	ids := []int64{100, 1, 99}
+	ids := []int64{900100, 9001, 99}
 	want, err := master.Instruments(ctx, ids)
 	if err != nil || len(want) != 2 {
 		t.Fatalf("master read %+v, %v", want, err)
@@ -102,7 +102,7 @@ func TestLiveTargetsAsPagesRole(t *testing.T) {
 	}
 	defer func() { _ = view.Close() }()
 	l, err := newLive(liveDeps{
-		Clock: &liveClock{t: liveNoon}, Plan: livePlan{liveItems(1, 3)}, Contracts: liveRefs{}, Insts: view,
+		Clock: &liveClock{t: liveNoon}, Plan: livePlan{liveItems(9001, 3)}, Contracts: liveRefs{}, Insts: view,
 		Dial: func(context.Context) (broker.Broker, error) { return &liveBroker{}, nil },
 	})
 	if err != nil {
