@@ -19,9 +19,9 @@ func lotCard(c Config, prefix, alias string, o outcome, isRoll bool) (lotView, e
 		card.Badges = append(card.Badges, badgeRoll)
 	}
 	if o.isGap() {
-		card.Summary += " · Ledger says " + ledgerText(ledgerPnL(p), cur)
+		card.Summary += zhLit01 + ledgerText(ledgerPnL(p), cur)
 		if p.Commissions != "" {
-			card.Summary += ", commission " + money(p.Commissions, cur)
+			card.Summary += zhLit02 + money(p.Commissions, cur)
 		}
 		card.DaysLine = mkLine(prefix+"-days", lblDaysZh, notComputed, "")
 		card.Gap = &gap{Kind: "gap", Reason: classReasons[o.class], Text: fit(o.reason)}
@@ -51,7 +51,7 @@ func lotCard(c Config, prefix, alias string, o outcome, isRoll bool) (lotView, e
 		}
 		f := figuresOfBook(books[0])
 		card.Lines = append(splitLines(prefix, f, cur, assigned), ledgerLine(prefix, f, cur, assigned, false))
-		card.Recon = []line{mkLine(prefix+"-diff", lblOursZh, "difference "+money(f.Difference, cur), "difference")}
+		card.Recon = []line{mkLine(prefix+"-diff", lblOursZh, zhLit03+money(f.Difference, cur), "difference")}
 	}
 	if res.LateEntry {
 		withEntryHint(card.Lines, prefix+"-entry", lateEntryLotZh)
@@ -66,8 +66,8 @@ func lotCard(c Config, prefix, alias string, o outcome, isRoll bool) (lotView, e
 		card.IVLine = iv
 	}
 	if assigned {
-		l := mkLine(prefix+"-end", lblAssignZh, "shares bought at "+p.Strike+"; the close that day was "+o.lot.endClose+
-			", so intrinsic value "+money(res.AssignedIntrinsic, cur)+" moved to the shares", "assigned")
+		l := mkLine(prefix+"-end", lblAssignZh, zhLit04+p.Strike+zhLit05+o.lot.endClose+
+			zhLit06+money(res.AssignedIntrinsic, cur)+zhLit07, "assigned")
 		card.EndLine = &l
 	}
 	return card, nil
@@ -75,7 +75,7 @@ func lotCard(c Config, prefix, alias string, o outcome, isRoll bool) (lotView, e
 
 func reasonText(r optionattrapi.Result) string {
 	if r.Reason == "" {
-		return "not reconciled"
+		return zhLit08
 	}
 	return r.Reason
 }
@@ -89,23 +89,23 @@ func ledgerText(text, cur string) string {
 
 func lotTitle(o outcome) string {
 	p := o.lot.pos
-	return p.Underlying + " put " + p.Strike + " exp " + p.Expiry
+	return p.Underlying + " put " + p.Strike + zhLit09 + p.Expiry
 }
 
 func lotSummary(o outcome) string {
 	p := o.lot.pos
-	s := "short " + strings.TrimPrefix(p.Quantity, "-") + " opened " + string(p.OpenedOn) + " at " + money(p.OpenPrice, p.Currency) + "   "
+	s := zhLit10 + strings.TrimPrefix(p.Quantity, "-") + zhLit11 + string(p.OpenedOn) + zhLit12 + money(p.OpenPrice, p.Currency) + "   "
 	if p.Status != statusOpen {
-		return s + p.Status + " " + string(p.ClosedOn)
+		return s + statusText(p.Status) + " " + string(p.ClosedOn)
 	}
 	day := p.MarkDay
 	if o.res.MarkDay != "" {
 		day = o.res.MarkDay
 	}
 	if o.isGap() || day == "" {
-		return s + statusOpen
+		return s + statusText(statusOpen)
 	}
-	return s + "open (" + markedAtMid + string(day) + ")"
+	return s + statusText(statusOpen) + zhLit13 + markedAtMid + string(day) + zhLit14
 }
 
 // brokerLine shows the ledger realised and the broker realised side by side; "differs" only when
@@ -114,11 +114,11 @@ func brokerLine(prefix, ledger, broker, cur, status string) *line {
 	if status == statusOpen {
 		return nil
 	}
-	l := mkLine(prefix+"-broker", lblBrokerZh, "broker realised not stored", "").tone("muted")
+	l := mkLine(prefix+"-broker", lblBrokerZh, zhLit15, "").tone("muted")
 	if broker != "" {
-		l.Text = "Ledger " + money(ledger, cur) + ", broker " + money(broker, cur)
+		l.Text = zhLit16 + money(ledger, cur) + zhLit17 + money(broker, cur)
 		if ledger != broker {
-			l.Text += ", " + brokerDiffers
+			l.Text += zhLit18 + brokerDiffers
 		}
 	}
 	return &l
@@ -134,17 +134,14 @@ func ivLine(prefix string, r optionattrapi.Result) *line {
 	if to == "" {
 		to = last.IVFrom
 	}
-	text := "IV from mid " + percent(first.IVFrom) + " to " + percent(to) + " (ours, solved from the stored mid)   stored IBKR IV " +
-		percent(last.RefIVTo) + " (comparison only)"
+	text := zhLit19 + percent(first.IVFrom) + zhLit20 + percent(to) + zhLit21 +
+		percent(last.RefIVTo) + zhLit22
 	l := mkLine(prefix+"-ivline", lblIVZh, text, "").tone("muted")
 	return &l
 }
 
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return strconv.Itoa(n) + " " + one
-	}
-	return strconv.Itoa(n) + " " + many
+func counted(n int, unit string) string {
+	return strconv.Itoa(n) + " " + unit
 }
 
 // daysLine counts the quote days and names the gap days and the days with no rate, from the steps.
@@ -163,24 +160,24 @@ func daysLine(prefix string, r optionattrapi.Result) line {
 			multi++
 		}
 	}
-	text := strconv.Itoa(len(seen)) + " with a quote"
+	text := strconv.Itoa(len(seen)) + zhLit23
 	if n := len(r.GapDays); n > 0 {
 		days := make([]string, 0, n)
 		for _, d := range r.GapDays {
 			days = append(days, string(d))
 		}
-		text += ", " + plural(n, "gap day", "gap days") + " " + strings.Join(days, ", ") + " (no two-sided quote stored"
+		text += zhLit18 + counted(n, zhLit24) + " " + strings.Join(days, ", ") + zhLit25
 		if multi > 0 {
-			text += "; " + plural(multi, "two-day step", "two-day steps")
+			text += zhLit26 + counted(multi, zhLit27)
 		}
-		text += ")"
+		text += zhLit14
 	}
 	if n := len(r.NoRate); n > 0 {
 		days := make([]string, 0, n)
 		for _, d := range r.NoRate {
 			days = append(days, string(d))
 		}
-		text += "; no rate stored for " + strings.Join(days, ", ")
+		text += zhLit28 + strings.Join(days, ", ")
 	}
 	return mkLine(prefix+"-days", lblDaysZh, fit(text), "").tone("muted")
 }
@@ -206,9 +203,19 @@ func badgesOf(r optionattrapi.Result) []string {
 		out = append(out, badgeLate)
 	}
 	if r.UnsplitSteps > 0 {
-		out = append(out, badgeUnsplit+plural(r.UnsplitSteps, "step", "steps"))
+		out = append(out, badgeUnsplit+counted(r.UnsplitSteps, zhLit29))
 	}
 	return out
+}
+
+var statusTexts = map[string]string{"open": zhLit30, "closed": zhLit31, "expired": zhLit32, "assigned": zhLit33, "exercised": zhLit34}
+
+// statusText is the Chinese word of a lot status; an unknown status is shown as it is.
+func statusText(status string) string {
+	if text, ok := statusTexts[status]; ok {
+		return text
+	}
+	return status
 }
 
 var statusOrder = []string{"open", "closed", "expired", "assigned", "exercised"}
@@ -237,7 +244,7 @@ func bookCards(alias string, outs []outcome, books []optionattrapi.Book) []bookV
 		b := byCur[cur]
 		v := bookView{ID: "book-" + safeID(alias+"-"+cur, 90), Currency: cur, Lines: []line{}}
 		prefix := "b" + strconv.Itoa(i) + "-" + safeID(alias, 16)
-		v.Counts = cur + " book, " + plural(b.Lots, "lot", "lots") + " counted" + statusCounts(outs, cur)
+		v.Counts = cur + zhLit35 + counted(b.Lots, zhLit36) + statusCounts(outs, cur)
 		v.LeftOut = leftOut(outs, b, cur)
 		if b.Lots == 0 && b.Total == "" {
 			v.Headline = mkLine(prefix+"-head", lblTotalZh, noBookLine, "").tone("muted")
@@ -266,13 +273,13 @@ func statusCounts(outs []outcome, cur string) string {
 	var parts []string
 	for _, s := range statusOrder {
 		if n[s] > 0 {
-			parts = append(parts, strconv.Itoa(n[s])+" "+s)
+			parts = append(parts, strconv.Itoa(n[s])+" "+statusText(s))
 		}
 	}
 	if len(parts) == 0 {
 		return ""
 	}
-	return " (" + strings.Join(parts, ", ") + ")"
+	return zhLit13 + strings.Join(parts, zhLit18) + zhLit14
 }
 
 // leftOut is the line naming every class left out of the sums of a currency with its lot count and

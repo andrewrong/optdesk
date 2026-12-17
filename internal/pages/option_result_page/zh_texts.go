@@ -6,9 +6,9 @@ const (
 	// leadMid sits between the heading and the alias of a lead; leadEnd ends it.
 	leadMid        = "，账户 "
 	leadEnd        = "：已平仓的期权，各币种分别列出，不相加"
-	booksNote      = "券商数字取自 Flex 的 fifoPnlRealized，只作比较，不计入任何数字"
-	noKeptNote     = "Retained ratio 没有数值：没有 sell-to-open 权利金可作除数"
-	noRealizedNote = "Realized 或 Premium 没有数值"
+	booksNote      = "券商数字取自券商对账单的 fifoPnlRealized，只作比较，不计入任何数字"
+	noKeptNote     = "权利金保留率没有数值：没有卖出开仓的权利金可作除数"
+	noRealizedNote = "已实现盈亏或权利金没有数值"
 	// assignment: premium, then shares, then the cost note.
 	assignPremium  = "被行权权利金 "
 	assignShares   = "，股数 "
@@ -20,16 +20,16 @@ const (
 	noneText       = "无"
 	unpairedHead   = "未配对的平仓（不计入任何数字）"
 	reviewHead     = "待核对的撤销或更正（不计入任何数字）"
-	sameLine       = "与券商 realized 一致："
-	differLine     = "与券商 realized 不同："
+	sameLine       = "与券商已实现盈亏一致："
+	differLine     = "与券商已实现盈亏不同："
 	noBrokerLine   = "没有券商数字："
 	tradeUnit      = " 笔"
 	emptyMonths    = "没有已平仓的月份"
 	emptyRunning   = "没有累计结果"
 	emptyEndings   = "没有已结束的头寸"
-	endingRealized = "，realized "
+	endingRealized = "，已实现盈亏 "
 	// reconcileGloss says what the two reconciliation figures compare; it names no cause.
-	reconcileGloss = "对账说明：Same 表示该笔已实现盈亏与券商 Flex 的 fifoPnlRealized 相等；Differs 表示两者不相等。两者只作比较，不计入任何数字。"
+	reconcileGloss = "对账说明：“一致”表示该笔已实现盈亏与券商对账单的 fifoPnlRealized 相等；“不同”表示两者不相等。两者只作比较，不计入任何数字。"
 	// scopeNote is followed by the account alias.
 	scopeNote = "本页只含账户 "
 	// countGloss says what a counted trade is on this page and that the pnl page counts something else.
@@ -38,9 +38,9 @@ const (
 	otherAccounts = "；其他账户："
 	otherSep      = "、"
 
-	// Review blocks. Option terms (put, call, Premium, Realized) stay English.
+	// Review blocks. Option terms (put, call) stay English.
 	byUnderlyingTitle = "按标的"
-	byUnderlyingNote  = "已结束的期权头寸按标的和币种汇总，put 与 call 合并；Premium 是开仓权利金，Realized 是已实现盈亏。"
+	byUnderlyingNote  = "已结束的期权头寸按标的和币种汇总，put 与 call 合并；权利金是开仓权利金，已实现盈亏是平仓后的盈亏。"
 	winRateTitle      = "胜率"
 	smallSampleNote   = "样本少：已结束不足 20 笔，胜率仅供参考。"
 	tradesTitle       = "逐笔（最近 180 天）"
@@ -72,4 +72,23 @@ const (
 	hdrActual     = "实际已实现"
 	hdrHold       = "拿到到期"
 	hdrDiff       = "差额"
+)
+
+// Texts that were written inside the code of the page.
+const (
+	zhLit01 = "期权结果"
+	zhLit02 = "买回平仓"
+	zhLit03 = "到期作废"
+	zhLit04 = "被指派"
+	zhLit05 = "与券商对账"
+	zhLit06 = "整个账户的对账"
+	zhLit07 = "权利金"
+	zhLit08 = "已实现盈亏"
+	zhLit09 = "卖出"
+	zhLit10 = "买入"
+	zhLit11 = "结束方式"
+	zhLit12 = "权利金保留率"
+	zhLit13 = "月度已实现盈亏"
+	zhLit14 = "累计已实现盈亏"
+	zhLit15 = "："
 )

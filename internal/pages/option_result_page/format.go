@@ -16,7 +16,7 @@ import (
 
 // Texts of the page. Option terms stay English, other text is Chinese.
 const (
-	pageTitle  = "Option result"
+	pageTitle  = zhLit01
 	noReader   = "No reader: cannot show" // stays English: cmd/ot pins it (issue #3781, left out d)
 	gapText    = "—"
 	dayLayout  = "2006-01-02"
@@ -111,3 +111,14 @@ type ending struct {
 func stamp(t time.Time, zone *time.Location) string { return t.In(zone).Format(timeLayout) }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// statusTexts is the Chinese word of the way a position ended.
+var statusTexts = map[string]string{"closed": zhLit02, "expired": zhLit03, "assigned": zhLit04}
+
+// statusText is the Chinese word of an ending; an unknown ending is shown as it is.
+func statusText(status string) string {
+	if text, ok := statusTexts[status]; ok {
+		return text
+	}
+	return status
+}

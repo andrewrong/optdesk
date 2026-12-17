@@ -205,7 +205,7 @@ func TestCoverageReaderErrorFailsBuild(t *testing.T) {
 func TestCoverageColumnIsLast(t *testing.T) {
 	t.Parallel()
 	last := openColumns("", nil)[len(openColumns("", nil))-1]
-	if last.ID != "coverage" || last.Label != "Quote coverage" || last.Hint == nil || *last.Hint != coverageHint {
+	if last.ID != "coverage" || last.Label != "报价覆盖" || last.Hint == nil || *last.Hint != coverageHint {
 		t.Fatalf("last column = %+v", last.column)
 	}
 }

@@ -14,8 +14,8 @@ import (
 const barBasis = "trades"
 
 var (
-	byUnderlyingHeaders = []string{hdrUnderlying, hdrCurrency, hdrCount, "Premium", "Realized"}
-	tradesHeaders       = []string{hdrUnderlying, hdrKind, hdrStrike, hdrExpiry, hdrOpened, hdrClosed, hdrEnding, "Premium", "Realized"}
+	byUnderlyingHeaders = []string{hdrUnderlying, hdrCurrency, hdrCount, zhLit07, zhLit08}
+	tradesHeaders       = []string{hdrUnderlying, hdrKind, hdrStrike, hdrExpiry, hdrOpened, hdrClosed, hdrEnding, zhLit07, zhLit08}
 	earlyHeaders        = []string{hdrUnderlying, hdrKind, hdrStrike, hdrExpiry, hdrExpClose, hdrActual, hdrHold, hdrDiff}
 )
 
@@ -147,7 +147,7 @@ func blocksOf(rev optionresultapi.Review) reviewBlocks {
 		t := table{Title: tradesTitle, Note: tradesNote, Headers: tradesHeaders, Rows: [][]string{}}
 		for _, r := range rev.Trades {
 			t.Rows = append(t.Rows, []string{r.Underlying, rightName(r.Right), r.Strike, r.Expiry, string(r.OpenedOn),
-				string(r.ClosedOn), r.Ending, moneyText(r.Premium, r.Currency), moneyText(r.Realized, r.Currency)})
+				string(r.ClosedOn), statusText(r.Ending), moneyText(r.Premium, r.Currency), moneyText(r.Realized, r.Currency)})
 		}
 		b.Trades = &t
 	}

@@ -269,13 +269,13 @@ func TestRecentTableLabelsNetPremium(t *testing.T) {
 		return column{}
 	}
 	c := find(a.Recent, "premium")
-	if c.Label != "Net premium" || c.Hint == nil || *c.Hint == "" {
+	if c.Label != "净权利金" || c.Hint == nil || *c.Hint == "" {
 		t.Fatalf("closed premium column = %+v", c)
 	}
 	if got := cellMap(t, a.Recent.Rows[0], "premium")["text"]; got != "−$3,541.00" {
 		t.Fatalf("premium text = %v", got)
 	}
-	if c := find(a.Open, "premium"); c.Label != "Premium collected" {
+	if c := find(a.Open, "premium"); c.Label != "已收权利金" {
 		t.Fatalf("open premium label = %q", c.Label)
 	}
 }
@@ -288,11 +288,11 @@ func TestSpotBadgeNamesSourceAndDay(t *testing.T) {
 		return asValue(t, openTable([]opt{o}, "2026-11-18", map[string]shared.Close{"AAPL": c}).Rows[0].Cells["spot"])
 	}
 	v := spot(shared.Close{Day: "2026-11-17", Price: "156.05", Via: "bar"})
-	if v.Text != "$156.05" || !reflect.DeepEqual(v.Badges, []string{"close 2026-11-17"}) {
+	if v.Text != "$156.05" || !reflect.DeepEqual(v.Badges, []string{"收盘 2026-11-17"}) {
 		t.Fatalf("bar spot = %+v", v)
 	}
 	v = spot(shared.Close{Day: "2026-11-18", Price: "156.05", Via: "option_eod"})
-	if !reflect.DeepEqual(v.Badges, []string{"last print 2026-11-18"}) {
+	if !reflect.DeepEqual(v.Badges, []string{"最近成交 2026-11-18"}) {
 		t.Fatalf("print spot = %+v", v)
 	}
 	v = asValue(t, openTable([]opt{o}, "2026-11-18", nil).Rows[0].Cells["spot"])

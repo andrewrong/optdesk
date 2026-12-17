@@ -49,43 +49,43 @@ type opt = trackapi.TrackedOption
 // closes is the picked close of each underlying, which the stock close cell names.
 func openColumns(asOf contracts.Day, closes map[string]shared.Close) []colDef[opt] {
 	return []colDef[opt]{
-		col("company", "Company", "left", company),
-		col("contract", "Contract", "left", openContract),
-		col("opened", "Opened", "left", openedDayCell),
-		col("qty", "Quantity", "right", qty),
+		col("company", zhLit11, "left", company),
+		col("contract", zhLit12, "left", openContract),
+		col("opened", zhLit13, "left", openedDayCell),
+		col("qty", zhLit14, "right", qty),
 		col("dte", "DTE", "right", dteCell),
-		col("moneyness", "Moneyness", "right", moneynessCell).hinted(moneynessHintZh),
-		col("spot", "Stock close", "right", func(o opt) any { return spotCell(o, closes) }),
-		col("mid", "Mid price", "right", func(o opt) any { return moneyHalfUp(o.Mid, o.Currency, markCode(o)) }).hinted(markNote),
-		col("premium", "Premium collected", "right", func(o opt) any { return moneyCell(o.PremiumIncome, o.Currency) }),
-		col("kept", "Kept", "right", func(o opt) any { return moneyHalfUp(o.Kept, o.Currency, markCode(o)) }),
-		col("kept_percent", "Kept %", "right", func(o opt) any { return keptPercentCell(o.KeptPercent, markCode(o)) }),
+		col("moneyness", zhLit15, "right", moneynessCell).hinted(moneynessHintZh),
+		col("spot", zhLit16, "right", func(o opt) any { return spotCell(o, closes) }),
+		col("mid", zhLit17, "right", func(o opt) any { return moneyHalfUp(o.Mid, o.Currency, markCode(o)) }).hinted(markNote),
+		col("premium", zhLit18, "right", func(o opt) any { return moneyCell(o.PremiumIncome, o.Currency) }),
+		col("kept", zhLit19, "right", func(o opt) any { return moneyHalfUp(o.Kept, o.Currency, markCode(o)) }),
+		col("kept_percent", zhLit20, "right", func(o opt) any { return keptPercentCell(o.KeptPercent, markCode(o)) }),
 		col("delta", "Delta", "right", func(o opt) any { return deltaCell(o.Delta, markCode(o)) }),
 		col("iv", "IV", "right", func(o opt) any { return ivPercentCell(o.Iv, markCode(o)) }),
-		col("results", "Next earnings", "left", func(o opt) any { return resultsCell(o, asOf) }),
-		col("ex", "Ex-dividend date", "left", exCell),
-		col("guard", "Early assignment", "left", guardCell),
+		col("results", zhLit21, "left", func(o opt) any { return resultsCell(o, asOf) }),
+		col("ex", zhLit22, "left", exCell),
+		col("guard", zhLit23, "left", guardCell),
 		col(coverageID, coverageLabel, "left", func(opt) any { return readerGap() }).hinted(coverageHint),
 	}
 }
 
 var recentColumns = []colDef[opt]{
-	col("company", "Company", "left", company),
-	col("contract", "Contract", "left", openContract),
-	col("qty", "Quantity", "right", qty),
-	col("status", "Status", "left", statusCell),
-	col("closed_day", "Closed day", "left", closedDayCell),
-	col("premium", "Net premium", "right", func(o opt) any { return moneyCell(o.PremiumIncome, o.Currency) }).hinted(netPremiumHint),
-	col("commissions", "Commissions", "right", func(o opt) any { return moneyHalfUp(o.Commissions, o.Currency, codeNoValue) }),
-	col("realized", "Realized P&L", "right", func(o opt) any { return moneyHalfUp(o.RealizedPnL, o.Currency, codeNoValue) }),
+	col("company", zhLit11, "left", company),
+	col("contract", zhLit12, "left", openContract),
+	col("qty", zhLit14, "right", qty),
+	col("status", zhLit24, "left", statusCell),
+	col("closed_day", zhLit25, "left", closedDayCell),
+	col("premium", zhLit26, "right", func(o opt) any { return moneyCell(o.PremiumIncome, o.Currency) }).hinted(netPremiumHint),
+	col("commissions", zhLit27, "right", func(o opt) any { return moneyHalfUp(o.Commissions, o.Currency, codeNoValue) }),
+	col("realized", zhLit28, "right", func(o opt) any { return moneyHalfUp(o.RealizedPnL, o.Currency, codeNoValue) }),
 }
 
 var reconColumns = []colDef[trackapi.TrackRecon]{
-	col("company", "Company", "left", reconCompany),
-	col("contract", "Contract", "left", reconContract),
-	col("qty", "Quantity", "right", reconQty),
-	col("code", "Difference", "left", reconCode),
-	col("note", "Note", "left", reconNote),
+	col("company", zhLit11, "left", reconCompany),
+	col("contract", zhLit12, "left", reconContract),
+	col("qty", zhLit14, "right", reconQty),
+	col("code", zhLit29, "left", reconCode),
+	col("note", zhLit30, "left", reconNote),
 }
 
 // safeID keeps the characters a row id may hold and cuts it to 96.

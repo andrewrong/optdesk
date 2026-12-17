@@ -30,7 +30,7 @@ type section struct {
 	BooksLines   []string `json:"books_lines"`
 }
 
-var sideNames = map[string]string{"sold": "Sold", "bought": "Bought"}
+var sideNames = map[string]string{"sold": zhLit09, "bought": zhLit10}
 
 // sectionOf is the section of one side and currency of the rule, in the shape of the schema.
 func sectionOf(alias string, s compute.ResultSection) (section, error) {
@@ -46,8 +46,8 @@ func sectionOf(alias string, s compute.ResultSection) (section, error) {
 	out := section{
 		Key: s.Side + "_" + strings.ToLower(s.Currency), Heading: heading,
 		Lead:  heading + leadMid + alias + leadEnd,
-		Scope: alias, FigureNotes: []string{}, EndingsTitle: "Endings",
-		BooksTitle: "Reconciliation with the broker", BooksNote: booksNote,
+		Scope: alias, FigureNotes: []string{}, EndingsTitle: zhLit11,
+		BooksTitle: zhLit05, BooksNote: booksNote,
 	}
 	kept := gapText
 	if s.KeptShare != "" {
@@ -63,8 +63,8 @@ func sectionOf(alias string, s compute.ResultSection) (section, error) {
 		out.FigureNotes = append(out.FigureNotes, noRealizedNote)
 	}
 	out.Figures = []pair{
-		{"Realized", orGap(moneyText(s.Realized, s.Currency))}, {"Premium", orGap(moneyText(s.Premium, s.Currency))}, {"Retained ratio", kept},
-		{"Closed trades", count(ends, "closed")}, {"Assigned trades", count(ends, "assigned")}, {"Expired trades", count(ends, "expired")},
+		{zhLit08, orGap(moneyText(s.Realized, s.Currency))}, {zhLit07, orGap(moneyText(s.Premium, s.Currency))}, {zhLit12, kept},
+		{zhLit02, count(ends, "closed")}, {zhLit04, count(ends, "assigned")}, {zhLit03, count(ends, "expired")},
 	}
 	var err error
 	if out.Months, out.Running, err = monthSeries(s.Months, s.Currency); err != nil {
