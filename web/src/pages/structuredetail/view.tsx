@@ -2,7 +2,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/structure_detail'
-import { GapLines, KeyLevels, StaleLabel, Tiles, Timeline } from './Blocks'
+import { GapLines, KeyLevels, OpenCandidates, StaleLabel, Tiles, Timeline } from './Blocks'
 import { PayoffChart } from './Payoff'
 import { FillsTable, GreeksTable, LegsTable } from './Tables'
 
@@ -61,6 +61,7 @@ export function StructureDetailView({ payload }: { payload: Payload }) {
           )}
         </CardContent>
       </Card>
+      <OpenCandidates block={payload.open_candidates} />
       <KeyLevels title={payload.levels_title} levels={payload.key_levels} />
       <Timeline title={payload.timeline_title} stages={payload.timeline} />
     </div>
