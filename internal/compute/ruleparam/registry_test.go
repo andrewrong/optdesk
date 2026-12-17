@@ -41,7 +41,7 @@ func TestTwelveKeysInOrder(t *testing.T) {
 	}
 	want := []string{"min_dte", "max_dte", "min_bid_size", "max_spread", "min_open_interest",
 		"div_guard_factor", "max_rate_age_days", "max_event_age_sessions", "min_report_gap_days",
-		"max_strikes", "capture_target", "exit_dte", "put_delta_max"}
+		"max_strikes", "capture_target", "exit_dte", "put_delta_max", "wide_spread_max", "spread_abs_ok"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Fatalf("keys = %v", keys)
 	}
@@ -81,7 +81,7 @@ func TestResolveFillsDefaults(t *testing.T) {
 	t.Parallel()
 	p := New()
 	got := p.Resolve(map[string]string{"min_dte": "30", "max_spread": "", "nope": "1"})
-	if len(got) != 13 {
+	if len(got) != 15 {
 		t.Fatalf("len = %d", len(got))
 	}
 	if got["min_dte"] != "30" || got["max_spread"] != "0.1" || got["exit_dte"] != "21" {
@@ -90,7 +90,7 @@ func TestResolveFillsDefaults(t *testing.T) {
 	if _, ok := got["nope"]; ok {
 		t.Fatal("unknown key kept")
 	}
-	if len(p.Resolve(nil)) != 13 {
+	if len(p.Resolve(nil)) != 15 {
 		t.Fatal("nil stored")
 	}
 }
@@ -109,18 +109,18 @@ func TestUnknownKeyRefused(t *testing.T) {
 func TestSpecsThirteenWithPutDeltaMax(t *testing.T) {
 	t.Parallel()
 	specs := New().Specs()
-	if len(specs) != 13 {
+	if len(specs) != 15 {
 		t.Fatalf("len = %d", len(specs))
 	}
-	if last := specs[len(specs)-1]; last.Key != "put_delta_max" {
-		t.Fatalf("last = %q", last.Key)
+	if specs[12].Key != "put_delta_max" {
+		t.Fatalf("13th = %q", specs[12].Key)
 	}
 }
 
 func TestRuleParamLabelsChinese(t *testing.T) {
 	t.Parallel()
 	specs := New().Specs()
-	if len(specs) != 13 {
+	if len(specs) != 15 {
 		t.Fatalf("len = %d", len(specs))
 	}
 	seen := map[string]string{}
@@ -132,5 +132,28 @@ func TestRuleParamLabelsChinese(t *testing.T) {
 			t.Errorf("%s and %s share label %q", s.Key, other, s.Label)
 		}
 		seen[s.Label] = s.Key
+	}
+}
+
+// covers: A4
+func TestSpreadTierParams(t *testing.T) {
+	t.Parallel()
+	want := map[string][5]string{
+		"wide_spread_max": {"价差宽档上限", "ratio", "0.3", "0.1", "0.6"},
+		"spread_abs_ok":   {"价差绝对值豁免", "usd", "0.1", "0", "0.5"},
+	}
+	for _, s := range New().Specs() {
+		w, ok := want[s.Key]
+		if !ok {
+			continue
+		}
+		delete(want, s.Key)
+		got := [5]string{s.Label, s.Unit, s.Default, s.Min, s.Max}
+		if got != w || s.Kind != "decimal" {
+			t.Errorf("%s: got %v kind %s, want %v", s.Key, got, s.Kind, w)
+		}
+	}
+	for k := range want {
+		t.Errorf("%s missing", k)
 	}
 }

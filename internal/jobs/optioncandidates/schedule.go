@@ -26,6 +26,8 @@ type manifest struct {
 		MaxDTE               int    `toml:"max_dte"`
 		MinBidSize           int    `toml:"min_bid_size"`
 		MaxSpread            string `toml:"max_spread"`
+		WideSpreadMax        string `toml:"wide_spread_max"`
+		SpreadAbsOk          string `toml:"spread_abs_ok"`
 		MinOpenInterest      int    `toml:"min_open_interest"`
 		DivGuardFactor       string `toml:"div_guard_factor"`
 		MaxRateAgeDays       int    `toml:"max_rate_age_days"`
@@ -85,7 +87,7 @@ func parseManifest(b []byte) (manifest, slot, compute.CandidateParams, error) {
 		return m, slot{}, compute.CandidateParams{}, errors.New("optioncandidates: manifest: params.earnings_before_expiry is invalid")
 	}
 	return m, slot{s.Calendar, s.Anchor, s.Zone, off, bound, s.RestartSensitive}, compute.CandidateParams{
-		MinDTE: p.MinDTE, MaxDTE: p.MaxDTE, MinBidSize: p.MinBidSize, MaxSpread: p.MaxSpread,
+		MinDTE: p.MinDTE, MaxDTE: p.MaxDTE, MinBidSize: p.MinBidSize, MaxSpread: p.MaxSpread, WideSpreadMax: p.WideSpreadMax, SpreadAbsOk: p.SpreadAbsOk,
 		MinOpenInterest: p.MinOpenInterest, DivGuardFactor: p.DivGuardFactor, MaxRateAgeDays: p.MaxRateAgeDays,
 		MaxEventAgeSessions: p.MaxEventAgeSessions, MinReportGapDays: p.MinReportGapDays,
 		EarningsBeforeExpiry: p.EarningsBeforeExpiry,

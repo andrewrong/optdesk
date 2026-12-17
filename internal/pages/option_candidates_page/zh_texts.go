@@ -419,3 +419,17 @@ const (
 	yenFXNoteZh   = "汇率 %s %s，%s"
 	yenNoFXNoteZh = "没有可用的 USDJPY 汇率（no_fx）：日元金额没有折成美元，日元行的资金结论为未知。"
 )
+
+// The wide-spread tier (a quote spread above max_spread, within wide_spread_max): its heading and order guidance.
+const (
+	tierWideLimitWord = "价差宽·需挂单"
+	tierWideLimitTail = " 条价差较宽的卖 put，可以做但必须挂限价单"
+	explainWideLimit  = "买卖价差超过中间价的 10%、不超过 30% 的行：通过报价关，但成交困难，不进“适合”档和短列表；请按下面的建议价挂单。"
+	zhWideLimSpread   = "价差 "
+	zhWideAnnBid      = "%；按 bid 年化 "
+	zhWideAnnMid      = "%，按 mid 年化 "
+	zhWideAdvice      = "%；建议从 mid 挂单，不低于 bid+¼价差 "
+	zhWideOI          = "；未平仓量 "
+	zhWideLots        = "，建议 1–2 张"
+	zhWideOIUnknown   = "未知"
+)

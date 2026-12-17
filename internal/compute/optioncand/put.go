@@ -40,14 +40,7 @@ func quoteGate(q compute.OptionQuote, p compute.CandidateParams, runAt time.Time
 	case q.BidSize < p.MinBidSize:
 		return block("small_bid_size")
 	}
-	maxSpread, _ := parseDec(p.MaxSpread)
-	if maxSpread == nil {
-		maxSpread = new(big.Rat)
-	}
-	spread := new(big.Rat).Sub(ask, bid)
-	mid := new(big.Rat).Add(ask, bid)
-	mid.Quo(mid, big.NewRat(2, 1))
-	if spread.Cmp(new(big.Rat).Mul(maxSpread, mid)) > 0 {
+	if spreadTier(bid, ask, p) == spreadBlock {
 		return block("wide_spread")
 	}
 	// a negative open interest was not captured; a captured 0 is a number like any other
@@ -68,6 +61,54 @@ func quoteGate(q compute.OptionQuote, p compute.CandidateParams, runAt time.Time
 		return gate("quote", compute.GateUnknown, "delayed_data")
 	}
 	return gate("quote", compute.GatePass, "")
+}
+
+type spreadClass int
+
+const (
+	spreadPass  spreadClass = iota // within max_spread x mid, or within spread_abs_ok dollars
+	spreadLimit                    // above max_spread x mid, within wide_spread_max x mid: pass, price with a limit order
+	spreadBlock                    // wider than every tier
+)
+
+// spreadTier sorts the quote by its spread. An empty WideSpreadMax turns the limit tier off.
+func spreadTier(bid, ask *big.Rat, p compute.CandidateParams) spreadClass {
+	maxSpread, _ := parseDec(p.MaxSpread)
+	if maxSpread == nil {
+		maxSpread = new(big.Rat)
+	}
+	spread := new(big.Rat).Sub(ask, bid)
+	mid := midOf(bid, ask, true, true)
+	if abs, ok := parseDec(p.SpreadAbsOk); ok && spread.Cmp(abs) <= 0 {
+		return spreadPass
+	}
+	if spread.Cmp(new(big.Rat).Mul(maxSpread, mid)) <= 0 {
+		return spreadPass
+	}
+	if wide, ok := parseDec(p.WideSpreadMax); ok && spread.Cmp(new(big.Rat).Mul(wide, mid)) <= 0 {
+		return spreadLimit
+	}
+	return spreadBlock
+}
+
+// limitGuidance are the marks of the order guidance of a row of the limit tier, for the page to print: the spread
+// as a percent of mid, the annualized yield at the bid and at the mid (percent) and the lowest limit price,
+// bid + a quarter of the spread.
+func limitGuidance(bid, ask, strike *big.Rat, dte int) []string {
+	if dte <= 0 || strike.Sign() <= 0 {
+		return nil
+	}
+	hundred := big.NewRat(100, 1)
+	spread := new(big.Rat).Sub(ask, bid)
+	mid := midOf(bid, ask, true, true)
+	pct := func(r *big.Rat) string { return formatFixed(new(big.Rat).Mul(r, hundred), 1) }
+	floor := new(big.Rat).Add(bid, new(big.Rat).Quo(spread, big.NewRat(4, 1)))
+	return []string{
+		"wide_spread_pct:" + pct(new(big.Rat).Quo(spread, mid)),
+		"wide_ann_bid:" + pct(annualized(bid, strike, dte)),
+		"wide_ann_mid:" + pct(annualized(mid, strike, dte)),
+		"wide_limit_price:" + formatFixed(floor, 2),
+	}
 }
 
 // sanityIn is what the sanity check of a quote needs besides the quote: for a put, its strike and the spot.

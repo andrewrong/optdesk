@@ -202,11 +202,14 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 	for i, r := range gr.rows {
 		rowOf[tierKey(r, i)] = r
 	}
-	buckets := bucketsOf(res.Order, verdicts, rowOf)
+	buckets := splitWideLimit(bucketsOf(res.Order, verdicts, rowOf), rowOf)
 
 	var judged []store.Candidate
 	posOf := map[string]int{}
-	for _, b := range buckets[:2] {
+	for _, b := range buckets {
+		if !hasEvidence(b.id) {
+			continue
+		}
 		for _, k := range b.keys {
 			posOf[k] = len(judged)
 			judged = append(judged, rowOf[k])
@@ -242,24 +245,33 @@ func (v *tiersView) addTiers(buckets []bucket, res optiontierapi.Result, f tierF
 		t := tierOf(b, res, f)
 		for _, k := range b.keys {
 			pos, ok := posOf[k]
-			if !ok || i > 1 {
+			if !ok || !hasEvidence(b.id) {
 				pos = -1
 			}
-			t.Rows = append(t.Rows, env.tierRowOf(verdicts[k], rowOf[k], pos))
+			row := env.tierRowOf(verdicts[k], rowOf[k], pos)
+			if b.id == tierWideLimitID {
+				row.LimitHint = limitHintOf(rowOf[k], env.cur)
+			}
+			t.Rows = append(t.Rows, row)
 		}
 		t.Companies = companiesOfTier(t.Rows, names)
 		t.Title = titleOf(i, t.Title, len(t.Rows))
-		switch i {
-		case 0:
+		switch {
+		case i == 0:
 			n.fits = len(t.Rows)
-		case 1:
+		case i == 1:
 			n.check = len(t.Rows)
-		default:
+		case b.id != tierWideLimitID:
 			n.grey += len(t.Rows)
 		}
 		v.Tiers = append(v.Tiers, t)
 	}
 	return n
+}
+
+// hasEvidence is whether the rows of the tier get the evidence columns: Fits, Check and the wide-spread tier.
+func hasEvidence(id string) bool {
+	return id == tierFitsID || id == tierCheckID || id == tierWideLimitID
 }
 
 // titleOf is the title of tier i of the answer, whose tail is tail: the word and the count for Fits and Check,
@@ -389,6 +401,8 @@ func tierOf(b bucket, res optiontierapi.Result, f tierFacts) tierView {
 		t.Word, t.Icon, t.Title, t.Explain = tierFitsWord, iconCheck, titleFitsTail, explainFits(res, f)
 	case tierCheckID:
 		t.Word, t.Icon, t.Title, t.Explain = tierCheckWord, iconAlert, titleCheckTail, explainCheck
+	case tierWideLimitID:
+		t.Word, t.Icon, t.Title, t.Explain = tierWideLimitWord, iconAlert, tierWideLimitTail, explainWideLimit
 	default:
 		g := greySpecs[b.grey]
 		t.Word, t.Icon, t.Title, t.Explain, t.Collapsed = tierGreyView, iconMinus, g.titleTail, g.gloss, true
@@ -563,7 +577,7 @@ func sayNone(ts []tierView) {
 		switch {
 		case len(ts[1].Rows) > 0:
 			reason = noneFitsHasCheck
-		case len(ts) > 2:
+		case slices.ContainsFunc(ts[2:], func(t tierView) bool { return t.ID != tierWideLimitID }):
 			reason = noneFitsAllGrey
 		}
 		ts[0].Explain = noneHead + reason
