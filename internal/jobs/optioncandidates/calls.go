@@ -3,9 +3,9 @@ package optioncandidates
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/big"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -71,6 +71,7 @@ func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 		return fail("read_rate_failed", err)
 	}
 	rc := runCtx{day: day, days: days, rate: rate, rateDay: rateDay, now: j.clk.Now().UTC(), params: j.runParams(ctx)}
+	rc.skipped = &skipped
 	var puts, calls, guards []store.Candidate
 	shadow := newShadow(j.st)
 	for _, ul := range ulist {
@@ -119,6 +120,7 @@ type runCtx struct {
 	rateDay contracts.Day
 	now     time.Time
 	params  compute.CandidateParams
+	skipped *[]string // the run's Skipped lines; a held call with no quote of the same terms is counted here
 }
 
 // underlying reads the stores of one underlying, evaluates the three kinds and maps the rows; a failure is the
@@ -144,9 +146,13 @@ func (j *callsJob) underlying(
 	if err != nil {
 		return failWith("read_account_failed", err)
 	}
-	held, err := j.heldShortCalls(ctx, ul.symbol, rc.days)
+	terms, err := j.heldShortCalls(ctx, ul.symbol, rc.days)
 	if err != nil {
 		return failWith("read_account_failed", err)
+	}
+	held, unmatched := matchHeld(terms, quotes)
+	if unmatched > 0 && rc.skipped != nil {
+		*rc.skipped = append(*rc.skipped, fmt.Sprintf("%s: %d held short call(s) with no quote of the same terms, no guard row", ul.symbol, unmatched))
 	}
 	div, err := j.dividendOf(ctx, ul, rc.day)
 	if err != nil {
@@ -212,13 +218,46 @@ func (j *callsJob) dividendOf(ctx context.Context, ul underlyingRef, day contrac
 	return info, nil
 }
 
-// heldShortCalls lists the instrument ids of the short calls on symbol in the newest capture of each alias,
-// sorted and without duplicates. A nil account reader gives none.
-func (j *callsJob) heldShortCalls(ctx context.Context, symbol string, days []contracts.Day) ([]string, error) {
+// heldTerms are the contract terms of a held short call; the account's con_id is not an instrument id.
+type heldTerms struct {
+	expiry string
+	strike *big.Rat
+}
+
+// matchHeld finds the instrument id of the call quote with the same expiry and strike of each held call, sorted and
+// without duplicates; it also counts the held calls no quote matches.
+func matchHeld(terms []heldTerms, quotes []compute.OptionQuote) ([]string, int) {
+	seen := map[string]bool{}
+	unmatched := 0
+	for _, h := range terms {
+		found := false
+		for _, q := range quotes {
+			k, ok := new(big.Rat).SetString(strings.TrimSpace(q.Strike))
+			if q.Right == "C" && string(q.Expiry) == h.expiry && ok && k.Cmp(h.strike) == 0 {
+				seen[q.InstrumentID] = true
+				found = true
+			}
+		}
+		if !found {
+			unmatched++
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for id := range seen {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out, unmatched
+}
+
+// heldShortCalls lists the terms of the short calls on symbol in the newest capture of each alias, without
+// duplicates. A nil account reader gives none.
+func (j *callsJob) heldShortCalls(ctx context.Context, symbol string, days []contracts.Day) ([]heldTerms, error) {
 	if j.st.Accounts == nil {
 		return nil, nil
 	}
 	seen := map[string]bool{}
+	var out []heldTerms
 	for _, alias := range j.st.Aliases {
 		for tries, i := 0, len(days)-1; i >= 0 && tries < captureLookup; tries, i = tries+1, i-1 {
 			values, err := j.st.Accounts.Values(ctx, alias, string(days[i]))
@@ -233,18 +272,17 @@ func (j *callsJob) heldShortCalls(ctx context.Context, symbol string, days []con
 				return nil, err
 			}
 			for _, p := range positions {
-				if isShortCall(p, symbol) {
-					seen[strconv.FormatInt(p.ConID, 10)] = true
+				strike, ok := new(big.Rat).SetString(strings.TrimSpace(p.Strike))
+				key := p.Expiry + "|" + p.Strike
+				if !isShortCall(p, symbol) || !ok || seen[key] {
+					continue
 				}
+				seen[key] = true
+				out = append(out, heldTerms{expiry: p.Expiry, strike: strike})
 			}
 			break
 		}
 	}
-	out := make([]string, 0, len(seen))
-	for id := range seen {
-		out = append(out, id)
-	}
-	sort.Strings(out)
 	return out, nil
 }
 

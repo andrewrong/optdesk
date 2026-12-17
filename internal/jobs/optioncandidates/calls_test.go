@@ -136,7 +136,7 @@ func heldFakes(bid float64) (*fakes, CandidateStores) {
 		UnderlyingEventTs: utc("2026-11-09", 15, 0), Status: 1, MarketDataType: 1, CaptureID: "c1"})
 	f.eodRows[0].UnderlyingPrice = new(float64(110))
 	pos := []store.Position{
-		{Symbol: "ABC", SecType: "option", Right: "call", ConID: 21, Quantity: "-1"},
+		{Symbol: "ABC", SecType: "option", Right: "call", ConID: 700021, Expiry: "2026-12-11", Strike: "100", Quantity: "-1"},
 		{Symbol: "ABC", SecType: "option", Right: "call", ConID: 99, Quantity: "1"},
 		{Symbol: "XYZ", SecType: "option", Right: "call", ConID: 98, Quantity: "-1"},
 	}
