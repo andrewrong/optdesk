@@ -356,6 +356,57 @@
       "title": "Level",
       "type": "object"
     },
+    "OpenCandidateItem": {
+      "additionalProperties": false,
+      "description": "The stored judgment of the candidate page on the day one short leg was opened, as text.",
+      "properties": {
+        "leg_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "title": "Leg Text"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "title": "Text"
+        }
+      },
+      "required": [
+        "leg_text",
+        "text"
+      ],
+      "title": "OpenCandidateItem",
+      "type": "object"
+    },
+    "OpenCandidates": {
+      "additionalProperties": false,
+      "description": "The open-day candidate block; absent when the page has no candidate reader or the structure has no short leg.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "title": "Title"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OpenCandidateItem"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "items"
+      ],
+      "title": "OpenCandidates",
+      "type": "object"
+    },
     "Payoff": {
       "additionalProperties": false,
       "properties": {
@@ -745,6 +796,9 @@
       "minLength": 1,
       "title": "Levels Title",
       "type": "string"
+    },
+    "open_candidates": {
+      "$ref": "#/$defs/OpenCandidates"
     },
     "payoff": {
       "anyOf": [

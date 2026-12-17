@@ -203,3 +203,36 @@ const (
 	hintLossFmt    = "亏损 %s 倍权利金"
 	hintEarnFmt    = "财报 %s 早于到期"
 )
+
+// The texts of the open-day candidate block of the detail.
+const (
+	openCandidatesTitle = "开仓时候选"
+	openNotListedText   = "开仓当天不在候选中"
+	openBeforeText      = "开仓早于候选记录"
+)
+
+const (
+	openLegVerb     = "卖出 "
+	openLegExpiry   = " · 到期 "
+	openStatusHead  = "状态 "
+	openReasonHead  = "阻挡原因 "
+	openYieldHead   = "年化 "
+	openSpotHead    = "现价 "
+	openRankHead    = "排名 "
+	openStatusOk    = "通过"
+	openStatusBlock = "被阻挡"
+	openStatusOther = "未知"
+	openReasonSep   = "；"
+	openFieldSep    = " · "
+)
+
+// The Chinese texts of the blocking gate reasons of a candidate.
+const (
+	gateReasonEarningsBeforeExpiry = "到期前有财报"
+	gateReasonNoFit                = "资金不够"
+	gateReasonYieldBelowCash       = "年化低于现金利率"
+	gateReasonEarlyAssignmentRisk  = "提前被行权风险"
+	gateReasonNoCurrency           = "没有币种"
+	gateReasonNoFreeShares         = "没有可备兑的股票"
+	gateReasonBelowFloor           = "行权价低于下限"
+)

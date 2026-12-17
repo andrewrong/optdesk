@@ -414,11 +414,44 @@ export type LegsTitle = string;
 export type Label2 = string;
 export type Pnl1 = Usd | Gap;
 export type LevelsTitle = string;
+export type Title = string;
+/**
+ * @minItems 1
+ * @maxItems 8
+ */
+export type Items =
+  | [OpenCandidateItem]
+  | [OpenCandidateItem, OpenCandidateItem]
+  | [OpenCandidateItem, OpenCandidateItem, OpenCandidateItem]
+  | [OpenCandidateItem, OpenCandidateItem, OpenCandidateItem, OpenCandidateItem]
+  | [OpenCandidateItem, OpenCandidateItem, OpenCandidateItem, OpenCandidateItem, OpenCandidateItem]
+  | [OpenCandidateItem, OpenCandidateItem, OpenCandidateItem, OpenCandidateItem, OpenCandidateItem, OpenCandidateItem]
+  | [
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem
+    ]
+  | [
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem,
+      OpenCandidateItem
+    ];
+export type LegText1 = string;
+export type Text3 = string;
 export type Payoff = Payoff1 | Gap;
 export type AriaText = string;
 export type High = number;
 export type Low = number;
-export type Text3 = string;
+export type Text4 = string;
 export type PnlUnit = "usd";
 /**
  * @minItems 2
@@ -437,7 +470,7 @@ export type Scope = string;
 export type Sentence = string;
 export type DataTime1 = string;
 export type StaleAfter = string;
-export type Text4 = string;
+export type Text5 = string;
 export type Subline = string;
 export type Caption = string;
 export type Figure = Usd | Gap;
@@ -547,12 +580,12 @@ export type Timeline =
     ];
 export type DateText = string;
 export type DaysText = string;
-export type Text5 = string;
+export type Text6 = string;
 export type Unit2 = "share_percent";
 export type Value2 = number;
 export type Name1 = string;
 export type TimelineTitle = string;
-export type Title = string;
+export type Title1 = string;
 
 export interface StructureDetail {
   build_id: BuildId;
@@ -568,6 +601,7 @@ export interface StructureDetail {
   legs_title: LegsTitle;
   legs_total: LegsTotal;
   levels_title: LevelsTitle;
+  open_candidates?: OpenCandidates;
   payoff: Payoff;
   payoff_title: PayoffTitle;
   run_id: RunId;
@@ -581,7 +615,7 @@ export interface StructureDetail {
   tiles: Tiles;
   timeline: Timeline;
   timeline_title: TimelineTitle;
-  title: Title;
+  title: Title1;
 }
 /**
  * The data time of one source behind the card.
@@ -650,6 +684,20 @@ export interface LegsTotal {
   label: Label2;
   pnl: Pnl1;
 }
+/**
+ * The open-day candidate block; absent when the page has no candidate reader or the structure has no short leg.
+ */
+export interface OpenCandidates {
+  title: Title;
+  items: Items;
+}
+/**
+ * The stored judgment of the candidate page on the day one short leg was opened, as text.
+ */
+export interface OpenCandidateItem {
+  leg_text: LegText1;
+  text: Text3;
+}
 export interface Payoff1 {
   aria_text: AriaText;
   band: Band;
@@ -667,7 +715,7 @@ export interface Payoff1 {
 export interface Band {
   high: High;
   low: Low;
-  text: Text3;
+  text: Text4;
 }
 export interface PayoffPoint {
   pnl: Pnl2;
@@ -679,7 +727,7 @@ export interface PayoffPoint {
 export interface StaleLabel {
   data_time: DataTime1;
   stale_after: StaleAfter;
-  text: Text4;
+  text: Text5;
 }
 /**
  * The four tiles of board 24, in this order.
@@ -702,7 +750,7 @@ export interface Stage {
   name: Name1;
 }
 export interface SharePercent {
-  text: Text5;
+  text: Text6;
   unit: Unit2;
   value: Value2;
 }

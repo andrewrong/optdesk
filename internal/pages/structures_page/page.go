@@ -53,6 +53,8 @@ type Config struct {
 	Notices func(ctx context.Context, day contracts.Day) (map[string]AccountNotice, error)
 	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil gives the payoff no spot.
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
+	// Candidates gives the judgment of the candidate page on the day a short leg was opened; nil gives the detail no such block.
+	Candidates store.CandidateReader
 }
 
 // NewListPage is the structures_list page of alias.

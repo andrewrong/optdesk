@@ -30,3 +30,18 @@ func TestStructuresWireEarnings(t *testing.T) {
 		t.Fatalf("site without readers gave %v, %v; want nil", bare.Earnings, bare.Underlying)
 	}
 }
+
+type wireCandidates struct{ store.CandidateReader }
+
+func TestStructuresWireCandidates(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	cands := wireCandidates{}
+	cfg := structuresConfig(&app{}, siteReaders{cands: cands}, []string{"main"}, "b", nil)
+	if cfg.Candidates != store.CandidateReader(cands) {
+		t.Fatalf("structures config candidates = %v; want the site candidate reader", cfg.Candidates)
+	}
+	if bare := structuresConfig(&app{}, siteReaders{}, []string{"main"}, "b", nil); bare.Candidates != nil {
+		t.Fatalf("site without a candidate reader gave %v; want nil", bare.Candidates)
+	}
+}
