@@ -42,14 +42,14 @@ func TestStockPageQuotePerRow(t *testing.T) {
 	}
 	p, b := stockWithQuotes(t, &fakeOpens{rows: opens})
 	wantOpen := quote{AsOf: "23:00:00", DataType: dataTypeOf(2), Source: "refresh", Skew: true}
-	wantArchive := quote{AsOf: "close archive, 9 Nov", Source: "close_archive"}
+	wantArchive := quote{AsOf: "收盘归档，11月9日", Source: "close_archive"}
 	for _, c := range p.Matrix.Cells {
 		w := wantArchive
 		if c.Key == "c101" {
 			w = wantOpen
 		}
 		if c.Key == "c103" || c.Key == "c201" {
-			w.AsOf = "close archive, 10 Nov"
+			w.AsOf = "收盘归档，11月10日"
 		}
 		if c.Quote.AsOf != w.AsOf || c.Quote.Source != w.Source || c.Quote.Skew != w.Skew || (c.Quote.DataType == nil) != (w.DataType == nil) {
 			t.Errorf("cell %s quote = %+v, want %+v", c.Key, c.Quote, w)
@@ -108,11 +108,11 @@ func TestStockRowsOfAnOpenQuoteShowItsPrices(t *testing.T) {
 	for _, c := range p.Matrix.Cells {
 		switch c.Key {
 		case "c101":
-			if c.Premium != "Premium 1.5" || c.Delta != "Δ −0.2" || c.Volume != "Volume 77" {
+			if c.Premium != "权利金 1.5" || c.Delta != "Δ −0.2" || c.Volume != "成交量 77" {
 				t.Errorf("open cell = %+v", c)
 			}
 		case "c102":
-			if c.Premium != "Premium 1.20" {
+			if c.Premium != "权利金 1.20" {
 				t.Errorf("close cell premium = %q, want the stored close bid", c.Premium)
 			}
 		}
@@ -145,7 +145,7 @@ func TestLiveGreeksFourDecimals(t *testing.T) {
 		vegas = append(vegas, l.Cells[8])
 	}
 	slices.Sort(vegas)
-	if want := []string{"0.0600", "n/a"}; !slices.Equal(vegas, want) {
+	if want := []string{"0.0600", "无"}; !slices.Equal(vegas, want) {
 		t.Errorf("vega cells of the open rows = %q, want %q", vegas, want)
 	}
 }

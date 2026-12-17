@@ -87,7 +87,7 @@ func TestStaleRowsMarked(t *testing.T) {
 	for _, tb := range []*outTable{p.Groups[0].Main, p.Groups[0].Other} {
 		for _, r := range tb.Rows {
 			first := r.Cells[tb.Columns[0].ID]
-			if !reflect.DeepEqual(first.Badges, []string{"Stale"}) {
+			if !reflect.DeepEqual(first.Badges, []string{"已过期"}) {
 				t.Errorf("stale row %s first cell badges = %v", r.ID, first.Badges)
 			}
 		}
@@ -95,7 +95,7 @@ func TestStaleRowsMarked(t *testing.T) {
 	for _, r := range p.Groups[1].Main.Rows {
 		for id, c := range r.Cells {
 			for _, b := range c.Badges {
-				if b == "Stale" {
+				if b == "已过期" {
 					t.Errorf("fresh row %s cell %s has the stale badge", r.ID, id)
 				}
 			}

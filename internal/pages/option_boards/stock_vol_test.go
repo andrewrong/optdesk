@@ -210,12 +210,12 @@ func TestVolViewMethod(t *testing.T) {
 			delete(f.rows, volKey{"market.vol_edge", "AAPL"})
 		}
 		v := volOf(t, f, stockFixture(), "AAPL")
-		for _, s := range []string{"its horizon is not stated", "not the same horizon", "not to a strike or an expiry"} {
+		for _, s := range []string{"期限未注明", "期限不一定相同", "不属于某个行权价或到期日"} {
 			if !strings.Contains(v.Method, s) {
 				t.Errorf("method lacks %q", s)
 			}
 		}
-		if !strings.HasSuffix(v.Coaching, "not a track record.") || !strings.Contains(v.Coaching, "does not know the next earnings move") {
+		if !strings.HasSuffix(v.Coaching, "不是历史记录。") || !strings.Contains(v.Coaching, "本页不知道下一次财报的波动") {
 			t.Errorf("edge %q coaching %q", edge, v.Coaching)
 		}
 	}
@@ -223,12 +223,12 @@ func TestVolViewMethod(t *testing.T) {
 
 func TestVolSentenceCases(t *testing.T) {
 	t.Parallel()
-	tail := " This page does not know the next earnings move, the skew, how well this forecast has fitted this name " +
-		"(see the error row), early assignment, or the horizon of implied. One past error is shown, not a track record."
-	above := "Implied volatility is above the forecast by the edge shown." + tail
-	below := "Implied volatility is below the forecast by the edge shown." + tail
-	inside := "Implied volatility is within one volatility point of the forecast." + tail
-	none := "No edge is shown because an input is missing; the rows name it." + tail
+	tail := "本页不知道下一次财报的波动、偏斜、这个预测对该标的拟合得有多好（见误差行）、提前指派，也不知道隐含波动率的期限。" +
+		"只显示一次过去的误差，不是历史记录。"
+	above := "隐含波动率高于预测值，差值见上。" + tail
+	below := "隐含波动率低于预测值，差值见上。" + tail
+	inside := "隐含波动率与预测值相差不到 1 个波动点。" + tail
+	none := "缺少输入，所以不显示差值，各行写明缺什么。" + tail
 	for edge, want := range map[string]string{
 		"0.030000": above, "-0.030000": below, "0.004000": inside, "-0.004000": inside,
 		"0.010000": inside, "-0.010000": inside, "0.010001": above, "-0.010001": below, "": none,

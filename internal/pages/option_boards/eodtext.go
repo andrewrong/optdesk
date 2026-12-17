@@ -9,10 +9,10 @@ import (
 )
 
 // gapText is shown for a value that is not stored.
-const gapText = "n/a"
+const gapText = zhX8
 
 // floatText is the shortest decimal text of a stored value; the value is printed, never parsed. Null, NaN and
-// infinity are "n/a".
+// infinity are the gap word.
 func floatText(v *float64) string {
 	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) {
 		return gapText
@@ -21,7 +21,7 @@ func floatText(v *float64) string {
 }
 
 // greekText is the text of a stored Theta, Gamma or Vega at 4 decimals, a negative with U+2212; the value is printed, never parsed. Null, NaN and
-// infinity are "n/a".
+// infinity are the gap word.
 // owner decision 2026-11-11: 4 decimals; supersedes Decision 8 of docs/design/option-page-builders.md for Theta, Gamma, Vega.
 func greekText(v *float64) string {
 	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) {
@@ -43,7 +43,7 @@ type eodText struct {
 	Volume, OpenInterest, Theta, Gamma, Vega string
 }
 
-// eodTextOf prints the row; a nil row gives "n/a" in every field.
+// eodTextOf prints the row; a nil row gives the gap word in every field.
 func eodTextOf(e *contracts.OptionEod) eodText {
 	if e == nil {
 		return eodText{gapText, gapText, gapText, gapText, gapText}

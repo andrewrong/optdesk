@@ -59,7 +59,7 @@ func TestCompanyCountParts(t *testing.T) {
 	if cv.CountParts != (countParts{Fits: "12", Check: "0", Grey: "3"}) {
 		t.Errorf("count_parts = %+v", cv.CountParts)
 	}
-	if cv.Counts != "12 fit, 0 check, 3 collapsed" {
+	if cv.Counts != "12 个适合，0 个待查，3 个折叠" {
 		t.Errorf("counts = %q", cv.Counts)
 	}
 }
@@ -78,7 +78,7 @@ func TestSpotNote(t *testing.T) {
 	res := resultOf(fitsVerdict(keyOf(rows, 0)))
 	res.Companies = []optiontierapi.CompanyCount{{Company: "7", Fits: 1}}
 	no := buildTiersOf(t, tierConfig(rows, &fakeTierer{res: res})).Companies[0]
-	if no.SpotText != nil || no.SpotNote != nil || no.Spot != "no spot" {
+	if no.SpotText != nil || no.SpotNote != nil || no.Spot != "没有现价" {
 		t.Errorf("no spot: %+v", no)
 	}
 }
@@ -89,7 +89,7 @@ func TestCompanyZhTexts(t *testing.T) {
 	if cs[0].PriceNote != nil || cs[0].EarningsText != "来源暂无日期（未查到，不等于没有）" {
 		t.Errorf("AAA = %v %q", cs[0].PriceNote, cs[0].EarningsText)
 	}
-	if bbb := bbbOf(t); bbb.PriceNote == nil || *bbb.PriceNote != "没有买入价" || bbb.BuyPriceNote == nil || *bbb.BuyPriceNote != "not judged" {
+	if bbb := bbbOf(t); bbb.PriceNote == nil || *bbb.PriceNote != "没有买入价" || bbb.BuyPriceNote == nil || *bbb.BuyPriceNote != "未判定" {
 		t.Errorf("BBB = %+v", bbb)
 	}
 	c, _ := tierScenario("tiers_ok")
@@ -134,7 +134,7 @@ func TestStripSourceBadge(t *testing.T) {
 	if none.SourceBadge != nil {
 		t.Errorf("none: source_badge = %+v", none.SourceBadge)
 	}
-	if none.BuySource == nil || none.BuySource.Code != "none" || none.BuySource.Label != "Not judged" {
+	if none.BuySource == nil || none.BuySource.Code != "none" || none.BuySource.Label != "未判定" {
 		t.Errorf("none: old buy_source = %+v", none.BuySource)
 	}
 }
@@ -176,7 +176,7 @@ func TestValueRunStateUsed(t *testing.T) {
 	if v.RunState != "used" || v.LineLabel != "估值买入线" || v.LineText != "$91.20" || v.Note == nil || *v.Note != "复核于 2026-11-10，运行就用它" {
 		t.Errorf("valuation = %+v", v)
 	}
-	if v.Text != "$91.20 (review 2026-11-10)" || v.Label != "Valuation buy line B_hi" {
+	if v.Text != "$91.20（复核 2026-11-10）" || v.Label != "估值买入线 B_hi" {
 		t.Errorf("old fields = %q %q", v.Text, v.Label)
 	}
 }
@@ -283,9 +283,9 @@ func TestTierViewZhWords(t *testing.T) {
 		}
 	}
 	exact("page title", p.Title, "期权候选")
-	exact("group put", p.Groups[0].Title, "Short put · US")
-	exact("group call", groupTitles[kindCoveredCall], "Covered call")
-	exact("group guard", groupTitles[kindHeldCallGuard], "Held call guard")
+	exact("group put", p.Groups[0].Title, "Short put · 美股")
+	exact("group call", groupTitles[kindCoveredCall], "covered call")
+	exact("group guard", groupTitles[kindHeldCallGuard], "持有 call 保护")
 	for i, want := range []string{"✓ 适合 2", "! 待查 1", "– 未判定 2", "账户现金"} {
 		exact("legend title", v.Legend[i].Title, want)
 	}
@@ -346,24 +346,24 @@ func TestTierViewZhWords(t *testing.T) {
 
 func TestShortListTextsUnchanged(t *testing.T) {
 	t.Parallel()
-	if tierGreyWord != "Not judged" || notJudged != "not judged" {
+	if tierGreyWord != "未判定" || notJudged != "未判定" {
 		t.Errorf("tierGreyWord = %q notJudged = %q", tierGreyWord, notJudged)
 	}
-	if b := buySourceBadge("none"); b == nil || b.Label != "Not judged" {
+	if b := buySourceBadge("none"); b == nil || b.Label != "未判定" {
 		t.Errorf("none badge = %+v", b)
 	}
-	if b := buySourceBadge("hand"); b == nil || b.Label != "Hand price" {
+	if b := buySourceBadge("hand"); b == nil || b.Label != "手填价" {
 		t.Errorf("hand badge = %+v", b)
 	}
-	if b := buySourceBadge("valuation"); b == nil || b.Label != "Valuation buy zone" {
+	if b := buySourceBadge("valuation"); b == nil || b.Label != "估值买入区间" {
 		t.Errorf("valuation badge = %+v", b)
 	}
 	l := okList(t)
 	r := l.Groups[1].Rows[0]
-	if r.Buy.Sub == nil || *r.Buy.Sub != "BE $84.58 vs $90.00, margin 6.0%" {
+	if r.Buy.Sub == nil || *r.Buy.Sub != "盈亏平衡价 $84.58 对 $90.00，余量 6.0%" {
 		t.Errorf("short list buy sub = %v", r.Buy.Sub)
 	}
-	if r.Expiry.Sub == nil || *r.Expiry.Sub != "39d" {
+	if r.Expiry.Sub == nil || *r.Expiry.Sub != "39 天" {
 		t.Errorf("short list expiry sub = %v", r.Expiry.Sub)
 	}
 }

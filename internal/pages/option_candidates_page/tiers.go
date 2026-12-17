@@ -411,7 +411,7 @@ func tierOf(b bucket, res optiontierapi.Result, f tierFacts) tierView {
 }
 
 // companiesOf is the strip of the answer's companies: ticker, spot (the cached price when spots is set, else the
-// stored one) and its day, buy price or "not judged", its source and the next earnings, from the first row of the
+// stored one) and its day, buy price or the gap word, its source and the next earnings, from the first row of the
 // company. SpotDay is the day the spot note names, the day of the stored rows when there is no spot; an
 // earnings date before day, the data day, is shown as unknown.
 func companiesOf(res optiontierapi.Result, rows []store.Candidate, rowsDay, day contracts.Day, cur string,

@@ -327,7 +327,7 @@ func TestJPStripPassesJPY(t *testing.T) {
 	if len(buy.in) == 0 || buy.in[0].Currency != "JPY" {
 		t.Fatalf("resolver inputs = %+v", buy.in)
 	}
-	if got := p.TiersJPY.Companies[0].Valuation.Text; got != "¥2,950 (review 2026-11-10)" {
+	if got := p.TiersJPY.Companies[0].Valuation.Text; got != "¥2,950（复核 2026-11-10）" {
 		t.Errorf("strip = %q", got)
 	}
 }

@@ -27,7 +27,7 @@ func TestSpotDayFollowsNote(t *testing.T) {
 		"quote of the rows day":         {marks: `["spot_quote:2026-11-25"]`, wantDay: "2026-11-25", wantNote: "11-25"},
 		"quote of the day before":       {marks: `["spot_quote:2026-11-24"]`, wantDay: "2026-11-24", wantNote: "11-24"},
 		"no spot mark":                  {marks: `[]`, wantDay: "2026-11-25", wantNote: "11-25"},
-		"no spot":                       {marks: `["spot_chain","chain_day:2026-11-24"]`, noSpot: true, wantDay: "2026-11-25"},
+		"没有现价":                          {marks: `["spot_chain","chain_day:2026-11-24"]`, noSpot: true, wantDay: "2026-11-25"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

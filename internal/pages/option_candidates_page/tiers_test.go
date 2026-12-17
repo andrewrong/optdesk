@@ -146,8 +146,8 @@ func TestGreyRowLine(t *testing.T) {
 	f := &fakeTierer{res: resultOf(greyVerdict(keyOf(rows, 0), "in_the_money"))}
 	view := buildTiersOf(t, tierConfig(rows, f))
 	r := tierByID(view, "grey_in_the_money").Rows[0]
-	if r.Line == nil || !strings.Contains(*r.Line, "intrinsic $3.50, time value $1.90") || !strings.Contains(*r.Line, "BE $96.50") ||
-		!strings.Contains(*r.Line, "22.4%/yr") || !strings.Contains(*r.Line, "AAA $100.00") {
+	if r.Line == nil || !strings.Contains(*r.Line, "内在价值 $3.50，时间价值 $1.90") || !strings.Contains(*r.Line, "盈亏平衡价 $96.50") ||
+		!strings.Contains(*r.Line, "年化 22.4%") || !strings.Contains(*r.Line, "AAA $100.00") {
 		t.Errorf("line = %v", r.Line)
 	}
 	if len(r.Fields) != 0 {
@@ -215,13 +215,13 @@ func TestTiersGapsGolden(t *testing.T) {
 	checkGolden(t, "tiers_gaps")
 	view := buildTiersOfScenario(t, "tiers_gaps")
 	bbb := tierByID(view, "grey_no_buy_price").Rows[0]
-	if bbb.Margin.Gap == nil || bbb.Margin.Main != "No buy price set" {
+	if bbb.Margin.Gap == nil || bbb.Margin.Main != "没有设买入价" {
 		t.Errorf("BBB margin = %+v", bbb.Margin)
 	}
-	if r := tierByID(view, "fits").Rows[0]; deref(r.BelowSpot.Sub) != "no IV" {
+	if r := tierByID(view, "fits").Rows[0]; deref(r.BelowSpot.Sub) != "没有 IV" {
 		t.Errorf("no IV row below_spot = %+v", r.BelowSpot)
 	}
-	if f := fieldByID(tierByID(view, "fits").Rows[0], "account_cash"); f == nil || f.Gap == nil || f.Gap.Text != "No account cash figure" {
+	if f := fieldByID(tierByID(view, "fits").Rows[0], "account_cash"); f == nil || f.Gap == nil || f.Gap.Text != "没有账户现金数字" {
 		t.Errorf("cash field = %+v", f)
 	}
 }
@@ -348,7 +348,7 @@ func TestKeptLineChineseNames(t *testing.T) {
 	if view.Kept == nil || *view.Kept != want {
 		t.Fatalf("kept = %v, want %s", view.Kept, want)
 	}
-	for _, code := range []string{"No open interest", "Wide quote"} {
+	for _, code := range []string{"没有 OI", "Wide quote"} {
 		if strings.Contains(*view.Kept, code) {
 			t.Errorf("kept has the English label %q", code)
 		}
@@ -481,7 +481,7 @@ func TestEmptyTierSaysNone(t *testing.T) {
 
 func TestPastEarningsIsUnknown(t *testing.T) {
 	t.Parallel()
-	for date, want := range map[string]string{"2026-11-08": "unknown", "2026-11-09": "2026-11-09", "2026-11-20": "2026-11-20"} {
+	for date, want := range map[string]string{"2026-11-08": "未知", "2026-11-09": "2026-11-09", "2026-11-20": "2026-11-20"} {
 		rows := []store.Candidate{tierPut(1, "ok", "85.00", "0.42")}
 		d := contracts.Day(date)
 		rows[0].NextEarnings = &d

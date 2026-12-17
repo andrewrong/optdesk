@@ -61,7 +61,7 @@ func TestEvidenceFromEvaluator(t *testing.T) {
 	c.Readings, c.Names = allReadings("2026-11-09"), &namesFake{names: map[int]string{7: "AAA"}}
 	r := firstRow(buildOut(t, c, nil))
 	for id, want := range map[string]struct{ text, value string }{
-		"skew": {"+7.8 pts", "7.7777"}, "forecast_vol": {"31.3%", "31.2500"}, "one_sigma": {"$8.58 (9.1%)", "8.5775"},
+		"skew": {"+7.8 个百分点", "7.7777"}, "forecast_vol": {"31.3%", "31.2500"}, "one_sigma": {"$8.58 (9.1%)", "8.5775"},
 	} {
 		cell := r.Cells[id]
 		if cell.Text != want.text || cell.Value == nil || cell.Value.String() != want.value {
@@ -110,7 +110,7 @@ func TestATMEmptyIsGap(t *testing.T) {
 	c := evConfig([]store.Candidate{okPut(1)}, f)
 	c.ATMFor = (&atmCalls{}).fn
 	cell := firstRow(buildOut(t, c, nil)).Cells["skew"]
-	if cell.Kind != "gap" || cell.Text != "no ATM quote" || cell.Reason != "no_data" {
+	if cell.Kind != "gap" || cell.Text != "没有平值报价" || cell.Reason != "no_data" {
 		t.Errorf("skew = %+v", cell)
 	}
 }
@@ -196,7 +196,7 @@ func TestNoSpotReason(t *testing.T) {
 		c.ATMFor = a.fn
 		r := firstRow(buildOut(t, c, nil))
 		for _, id := range evidenceIDs {
-			if g := r.Cells[id]; g.Kind != "gap" || g.Text != "no spot" || g.Reason != "no_data" {
+			if g := r.Cells[id]; g.Kind != "gap" || g.Text != "没有现价" || g.Reason != "no_data" {
 				t.Errorf("%s = %+v", id, g)
 			}
 		}
@@ -212,7 +212,7 @@ func TestNoSpotReason(t *testing.T) {
 func TestNoteNamesDGS3MO(t *testing.T) {
 	t.Parallel()
 	p := buildPage(t, map[string][]store.Candidate{"2026-11-09/short_put": {okPut(1)}}, buildDay)
-	if !slices.Contains(p.Notes, "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。") {
+	if !slices.Contains(p.Notes, "bid 与预测价比较所用的现金利率，对所有币种都是 3 个月美债收益率；这是试用口径。") {
 		t.Errorf("notes = %v", p.Notes)
 	}
 	for _, c := range p.Groups[0].Main.Columns {
@@ -220,9 +220,9 @@ func TestNoteNamesDGS3MO(t *testing.T) {
 			continue
 		}
 		h := *c.Hint
-		i := strings.Index(h, "DGS3MO is the cash rate for every currency (a trial).")
-		j := strings.Index(h, "Data days: chain 2026-11-09, rate ")
-		if i < 0 || j < i || !strings.HasPrefix(h[j:], "Data days: chain 2026-11-09, rate") || strings.Contains(h[j:], "(a trial)") {
+		i := strings.Index(h, "3 个月美债收益率是所有币种共用的现金利率（试用口径）。")
+		j := strings.Index(h, "数据日：期权链 2026-11-09，利率 ")
+		if i < 0 || j < i || !strings.HasPrefix(h[j:], "数据日：期权链 2026-11-09，利率") || strings.Contains(h[j:], "(a trial)") {
 			t.Errorf("hint = %q", h)
 		}
 	}

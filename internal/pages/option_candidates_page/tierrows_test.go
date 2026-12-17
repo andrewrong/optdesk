@@ -70,7 +70,7 @@ func TestExpansionNoDeltaOutsideBand(t *testing.T) {
 		if strings.Contains(all, "delta outside") {
 			t.Errorf("%s: the expansion carries delta_outside_band: %v", id, got)
 		}
-		if !strings.Contains(all, "ex-dividend inside the life") {
+		if !strings.Contains(all, "存续期内有除息日") {
 			t.Errorf("%s: other labels were lost: %v", id, got)
 		}
 	}
@@ -111,7 +111,7 @@ func TestHintsEndWithDataDay(t *testing.T) {
 			t.Errorf("field %d %s has no hint", i, f.ID)
 			continue
 		}
-		dated := strings.Contains(*f.Hint, "2026-11-09") || strings.Contains(*f.Hint, "data day")
+		dated := strings.Contains(*f.Hint, "2026-11-09") || strings.Contains(*f.Hint, "数据日")
 		if utf8.RuneCountInString(*f.Hint) > 200 || !dated {
 			t.Errorf("field %d %s hint %v", i, f.ID, f.Hint)
 		}
@@ -132,22 +132,22 @@ func TestBidBelowIntrinsicGap(t *testing.T) {
 	view := buildTiersOf(t, tierConfig(rows, &fakeTierer{res: resultOf(v)}))
 	r := tierByID(view, "grey_in_the_money").Rows[0]
 	for name, s := range map[string]string{"line": deref(r.Line), "premium sub": deref(r.Premium.Sub)} {
-		if !strings.Contains(s, "bid below intrinsic") || !han.MatchString(s) {
+		if !strings.Contains(s, "bid 低于内在价值") || !han.MatchString(s) {
 			t.Errorf("%s = %q has no gap with its hint", name, s)
 		}
 		if strings.Contains(s, "−") || strings.Contains(s, "-") && !strings.Contains(s, "2026-") {
 			t.Errorf("%s = %q has a negative figure", name, s)
 		}
-		if strings.Contains(s, "%/yr") || strings.Contains(s, "time value $") {
+		if strings.Contains(s, "%") || strings.Contains(s, "时间价值 $") {
 			t.Errorf("%s = %q has a time value or yield", name, s)
 		}
 	}
-	if !strings.Contains(deref(r.Line), "intrinsic $3.50") {
+	if !strings.Contains(deref(r.Line), "内在价值 $3.50") {
 		t.Errorf("line = %q has no intrinsic", deref(r.Line))
 	}
 	v.Why = nil
 	view = buildTiersOf(t, tierConfig(rows, &fakeTierer{res: resultOf(v)}))
-	if l := deref(tierByID(view, "grey_in_the_money").Rows[0].Line); !strings.Contains(l, "intrinsic $3.50") {
+	if l := deref(tierByID(view, "grey_in_the_money").Rows[0].Line); !strings.Contains(l, "内在价值 $3.50") {
 		t.Errorf("intrinsic dropped with an empty time value: %q", l)
 	}
 }

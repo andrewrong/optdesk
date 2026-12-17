@@ -14,11 +14,11 @@
   "run_status": "partial",
   "stale": null,
   "title": "期权候选",
-  "subtitle": "short put 的候选合约，按公司分组；只有你设了买入价的公司才会被评判。",
+  "subtitle": "Short put 的候选合约，按公司分组；只有你设了买入价的公司才会被评判。",
   "notes": [
     "日本期权候选单独成组；设置了日元数据源时，金额以日元计。",
-    "bid 与预测价比较所用的现金利率，对所有币种都是 DGS3MO；这是试用口径。",
-    "开盘盘口 2 只，收盘估计 0 只。Last close: the open pull had no usable quote, so the price is from the previous close."
+    "bid 与预测价比较所用的现金利率，对所有币种都是 3 个月美债收益率；这是试用口径。",
+    "开盘盘口 2 只，收盘估计 0 只。收盘价：开盘拉取没有可用报价，价格取自上一个收盘。"
   ],
   "gaps": [],
   "chain_day": "2026-11-09",
@@ -38,7 +38,7 @@
   "groups": [
     {
       "kind": "short_put",
-      "title": "Short put · US",
+      "title": "Short put · 美股",
       "day": "2026-11-09",
       "stale": false,
       "counts": {
@@ -50,19 +50,19 @@
         "columns": [
           {
             "id": "rank",
-            "label": "Rank",
+            "label": "排名",
             "align": "right",
             "hint": null
           },
           {
             "id": "company",
-            "label": "Company",
+            "label": "公司",
             "align": "left",
             "hint": null
           },
           {
             "id": "expiry",
-            "label": "Expiry",
+            "label": "到期日",
             "align": "left",
             "hint": null
           },
@@ -74,31 +74,31 @@
           },
           {
             "id": "strike",
-            "label": "Strike",
+            "label": "行权价",
             "align": "right",
             "hint": null
           },
           {
             "id": "bid",
-            "label": "Bid (EOD estimate)",
+            "label": "bid（收盘估计）",
             "align": "right",
-            "hint": "Closing bid, sold on the next trading day, not a traded price"
+            "hint": "收盘时的 bid，按下一个交易日卖出来估计，不是成交价"
           },
           {
             "id": "yield",
-            "label": "Annualised yield",
+            "label": "年化收益",
             "align": "right",
             "hint": null
           },
           {
             "id": "excess",
-            "label": "Vs cash",
+            "label": "对比现金",
             "align": "right",
             "hint": null
           },
           {
             "id": "break_even",
-            "label": "Break-even",
+            "label": "盈亏平衡价",
             "align": "right",
             "hint": null
           },
@@ -116,13 +116,13 @@
           },
           {
             "id": "itm",
-            "label": "ITM probability",
+            "label": "价内概率",
             "align": "right",
-            "hint": "Model estimate of the chance the put ends in the money; not an assignment probability"
+            "hint": "模型估计的 put 到期价内的概率，不是被指派的概率"
           },
           {
             "id": "marks",
-            "label": "Marks",
+            "label": "标记",
             "align": "left",
             "hint": null
           },
@@ -134,57 +134,57 @@
           },
           {
             "id": "next_earnings",
-            "label": "Next earnings",
+            "label": "下次财报",
             "align": "left",
             "hint": null
           },
           {
             "id": "below_buy",
-            "label": "Below buy",
+            "label": "低于买入价",
             "align": "right",
-            "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-09"
+            "hint": "盈亏平衡价比你的买入价低多少，按美元和占买入价的比例给出；数据日 2026-11-09"
           },
           {
             "id": "one_sigma",
-            "label": "One-sigma move",
+            "label": "一个标准差波动",
             "align": "right",
-            "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09"
+            "hint": "一个标准差波动 = 按合约的 IV 估计，到期前股价的一个标准差变动；数据日 2026-11-09"
           },
           {
             "id": "bid_vs_forecast",
-            "label": "Bid vs forecast price",
+            "label": "bid 与预测价",
             "align": "right",
-            "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none"
+            "hint": "bid 减去按预测波动率算出的模型价（近似值，正负号常常不对；按欧式、无股息计算）。3 个月美债收益率是所有币种共用的现金利率（试用口径）。 数据日：期权链 2026-11-09，利率 无"
           },
           {
             "id": "skew",
-            "label": "Skew",
+            "label": "偏斜",
             "align": "right",
-            "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-09"
+            "hint": "偏斜 = 这个合约的 IV 减去平值 put 的 IV，单位是百分点；数据日 2026-11-09"
           },
           {
             "id": "forecast_vol",
-            "label": "Forecast vol",
+            "label": "预测波动率",
             "align": "right",
-            "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge"
+            "hint": "20、60、120 个交易日已实现波动率的平均；数据日 数据日见徽章"
           },
           {
             "id": "ivp",
             "label": "IVP",
             "align": "right",
-            "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge"
+            "hint": "IV 百分位：今天的 IV 不低于过去一年中这个比例的天数；数据日 数据日见徽章"
           },
           {
             "id": "vol_edge",
-            "label": "Name IV vs forecast",
+            "label": "标的 IV 与预测值",
             "align": "right",
-            "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge"
+            "hint": "标的的隐含波动率减去预测值，单位是百分点；数据日 数据日见徽章"
           },
           {
             "id": "labels",
-            "label": "Labels",
+            "label": "标签",
             "align": "right",
-            "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09"
+            "hint": "软标签；不改变哪一行通过，也不改变它显示在哪里；数据日 2026-11-09"
           }
         ],
         "rows": [
@@ -204,10 +204,10 @@
                 "tone": "none"
               },
               "bid_vs_forecast": {
-                "text": "+$0.21 per share (+$21.29 per contract)",
+                "text": "+$0.21 每股（+$21.29 每张）",
                 "value": 0.21,
                 "badges": [
-                  "model price $0.73"
+                  "模型价 $0.73"
                 ],
                 "tone": "none"
               },
@@ -236,7 +236,7 @@
                 "tone": "none"
               },
               "excess": {
-                "text": "below 8.0%",
+                "text": "低于 8.0%",
                 "value": 800,
                 "badges": [],
                 "tone": "none"
@@ -256,7 +256,7 @@
               "forecast_vol": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No reading reader"
+                "text": "没有读数读取器"
               },
               "itm": {
                 "text": "21.8%",
@@ -273,13 +273,13 @@
               "ivp": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No reading reader"
+                "text": "没有读数读取器"
               },
               "labels": {
                 "text": "—",
                 "value": null,
                 "badges": [
-                  "ex-dividend inside the life"
+                  "存续期内有除息日"
                 ],
                 "tone": "none"
               },
@@ -292,13 +292,13 @@
               "next_earnings": {
                 "kind": "gap",
                 "reason": "no_data",
-                "text": "No earnings date known"
+                "text": "不知道财报日"
               },
               "one_sigma": {
                 "text": "$8.58 (8.9%)",
                 "value": 8.5775,
                 "badges": [
-                  "0.9 sigma to break-even"
+                  "0.9 个标准差到盈亏平衡价"
                 ],
                 "tone": "none"
               },
@@ -311,7 +311,7 @@
               "skew": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No candidate reader: cannot show"
+                "text": "没有候选读取器，无法显示"
               },
               "strike": {
                 "text": "85.00",
@@ -322,7 +322,7 @@
               "vol_edge": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No reading reader"
+                "text": "没有读数读取器"
               },
               "yield": {
                 "text": "12.3%",
@@ -349,10 +349,10 @@
                 "tone": "none"
               },
               "bid_vs_forecast": {
-                "text": "+$0.21 per share (+$21.29 per contract)",
+                "text": "+$0.21 每股（+$21.29 每张）",
                 "value": 0.21,
                 "badges": [
-                  "model price $0.73"
+                  "模型价 $0.73"
                 ],
                 "tone": "none"
               },
@@ -381,7 +381,7 @@
                 "tone": "none"
               },
               "excess": {
-                "text": "below 8.0%",
+                "text": "低于 8.0%",
                 "value": 800,
                 "badges": [],
                 "tone": "none"
@@ -401,7 +401,7 @@
               "forecast_vol": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No reading reader"
+                "text": "没有读数读取器"
               },
               "itm": {
                 "text": "21.8%",
@@ -418,13 +418,13 @@
               "ivp": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No reading reader"
+                "text": "没有读数读取器"
               },
               "labels": {
                 "text": "—",
                 "value": null,
                 "badges": [
-                  "ex-dividend inside the life"
+                  "存续期内有除息日"
                 ],
                 "tone": "none"
               },
@@ -437,13 +437,13 @@
               "next_earnings": {
                 "kind": "gap",
                 "reason": "no_data",
-                "text": "No earnings date known"
+                "text": "不知道财报日"
               },
               "one_sigma": {
                 "text": "$8.58 (8.9%)",
                 "value": 8.5775,
                 "badges": [
-                  "0.9 sigma to break-even"
+                  "0.9 个标准差到盈亏平衡价"
                 ],
                 "tone": "none"
               },
@@ -456,7 +456,7 @@
               "skew": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No candidate reader: cannot show"
+                "text": "没有候选读取器，无法显示"
               },
               "strike": {
                 "text": "90.00",
@@ -467,7 +467,7 @@
               "vol_edge": {
                 "kind": "gap",
                 "reason": "no_reader",
-                "text": "No reading reader"
+                "text": "没有读数读取器"
               },
               "yield": {
                 "text": "20.0%",
@@ -484,31 +484,31 @@
         "columns": [
           {
             "id": "company",
-            "label": "Company",
+            "label": "公司",
             "align": "left",
             "hint": null
           },
           {
             "id": "contract",
-            "label": "Contract",
+            "label": "合约",
             "align": "left",
             "hint": null
           },
           {
             "id": "alias",
-            "label": "Account",
+            "label": "账户",
             "align": "left",
             "hint": null
           },
           {
             "id": "status",
-            "label": "Status",
+            "label": "状态",
             "align": "left",
             "hint": null
           },
           {
             "id": "reasons",
-            "label": "Reasons",
+            "label": "原因",
             "align": "left",
             "hint": null
           }
@@ -542,10 +542,10 @@
                 "tone": "none"
               },
               "status": {
-                "text": "blocked",
+                "text": "未通过",
                 "value": null,
                 "badges": [
-                  "blocked"
+                  "未通过"
                 ],
                 "tone": "down"
               }
@@ -563,7 +563,7 @@
     },
     {
       "kind": "covered_call",
-      "title": "Covered call",
+      "title": "covered call",
       "day": null,
       "stale": false,
       "counts": {
@@ -576,12 +576,12 @@
       "gap": {
         "kind": "gap",
         "reason": "no_rows",
-        "text": "No candidates of this kind in the last 7 days"
+        "text": "最近 7 天没有这一类候选"
       }
     },
     {
       "kind": "held_call_guard",
-      "title": "Held call guard",
+      "title": "持有 call 保护",
       "day": null,
       "stale": false,
       "counts": {
@@ -594,24 +594,24 @@
       "gap": {
         "kind": "gap",
         "reason": "no_rows",
-        "text": "No candidates of this kind in the last 7 days"
+        "text": "最近 7 天没有这一类候选"
       }
     }
   ],
   "short_put_list": {
-    "run_day": "Run day 2026-11-09",
-    "counts": "Scanned 9 puts / Shown 3 rows, 2 underlyings",
+    "run_day": "运行日 2026-11-09",
+    "counts": "扫描 9 个 put / 显示 3 行，2 个标的",
     "caveat": "其中 2 行的期权链不是最新交易日的数据，请在券商处核对报价时间。",
     "filters": [
       {
         "id": "expiry",
-        "label": "Expiry",
-        "value": "21-45 d",
+        "label": "到期日",
+        "value": "21-45 天",
         "hint": "到期天数的范围取自本次扫描的行；窗口是任务 job.toml 里的 min_dte 和 max_dte，不是设置页的设置。"
       },
       {
         "id": "strike",
-        "label": "Strike below spot",
+        "label": "行权价低于现价",
         "value": "5-15%",
         "hint": "行权价低于现价的百分比范围，由候选任务在计算时判定并存入标记，页面只读取。"
       },
@@ -619,44 +619,44 @@
         "id": "delta",
         "label": "|Delta|",
         "value": "0.15-0.30",
-        "hint": "put delta 的绝对值范围，由候选任务按设置里的 put_delta_max 在计算时判定并存入标记，页面只读取。"
+        "hint": "put Delta 的绝对值范围，由候选任务按设置里的 put_delta_max 在计算时判定并存入标记，页面只读取。"
       },
       {
         "id": "cap",
-        "label": "Max per underlying",
+        "label": "每个标的上限",
         "value": "3",
         "hint": "每个标的最多显示的行数，按存储的年化收益取最高的；这是已批准的设计稿的补充，被隐藏的行会计入未显示。"
       },
       {
         "id": "bid",
-        "label": "Bid",
-        "value": "present",
+        "label": "bid",
+        "value": "有",
         "hint": "bid 存在且大于 0 才会显示。"
       },
       {
         "id": "open_interest",
-        "label": "Open interest",
-        "value": "present",
+        "label": "OI",
+        "value": "有",
         "hint": "未平仓量存在且不低于最小值才会显示。"
       }
     ],
-    "dropped": "Not shown 6",
+    "dropped": "未显示 6",
     "dropped_items": [
       {
         "code": "no_bid",
-        "label": "No bid",
+        "label": "没有 bid",
         "count": "2",
         "hint": "没有 bid，或者报价不可成交（无报价、无 ask、bid 数量太少）。"
       },
       {
         "code": "otm_low",
-        "label": "OTM below 5%",
+        "label": "价外低于 5%",
         "count": "3",
         "hint": "行权价离现价太近（包括价内），低于价外下限。"
       },
       {
         "code": "over_cap",
-        "label": "Over 3 per underlying",
+        "label": "超过 3 个/标的",
         "count": "1",
         "hint": "同一标的超过每个标的的行数上限，年化收益较低的被隐藏。"
       }
@@ -664,42 +664,42 @@
     "columns": [
       {
         "id": "strike",
-        "label": "Strike",
+        "label": "行权价",
         "hint": "行权价：卖出的 put 的行权价。"
       },
       {
         "id": "expiry",
-        "label": "Expiry",
+        "label": "到期日",
         "hint": "到期日，下面是剩余天数。"
       },
       {
         "id": "otm",
-        "label": "OTM %",
+        "label": "价外 %",
         "hint": "价外幅度：行权价低于现价的百分比，用存储的行权价和现价算出。"
       },
       {
         "id": "delta",
         "label": "Delta",
-        "hint": "|delta| 的绝对值，约等于被指派的粗略概率。"
+        "hint": "|Delta| 的绝对值，约等于被指派的粗略概率。"
       },
       {
         "id": "premium",
-        "label": "Premium (bid)",
+        "label": "权利金（bid）",
         "hint": "权利金：bid，下面是每份合约的钱，来自档位判断。"
       },
       {
         "id": "annualized",
-        "label": "Annualized",
+        "label": "年化",
         "hint": "年化收益：存储的数字，bid 除以行权价乘以 365 除以到期天数。"
       },
       {
         "id": "buy",
-        "label": "Buy price",
+        "label": "买入价",
         "hint": "买入价和它的来源；下面是保本点和它与买入价的差距，来自档位判断。"
       },
       {
         "id": "liquidity",
-        "label": "Liquidity",
+        "label": "流动性",
         "hint": "流动性：报价价差大的行会带徽标。"
       }
     ],
@@ -707,7 +707,7 @@
       {
         "ticker": "BBB",
         "spot": "$41.20",
-        "summary": "1 row, best 15.0%",
+        "summary": "1 行，最高 15.0%",
         "rows": [
           {
             "key": "tier-short_put-2-2",
@@ -718,7 +718,7 @@
             },
             "expiry": {
               "main": "2026-12-18",
-              "sub": "39d",
+              "sub": "39 天",
               "gap": null
             },
             "otm": {
@@ -742,12 +742,12 @@
               "gap": null
             },
             "buy": {
-              "main": "No buy price",
+              "main": "没有买入价",
               "sub": null,
               "gap": {
                 "kind": "gap",
                 "reason": "no_data",
-                "text": "No buy price"
+                "text": "没有买入价"
               }
             },
             "buy_source": null,
@@ -755,7 +755,7 @@
             "badges": [
               {
                 "code": "wide_spread",
-                "label": "Wide spread",
+                "label": "买卖价差大",
                 "gloss": "买卖价差大：bid 偏低，实际可挂在中间价附近成交，别按 bid 成交。",
                 "tone": "warn"
               }
@@ -766,7 +766,7 @@
       {
         "ticker": "AAA",
         "spot": "$96.50",
-        "summary": "2 rows, best 20.0%",
+        "summary": "2 行，最高 20.0%",
         "rows": [
           {
             "key": "tier-short_put-1-1",
@@ -777,7 +777,7 @@
             },
             "expiry": {
               "main": "2026-12-18",
-              "sub": "39d",
+              "sub": "39 天",
               "gap": null
             },
             "otm": {
@@ -802,12 +802,12 @@
             },
             "buy": {
               "main": "$90.00",
-              "sub": "BE $84.58 vs $90.00, margin 6.0%",
+              "sub": "盈亏平衡价 $84.58 对 $90.00，余量 6.0%",
               "gap": null
             },
             "buy_source": {
               "code": "valuation",
-              "label": "Valuation buy zone",
+              "label": "估值买入区间",
               "gloss": "取自估值的买入区间，由最近一次运行存下。",
               "tone": "info"
             },
@@ -823,7 +823,7 @@
             },
             "expiry": {
               "main": "2026-12-18",
-              "sub": "39d",
+              "sub": "39 天",
               "gap": null
             },
             "otm": {
@@ -848,13 +848,13 @@
             },
             "buy": {
               "main": "$90.00",
-              "sub": "BE $84.58 vs $90.00, margin 6.0%",
+              "sub": "盈亏平衡价 $84.58 对 $90.00，余量 6.0%",
               "gap": null
             },
             "buy_source": {
               "code": "hand",
-              "label": "Hand price",
-              "gloss": "你自己在 Plan 的价格线里手填的买入价。",
+              "label": "手填价",
+              "gloss": "你自己在 计划页的价格线里手填的买入价。",
               "tone": "info"
             },
             "buy_link": null,
@@ -863,7 +863,7 @@
         ]
       }
     ],
-    "folded_title": "All 3 puts (tier view and stored tables)"
+    "folded_title": "共 3 个 put（分档视图和存储表）"
   },
   "default_tab": "short_put",
   "short_put_tiers": {
@@ -876,13 +876,13 @@
         "spot_day": "2026-11-09",
         "buy_price": "$90.00",
         "buy_price_note": null,
-        "next_earnings": "unknown",
-        "counts": "3 fit, 0 check, 0 collapsed",
+        "next_earnings": "未知",
+        "counts": "3 个适合，0 个待查，0 个折叠",
         "valuation": null,
         "buy_source": {
           "code": "hand",
-          "label": "Hand price",
-          "gloss": "你自己在 Plan 的价格线里手填的买入价。",
+          "label": "手填价",
+          "gloss": "你自己在 计划页的价格线里手填的买入价。",
           "tone": "info"
         },
         "tier": {
@@ -902,7 +902,7 @@
         "source_badge": {
           "code": "hand",
           "label": "手填",
-          "gloss": "你自己在 Plan 的价格线里手填的买入价。",
+          "gloss": "你自己在 计划页的价格线里手填的买入价。",
           "tone": "info"
         },
         "all_url": "/options/candidates?company=7"
@@ -915,7 +915,7 @@
       {
         "tier": "fits",
         "title": "✓ 适合 3",
-        "text": "满足你的全部条件：有买入价、价外、|delta| 不高于 0.3、现金够付全额行权价。这不是买入建议。"
+        "text": "满足你的全部条件：有买入价、价外、|Delta| 不高于 0.3、现金够付全额行权价。这不是买入建议。"
       },
       {
         "tier": "check",
@@ -999,93 +999,93 @@
       },
       {
         "code": "evidence",
-        "label": "0.9 sigma to break-even",
-        "gloss": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09",
+        "label": "0.9 个标准差到盈亏平衡价",
+        "gloss": "一个标准差波动 = 按合约的 IV 估计，到期前股价的一个标准差变动；数据日 2026-11-09",
         "tone": "none"
       },
       {
         "code": "evidence",
-        "label": "model price $0.73",
-        "gloss": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none",
+        "label": "模型价 $0.73",
+        "gloss": "bid 减去按预测波动率算出的模型价（近似值，正负号常常不对；按欧式、无股息计算）。3 个月美债收益率是所有币种共用的现金利率（试用口径）。 数据日：期权链 2026-11-09，利率 无",
         "tone": "none"
       },
       {
         "code": "evidence",
-        "label": "ex-dividend inside the life",
-        "gloss": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09",
+        "label": "存续期内有除息日",
+        "gloss": "软标签；不改变哪一行通过，也不改变它显示在哪里；数据日 2026-11-09",
         "tone": "none"
       }
     ],
     "field_defs": [
       {
         "id": "iv",
-        "label": "IV (this contract)",
+        "label": "IV（这个合约）",
         "hint": "本合约自己的隐含波动率，不是公司的整体 IV；数据日 2026-11-09"
       },
       {
         "id": "delta",
-        "label": "Delta (rough chance of assignment)",
-        "hint": "|delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-09"
+        "label": "Delta（被指派的粗略概率）",
+        "hint": "|Delta| 约等于被指派的粗略概率，只是粗略估计；数据日 2026-11-09"
       },
       {
         "id": "itm_probability",
-        "label": "ITM probability",
+        "label": "价内概率",
         "hint": "模型估计的到期价内概率，不是被指派的概率；数据日 2026-11-09"
       },
       {
         "id": "vs_cash",
-        "label": "Vs cash",
+        "label": "对比现金",
         "hint": "存入的年化收益与短期国债利率的差，试用口径；数据日 2026-11-09"
       },
       {
         "id": "account_cash",
-        "label": "Account cash",
+        "label": "账户现金",
         "hint": "每个账户的可用现金，已扣除已卖出的 put 占用的行权价；数据日 2026-11-09"
       },
       {
         "id": "bid_per_share",
-        "label": "Bid per share",
+        "label": "每股 bid",
         "hint": "收盘 bid，下一个交易日卖出的估计价，不是成交价；数据日 2026-11-09"
       },
       {
         "id": "below_buy",
-        "label": "Below buy",
-        "hint": "The break-even is this far below your buy price, in dollars and as a share of it; data day 2026-11-09"
+        "label": "低于买入价",
+        "hint": "盈亏平衡价比你的买入价低多少，按美元和占买入价的比例给出；数据日 2026-11-09"
       },
       {
         "id": "one_sigma",
-        "label": "One-sigma move",
-        "hint": "one-sigma = a one standard deviation move by expiry, from the contract's IV; data day 2026-11-09"
+        "label": "一个标准差波动",
+        "hint": "一个标准差波动 = 按合约的 IV 估计，到期前股价的一个标准差变动；数据日 2026-11-09"
       },
       {
         "id": "bid_vs_forecast",
-        "label": "Bid vs forecast price",
-        "hint": "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). DGS3MO is the cash rate for every currency (a trial). Data days: chain 2026-11-09, rate none"
+        "label": "bid 与预测价",
+        "hint": "bid 减去按预测波动率算出的模型价（近似值，正负号常常不对；按欧式、无股息计算）。3 个月美债收益率是所有币种共用的现金利率（试用口径）。 数据日：期权链 2026-11-09，利率 无"
       },
       {
         "id": "skew",
-        "label": "Skew",
-        "hint": "skew = this contract's IV minus the IV of the at-the-money put, in percentage points; data day 2026-11-09"
+        "label": "偏斜",
+        "hint": "偏斜 = 这个合约的 IV 减去平值 put 的 IV，单位是百分点；数据日 2026-11-09"
       },
       {
         "id": "forecast_vol",
-        "label": "Forecast vol",
-        "hint": "the mean of the 20-, 60- and 120-session realised volatility; data day data day in the badge"
+        "label": "预测波动率",
+        "hint": "20、60、120 个交易日已实现波动率的平均；数据日 数据日见徽章"
       },
       {
         "id": "ivp",
         "label": "IVP",
-        "hint": "IV percentile: today's IV is at or above this share of the last year's days; data day data day in the badge"
+        "hint": "IV 百分位：今天的 IV 不低于过去一年中这个比例的天数；数据日 数据日见徽章"
       },
       {
         "id": "vol_edge",
-        "label": "Name IV vs forecast",
-        "hint": "the name's implied volatility minus the forecast, in percentage points; data day data day in the badge"
+        "label": "标的 IV 与预测值",
+        "hint": "标的的隐含波动率减去预测值，单位是百分点；数据日 数据日见徽章"
       },
       {
         "id": "labels",
-        "label": "Labels",
-        "hint": "Soft labels; they never change which row passes or where it is shown; data day 2026-11-09"
+        "label": "标签",
+        "hint": "软标签；不改变哪一行通过，也不改变它显示在哪里；数据日 2026-11-09"
       }
     ],
     "tiers": [
@@ -1094,7 +1094,7 @@
         "word": "适合",
         "icon": "check",
         "title": "适合 3",
-        "explain": "满足你的全部条件：有买入价；价外；|delta| 不高于 0.3（默认值）；现金够付全额行权价（已扣除已卖出的 put 占用的行权价）。这不是买入建议。",
+        "explain": "满足你的全部条件：有买入价；价外；|Delta| 不高于 0.3（默认值）；现金够付全额行权价（已扣除已卖出的 put 占用的行权价）。这不是买入建议。",
         "collapsed": false,
         "companies": [
           {
@@ -1149,7 +1149,7 @@
               ],
               [
                 3,
-                "below 8.0%"
+                "低于 8.0%"
               ],
               [
                 4,
@@ -1177,7 +1177,7 @@
               ],
               [
                 8,
-                "+$0.21 per share (+$21.29 per contract)",
+                "+$0.21 每股（+$21.29 每张）",
                 null,
                 [
                   2
@@ -1189,7 +1189,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No candidate reader: cannot show"
+                  "text": "没有候选读取器，无法显示"
                 },
                 []
               ],
@@ -1199,7 +1199,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1209,7 +1209,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1219,7 +1219,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1268,7 +1268,7 @@
               ],
               [
                 3,
-                "below 8.0%"
+                "低于 8.0%"
               ],
               [
                 4,
@@ -1296,7 +1296,7 @@
               ],
               [
                 8,
-                "+$0.21 per share (+$21.29 per contract)",
+                "+$0.21 每股（+$21.29 每张）",
                 null,
                 [
                   2
@@ -1308,7 +1308,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No candidate reader: cannot show"
+                  "text": "没有候选读取器，无法显示"
                 },
                 []
               ],
@@ -1318,7 +1318,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1328,7 +1328,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1338,7 +1338,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1386,7 +1386,7 @@
               ],
               [
                 3,
-                "below 8.0%"
+                "低于 8.0%"
               ],
               [
                 4,
@@ -1414,7 +1414,7 @@
               ],
               [
                 8,
-                "+$0.21 per share (+$21.29 per contract)",
+                "+$0.21 每股（+$21.29 每张）",
                 null,
                 [
                   2
@@ -1426,7 +1426,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No candidate reader: cannot show"
+                  "text": "没有候选读取器，无法显示"
                 },
                 []
               ],
@@ -1436,7 +1436,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1446,7 +1446,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],
@@ -1456,7 +1456,7 @@
                 {
                   "kind": "gap",
                   "reason": "no_reader",
-                  "text": "No reading reader"
+                  "text": "没有读数读取器"
                 },
                 []
               ],

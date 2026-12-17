@@ -16,67 +16,67 @@
     }
   ],
   "run_status": "ok",
-  "title": "Stock options",
+  "title": "个股期权",
   "stale": null,
   "top": {
     "symbol": "AAPL",
     "name": "AAPL",
-    "spot": "Last price 68 · 2026-11-10 14:00",
+    "spot": "现价 68 · 2026-11-10 14:00",
     "day_change": null,
     "day_tone": null,
     "quote": null,
-    "iv": "IV 38% · HV30 n/a · IVP n/a",
-    "earnings": "Earnings none",
-    "trend": "Trend n/a",
-    "policy": "Policy: sell put, only inside the bid line",
+    "iv": "IV 38% · HV30 无 · IVP 无",
+    "earnings": "财报 无",
+    "trend": "走势 无",
+    "policy": "策略：卖 put，只在 bid 线以内",
     "refresh_expiry": null,
     "refresh_strike": null
   },
-  "notice": "Positions: see /options/tracking. Volume from 2026-11-09 (chain day)",
+  "notice": "持仓见 /options/tracking. 成交量取自 2026-11-09（期权链日）",
   "shared_gap": null,
   "maps": [
     {
       "expiry": "2026-11-13",
-      "heading": "11-13 Fri · 3 days",
-      "description": "Move range n/a (compute has none yet)",
+      "heading": "11-13 周五 · 3 天",
+      "description": "波动区间：暂无",
       "marks": [
         {
           "kind": "spot",
           "price": "68",
-          "text": "Last price 68"
+          "text": "现价 68"
         },
         {
           "kind": "breakeven",
           "price": "60.8",
-          "text": "Breakeven 60.8"
+          "text": "盈亏平衡价 60.8"
         },
         {
           "kind": "strike",
           "price": "65",
-          "text": "Strike 65"
+          "text": "行权价 65"
         }
       ],
       "bands": []
     },
     {
       "expiry": "2026-11-20",
-      "heading": "11-20 Fri · 10 days",
-      "description": "Move range n/a (compute has none yet)",
+      "heading": "11-20 周五 · 10 天",
+      "description": "波动区间：暂无",
       "marks": [
         {
           "kind": "spot",
           "price": "68",
-          "text": "Last price 68"
+          "text": "现价 68"
         },
         {
           "kind": "breakeven",
           "price": "60.8",
-          "text": "Breakeven 60.8"
+          "text": "盈亏平衡价 60.8"
         },
         {
           "kind": "strike",
           "price": "62",
-          "text": "Strike 62"
+          "text": "行权价 62"
         }
       ],
       "bands": []
@@ -86,11 +86,11 @@
     "expiries": [
       {
         "expiry": "2026-11-13",
-        "text": "11-13 Fri · 3 days"
+        "text": "11-13 周五 · 3 天"
       },
       {
         "expiry": "2026-11-20",
-        "text": "11-20 Fri · 10 days"
+        "text": "11-20 周五 · 10 天"
       }
     ],
     "strikes": [
@@ -103,10 +103,10 @@
         "key": "c102",
         "expiry": "2026-11-20",
         "strike": "62",
-        "yield_text": "Annualised 12.3456%",
-        "premium": "Premium 1.20",
+        "yield_text": "年化 12.3456%",
+        "premium": "权利金 1.20",
         "delta": "Δ −0.15",
-        "volume": "Volume 10",
+        "volume": "成交量 10",
         "shade": "worth",
         "star": false,
         "out": false,
@@ -114,7 +114,7 @@
         "earnings": false,
         "chosen": false,
         "quote": {
-          "as_of": "close archive, 9 Nov",
+          "as_of": "收盘归档，11月9日",
           "data_type": null,
           "source": "close_archive",
           "skew": false,
@@ -125,10 +125,10 @@
         "key": "c101",
         "expiry": "2026-11-13",
         "strike": "65",
-        "yield_text": "Annualised n/a",
-        "premium": "Premium n/a",
-        "delta": "Δ n/a",
-        "volume": "Volume n/a",
+        "yield_text": "年化 无",
+        "premium": "权利金 无",
+        "delta": "Δ 无",
+        "volume": "成交量 无",
         "shade": "worth",
         "star": true,
         "out": false,
@@ -147,10 +147,10 @@
         "key": "c103",
         "expiry": "2026-11-13",
         "strike": "60",
-        "yield_text": "Annualised 12.3456%",
-        "premium": "Premium 1.20",
+        "yield_text": "年化 12.3456%",
+        "premium": "权利金 1.20",
         "delta": "Δ −0.15",
-        "volume": "Volume n/a",
+        "volume": "成交量 无",
         "shade": "none",
         "star": false,
         "out": false,
@@ -158,7 +158,7 @@
         "earnings": true,
         "chosen": false,
         "quote": {
-          "as_of": "close archive, 10 Nov",
+          "as_of": "收盘归档，11月10日",
           "data_type": null,
           "source": "close_archive",
           "skew": false,
@@ -167,7 +167,7 @@
       }
     ],
     "facts": null,
-    "legend": "★ top of the underlying · green: worth a look · thin: bid/ask incomplete · earn: earnings in window",
+    "legend": "★ 该标的排名第一 · 绿色：值得看 · 薄：bid/ask 不全 · 财报：窗口内有财报",
     "empty": null
   },
   "cards": [
@@ -179,28 +179,28 @@
       "in_matrix": true,
       "title": "put 62 11-20",
       "pass_tag": true,
-      "yield_line": "Annualised 12.3456% · 10 days",
+      "yield_line": "年化 12.3456% · 10 天",
       "ladder": [
         {
-          "label": "Bid",
+          "label": "bid",
           "text": "1.20"
         },
         {
-          "label": "Mid",
-          "text": "n/a"
+          "label": "mid",
+          "text": "无"
         },
         {
-          "label": "Ask",
+          "label": "ask",
           "text": "1.30"
         }
       ],
-      "advice": "Advice: sell 1 put contract (close bid est., sold next day)",
+      "advice": "建议：卖出 1 张 put（按收盘 bid 估算，次日成交）",
       "amounts": [
-        "Strike 62 · Multiplier 100",
-        "Breakeven 60.8"
+        "行权价 62 · 乘数 100",
+        "盈亏平衡价 60.8"
       ],
-      "risk": "Risk: assigned if the stock is below 62",
-      "liquidity": "Liquidity: volume 10 · open interest n/a"
+      "risk": "风险：股价跌破 62 会被指派",
+      "liquidity": "流动性：成交量 10 · 未平仓量 无"
     },
     {
       "key": "c101",
@@ -210,50 +210,50 @@
       "in_matrix": true,
       "title": "put 65 11-13",
       "pass_tag": true,
-      "yield_line": "Annualised 12.3456% · 3 days",
+      "yield_line": "年化 12.3456% · 3 天",
       "ladder": [
         {
-          "label": "Bid",
+          "label": "bid",
           "text": "1.20"
         },
         {
-          "label": "Mid",
-          "text": "n/a"
+          "label": "mid",
+          "text": "无"
         },
         {
-          "label": "Ask",
+          "label": "ask",
           "text": "1.30"
         }
       ],
-      "advice": "Advice: sell 1 put contract (close bid est., sold next day)",
+      "advice": "建议：卖出 1 张 put（按收盘 bid 估算，次日成交）",
       "amounts": [
-        "Strike 65 · Multiplier 100",
-        "Breakeven 60.8"
+        "行权价 65 · 乘数 100",
+        "盈亏平衡价 60.8"
       ],
-      "risk": "Risk: assigned if the stock is below 65",
-      "liquidity": "Liquidity: volume 250 · open interest 1200"
+      "risk": "风险：股价跌破 65 会被指派",
+      "liquidity": "流动性：成交量 250 · 未平仓量 1200"
     }
   ],
   "no_card": null,
   "held": [],
   "contracts": {
     "columns": [
-      "Expiry",
-      "Strike",
-      "Bid",
-      "Ask",
+      "到期日",
+      "行权价",
+      "bid",
+      "ask",
       "Δ",
       "IV",
-      "Θ/day",
+      "Θ/天",
       "Γ",
       "Vega",
-      "Volume",
-      "Annualised"
+      "成交量",
+      "年化"
     ],
     "rows": [
       {
         "expiry": "2026-11-20",
-        "expiry_text": "11-20 Fri · 10 days",
+        "expiry_text": "11-20 周五 · 10 天",
         "cells": [
           "11-20",
           "62",
@@ -261,14 +261,14 @@
           "1.30",
           "−0.15",
           "38.0%",
-          "n/a",
-          "n/a",
-          "n/a",
+          "无",
+          "无",
+          "无",
           "10",
           "12.3%"
         ],
         "quote": {
-          "as_of": "close archive, 9 Nov",
+          "as_of": "收盘归档，11月9日",
           "data_type": null,
           "source": "close_archive",
           "skew": false,
@@ -277,19 +277,19 @@
       },
       {
         "expiry": "2026-11-13",
-        "expiry_text": "11-13 Fri · 3 days",
+        "expiry_text": "11-13 周五 · 3 天",
         "cells": [
           "11-13",
           "65",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a"
+          "无",
+          "无",
+          "无",
+          "无",
+          "无",
+          "无",
+          "无",
+          "无",
+          "无"
         ],
         "quote": {
           "as_of": "23:00:00",
@@ -301,7 +301,7 @@
       },
       {
         "expiry": "2026-11-13",
-        "expiry_text": "11-13 Fri · 3 days",
+        "expiry_text": "11-13 周五 · 3 天",
         "cells": [
           "11-13",
           "60",
@@ -309,14 +309,14 @@
           "1.30",
           "−0.15",
           "38.0%",
-          "n/a",
-          "n/a",
-          "n/a",
-          "n/a",
+          "无",
+          "无",
+          "无",
+          "无",
           "12.3%"
         ],
         "quote": {
-          "as_of": "close archive, 10 Nov",
+          "as_of": "收盘归档，11月10日",
           "data_type": null,
           "source": "close_archive",
           "skew": false,
@@ -324,11 +324,11 @@
         }
       }
     ],
-    "basis": "Archived close quotes; Theta, Gamma and Vega from the archived row of the data day",
+    "basis": "收盘归档报价；Theta、Gamma、Vega 取自数据日的归档行",
     "notes": [],
     "empty": null
   },
-  "footer": "Built from archived close quotes and the candidate table",
+  "footer": "数据来自收盘归档报价和候选表",
   "refresh": {
     "enabled": true,
     "symbols": [
@@ -341,7 +341,7 @@
   },
   "vol_view": {
     "name": "AAPL",
-    "method": "Implied is IBKR's implied volatility of the name; its horizon is not stated. The forecast is the plain mean of the realised volatility of the last 20, 60 and 120 sessions, each annualised with 252 sessions. Implied and the forecast are not the same horizon, so the edge is a difference of two numbers of possibly different tenor. The figures belong to the name, not to a strike or an expiry, and are read the same for a short put and a covered call.",
+    "method": "隐含波动率取自盈透证券，对应标的本身，期限未注明。预测值是最近 20、60、120 个交易日已实现波动率的简单平均，各按 252 个交易日年化。隐含波动率与预测值的期限不一定相同，所以差值是两个可能期限不同的数字之差。这些数字属于标的，不属于某个行权价或到期日，卖 put 和 covered call 读法相同。",
     "rows": [
       {
         "label": "iv_name",
@@ -392,6 +392,6 @@
         "gap": "no_input"
       }
     ],
-    "coaching": "No edge is shown because an input is missing; the rows name it. This page does not know the next earnings move, the skew, how well this forecast has fitted this name (see the error row), early assignment, or the horizon of implied. One past error is shown, not a track record."
+    "coaching": "缺少输入，所以不显示差值，各行写明缺什么。本页不知道下一次财报的波动、偏斜、这个预测对该标的拟合得有多好（见误差行）、提前指派，也不知道隐含波动率的期限。只显示一次过去的误差，不是历史记录。"
   }
 }

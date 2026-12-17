@@ -5,7 +5,7 @@ package option_candidates_page
 const (
 	tierFitsWord  = zhWordFits
 	tierCheckWord = zhWordCheck
-	tierGreyWord  = "Not judged"
+	tierGreyWord  = zhX150
 	tierGreyView  = zhWordGrey
 
 	tierFitsID  = "fits"
@@ -33,36 +33,36 @@ const (
 	legendCashTier   = "cash"
 	legendGreyTier   = "grey"
 
-	notJudged          = "not judged"
-	earningsUnknown    = "unknown"
-	noSpotText         = "no spot"
-	countFit           = " fit, "
-	countCheck         = " check, "
-	countCollapsed     = " collapsed"
+	notJudged          = zhX150
+	earningsUnknown    = zhX80
+	noSpotText         = zhX54
+	countFit           = zhX151
+	countCheck         = zhX152
+	countCollapsed     = zhX153
 	unreadableGates    = "unreadable_gates"
-	dteSuffix          = "d"
+	dteSuffix          = zhX33
 	dteTierSuffix      = zhDteSuffix
 	marginHead         = zhMarginHead
 	marginVs           = zhMarginVs
-	noValue            = "not formed"
+	noValue            = zhX154
 	movesSuffix        = zhMovesSuffix
-	yieldSuffix        = "%/yr"
+	yieldSuffix        = "%"
 	yieldSubSuffix     = zhYieldSuffix
-	beHead             = "BE "
-	beVs               = " vs "
+	beHead             = zhX155
+	beVs               = zhX156
 	lineSep            = "; "
-	lineBid            = "Bid "
-	lineYield          = "yield "
-	lineIntrinsic      = "intrinsic "
-	lineTimeValue      = ", time value "
-	lineBEGap          = "BE: "
-	gapNoIV            = "no IV"
-	gapNoBid           = "no bid"
-	gapNoYield         = "no yield"
-	gapBelowIntr       = "bid below intrinsic"
+	lineBid            = "bid "
+	lineYield          = zhX157
+	lineIntrinsic      = zhX158
+	lineTimeValue      = zhX159
+	lineBEGap          = zhX160
+	gapNoIV            = zhX161
+	gapNoBid           = zhX52
+	gapNoYield         = zhX36
+	gapBelowIntr       = zhX162
 	whyBelowIntr       = "bid_below_intrinsic"
 	belowIntrinsicText = gapBelowIntr + hintBelowIntrinsic
-	gapNoAccount       = "No account cash figure"
+	gapNoAccount       = zhX163
 	earningsLabelSp    = " "
 	badgeToneWarn      = "warn"
 	badgeToneInfo      = "info"
@@ -81,15 +81,15 @@ const (
 	colPremiumID, colPremiumLabel   = "premium", zhColPremium
 	colBadgesID, colBadgesLabel     = "badges", zhColBadges
 
-	fieldIVID, fieldIVLabel           = "iv", "IV (this contract)"
-	fieldDeltaID, fieldDeltaLabel     = "delta", "Delta (rough chance of assignment)"
-	fieldITMID, fieldITMLabel         = "itm_probability", "ITM probability"
-	fieldVsCashID, fieldVsCashLabel   = "vs_cash", "Vs cash"
-	fieldCashID, fieldCashLabel       = "account_cash", "Account cash"
-	fieldBidID, fieldBidLabel         = "bid_per_share", "Bid per share"
+	fieldIVID, fieldIVLabel           = "iv", zhX164
+	fieldDeltaID, fieldDeltaLabel     = "delta", zhX165
+	fieldITMID, fieldITMLabel         = "itm_probability", zhX11
+	fieldVsCashID, fieldVsCashLabel   = "vs_cash", zhX12
+	fieldCashID, fieldCashLabel       = "account_cash", zhX166
+	fieldBidID, fieldBidLabel         = "bid_per_share", zhX167
 	deltaOutsideBand                  = "delta_outside_band"
-	reasonStaleCash, reasonNoCash     = "stale cash", "no cash"
-	reasonNotUSD, reasonOtherCurrency = "not USD", "other currency"
+	reasonStaleCash, reasonNoCash     = zhX168, zhX169
+	reasonNotUSD, reasonOtherCurrency = zhX170, zhX171
 )
 
 // greySpec is the title tail, the word of the kept line and the explanation of one grey reason.
@@ -153,5 +153,5 @@ var cashWhyTexts = map[string]string{
 
 // whyTexts are the gap texts of a figure the answer could not form, by its reason code.
 var whyTexts = map[string]string{
-	"no_buy_price": gapNoBuy, "no_iv": gapNoIV, "no_spot": noSpotText, "no_bid": gapNoBid, "in_the_money": "in the money",
+	"no_buy_price": gapNoBuy, "no_iv": gapNoIV, "no_spot": noSpotText, "no_bid": gapNoBid, "in_the_money": zhX70,
 }

@@ -238,7 +238,7 @@ func TestEstimateNote(t *testing.T) {
 	rows := map[string][]store.Candidate{"2026-11-09/short_put": {cand("short_put", 1, "ok")}}
 	main := buildPage(t, rows, buildDay).Groups[0].Main
 	for _, c := range main.Columns {
-		if c.ID == "bid" && (c.Label != "Bid (EOD estimate)" || c.Hint == nil || *c.Hint != "Closing bid, sold on the next trading day, not a traded price") {
+		if c.ID == "bid" && (c.Label != "bid（收盘估计）" || c.Hint == nil || *c.Hint != "收盘时的 bid，按下一个交易日卖出来估计，不是成交价") {
 			t.Errorf("bid column = %+v", c)
 		}
 	}

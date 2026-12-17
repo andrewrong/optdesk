@@ -13,7 +13,7 @@ const (
 	maxExpiries = 30
 	maxCells    = 2000
 
-	matrixLegend = "★ top of the underlying · green: worth a look · thin: bid/ask incomplete · earn: earnings in window"
+	matrixLegend = zhX34
 )
 
 func cellKey(id int) string { return fmt.Sprintf("c%d", id) }
@@ -28,45 +28,45 @@ func expiryLabel(expiry contracts.Day, dte int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s %s · %d days", md, wd, dte), nil
+	return fmt.Sprintf(zhX35, md, wd, dte), nil
 }
 
-// deltaText is the delta text "Δ −0.15", "Δ n/a" for null.
+// deltaText is the delta text the gap word, the gap word for null.
 func deltaText(d *string) string {
 	if d == nil {
-		return "Δ n/a"
+		return zhX36
 	}
 	return "Δ " + signedText(*d)
 }
 
-// yieldText is "Annualised 12.3456%" or "Annualised n/a".
+// yieldText is the gap word or the gap word.
 func yieldText(y *string) (string, error) {
 	if y == nil {
-		return "Annualised n/a", nil
+		return zhX37, nil
 	}
 	pct, err := shiftPercent(*y)
 	if err != nil {
 		return "", err
 	}
-	return "Annualised " + pct, nil
+	return zhX38 + pct, nil
 }
 
 // hasBid is false for the empty stored bid and for the gap text: such a row has no premium and no yield.
 func hasBid(bid string) bool { return bid != "" && bid != gapText }
 
-// premiumText is "Premium 1.20", or "Premium n/a" for a missing bid.
+// premiumText is the gap word, or the gap word for a missing bid.
 func premiumText(bid string) string {
 	if !hasBid(bid) {
-		return "Premium n/a"
+		return zhX39
 	}
-	return "Premium " + bid
+	return zhX20 + bid
 }
 
 func volumeText(v string) string {
 	if v == gapText {
-		return "Volume n/a"
+		return zhX40
 	}
-	return "Volume " + v
+	return zhX41 + v
 }
 
 // buildMatrix draws one cell per stored row. Rows over the schema limits (cells, distinct strikes, distinct
@@ -151,13 +151,13 @@ func matrixEmptyText(day contracts.Day) string {
 }
 
 // noYieldAnywhere is true when cells is non-empty and every cell reads
-// "Annualised n/a".
+// the gap word.
 func noYieldAnywhere(cells []matrixCell) bool {
 	if len(cells) == 0 {
 		return false
 	}
 	for _, c := range cells {
-		if c.YieldText != "Annualised n/a" {
+		if c.YieldText != zhX37 {
 			return false
 		}
 	}

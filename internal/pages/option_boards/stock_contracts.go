@@ -4,11 +4,11 @@ import "fmt"
 
 const (
 	maxContractRows = 200
-	contractsBasis  = "Archived close quotes; Theta, Gamma and Vega from the archived row of the data day"
+	contractsBasis  = zhX28
 )
 
 func contractColumns() []string {
-	return []string{"Expiry", "Strike", "Bid", "Ask", "Δ", "IV", "Θ/day", "Γ", "Vega", "Volume", "Annualised"}
+	return []string{zhX29, zhX30, "bid", "ask", "Δ", "IV", zhX31, "Γ", "Vega", zhX32, zhX33}
 }
 
 // buildContractRows is one line per stored row of the company in the stored order, at most maxContractRows;

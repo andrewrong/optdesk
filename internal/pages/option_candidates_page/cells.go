@@ -187,9 +187,16 @@ func fitCell(c store.Candidate) any {
 	return cell
 }
 
+// statusWords are the words shown for the stored status of a row.
+var statusWords = map[string]string{"ok": zhX1, "blocked": zhX2, "unknown": zhX3}
+
 func statusCell(c store.Candidate) any {
-	cell := textCell(c.Status)
-	cell.Badges = []string{c.Status}
+	word := statusWords[c.Status]
+	if word == "" {
+		word = c.Status
+	}
+	cell := textCell(word)
+	cell.Badges = []string{word}
 	switch c.Status {
 	case "ok":
 		cell.Tone = "up"
@@ -259,29 +266,29 @@ func company(c store.Candidate) any { return plainCell(c.Issuer) }
 func alias(c store.Candidate) any   { return plainCell(c.Alias) }
 
 var (
-	colRank      = col("rank", "Rank", "right", func(c store.Candidate) any { return rankCell(c.Rank) })
-	colCompany   = col("company", "Company", "left", company)
-	colAlias     = col("alias", "Account", "left", alias)
-	colExpiry    = col("expiry", "Expiry", "left", func(c store.Candidate) any { return dayCell(c.Expiry) })
+	colRank      = col("rank", zhX4, "right", func(c store.Candidate) any { return rankCell(c.Rank) })
+	colCompany   = col("company", zhX5, "left", company)
+	colAlias     = col("alias", zhX6, "left", alias)
+	colExpiry    = col("expiry", zhX7, "left", func(c store.Candidate) any { return dayCell(c.Expiry) })
 	colDTE       = col("dte", "DTE", "right", func(c store.Candidate) any { return intCell(c.DTE) })
-	colStrike    = col("strike", "Strike", "right", func(c store.Candidate) any { return numCell(c.Strike) })
+	colStrike    = col("strike", zhX8, "right", func(c store.Candidate) any { return numCell(c.Strike) })
 	colBid       = col("bid", bidLabel, "right", func(c store.Candidate) any { return moneyCell(c.BidEod) }).hinted(bidHint)
-	colYield     = col("yield", "Annualised yield", "right", func(c store.Candidate) any { return yieldCell(c.AnnualizedYield) })
-	colBreakEven = col("break_even", "Break-even", "right", func(c store.Candidate) any { return moneyCell(c.BreakEven) })
+	colYield     = col("yield", zhX9, "right", func(c store.Candidate) any { return yieldCell(c.AnnualizedYield) })
+	colBreakEven = col("break_even", zhX10, "right", func(c store.Candidate) any { return moneyCell(c.BreakEven) })
 	colDelta     = col("delta", "Delta", "right", func(c store.Candidate) any { return deltaCell(c.Delta) })
 	colIV        = col("iv", "IV", "right", func(c store.Candidate) any { return ivCell(c.Iv) })
-	colITM       = colDef{ID: itmID, Label: "ITM probability", Align: "right", Hint: new(itmHint)}
-	colExcess    = colDef{ID: excessID, Label: "Vs cash", Align: "right"}
-	colMarks     = col("marks", "Marks", "left", marksCell)
+	colITM       = colDef{ID: itmID, Label: zhX11, Align: "right", Hint: new(itmHint)}
+	colExcess    = colDef{ID: excessID, Label: zhX12, Align: "right"}
+	colMarks     = col("marks", zhX13, "left", marksCell)
 	colFit       = col("fit", fundsLabel, "left", fitCell)
-	colEarnings  = col("next_earnings", "Next earnings", "left", earningsCell)
-	colExtrinsic = col("extrinsic", "Extrinsic value", "right", func(c store.Candidate) any { return numCellPtr(c.Extrinsic) })
-	colExDate    = col("next_ex_date", "Next ex-dividend date", "left", func(c store.Candidate) any { return dayCellPtr(c.NextExDate) })
-	colExAmount  = col("ex_amount", "Dividend", "right", func(c store.Candidate) any { return numCellPtr(c.ExAmount) })
-	colStatus    = col("status", "Status", "left", statusCell)
-	colGuard     = col("guard", "Guard", "left", guardCell)
-	colContract  = col("contract", "Contract", "left", contractCell)
-	colReasons   = col("reasons", "Reasons", "left", reasonsCell)
+	colEarnings  = col("next_earnings", zhX14, "left", earningsCell)
+	colExtrinsic = col("extrinsic", zhX15, "right", func(c store.Candidate) any { return numCellPtr(c.Extrinsic) })
+	colExDate    = col("next_ex_date", zhX16, "left", func(c store.Candidate) any { return dayCellPtr(c.NextExDate) })
+	colExAmount  = col("ex_amount", zhX17, "right", func(c store.Candidate) any { return numCellPtr(c.ExAmount) })
+	colStatus    = col("status", zhX18, "left", statusCell)
+	colGuard     = col("guard", zhX19, "left", guardCell)
+	colContract  = col("contract", zhX20, "left", contractCell)
+	colReasons   = col("reasons", zhX21, "left", reasonsCell)
 )
 
 var otherColumns = []colDef{colCompany, colContract, colAlias, colStatus, colReasons}

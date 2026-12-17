@@ -123,7 +123,7 @@ func TestVerdictWordsAndTexts(t *testing.T) {
 		t.Errorf("sellable text = %q", got)
 	}
 	cb.State = "out_band"
-	if got, wantText := blockViewOf(cb, cv, bandParams).VerdictText, "有 4 个合约能卖，但都不在筛选范围内（价外 5% 到 15%，delta 0.15 到 0.30，持仓量够），原因见下方折叠。"; got != wantText {
+	if got, wantText := blockViewOf(cb, cv, bandParams).VerdictText, "有 4 个合约能卖，但都不在筛选范围内（价外 5% 到 15%，Delta 0.15 到 0.30，持仓量够），原因见下方折叠。"; got != wantText {
 		t.Errorf("out_band text = %q", got)
 	}
 }

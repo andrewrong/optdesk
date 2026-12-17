@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	noticeText   = "Positions: see /options/tracking"
-	noMatrixText = "No candidate rows for this underlying"
-	noRowsText   = "No contracts for this underlying"
+	noticeText   = zhX14
+	noMatrixText = zhX15
+	noRowsText   = zhX16
 )
 
 // stockRow is one stored row of the company with its parsed gates and end-of-day text.

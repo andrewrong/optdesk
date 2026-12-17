@@ -12,7 +12,7 @@ func TestBuyWithoutValueLines(t *testing.T) {
 		if s.Ticker != "BBB" {
 			continue
 		}
-		if s.Valuation == nil || s.Valuation.GateLabel != "Buy price used by the gate" {
+		if s.Valuation == nil || s.Valuation.GateLabel != "闸门使用的买入价" {
 			t.Fatalf("valuation = %+v", s.Valuation)
 		}
 		return

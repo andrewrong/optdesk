@@ -35,7 +35,7 @@ func TestReadingDataDayBadge(t *testing.T) {
 	t.Parallel()
 	v := &fakeView{recs: map[string][]contracts.ReadingRecord{idIVP: {okRec("2026-11-06", "0.58")}}}
 	cell := firstRow(buildOut(t, readingCfg(v, &fakeEval{}), nil)).Cells["ivp"]
-	if !slices.Contains(cell.Badges, "as of 2026-11-06") || cell.Text != "58.0%" {
+	if !slices.Contains(cell.Badges, "截至 2026-11-06") || cell.Text != "58.0%" {
 		t.Errorf("ivp = %+v", cell)
 	}
 }
@@ -45,7 +45,7 @@ func TestBidForecastBadgeDay(t *testing.T) {
 	for day, want := range map[string]bool{"2026-11-06": true, "2026-11-09": false} {
 		v := &fakeView{recs: map[string][]contracts.ReadingRecord{idVolForecast: {okRec(day, "0.275")}}}
 		cell := firstRow(buildOut(t, readingCfg(v, &fakeEval{}), nil)).Cells["bid_vs_forecast"]
-		if got := slices.Contains(cell.Badges, "as of "+day); got != want {
+		if got := slices.Contains(cell.Badges, "截至 "+day); got != want {
 			t.Errorf("forecast of %s: badges = %v", day, cell.Badges)
 		}
 	}
@@ -58,7 +58,7 @@ func TestReadingGapReason(t *testing.T) {
 		idVolForecast: {recAt("2026-11-05", "missing_input", nil, &code3), recAt("2026-11-07", "missing_input", nil, &code2)},
 	}}
 	r := firstRow(buildOut(t, readingCfg(v, &fakeEval{}), nil))
-	if g := r.Cells["forecast_vol"]; g.Kind != "gap" || g.Text != "No forecast volatility stored (short_history)" || g.Reason != "missing_input" {
+	if g := r.Cells["forecast_vol"]; g.Kind != "gap" || g.Text != "没有存预测波动率 (short_history)" || g.Reason != "missing_input" {
 		t.Errorf("forecast_vol = %+v", g)
 	}
 	if g := r.Cells["ivp"]; g.Kind != "gap" || g.Text != "no_input" {
@@ -75,11 +75,11 @@ func TestNilReadingsGap(t *testing.T) {
 	}}
 	r := firstRow(buildOut(t, readingCfg(nil, f), nil))
 	for _, id := range []string{"forecast_vol", "ivp", "vol_edge"} {
-		if g := r.Cells[id]; g.Reason != "no_reader" || g.Text != "No reading reader" {
+		if g := r.Cells[id]; g.Reason != "no_reader" || g.Text != "没有读数读取器" {
 			t.Errorf("%s = %+v", id, g)
 		}
 	}
-	if g := r.Cells["bid_vs_forecast"]; g.Kind != "gap" || g.Reason != "missing_input" || g.Text != "No forecast volatility stored (no_reader)" {
+	if g := r.Cells["bid_vs_forecast"]; g.Kind != "gap" || g.Reason != "missing_input" || g.Text != "没有存预测波动率 (no_reader)" {
 		t.Errorf("bid_vs_forecast = %+v", g)
 	}
 }
@@ -91,7 +91,7 @@ func TestNilNamesGap(t *testing.T) {
 	c.Names = nil
 	r := firstRow(buildOut(t, c, nil))
 	for _, id := range []string{"forecast_vol", "ivp", "vol_edge"} {
-		if g := r.Cells[id]; g.Reason != "no_reader" || g.Text != "No ticker: readings are by ticker" {
+		if g := r.Cells[id]; g.Reason != "no_reader" || g.Text != "没有代码：读数按代码取" {
 			t.Errorf("%s = %+v", id, g)
 		}
 	}
@@ -139,7 +139,7 @@ func TestRateAgeSevenDays(t *testing.T) {
 		if f.rows[0].RatePercent != c.want {
 			t.Errorf("rate of %s: passed %q, want %q", c.day, f.rows[0].RatePercent, c.want)
 		}
-		if gotGap := cell.Kind == "gap"; gotGap != (c.want == "") || (gotGap && cell.Text != "No cash rate within 7 days (DGS3MO)") {
+		if gotGap := cell.Kind == "gap"; gotGap != (c.want == "") || (gotGap && cell.Text != "7 天内没有现金利率（3 个月美债收益率）") {
 			t.Errorf("rate of %s: cell = %+v", c.day, cell)
 		}
 	}

@@ -14,11 +14,11 @@ const spotTimeLayout = "2006-01-02 15:04"
 // liveTimeLayout is the full pull time of a live price.
 const liveTimeLayout = "2006-01-02 15:04:05"
 
-const staleMark = " · stale"
+const staleMark = zhX42
 
 const (
-	ivMissing = "IV n/a"
-	ivTail    = " · HV30 n/a · IVP n/a"
+	ivMissing = zhX43
+	ivTail    = zhX44
 )
 
 // fillTop writes the stored parts of the top bar; the day change, quote and refresh fields have no source and
@@ -27,7 +27,7 @@ func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, live bool, z
 	if spot != nil && live {
 		t.Spot = new(ZhSpotLabel + spot.Price + " · " + spot.At.In(zone).Format(liveTimeLayout) + ZhLiveMark)
 	} else if spot != nil {
-		t.Spot = new("Last price " + spot.Price + " · " + spot.At.In(zone).Format(spotTimeLayout) + staleIf(spot.Stale))
+		t.Spot = new(zhX26 + spot.Price + " · " + spot.At.In(zone).Format(spotTimeLayout) + staleIf(spot.Stale))
 	}
 	t.IV = new(ivMissing)
 	for _, r := range rows {
@@ -47,7 +47,7 @@ func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, live bool, z
 	if err != nil {
 		return err
 	}
-	t.Earnings = new("Earnings " + e)
+	t.Earnings = new(zhX45 + e)
 	return nil
 }
 
@@ -64,7 +64,7 @@ func earningsWord(r stockRow) (string, error) {
 	case r.C.EarningsState == "listed" && r.C.NextEarnings != nil:
 		return monthDay(*r.C.NextEarnings)
 	case r.C.EarningsState == "absent":
-		return "none", nil
+		return zhX8, nil
 	}
 	return gapText, nil
 }
