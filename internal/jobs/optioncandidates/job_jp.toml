@@ -42,6 +42,11 @@ sanity_tolerance_pct = "0.01"
 allow_missing_open_interest = true # trial
 band_delta_min = "0.10" # trial
 
+# trial (owner 2026-12-17 agreed): yen covered calls and held-call guards come from the same run and read these same
+# params: the DTE window (min_dte, max_dte), max_spread = "0.30" and the open interest limits above; the shares gate
+# is 100 shares per contract (the quote multiplier) and the strike floor is the sale price of the entry, else the
+# average cost of the holding. No call-only delta band is set yet; every number is a trial value.
+
 # The chain of a name is the option_open_jp rows of the day in JPY; there is no eod fallback (Decision 5).
 # oi_lookback_sessions is the XTKS session days searched back in option_eod for the open interest of an open row.
 [source]
