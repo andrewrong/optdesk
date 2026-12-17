@@ -99,7 +99,7 @@ func TestStockRowsOfAnOpenQuoteShowItsPrices(t *testing.T) {
 			line = l
 		}
 	}
-	want := []string{"1.5", "1.6", "−0.2", "31%", "−0.0300", "0.0400", "0.0600", "77"}
+	want := []string{"1.5", "1.6", "−0.2", "31.0%", "−0.0300", "0.0400", "0.0600", "77"}
 	for i, w := range want {
 		if got := line.Cells[2+i]; got != w {
 			t.Errorf("contract cell %d = %q, want %q", 2+i, got, w)

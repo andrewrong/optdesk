@@ -35,7 +35,7 @@ func buildContractRows(rows []stockRow) ([]contractLine, string, error) {
 			ask = *c.Ask
 		}
 		if c.Iv != nil {
-			if iv, err = shiftPercent(*c.Iv); err != nil {
+			if iv, err = percentOne(*c.Iv); err != nil {
 				return nil, "", fmt.Errorf("option_boards: iv of instrument %d: %w", c.InstrumentID, err)
 			}
 		}

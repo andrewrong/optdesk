@@ -17,6 +17,7 @@ const (
 	volSubjectKind = "underlying"
 	volNoInput     = "no_input"
 	volEdgeLabel   = "edge"
+	volIVLabel     = "iv_name"
 )
 
 // volFigure is one row of the view: the label written and the id of the stored figure it shows.
@@ -54,6 +55,11 @@ func buildVolView(ctx context.Context, r store.ReadingViewReader, subject string
 				return volView{}, fmt.Errorf("option_boards: readings of %s: %w", f.id, err)
 			}
 			row = volRowOf(f.label, recs, from, day)
+			if f.label == volIVLabel && row.Text != "" {
+				if t, err := percentOne(row.Text); err == nil {
+					row.Text = t
+				}
+			}
 		}
 		if f.label == volEdgeLabel {
 			edge = row.Text

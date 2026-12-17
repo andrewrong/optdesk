@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +53,23 @@ func shiftPercent(text string) (string, error) {
 		sign = ""
 	}
 	return sign + out + "%", nil
+}
+
+// percentOne writes the stored ratio text "0.332058" as "33.2%": one decimal, rounded half away from zero.
+// Text that is not a plain decimal is refused.
+func percentOne(text string) (string, error) {
+	if !decimalPattern.MatchString(text) {
+		return "", errBadDecimal
+	}
+	v, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		return "", errBadDecimal
+	}
+	out := strconv.FormatFloat(v*100, 'f', 1, 64)
+	if strings.Trim(out, "-0.") == "" {
+		out = strings.TrimPrefix(out, "-")
+	}
+	return out + "%", nil
 }
 
 // signedText writes a stored decimal text with the typographic minus "−" for the sign.

@@ -159,7 +159,7 @@ func (q quoteSource) live(instrumentID int) *livePrices {
 		Vega: greekText(o.VegaPerVolPoint), Volume: floatText(o.Volume),
 	}
 	if iv := floatText(o.IvDecimal); iv != gapText {
-		if s, err := shiftPercent(iv); err == nil {
+		if s, err := percentOne(iv); err == nil {
 			p.IV = s
 		}
 	}
