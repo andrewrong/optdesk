@@ -16,14 +16,14 @@ import (
 
 // Texts of the page. Option terms stay English, other text is Chinese.
 const (
-	gapNoCapture  = "No position snapshot of the main account in the last 7 days"
-	gapNoReader   = "No reader: cannot show"
-	noteNoCapture = "No position snapshot of this account in the last 7 days"
-	noteNoGuard   = "No guard record"
+	gapNoCapture  = zhText2
+	gapNoReader   = zhText3
+	noteNoCapture = zhText4
+	noteNoGuard   = zhText5
 	noContract    = "—"
-	staleHead     = "Position snapshot of account "
-	staleMid      = " is from "
-	staleTail     = ", not the current day"
+	staleHead     = zhText6
+	staleMid      = zhText7
+	staleTail     = zhText8
 	cushionHead   = "Cushion "
 )
 

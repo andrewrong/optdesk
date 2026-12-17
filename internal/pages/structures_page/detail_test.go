@@ -167,7 +167,7 @@ func TestFindByID(t *testing.T) {
 	other := fx.Result.Structures[0]
 	other.ID, other.Underlying = "main:T999:1", "ZZZ"
 	fx.Result.Other = []compute.Structure{other}
-	for id, want := range map[string]string{spreadID: "MSFT Put spread", "main:T999:1": "ZZZ Put spread"} {
+	for id, want := range map[string]string{spreadID: "MSFT put 价差", "main:T999:1": "ZZZ put 价差"} {
 		m := fx.build(t, id, true)
 		if m["title"] != want || m["scope"] != "main" || m["schema"] != "structure_detail" || m["schema_version"] != 3.0 {
 			t.Errorf("%s: title = %v, scope = %v", id, m["title"], m["scope"])
@@ -224,7 +224,7 @@ func TestLevelsDistance(t *testing.T) {
 		lv := obj(t, l)
 		got = append(got, lv["name"].(string)+"="+obj(t, lv["price"])["text"].(string)+" "+lv["distance"].(string))
 	}
-	want := []string{"Long strike=300 -6.3%", "Short strike=310 -3.1%", "Breakeven=308.5 -3.6%"}
+	want := []string{"买入腿行权价=300 -6.3%", "卖出腿行权价=310 -3.1%", "盈亏平衡价=308.5 -3.6%"}
 	if len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Fatalf("levels = %v, want %v", got, want)
 	}
@@ -298,7 +298,7 @@ func TestDetailKindGloss(t *testing.T) {
 	}
 	spread := readFixtureless(mk("put_debit_spread", "1", "-1")).build(t, "main:T1:1", false)
 	sub, _ := spread["subline"].(string)
-	const head = "Put debit spread · expiry 2026-12-18 · account main · "
+	const head = "put 借方价差 · 到期 2026-12-18 · 账户 main · "
 	if len(sub) <= len(head) || sub[:len(head)] != head {
 		t.Fatalf("subline = %q, want the gloss after %q", sub, head)
 	}
@@ -306,7 +306,7 @@ func TestDetailKindGloss(t *testing.T) {
 		t.Fatalf("subline = %q, want %q", sub, want)
 	}
 	short := readFixtureless(mk("short_put", "-1")).build(t, "main:T1:1", false)
-	if got := short["subline"]; got != "Short put"+" · expiry 2026-12-18 · account main" {
+	if got := short["subline"]; got != "Short put"+" · 到期 2026-12-18 · 账户 main" {
 		t.Fatalf("subline = %v, want no gloss", got)
 	}
 }
@@ -401,7 +401,7 @@ func hasHan(s string) bool {
 func TestLevelsTitleUnchanged(t *testing.T) {
 	t.Parallel()
 	m := readFixture(t, "detail_spread").build(t, spreadID, true)
-	if m["levels_title"] != "关键价位 (Key levels)" {
+	if m["levels_title"] != "关键价位" {
 		t.Fatalf("levels_title = %v", m["levels_title"])
 	}
 }
@@ -423,7 +423,7 @@ func TestDetailUnmappedKindTitle(t *testing.T) {
 		Currency: "USD", Kind: "butterfly", Legs: []compute.StructureLeg{{PositionID: "main:T1:1", Right: "P", Strike: "300",
 			Expiry: "2026-12-18", Quantity: "1", Multiplier: "100"}}}}}
 	m := readFixtureless(res).build(t, "main:T1:1", false)
-	if got := m["title"]; got != "MSFT Unidentified" {
+	if got := m["title"]; got != "MSFT 未识别" {
 		t.Fatalf("title = %v, want the Unidentified text", got)
 	}
 }

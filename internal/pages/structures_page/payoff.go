@@ -119,9 +119,9 @@ func (b *builder) payoff() any {
 		// compute gives no one-standard-deviation band and optdesk solves no volatility: the band is the
 		// range of the chart, and its text says so.
 		Band: band{Low: pts[0].Price, High: pts[len(pts)-1].Price,
-			Text: note + "Chart price range " + first + " to " + last + ", no volatility input, not a one standard deviation band"},
-		AriaText: clip(note + "Payoff at expiry chart, price " + first + " to " + last +
-			", breakeven " + s.Figures.BreakEven.Value + ", last price " + spot.Text + b.spotMark()),
+			Text: note + zhText29 + first + zhText30 + last + zhText31},
+		AriaText: clip(note + zhText32 + first + zhText30 + last +
+			zhText33 + s.Figures.BreakEven.Value + zhText34 + spot.Text + b.spotMark()),
 	}
 }
 
@@ -176,9 +176,9 @@ func (b *builder) greeks() any {
 	if b.noQuotes {
 		return mkGap(reasonNoReader)
 	}
-	model := "IBKR model value, no quote day"
+	model := zhText35
 	if s.Greeks.Day != "" {
-		model = "IBKR model value, taken from " + string(s.Greeks.Day)
+		model = zhText36 + string(s.Greeks.Day)
 	}
 	rows := []greekRow{}
 	for i, l := range s.Legs {
@@ -186,13 +186,13 @@ func (b *builder) greeks() any {
 			break
 		}
 		q := b.quoteOfLeg(l)
-		rows = append(rows, greekRow{Label: clip(b.legLabel(l) + " per share"), Cells: []any{
+		rows = append(rows, greekRow{Label: clip(b.legLabel(l) + zhText37), Cells: []any{
 			b.greekFigFixed(quoteFigure(q.Delta), 2), b.greekFigFixed(quoteFigure(q.Gamma), 4),
 			b.greekFigFixed(quoteFigure(q.Theta), 2), b.greekFigFixed(quoteFigure(q.Vega), 2),
 		}})
 	}
 	g := s.Greeks
-	rows = append(rows, greekRow{Label: "Total, with contracts and multiplier", Cells: []any{
+	rows = append(rows, greekRow{Label: zhText38, Cells: []any{
 		b.greekFig(g.Delta), b.greekFig(g.Gamma), b.greekFig(g.Theta), b.greekFig(g.Vega),
 	}})
 	if len(rows) < 2 {

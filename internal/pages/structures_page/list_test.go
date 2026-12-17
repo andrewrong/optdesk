@@ -51,7 +51,7 @@ func TestDecisionGroupFirst(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
 	groups := m["groups"].([]any)
-	if len(groups) != 2 || groups[0].(map[string]any)["title"] != "本周待决策 (To decide this week)" {
+	if len(groups) != 2 || groups[0].(map[string]any)["title"] != "本周待决策" {
 		t.Fatalf("groups = %v", groups)
 	}
 	if got := symbols(groupRows(t, m, 0)); got != "AAPL" {
@@ -66,7 +66,7 @@ func TestRowFieldsFromFigures(t *testing.T) {
 	if r["kind_text"] != "Short put" || r["expiry_text"] != "2026-12-18" || r["distance"] != "9.1%" || r["earned"] != "52.0%" {
 		t.Fatalf("row = %v", r)
 	}
-	if r["moneyness"] != "价外 Out of the money" {
+	if r["moneyness"] != "价外" {
 		t.Fatalf("moneyness = %v", r["moneyness"])
 	}
 	loss := r["max_loss"].(map[string]any)
@@ -103,7 +103,7 @@ func TestCompareParamsFromStructureParams(t *testing.T) {
 		t.Fatalf("params passed = %+v", r.params)
 	}
 	cmp := groupRows(t, m, 0)[0]["compare"].(map[string]any)
-	if cmp["captured_param"] != "Earned ratio 60.0%" || cmp["exit_dte_param"] != "Days before expiry 14" || cmp["close_cost"] != "$120.00" {
+	if cmp["captured_param"] != "已赚比例 60.0%" || cmp["exit_dte_param"] != "到期前天数 14" || cmp["close_cost"] != "$120.00" {
 		t.Fatalf("compare = %v", cmp)
 	}
 }
@@ -112,7 +112,7 @@ func TestOtherRowsListed(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
 	last := groupRows(t, m, 1)[1]
-	if last["symbol"] != "AMD" || last["kind_text"] != "Unidentified" || last["compare"] != nil {
+	if last["symbol"] != "AMD" || last["kind_text"] != "未识别" || last["compare"] != nil {
 		t.Fatalf("other row = %v", last)
 	}
 	if !strings.Contains(m["note"].(string), otherNote) {
@@ -385,7 +385,7 @@ func TestShortPutMoneynessMatchesSign(t *testing.T) {
 	t.Parallel()
 	m := decode(t, newRig(readResult(t, "list_ok")).build(t, "main"))
 	r := groupRows(t, m, 0)[0]
-	if r["kind_text"] != "Short put" || r["distance"] != "9.1%" || r["moneyness"] != "价外 Out of the money" {
+	if r["kind_text"] != "Short put" || r["distance"] != "9.1%" || r["moneyness"] != "价外" {
 		t.Fatalf("row = %v", r)
 	}
 }
@@ -584,11 +584,11 @@ func TestSentenceAndNoteAreChinese(t *testing.T) {
 func TestListNewKindLabels(t *testing.T) {
 	t.Parallel()
 	want := map[string]string{
-		"put_debit_spread": "Put debit spread", "call_debit_spread": "Call debit spread",
-		"calendar_spread": "Calendar spread", "diagonal_spread": "Diagonal spread",
-		"long_straddle": "Long straddle", "short_straddle": "Short straddle",
-		"long_strangle": "Long strangle", "short_strangle": "Short strangle",
-		"iron_condor": "Iron condor", "reverse_iron_condor": "Reverse iron condor", "collar": "Collar",
+		"put_debit_spread": "put 借方价差", "call_debit_spread": "call 借方价差",
+		"calendar_spread": "日历价差", "diagonal_spread": "对角价差",
+		"long_straddle": "买入跨式", "short_straddle": "卖出跨式",
+		"long_strangle": "买入宽跨式", "short_strangle": "卖出宽跨式",
+		"iron_condor": "铁鹰", "reverse_iron_condor": "反向铁鹰", "collar": "领口",
 	}
 	var res compute.StructureResult
 	for kind := range want {
@@ -650,7 +650,7 @@ func TestUnmappedKindListedAsUnidentified(t *testing.T) {
 	for _, i := range []int{0, 1} {
 		for _, r := range groupRows(t, m, i) {
 			n++
-			if r["kind_text"] != "Unidentified" {
+			if r["kind_text"] != "未识别" {
 				t.Errorf("%v: kind_text = %v, want the Unidentified text", r["href"], r["kind_text"])
 			}
 		}

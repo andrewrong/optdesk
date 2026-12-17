@@ -12,7 +12,7 @@ func TestCompareOnlySingleShort(t *testing.T) {
 	t.Parallel()
 	leg := compute.StructureLeg{Right: "P"}
 	one := compute.Structure{Legs: []compute.StructureLeg{leg}, CaptureParam: "0.50", ExitDTEParam: "21"}
-	if got := (cells{}).compare(one); got == nil || got.CapturedParam != "Earned ratio 50.0%" || got.ExitDTEParam != "Days before expiry 21" {
+	if got := (cells{}).compare(one); got == nil || got.CapturedParam != "已赚比例 50.0%" || got.ExitDTEParam != "到期前天数 21" {
 		t.Fatalf("single leg compare = %+v", got)
 	}
 	two := one
@@ -77,9 +77,9 @@ func TestMoneynessFromDistanceSign(t *testing.T) {
 	}
 	c := cells{}
 	for _, tc := range []struct{ right, dist, want string }{
-		{"P", "0.05", "价外 Out of the money"}, {"P", "-0.05", "价内 In the money"},
-		{"C", "0.05", "价外 Out of the money"}, {"C", "-0.05", "价内 In the money"},
-		{"P", "0.000000", "平值 At the money"},
+		{"P", "0.05", "价外"}, {"P", "-0.05", "价内"},
+		{"C", "0.05", "价外"}, {"C", "-0.05", "价内"},
+		{"P", "0.000000", "平值"},
 	} {
 		if got := c.moneyness(mk(tc.right, tc.dist)); got != tc.want {
 			t.Errorf("%s %s = %v, want %s", tc.right, tc.dist, got, tc.want)
@@ -94,10 +94,10 @@ func TestMoneynessFromSignOnly(t *testing.T) {
 		mk := func(dist string) compute.Structure {
 			return compute.Structure{Legs: []compute.StructureLeg{{Right: right}}, Figures: compute.StructureFigures{ExpiryDistance: figure(dist)}}
 		}
-		if got := c.moneyness(mk("0.05")); got != "价外 Out of the money" {
+		if got := c.moneyness(mk("0.05")); got != "价外" {
 			t.Errorf("%s positive = %v", right, got)
 		}
-		if got := c.moneyness(mk("-0.05")); got != "价内 In the money" {
+		if got := c.moneyness(mk("-0.05")); got != "价内" {
 			t.Errorf("%s negative = %v", right, got)
 		}
 	}

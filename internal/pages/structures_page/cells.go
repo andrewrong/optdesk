@@ -191,7 +191,7 @@ func (c cells) compare(s compute.Structure) *compare {
 	return &compare{
 		CloseCost: c.moneyText(s.Figures.CloseCost, s.Currency), RollNet: c.moneyText(s.Figures.RollNet, s.Currency),
 		CashAfter: c.moneyText(s.Figures.CashAfter, s.Currency), RecentCommission: c.moneyText(s.Figures.RecentCommission, s.Currency),
-		CapturedParam: "Earned ratio " + captured, ExitDTEParam: "Days before expiry " + s.ExitDTEParam,
+		CapturedParam: zhText1 + captured, ExitDTEParam: zhText2 + s.ExitDTEParam,
 	}
 }
 

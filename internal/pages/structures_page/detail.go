@@ -110,12 +110,12 @@ func newDetail(c Config, alias string, day contracts.Day, at time.Time) (*detail
 	return &detailModel{
 		Schema: "structure_detail", SchemaVersion: 3, RunID: c.RunID, BuildID: c.BuildID, Scope: alias,
 		GeneratedAt: at.In(c.Zone).Format(time.RFC3339), DataTimes: []sourceTime{{Source: "option_ledger", DataTime: dayAt}},
-		RunStatus: "ok", Title: "Structure detail",
-		LegsTitle: zhLegsTitle + " (Leg detail)", PayoffTitle: zhPayoffTitle + " (Payoff at expiry)",
-		GreeksTitle: zhGreeksTitle + " (Greeks)", LevelsTitle: zhLevelsTitle + " (Key levels)",
-		TimelineTitle: "Timeline", FillsTitle: "Fills",
+		RunStatus: "ok", Title: zhText3,
+		LegsTitle: zhLegsTitle, PayoffTitle: zhPayoffTitle,
+		GreeksTitle: zhGreeksTitle, LevelsTitle: zhLevelsTitle,
+		TimelineTitle: zhText4, FillsTitle: zhText5,
 		Legs: []any{}, KeyLevels: []level{}, Timeline: []stage{}, Fills: []fill{}, Gaps: []gap{},
-		Stale: staleLabel{DataTime: dayAt, StaleAfter: staleAt, Text: "Ledger and closing prices as of " + string(day)},
+		Stale: staleLabel{DataTime: dayAt, StaleAfter: staleAt, Text: zhText6 + string(day)},
 	}, nil
 }
 
@@ -172,14 +172,14 @@ func findByID(res compute.StructureResult, id string) (compute.Structure, bool) 
 
 // gapPage fills the page of a structure that cannot be shown: every block is the one gap.
 func (vm *detailModel) gapPage(status string, g gap, sentence, id string) {
-	vm.RunStatus, vm.Sentence, vm.Subline = status, sentence, clip("Structure "+id)
+	vm.RunStatus, vm.Sentence, vm.Subline = status, sentence, clip(zhText7+id)
 	label := func(l string, caption string) tile { return tile{Label: l, Figure: g, Caption: caption} }
 	vm.Tiles = tiles{
-		PnL: label("Current P&L", captionPnL), MaxGain: label("Max profit", captionAtExpiry),
-		MaxLoss: label("Max loss", captionAtExpiry), BreakEven: label("Breakeven", captionExpiryPrice),
+		PnL: label(zhText8, captionPnL), MaxGain: label(zhText9, captionAtExpiry),
+		MaxLoss: label(zhText10, captionAtExpiry), BreakEven: label(zhText11, captionExpiryPrice),
 	}
 	vm.Legs = []any{g}
-	vm.LegsTotal = legsTotal{Label: "Total", PnL: g}
+	vm.LegsTotal = legsTotal{Label: zhText12, PnL: g}
 	vm.Payoff, vm.Greeks = g, g
 	vm.Gaps = []gap{g}
 }
@@ -237,19 +237,19 @@ func (b *builder) fill(vm *detailModel) {
 		vm.Title = kind
 	}
 	expiry := earliestExpiry(s)
-	vm.Subline = kind + " · expiry " + expiry + " · account " + s.Alias
+	vm.Subline = kind + zhText13 + expiry + zhText14 + s.Alias
 	if g := kindGlosses[s.Kind]; g != "" {
 		vm.Subline += " · " + g
 	}
 	vm.Subline = clip(vm.Subline)
 	vm.Tiles = tiles{
-		PnL:       tile{Label: "Current P&L", Figure: b.note(b.money(s.Figures.UnrealizedPnL)), Caption: captionPnL},
-		MaxGain:   tile{Label: "Max profit", Figure: b.note(b.money(s.Figures.MaxGain)), Caption: captionAtExpiry},
-		MaxLoss:   tile{Label: "Max loss", Figure: b.note(b.maxLossCell(s)), Caption: captionAtExpiry},
-		BreakEven: tile{Label: "Breakeven", Figure: b.note(b.money(s.Figures.BreakEven)), Caption: breakEvenCaption(s)},
+		PnL:       tile{Label: zhText8, Figure: b.note(b.money(s.Figures.UnrealizedPnL)), Caption: captionPnL},
+		MaxGain:   tile{Label: zhText9, Figure: b.note(b.money(s.Figures.MaxGain)), Caption: captionAtExpiry},
+		MaxLoss:   tile{Label: zhText10, Figure: b.note(b.maxLossCell(s)), Caption: captionAtExpiry},
+		BreakEven: tile{Label: zhText11, Figure: b.note(b.money(s.Figures.BreakEven)), Caption: breakEvenCaption(s)},
 	}
 	vm.Legs = b.legs()
-	vm.LegsTotal = legsTotal{Label: "Total", PnL: b.note(b.money(s.Figures.UnrealizedPnL))} // the one compute value, not a sum
+	vm.LegsTotal = legsTotal{Label: zhText12, PnL: b.note(b.money(s.Figures.UnrealizedPnL))} // the one compute value, not a sum
 	vm.Payoff = b.note(b.payoff())
 	vm.Greeks = b.note(b.greeks())
 	vm.KeyLevels = b.levels()
@@ -274,9 +274,9 @@ func (b *builder) fill(vm *detailModel) {
 func (b *builder) sentence() string {
 	switch v := b.money(b.s.Figures.UnrealizedPnL).(type) {
 	case usd:
-		return clip("Current P&L " + v.Text + ", valued at mid price")
+		return clip(zhText15 + v.Text + zhText16)
 	default:
-		return "Current P&L: no data yet"
+		return zhText17
 	}
 }
 
@@ -292,10 +292,10 @@ func earliestExpiry(s compute.Structure) string {
 }
 
 var levelTexts = map[string][2]string{
-	"strike":       {"Strike", hintStrike},
-	"short_strike": {"Short strike", hintShortStrike},
-	"long_strike":  {"Long strike", hintLongStrike},
-	"break_even":   {"Breakeven", hintBreakEven},
+	"strike":       {zhText18, hintStrike},
+	"short_strike": {zhText19, hintShortStrike},
+	"long_strike":  {zhText20, hintLongStrike},
+	"break_even":   {zhText11, hintBreakEven},
 }
 
 // levels are the key levels of compute with their distance, moved two places; a missing quote is a gap.

@@ -34,7 +34,7 @@ func TestMarginUsageEstimateAccountNamesDataDay(t *testing.T) {
 	rule := &fakeRule{result: compute.NoticeResult{Margin: &compute.MarginUsage{Source: "estimate", Current: "0.3860", Projected: "0.4100"}}}
 	p := buildPage(t, usageConfig(rule))
 	got := p.Accounts[0].CushionText
-	if got == nil || *got != "保证金占用 38.6% → 行权后 41.0%（阈值 50%/70%）；估算（按 Flex 持仓，数据日 2026-11-09）" {
+	if got == nil || *got != "保证金占用 38.6% → 行权后 41.0%（阈值 50%/70%）；估算（按报表持仓，数据日 2026-11-09）" {
 		t.Fatalf("text = %v", got)
 	}
 }
@@ -46,9 +46,9 @@ func TestMarginUsageNoticeFactsArePercentEstimateAccount(t *testing.T) {
 		{Label: "source", Value: "estimate"}, {Label: "current", Value: "0.6000"}, {Label: "projected", Value: "0.7800"},
 		{Label: "warn", Value: "0.5000"}, {Label: "act", Value: "0.7000"}, {Label: "missing", Value: "EEE"}}}}}}
 	n := buildPage(t, usageConfig(rule)).Accounts[0].Notices[0]
-	want := []fact{{"来源 Source", "估算（按 Flex 持仓，数据日 2026-11-09）"}, {"当前占用 Current usage", "60.0%"}, {"行权后占用 After exercise", "78.0%"},
-		{"提醒阈值 Warn limit", "50.0%"}, {"处理阈值 Act limit", "70.0%"}, {"缺收盘价 No close", "EEE"}}
-	if n.Title != "保证金占用偏高 Margin usage is high" || !reflect.DeepEqual(n.Facts, want) {
+	want := []fact{{"来源", "估算（按报表持仓，数据日 2026-11-09）"}, {"当前占用", "60.0%"}, {"行权后占用", "78.0%"},
+		{"提醒阈值", "50.0%"}, {"处理阈值", "70.0%"}, {"缺收盘价", "EEE"}}
+	if n.Title != "保证金占用偏高" || !reflect.DeepEqual(n.Facts, want) {
 		t.Fatalf("title %q facts %+v", n.Title, n.Facts)
 	}
 }

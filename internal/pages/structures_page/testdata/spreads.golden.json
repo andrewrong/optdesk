@@ -17,17 +17,17 @@
     "text": "数据日 2026-11-20",
     "is_stale": false
   },
-  "title": "价差腿 Spread legs",
+  "title": "价差腿",
   "sentence": "共 5 个组合，另有 1 个单腿持仓不在此页（见“持仓结构”页）；按到期天数由近到远排列。",
-  "note": "净收入 = 各腿（-数量 x 开仓价 x 合约乘数）之和，只含开仓价，不含手续费和平仓。腿列：数量 Qty（负数为卖出）、行权价 Strike、开仓价 Open price（成交时的价格）。",
+  "note": "净收入 = 各腿（-数量 x 开仓价 x 合约乘数）之和，只含开仓价，不含手续费和平仓。腿列：数量（负数为卖出）、行权价、开仓价（成交时的价格）。",
   "groups": [
     {
-      "title": "价差组合 Spreads",
+      "title": "价差组合",
       "structures": [
         {
           "symbol": "JJJ",
           "href": "/options/structures/put_spread-jjj",
-          "kind_text": "Put spread",
+          "kind_text": "put 价差",
           "kind_gloss": "卖出价格较高的put、买入价格较低的put",
           "expiry_text": "到期 2026-12-04（14 天）",
           "legs": [
@@ -39,7 +39,7 @@
               "open_price": "50.00"
             },
             {
-              "side_text": "Long put",
+              "side_text": "买入 put",
               "strike": "2900.00",
               "expiry_text": "2026-12-04",
               "quantity": "+1",
@@ -72,7 +72,7 @@
         {
           "symbol": "FFF",
           "href": "/options/structures/put_spread-fff",
-          "kind_text": "Put spread",
+          "kind_text": "put 价差",
           "kind_gloss": "卖出价格较高的put、买入价格较低的put",
           "expiry_text": "到期 2026-12-11（21 天）",
           "legs": [
@@ -84,7 +84,7 @@
               "open_price": "无开仓价"
             },
             {
-              "side_text": "Long put",
+              "side_text": "买入 put",
               "strike": "45.00",
               "expiry_text": "2026-12-11",
               "quantity": "+1",
@@ -117,7 +117,7 @@
         {
           "symbol": "AAA",
           "href": "/options/structures/put_spread-aaa",
-          "kind_text": "Put spread",
+          "kind_text": "put 价差",
           "kind_gloss": "卖出价格较高的put、买入价格较低的put",
           "expiry_text": "到期 2026-12-18（28 天）",
           "legs": [
@@ -129,7 +129,7 @@
               "open_price": "2.40"
             },
             {
-              "side_text": "Long put",
+              "side_text": "买入 put",
               "strike": "90.00",
               "expiry_text": "2026-12-18",
               "quantity": "+2",
@@ -166,7 +166,7 @@
         {
           "symbol": "BBB",
           "href": "/options/structures/iron_condor-bbb",
-          "kind_text": "Iron condor",
+          "kind_text": "铁鹰",
           "kind_gloss": "同一到期日，卖出内侧put和call、买入外侧put和call，共四腿",
           "expiry_text": "到期 2026-12-18（28 天）",
           "legs": [
@@ -178,21 +178,21 @@
               "open_price": "2.50"
             },
             {
-              "side_text": "Long put",
+              "side_text": "买入 put",
               "strike": "85.00",
               "expiry_text": "2026-12-18",
               "quantity": "+1",
               "open_price": "0.90"
             },
             {
-              "side_text": "Short call",
+              "side_text": "卖出 call",
               "strike": "110.00",
               "expiry_text": "2026-12-18",
               "quantity": "-1",
               "open_price": "2.10"
             },
             {
-              "side_text": "Long call",
+              "side_text": "买入 call",
               "strike": "115.00",
               "expiry_text": "2026-12-18",
               "quantity": "+1",
@@ -230,12 +230,12 @@
         {
           "symbol": "CCC",
           "href": "/options/structures/covered_call-ccc",
-          "kind_text": "Covered call",
+          "kind_text": "covered call",
           "kind_gloss": "持有正股、卖出call",
           "expiry_text": "到期 2026-12-18（28 天）",
           "legs": [
             {
-              "side_text": "Short call",
+              "side_text": "卖出 call",
               "strike": "120.00",
               "expiry_text": "2026-12-18",
               "quantity": "-1",
@@ -270,12 +270,12 @@
       ]
     },
     {
-      "title": "Unidentified",
+      "title": "未识别",
       "structures": [
         {
           "symbol": "DDD",
           "href": "/options/structures/other-ddd",
-          "kind_text": "Unidentified",
+          "kind_text": "未识别",
           "kind_gloss": "匹配器未能命名的一组期权腿",
           "expiry_text": "到期 2026-12-18（28 天）",
           "legs": [
@@ -287,7 +287,7 @@
               "open_price": "1.00"
             },
             {
-              "side_text": "Short call",
+              "side_text": "卖出 call",
               "strike": "80.00",
               "expiry_text": "2026-12-18",
               "quantity": "-3",
