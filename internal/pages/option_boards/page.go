@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
 
@@ -34,7 +35,11 @@ type StockConfig struct {
 	Quotes                openquote.OptionOpenReader
 	Refresh               RefreshState
 	Key                   string
-	Readings              store.ReadingViewReader // nil: every row of the volatility view is a gap
+	// Currency is the currency of the rows shown: "JPY" writes the amounts in yen; empty keeps the plain numbers.
+	Currency string
+	// FX reads the USDJPY rate of a yen page: the dollar value is written beside each yen amount; nil leaves the page as is.
+	FX       bar.FxRateReader
+	Readings store.ReadingViewReader // nil: every row of the volatility view is a gap
 	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil shows no price.
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 	// LiveSpot is the price the refresh of today pulled for symbol (in memory); nil or false keeps the cached price.

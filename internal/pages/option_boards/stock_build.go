@@ -150,10 +150,14 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 		return nil, "", err
 	}
 	p.Matrix = matrix
-	if p.Cards, err = buildCards(rows, chosen, matrix.Cells); err != nil {
+	yen, err := yenViewOf(ctx, c, day)
+	if err != nil {
 		return nil, "", err
 	}
-	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot, live); err != nil {
+	if p.Cards, err = buildCards(rows, chosen, matrix.Cells, yen); err != nil {
+		return nil, "", err
+	}
+	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot, live, yen); err != nil {
 		return nil, "", err
 	}
 	if noYieldAnywhere(matrix.Cells) {
@@ -164,7 +168,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 	if p.Contracts.Rows, contractsCut, err = buildContractRows(rows); err != nil {
 		return nil, "", err
 	}
-	return gaps, cutNote + contractsCut + dayNote, nil
+	return gaps, cutNote + contractsCut + dayNote + yen.note(), nil
 }
 
 // topSymbol is the symbol of the top bar; the schema wants a text, so an empty key is shown as a dash.

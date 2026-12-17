@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute/trackapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -107,7 +108,25 @@ func Build(ctx context.Context, c Config, _ store.SeriesReader, day contracts.Da
 			vm.RunStatus = "partial"
 		}
 	}
-	return json.Marshal(vm)
+	return annotateYen(ctx, c, vm, day)
+}
+
+// annotateYen is the JSON of vm with the dollar value after each yen amount and the rate with its day said once in
+// the notes. A page with no yen amount or no FX reader is left as it is.
+func annotateYen(ctx context.Context, c Config, vm *viewModel, day contracts.Day) ([]byte, error) {
+	b, err := json.Marshal(vm)
+	if err != nil || c.FX == nil || !shared.HasYen(string(b)) {
+		return b, err
+	}
+	rate, err := shared.ReadYenRate(ctx, c.FX, day)
+	if err != nil {
+		return nil, fmt.Errorf("option_tracking_page: %w", err)
+	}
+	vm.Notes = append(vm.Notes, rate.Note())
+	if b, err = json.Marshal(vm); err != nil {
+		return nil, err
+	}
+	return rate.AnnotateJSON(b), nil
 }
 
 // attachCoverage sets the coverage cell of each open row of a and returns the account's note.

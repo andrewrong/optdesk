@@ -33,6 +33,7 @@ type Config struct {
 	Marks                 mark.Reader            // nil means no position marks
 	Days                  optionday.DayReader    // nil gives every quote coverage cell the gap no_reader
 	Params                trackapi.TrackParams
+	FX                    bar.FxRateReader // USDJPY rate for the dollar value beside yen amounts; nil leaves the page as is
 	CalendarID            string
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
@@ -27,6 +28,7 @@ type Config struct {
 	Params                compute.NoticeParams
 	Sources               map[string]string // alias to margin source: real, estimate or cash; an alias not listed is cash
 	Closes                CloseReader       // nil gives the rule no closes
+	FX                    bar.FxRateReader  // USDJPY rate for the dollar value beside yen amounts; nil leaves the page as is
 	Marks                 mark.Reader       // stored position marks of an estimate alias; nil gives its options no mark price
 }
 

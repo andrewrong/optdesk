@@ -10,6 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/option_notices_page"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 )
 
@@ -28,6 +29,7 @@ type noticesReaders struct {
 	sessions store.SessionDayReader
 	closes   option_notices_page.CloseReader // nil: the rule gets no closes
 	marks    mark.Reader                     // nil: an estimate alias has no option mark price
+	fx       bar.FxRateReader                // nil: yen amounts get no dollar value
 }
 
 // noticeAliases reads the main alias and the aliases to show as the account job reads them: the main alias
@@ -68,12 +70,17 @@ func buildNotices(ctx context.Context, a *app, clk clock.Clock, dayFlag string, 
 	if err != nil {
 		return nil, err
 	}
-	p, err := newNoticesPage(a, "ot-serve", noticesReaders{account: rd.noticeAccount, cands: rd.cands, earn: rd.earnings, sessions: rd.sessions,
-		closes: noticeCloses(a, rd), marks: rd.marks})
+	p, err := newNoticesPage(a, "ot-serve", noticesReadersOf(a, rd))
 	if err != nil {
 		return nil, err
 	}
 	return p.Build(ctx, nil, day, clk.Now().UTC())
+}
+
+// noticesReadersOf picks the readers of the page from the readers of the site.
+func noticesReadersOf(a *app, rd siteReaders) noticesReaders {
+	return noticesReaders{account: rd.noticeAccount, cands: rd.cands, earn: rd.earnings, sessions: rd.sessions,
+		closes: noticeCloses(a, rd), marks: rd.marks, fx: rd.fx}
 }
 
 // newNoticesPage calls deps.optionNoticesPage with the plain arguments (scope "notices"); the demo profile
@@ -88,7 +95,7 @@ func newNoticesPage(a *app, runID string, r noticesReaders) (pages.Page, error) 
 	var margin noticeMargin
 	if a.profile.Name != "demo" {
 		rule, params = a.deps.newOptionNotices(), a.deps.noticeParams()
-		margin = noticeMargin{sources: marginSources(a.getenv(marginSourcesEnv), main, aliases), closes: r.closes, marks: r.marks}
+		margin = noticeMargin{sources: marginSources(a.getenv(marginSourcesEnv), main, aliases), closes: r.closes, marks: r.marks, fx: r.fx}
 	}
 	return a.deps.optionNoticesPage(a.profile.Zone, runID, buildIDOf(version), "notices", main, aliases,
 		r.account, r.cands, r.earn, r.sessions, rule, params, margin), nil
