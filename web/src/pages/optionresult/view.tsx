@@ -10,6 +10,66 @@ import { validate, type Payload } from '@/types/option_result_page'
 
 type Section = Payload['sections'][number]
 type Series = Section['months']
+type ReviewTable = NonNullable<Payload['by_underlying']>
+
+function toColumns(headers: readonly string[]): Column[] {
+  return headers.map((label, i) => ({ id: `c${i}`, label, wrap: true }))
+}
+// The schema says a list of text rows; the generated tuple type flattens it, so each row is narrowed here.
+function toRows(rows: readonly unknown[]) {
+  return rows.filter(Array.isArray).map((row: unknown[]) =>
+    Object.fromEntries(row.map((text, i) => [`c${i}`, { text: String(text) }])),
+  )
+}
+
+function ReviewTableBlock({ table, extra }: { table: ReviewTable; extra?: readonly string[] }) {
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-medium">{table.title}</h4>
+      <p className="text-xs text-muted-foreground">{table.note}</p>
+      <DataTable columns={toColumns(table.headers)} rows={toRows(table.rows)} />
+      {extra?.map((line) => (
+        <p key={line} className="text-sm">
+          {line}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+function ReviewBlocks({ payload }: { payload: Payload }) {
+  const { win_rate: win, by_underlying: by, early_vs_hold: early, trades } = payload
+  if (!win && !by && !early && !trades) return null
+  return (
+    <section className="space-y-4" data-review="all">
+      {win ? (
+        <Card data-review="win-rate">
+          <CardHeader>
+            <CardDescription>{win.title}</CardDescription>
+            <CardTitle>{win.value}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">{win.note}</CardContent>
+        </Card>
+      ) : null}
+      {by ? (
+        <div data-review="by-underlying">
+          <ReviewTableBlock table={by} />
+        </div>
+      ) : null}
+      {early ? (
+        <div data-review="early-vs-hold">
+          <ReviewTableBlock table={early} extra={early.summary} />
+        </div>
+      ) : null}
+      {trades ? (
+        <details data-review="trades" className="space-y-2">
+          <summary className="cursor-pointer text-sm font-medium">{trades.title}</summary>
+          <ReviewTableBlock table={trades} />
+        </details>
+      ) : null}
+    </section>
+  )
+}
 
 const PAIR_COLUMNS: Column[] = [
   { id: 'label', label: '项目' },
@@ -117,6 +177,7 @@ export function OptionResultView({ payload }: { payload: Payload }) {
       {payload.sections.map((section) => (
         <SectionCard key={section.key} section={section} />
       ))}
+      <ReviewBlocks payload={payload} />
       {rest.length > 0 ? (
         <>
           <Separator />

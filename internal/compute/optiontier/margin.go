@@ -71,7 +71,7 @@ func newPutMargin(n numbers) (decimal.Decimal, bool) {
 }
 
 // marginCell is the verdict of one margin alias for a row: the usage after the new put against the two lines.
-func marginCell(m marginAcct, row optiontierapi.Row, n numbers, usd bool, p optiontierapi.Params) optiontierapi.CashCell {
+func marginCell(m marginAcct, n numbers, usd bool, whyNot string, p optiontierapi.Params) optiontierapi.CashCell {
 	cell := optiontierapi.CashCell{Alias: m.alias, Verdict: "unknown", Source: m.source}
 	add, haveAdd := newPutMargin(n)
 	switch {
@@ -79,7 +79,7 @@ func marginCell(m marginAcct, row optiontierapi.Row, n numbers, usd bool, p opti
 		cell.Why = whyNoMargin
 		return cell
 	case !usd:
-		cell.Why = whyOtherCurrency
+		cell.Why = whyNot
 		return cell
 	case !haveAdd:
 		cell.Why = greyBadInput

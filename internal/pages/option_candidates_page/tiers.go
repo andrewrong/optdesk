@@ -167,6 +167,11 @@ func judgeGroup(ctx context.Context, c Config, gr groupRead, at time.Time) (*jud
 	}
 	if gr.cur == currencyJPY {
 		f.in.Params.BandDeltaMin = jpBandDeltaMin
+		fx, err := readUSDJPY(ctx, c, gr.day)
+		if err != nil {
+			return nil, err
+		}
+		f.in.USDJPY, f.in.USDJPYDay = fx.rate, fx.day
 	}
 	res, err := c.Tiers.Judge(f.in)
 	if err != nil {

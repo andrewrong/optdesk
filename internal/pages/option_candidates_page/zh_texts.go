@@ -413,3 +413,9 @@ const (
 	otherZh_no_dividend_info       = "没有股息信息"
 	otherZh_stale_dividend         = "股息信息过期"
 )
+
+// The rate note of the yen amounts (yenusd.go): the rate and its day once, or the missing rate.
+const (
+	yenFXNoteZh   = "汇率 %s %s，%s"
+	yenNoFXNoteZh = "没有可用的 USDJPY 汇率（no_fx）：日元金额没有折成美元，日元行的资金结论为未知。"
+)
