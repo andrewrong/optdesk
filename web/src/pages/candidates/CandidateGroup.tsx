@@ -33,6 +33,7 @@ function GroupTable({ table, name }: { table: PayloadTable; name: string }) {
 }
 
 export function CandidateGroup({ group, staleText }: { group: Group; staleText: string | null }) {
+  const summary = group.other_summary
   return (
     <div className="min-w-0 space-y-3" data-group={group.kind}>
       {group.stale && staleText ? (
@@ -68,13 +69,18 @@ export function CandidateGroup({ group, staleText }: { group: Group; staleText: 
         </Alert>
       ) : null}
       {group.main ? <GroupTable table={group.main} name="main" /> : null}
-      {group.other ? (
+      {group.other || group.other_summary ? (
         <Accordion type="single" collapsible data-other>
           <AccordionItem value="other">
-            <AccordionTrigger>Not passed / unconfirmed ({group.other.rows.length})</AccordionTrigger>
+            <AccordionTrigger>
+              {summary
+                ? `未通过 / 未确认 ${summary.total}${summary.reasons.length > 0 ? ' · ' + summary.reasons.map((r) => `${r.text} ${r.count}`).join(' · ') : ''}`
+                : `Not passed / unconfirmed (${group.other?.rows.length ?? 0})`}
+            </AccordionTrigger>
             <AccordionContent className="space-y-3">
-              <GroupTable table={group.other} name="other" />
-              <ReasonList table={group.other} />
+              {group.other ? <GroupTable table={group.other} name="other" /> : null}
+              {group.other ? <ReasonList table={group.other} /> : null}
+              {summary ? <p data-other-note>{summary.note}</p> : null}
             </AccordionContent>
           </AccordionItem>
         </Accordion>
