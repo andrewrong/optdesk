@@ -312,7 +312,8 @@ func TestTierViewZhWords(t *testing.T) {
 	}
 	badges := map[string]string{
 		"no_open_interest": "无未平仓量", "low_open_interest": "未平仓量低", "one_sided_quote": "单边报价", "wide_quote": "报价价差大",
-		"stale_quote": "报价过时", "earnings_before_expiry": "到期前有财报", "cash_short": "现金不足", "delta_above_bound": "Delta 超上限",
+		"stale_quote": "报价过时", "earnings_before_expiry": "到期前有财报", "cash_short": "现金不足",
+		"margin_high": "保证金偏高", "margin_short": "保证金不够", "delta_above_bound": "Delta 超上限",
 		"delta_unknown": "Delta 未知", "thin_premium": "权利金薄", "above_buy_price": "行权价高于买入价", "earnings_unconfirmed": "财报日未确认",
 		"earnings_beyond_horizon": "财报日在期限之外", "earnings_unknown": "财报日未知", "cash_unknown": "现金未知",
 		"no_jpy_rate": "无日元现金利率", "no_jpy_funds": "无日元账户",

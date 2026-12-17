@@ -18,6 +18,26 @@ type Params struct {
 	BandOTMMaxPct string // "15": the most
 	BandDeltaMin  string // "0.15": the least |delta| of a shown row
 	PerCompany    int    // 3: the most rows shown per company
+
+	// The margin usage lines (the same values as optionnotice DefaultParams): after the new put an account
+	// at or below UsageWarn has enough margin, up to UsageAct the margin is high, above it is short.
+	UsageWarn string // "0.50"
+	UsageAct  string // "0.70"
+}
+
+// Margin sources of an account (OT_MARGIN_SOURCES); an account with no entry in Input.Margins is a cash account.
+const (
+	SourceReal     = "real"
+	SourceEstimate = "estimate"
+	SourceCash     = "cash"
+)
+
+// AccountMargin is the margin figure of one alias: its source, the net liquidation value, the current
+// maintenance margin as decimal text, and whether the figure is partial. An alias whose Source is real or estimate
+// is judged by the margin usage after the new put; a cash alias keeps the cash rule.
+type AccountMargin struct {
+	Alias, Source, NLV, Maint string
+	Partial                   bool
 }
 
 // Position is one stored account position as text; the rule picks the short puts.
@@ -53,11 +73,14 @@ type Input struct {
 	Params   Params
 	Rows     []Row
 	Accounts []AccountCash
+	Margins  []AccountMargin // the margin figure of the aliases judged by margin usage; nil judges every alias by cash
 }
 
 // CashCell is one alias's verdict for one row: Verdict is fits, short or unknown; Free and Committed are
 // money text; Why is the reason when unknown (stale_cash, no_cash, not_usd, other_currency).
-type CashCell struct{ Alias, Verdict, Free, Committed, Why string }
+// A margin account (Source real or estimate) has Usage, the usage ratio after the new put as text at four
+// decimals, and Level ok, high or short; Free and Committed are empty for it. Source is "" for a cash account and real or estimate for a margin account.
+type CashCell struct{ Alias, Verdict, Free, Committed, Why, Source, Usage, Level string }
 
 // Verdict is the judgement of one row. Tier is fits, check or grey; Grey is the reason when Tier is grey
 // (no_buy_price, no_spot, in_the_money, no_bid, bad_input). Place is the 1-based position
@@ -72,9 +95,22 @@ type Verdict struct {
 	PerContract, Intrinsic, TimeValue string
 	YieldPct                          string
 	Cash                              []CashCell
-	FitAlias                          string            // the first alias whose free cash covers the row, "" when none
+	FitAlias                          string            // the alias that covers the row (see Funds), "" when none
+	Funds                             string            // the one conclusion of funds: one of the Funds constants
 	Why                               map[string]string // figure id to reason code
 }
+
+// Funds conclusions of a row (Verdict.Funds): the best account decides; some account covering the row wins over
+// none, a margin account with usage at or below UsageWarn first, then a cash account, then a margin account
+// with high usage.
+const (
+	FundsMarginOK    = "margin_ok"
+	FundsMarginHigh  = "margin_high"
+	FundsMarginShort = "margin_short"
+	FundsCashOK      = "cash_ok"
+	FundsCashShort   = "cash_short"
+	FundsUnknown     = "unknown"
+)
 
 // CompanyCount is the tier counts of one company, in order of first appearance.
 type CompanyCount struct {

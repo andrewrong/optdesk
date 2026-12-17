@@ -65,6 +65,8 @@ const (
 	zhKeptLabel_stale_quote              = "报价过期"
 	zhKeptLabel_earnings_before_expiry   = "到期前有财报"
 	zhKeptLabel_cash_short               = "现金不够"
+	zhKeptLabel_margin_high              = "保证金偏高"
+	zhKeptLabel_margin_short             = "保证金不够"
 	zhKeptLabel_delta_above_bound        = "delta 高于上限"
 	zhKeptLabel_delta_unknown            = "delta 未知"
 	zhBadgeGloss_no_open_interest        = "未平仓量没有记录或为零，可能难以成交。"
@@ -73,6 +75,8 @@ const (
 	zhBadgeGloss_wide_quote              = "买卖价差过大，实际成交价可能比 bid 差。"
 	zhBadgeGloss_stale_quote             = "报价延迟或不是最新交易日，数字可能已变。"
 	zhBadgeGloss_earnings_before_expiry  = "到期前有财报，财报日股价可能大幅跳空；存的行不区分日期是否已人工确认。"
+	zhBadgeGloss_margin_high             = "加上这笔 put 后，保证金占用超过 50%，还没到 70%；够，但要留意。"
+	zhBadgeGloss_margin_short            = "加上这笔 put 后，保证金占用超过 70%，保证金不够。"
 	zhBadgeGloss_cash_short              = "现金不够付全额行权价（已扣除已卖出的 put 占用的行权价）。"
 	zhBadgeGloss_delta_above_bound       = "delta 高于你设的上限，被指派的概率较高（粗略等于 |delta|）。"
 	zhBadgeGloss_delta_unknown           = "没有存 delta，无法核对上限。"
@@ -213,6 +217,8 @@ const (
 	zhBadgeStaleQuote   = "报价过时"
 	zhBadgeEarnExpiry   = "到期前有财报"
 	zhBadgeCashShort    = "现金不足"
+	zhBadgeMarginHigh   = "保证金偏高"
+	zhBadgeMarginShort  = "保证金不够"
 	zhBadgeDeltaAbove   = "Delta 超上限"
 	zhBadgeDeltaUnknown = "Delta 未知"
 	zhBadgeThinPremium  = "权利金薄"
@@ -354,4 +360,21 @@ const (
 	zhPutDistSep        = "；"
 	zhPutDistReasonable = "（现价接近合理价，已放宽）"
 	zhPutDistJP         = "（日股）"
+)
+
+// The funds conclusion words of the list column and the tier row (funds.go).
+const (
+	zhFundsMarginOK    = "保证金够"
+	zhFundsMarginHigh  = "保证金偏高"
+	zhFundsMarginShort = "保证金不够"
+	zhFundsCashOK      = "现金够"
+	zhFundsCashShort   = "现金不够"
+	zhFundsUnknown     = "未知"
+	zhFundsLabel       = "资金"
+	zhFundsEstimate    = "估算"
+	zhFundsNoMargin    = "没有净值或维持保证金"
+	zhFundsUsageHead   = "，加上这笔后占用 "
+	zhFundsAliasSep    = "："
+	zhFundsOpen        = "（"
+	zhFundsClose       = "）"
 )

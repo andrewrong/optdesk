@@ -11,6 +11,8 @@ const (
 	badgeStaleQuote      = "stale_quote"
 	badgeEarningsBefore  = "earnings_before_expiry"
 	badgeCashShort       = "cash_short"
+	badgeMarginHigh      = "margin_high"
+	badgeMarginShort     = "margin_short"
 	badgeDeltaAboveBound = "delta_above_bound"
 	badgeDeltaUnknown    = "delta_unknown"
 	badgeNoJPYRate       = "no_jpy_rate"
@@ -30,7 +32,7 @@ const (
 // lookOrder and infoOrder are the fixed order of the badges in a verdict, in Kept and in Common.
 var (
 	lookOrder = []string{badgeNoOpenInterest, badgeLowOpenInterest, badgeOneSidedQuote, badgeWideQuote, badgeStaleQuote,
-		badgeEarningsBefore, badgeCashShort, badgeDeltaAboveBound, badgeDeltaUnknown,
+		badgeEarningsBefore, badgeCashShort, badgeMarginHigh, badgeMarginShort, badgeDeltaAboveBound, badgeDeltaUnknown,
 		badgeNoJPYRate, badgeNoJPYFunds}
 	infoOrder = []string{infoEarningsUnconfirmed, infoEarningsBeyond, infoEarningsUnknown, infoCashUnknown}
 )

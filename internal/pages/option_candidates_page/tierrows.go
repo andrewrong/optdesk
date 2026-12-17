@@ -307,10 +307,7 @@ func (e rowEnv) cashField(v optiontierapi.Verdict) fieldView {
 	if len(v.Cash) == 0 {
 		return cellField(fieldCashID, fieldCashLabel, hint, mkGap("no_data", gapNoAccount))
 	}
-	head := fitsNone
-	if v.FitAlias != "" {
-		head = fitsPrefix + v.FitAlias
-	}
+	head := fundsHead(v)
 	f := fieldView{ID: fieldCashID, Label: fieldCashLabel, Hint: hint, Value: &head, Badges: []badgeView{}}
 	for _, cc := range v.Cash {
 		f.Badges = append(f.Badges, badgeView{Code: cashBadgeHead + cc.Alias, Label: e.cashLine(cc), Gloss: cashBadgeGloss, Tone: badgeToneNone})
@@ -321,6 +318,9 @@ func (e rowEnv) cashField(v optiontierapi.Verdict) fieldView {
 // cashLine is "A: enough, $120,000.00 free after $0.00 committed (2026-11-17)", the same with "short", or
 // "A: no figure: <reason>".
 func (e rowEnv) cashLine(cc optiontierapi.CashCell) string {
+	if cc.Source != "" && cc.Usage != "" {
+		return marginLine(cc, e.cashDay[cc.Alias])
+	}
 	head := cc.Alias + aliasSep
 	if cc.Verdict != "fits" && cc.Verdict != "short" {
 		why, ok := cashWhyTexts[cc.Why]

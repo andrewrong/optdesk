@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/buypriceapi"
 	"github.com/andrewrong/optdesk/internal/compute/optioncandapi"
 	"github.com/andrewrong/optdesk/internal/compute/optionevidenceapi"
@@ -21,6 +22,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
+	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
 	"github.com/andrewrong/optdesk/internal/store/valuation"
@@ -53,6 +55,15 @@ type Config struct {
 	CandCur candidatecur.Reader
 	// Shortlist selects the short-put shortlist; nil gives no short_put_list.
 	Shortlist optionshortlistapi.Shortlister
+	// MarginSources is the margin source of each alias (real, estimate or cash; OT_MARGIN_SOURCES); an alias that
+	// is real or estimate is judged by the margin usage after the new put, any other by cash. nil judges every alias by cash.
+	MarginSources map[string]string
+	// Notices and NoticeParams give the current margin usage of an alias (the same rule as option_notices_page);
+	// Closes and Marks are the optional inputs of its estimate. With Notices nil no alias is judged by margin.
+	Notices      compute.OptionNotices
+	NoticeParams compute.NoticeParams
+	Closes       func(ctx context.Context, symbols []string, day contracts.Day) ([]compute.NoticeClose, error)
+	Marks        mark.Reader
 	// OpenRows reads the stored open rows, NameOpen builds the rule that classifies them and JPNames are the
 	// symbols of the JP names of the watch list; with any missing the yen group has no name_outcomes.
 	OpenRows openquote.OptionOpenReader

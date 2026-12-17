@@ -50,7 +50,11 @@ func tierInputOf(ctx context.Context, c Config, gd contracts.Day, rows []store.C
 	}
 	f.deltaSet = set
 	f.in.Params = optiontierapi.Params{DeltaMax: delta, ThinDelta: thinDeltaDefault, MaxCashAgeDays: cashAgeDays, DaysInYear: daysInYear}
+	f.in.Params.UsageWarn, f.in.Params.UsageAct = c.NoticeParams.UsageWarn, c.NoticeParams.UsageAct
 	if f.in.Accounts, err = accountsOf(ctx, c, gd); err != nil {
+		return tierFacts{}, err
+	}
+	if f.in.Margins, err = marginsOf(ctx, c, gd); err != nil {
 		return tierFacts{}, err
 	}
 	return f, nil

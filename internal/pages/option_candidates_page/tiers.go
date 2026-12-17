@@ -145,11 +145,16 @@ func newRowEnv(c Config, gr groupRead, res optiontierapi.Result, f tierFacts, ev
 	return env
 }
 
-// buildTiers sorts the stored short-put rows into the tiers of Config.Tiers. It calls Judge once and
-// the evidence builder and Config.Figures once for the rows of the Fits and Check tiers, whatever their stored
-// status, and writes the texts; day is the day Build was called for, which a past earnings date is compared
-// with; a nil Tiers or no row gives nil. A reader or Judge error is returned.
-func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, at time.Time) (*tiersView, error) {
+// judged is the answer of Judge for the rows of one group with the facts it was given; the list and the tier
+// view of a group read the same one, so a row has one funds conclusion.
+type judged struct {
+	facts    tierFacts
+	res      optiontierapi.Result
+	verdicts map[string]optiontierapi.Verdict
+}
+
+// judgeGroup calls Judge once for the rows of gr; a nil Tiers or no row gives nil. A reader or Judge error is returned.
+func judgeGroup(ctx context.Context, c Config, gr groupRead, at time.Time) (*judged, error) {
 	if c.Tiers == nil || len(gr.rows) == 0 {
 		return nil, nil
 	}
@@ -171,6 +176,23 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 	for _, v := range res.Verdicts {
 		verdicts[v.Key] = v
 	}
+	return &judged{facts: f, res: res, verdicts: verdicts}, nil
+}
+
+// buildTiers sorts the stored short-put rows into the tiers of Config.Tiers. It calls Judge once and
+// the evidence builder and Config.Figures once for the rows of the Fits and Check tiers, whatever their stored
+// status, and writes the texts; day is the day Build was called for, which a past earnings date is compared
+// with; a nil Tiers or no row gives nil. A reader or Judge error is returned.
+func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, at time.Time) (*tiersView, error) {
+	j := gr.judged
+	if j == nil {
+		var err error
+		if j, err = judgeGroup(ctx, c, gr, at); err != nil || j == nil {
+			return nil, err
+		}
+	}
+	f, res := j.facts, j.res
+	verdicts := j.verdicts
 	rowOf := make(map[string]store.Candidate, len(gr.rows))
 	for i, r := range gr.rows {
 		rowOf[tierKey(r, i)] = r

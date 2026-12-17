@@ -62,8 +62,6 @@ const (
 	gapBelowIntr       = "bid below intrinsic"
 	whyBelowIntr       = "bid_below_intrinsic"
 	belowIntrinsicText = gapBelowIntr + hintBelowIntrinsic
-	fitsPrefix         = "fits: "
-	fitsNone           = "fits: none"
 	aliasSep           = ": "
 	cashEnough         = "enough, "
 	cashShort          = "short, "
@@ -122,6 +120,8 @@ var keptLabels = map[string]string{
 	"stale_quote":            zhKeptLabel_stale_quote,
 	"earnings_before_expiry": zhKeptLabel_earnings_before_expiry,
 	"cash_short":             zhKeptLabel_cash_short,
+	"margin_high":            zhKeptLabel_margin_high,
+	"margin_short":           zhKeptLabel_margin_short,
 	"delta_above_bound":      zhKeptLabel_delta_above_bound,
 	"delta_unknown":          zhKeptLabel_delta_unknown,
 	"no_jpy_rate":            badgeLabelNoJPYRate,
@@ -137,6 +137,8 @@ var badgeTexts = map[string]struct{ label, gloss string }{
 	"stale_quote":             {zhBadgeStaleQuote, zhBadgeGloss_stale_quote},
 	"earnings_before_expiry":  {zhBadgeEarnExpiry, zhBadgeGloss_earnings_before_expiry},
 	"cash_short":              {zhBadgeCashShort, zhBadgeGloss_cash_short},
+	"margin_high":             {zhBadgeMarginHigh, zhBadgeGloss_margin_high},
+	"margin_short":            {zhBadgeMarginShort, zhBadgeGloss_margin_short},
 	"delta_above_bound":       {zhBadgeDeltaAbove, zhBadgeGloss_delta_above_bound},
 	"delta_unknown":           {zhBadgeDeltaUnknown, zhBadgeGloss_delta_unknown},
 	"thin_premium":            {zhBadgeThinPremium, zhBadgeGloss_thin_premium},
@@ -152,6 +154,7 @@ var badgeTexts = map[string]struct{ label, gloss string }{
 // cashWhyTexts are the words of the reason an alias has no cash figure.
 var cashWhyTexts = map[string]string{
 	"stale_cash": reasonStaleCash, "no_cash": reasonNoCash, "not_usd": reasonNotUSD, "other_currency": reasonOtherCurrency,
+	"no_margin": fundsWhyNoMargin,
 }
 
 // whyTexts are the gap texts of a figure the answer could not form, by its reason code.

@@ -58,12 +58,29 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 		readers.Tiers, readers.Account, readers.Aliases = newTierer(), rd.account, rd.aliasList()
 		readers.Owner, readers.RuleParams = rd.owner, a.deps.newRuleParams()
 		readers.Valuation = valuationReaderOf(rd)
+		withMarginSources(a, rd, &readers)
 		// The outcome of each JP name with no row needs the stored open rows; without them the page has none.
 		if rd.open != nil {
 			readers.OpenRows, readers.NameOpen, readers.JPNames = rd.open, optioncand.NewNameOpen, jpWatchNames(a)
 		}
 	}
 	return newCandidatesPage(a, "ot-serve", readers).Build(ctx, rd.series, day, clk.Now().UTC())
+}
+
+// withMarginSources gives the tier view the margin source of each alias (OT_MARGIN_SOURCES, as the notices page
+// reads it), the notices rule that computes the current margin usage and the closes and marks its estimate needs.
+// A book that cannot be read or a build with no notices rule leaves every alias judged by cash.
+func withMarginSources(a *app, rd siteReaders, r *candidateReaders) {
+	book, err := a.loadBook()
+	if err != nil || a.deps.newOptionNotices == nil || a.deps.noticeParams == nil {
+		return
+	}
+	r.MarginSources = marginSources(a.getenv(marginSourcesEnv), book.Main(), bookAliasList(book))
+	r.Notices, r.NoticeParams = a.deps.newOptionNotices(), a.deps.noticeParams()
+	if c := noticeCloses(a, rd); c != nil {
+		r.Closes = c.Closes
+	}
+	r.Marks = rd.marks
 }
 
 // jpWatchNames are the symbols of the JP stock entries of the watch list with an issuer, the entries the JP

@@ -128,7 +128,7 @@
           },
           {
             "id": "fit",
-            "label": "Account cash",
+            "label": "资金",
             "align": "left",
             "hint": null
           },
@@ -247,7 +247,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -390,7 +390,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -533,7 +533,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -676,7 +676,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "未知",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -819,7 +819,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -962,7 +962,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "未知",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -1105,7 +1105,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -1248,7 +1248,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -1391,7 +1391,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -1534,7 +1534,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "现金够",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -1677,7 +1677,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "未知",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -1820,7 +1820,7 @@
                 "tone": "none"
               },
               "fit": {
-                "text": "—",
+                "text": "未知",
                 "value": null,
                 "badges": [],
                 "tone": "none"
@@ -2621,7 +2621,7 @@
               ],
               [
                 4,
-                "fits: A",
+                "现金够：A",
                 null,
                 [
                   0
@@ -2763,7 +2763,7 @@
               ],
               [
                 4,
-                "fits: A",
+                "现金够：A",
                 null,
                 [
                   0
@@ -2902,7 +2902,7 @@
               ],
               [
                 4,
-                "fits: A",
+                "现金够：A",
                 null,
                 [
                   0
@@ -3041,7 +3041,7 @@
               ],
               [
                 4,
-                "fits: A",
+                "现金够：A",
                 null,
                 [
                   0
@@ -3209,7 +3209,7 @@
               ],
               [
                 4,
-                "fits: A",
+                "现金够：A",
                 null,
                 [
                   0
