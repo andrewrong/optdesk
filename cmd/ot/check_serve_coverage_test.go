@@ -20,6 +20,7 @@ var serveRouteAllow = map[string]string{
 	"company_data_page":     otherRoute,
 	"company_quarters_page": otherRoute,
 	"data_health_page":      otherRoute,
+	"glossary_page":         otherRoute,
 	"home_page":             otherRoute,
 	"household_page":        otherRoute,
 	"market_state_page":     otherRoute,

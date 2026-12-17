@@ -32,6 +32,7 @@ The schema ids with the `const` of their `schema_version`:
 | page.valuation_params_page.v1 | 1 |
 | page.valuation_import_page.v1 | 1 |
 | page.strategy_replay_page.v1 | 1 |
+| page.glossary_page.v1 | 1 |
 | page.macro_page.v1 | 1 |
 | page.macro_page.v2 | 2 |
 | page.macro_summary.v1 | 1 |

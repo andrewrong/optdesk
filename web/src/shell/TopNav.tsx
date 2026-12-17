@@ -70,6 +70,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { label: '基础数据', path: '/base-data' },
       { label: '数据健康', path: '/data-health' },
       { label: '期权数据', path: '/options/data', prefix: true },
+      { label: '术语表', path: '/glossary' },
     ],
   },
 ]
