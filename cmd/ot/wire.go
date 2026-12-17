@@ -407,7 +407,7 @@ func newOptionTrackingPage(zone *time.Location, runID, buildID, scope string, r 
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone,
 		Ledger: r.Ledger, Account: r.Account, Candidates: r.Candidates, Eod: r.Eod, Catalog: r.Catalog,
 		Names: r.Names, Terms: r.Terms, Sessions: r.Sessions, Marks: r.Marks, Days: r.Days, Bars: r.Bars,
-		Tracker: optiontrack.New(), Replay: optionledger.New(),
+		Tracker: optiontrack.New(), Replay: optionledger.New(), FX: r.FX,
 		Params:     trackapi.TrackParams{MarkMaxAgeSessions: 3, RecentDays: 30},
 		CalendarID: instrumentclass.CalendarUS,
 	})
@@ -435,7 +435,7 @@ func newOptionNoticesPage(zone *time.Location, runID, buildID, scope, main strin
 	return option_notices_page.NewPage(option_notices_page.Config{
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone, Main: main, Aliases: aliases,
 		Account: acct, Candidates: cands, Earnings: earn, Sessions: sessions, CalendarID: instrumentclass.CalendarUS, Rule: rule, Params: params,
-		Sources: margin.sources, Closes: margin.closes, Marks: margin.marks,
+		Sources: margin.sources, Closes: margin.closes, Marks: margin.marks, FX: margin.fx,
 	})
 }
 

@@ -33,6 +33,7 @@ type noticeMargin struct {
 	sources map[string]string
 	closes  option_notices_page.CloseReader
 	marks   mark.Reader
+	fx      bar.FxRateReader
 }
 
 // marginSources reads the margin source of each alias from the setting raw.
