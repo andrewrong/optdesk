@@ -53,8 +53,9 @@ func mkGap(reason string) gap {
 // a missing quote is then the gap no_reader.
 type cells struct {
 	noQuotes bool
-	day      contracts.Day  // the page day, for the days to expiry
-	exDiv    map[string]any // the ex_dividend cell of each structure id, list only
+	day      contracts.Day            // the page day, for the days to expiry
+	exDiv    map[string]any           // the ex_dividend cell of each structure id, list only
+	earnings map[string]contracts.Day // the next report day of each underlying symbol, list only
 }
 
 // reasonOf is the gap reason of a figure, or "" when it has a value.

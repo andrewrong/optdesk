@@ -65,15 +65,14 @@ func (c Config) addAccounts(ctx context.Context, vm *viewModel, scope string, ma
 			vm.RunStatus = "partial"
 			continue
 		}
-		res := c.Structures().Evaluate(in, compute.StructureParams{MarkMaxAgeSessions: markMaxAgeSessions,
-			CaptureTarget: captureTarget, ExitDTE: exitDTE, CommissionDays: commissionDays})
+		res := c.Structures().Evaluate(in, structureParams())
 		exDiv, err := c.exDividends(ctx, res, ids, day)
 		if err != nil {
 			vm.RunStatus = "partial"
 			continue
 		}
 		cs := base
-		cs.exDiv = exDiv
+		cs.exDiv, cs.earnings = exDiv, in.Earnings
 		gaps += fillRows(vm, res, cs, other)
 		counts[other] = len(res.Structures) + len(res.Other)
 	}
@@ -142,8 +141,24 @@ func dteText(day contracts.Day, expiry string) string {
 	return fmt.Sprintf(dteDaysFmt, n)
 }
 
-// hintOf is the one sentence about a structure: the earned ratio reached the capture target, or expiry is near.
-func hintOf(s compute.Structure, day contracts.Day, expiry string) *string {
+// hintOf is the one sentence about a structure: the Chinese reasons of the defend side first, then the
+// earned ratio reached the capture target or expiry is near, then the long hold mark.
+func (c cells) hintOf(s compute.Structure, expiry string) *string {
+	parts := c.defendTexts(s)
+	if h := baseHint(s, c.day, expiry); h != nil {
+		parts = append(parts, *h)
+	}
+	if s.LongHold {
+		parts = append(parts, hintLongHold)
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return new(strings.Join(parts, hintSep))
+}
+
+// baseHint is the capture and near expiry sentence.
+func baseHint(s compute.Structure, day contracts.Day, expiry string) *string {
 	target := s.CaptureParam
 	if target == "" {
 		target = captureTarget
@@ -157,4 +172,62 @@ func hintOf(s compute.Structure, day contracts.Day, expiry string) *string {
 		return new(hintNearText)
 	}
 	return nil
+}
+
+// defendTexts are the Chinese texts of the defend reasons of s, in the order of its codes; capture and
+// exit_dte are said by baseHint.
+func (c cells) defendTexts(s compute.Structure) []string {
+	var out []string
+	for _, code := range s.DecideReasons {
+		if t := c.reasonText(s, code); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func (c cells) reasonText(s compute.Structure, code string) string {
+	switch code {
+	case "itm":
+		d, err := decimal.NewFromString(s.Figures.ExpiryDistance.Value)
+		if err != nil {
+			return fmt.Sprintf(hintItmFmt, "?")
+		}
+		return fmt.Sprintf(hintItmFmt, d.Neg().Mul(decimal.NewFromInt(100)).Round(1).String())
+	case "delta":
+		return deltaText(s)
+	case "loss":
+		e, err := decimal.NewFromString(s.Figures.EarnedShare.Value)
+		if err != nil {
+			return ""
+		}
+		return fmt.Sprintf(hintLossFmt, e.Neg().Round(1).String())
+	case "earnings":
+		d := c.earnings[s.Underlying]
+		if len(d) < len(dayLayout) {
+			return ""
+		}
+		return fmt.Sprintf(hintEarnFmt, string(d)[5:])
+	}
+	return ""
+}
+
+// deltaText is the delta of the one leg of s per contract, with the sign; a structure of several legs gets the
+// text without a number.
+func deltaText(s compute.Structure) string {
+	if len(s.Legs) != 1 {
+		return hintDeltaHigh
+	}
+	net, err1 := decimal.NewFromString(s.Greeks.Delta.Value)
+	qty, err2 := decimal.NewFromString(s.Legs[0].Quantity)
+	mult, err3 := decimal.NewFromString(s.Legs[0].Multiplier)
+	if err1 != nil || err2 != nil || err3 != nil || qty.Mul(mult).IsZero() {
+		return hintDeltaHigh
+	}
+	d := net.Div(qty.Mul(mult)).Round(2)
+	sign := ""
+	if d.IsNegative() {
+		sign, d = "−", d.Neg()
+	}
+	return fmt.Sprintf(hintDeltaFmt, sign+d.StringFixed(2))
 }

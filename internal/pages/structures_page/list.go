@@ -124,15 +124,14 @@ func buildList(ctx context.Context, c Config, alias string, day contracts.Day, a
 	if err != nil {
 		return nil, err
 	}
-	res := c.Structures().Evaluate(in, compute.StructureParams{MarkMaxAgeSessions: markMaxAgeSessions,
-		CaptureTarget: captureTarget, ExitDTE: exitDTE, CommissionDays: commissionDays})
+	res := c.Structures().Evaluate(in, structureParams())
 	exDiv, err := c.exDividends(ctx, res, ids, day)
 	if err != nil {
 		return nil, err
 	}
 	base := cells{noQuotes: c.Eod == nil || c.Terms == nil, day: day}
 	mainCells := base
-	mainCells.exDiv = exDiv
+	mainCells.exDiv, mainCells.earnings = exDiv, in.Earnings
 	gaps := fillRows(&vm, res, mainCells, alias)
 	if alias == c.Aliases[0] {
 		more, err := c.addAccounts(ctx, &vm, alias, len(res.Structures)+len(res.Other), day, base)
@@ -284,7 +283,7 @@ func (c cells) rowOf(s compute.Structure) row {
 	return row{
 		Symbol: symbol, Href: hrefOf(s.ID), KindText: kind, ExpiryText: expiry,
 		Moneyness: c.moneyness(s), Distance: c.percent(s.Figures.ExpiryDistance), Earned: c.percent(s.Figures.EarnedShare),
-		ExDividend: c.exDiv[s.ID], Compare: c.compare(s), DTEText: dteText(c.day, expiry), HintText: hintOf(s, c.day, expiry),
+		ExDividend: c.exDiv[s.ID], Compare: c.compare(s), DTEText: dteText(c.day, expiry), HintText: c.hintOf(s, expiry),
 		MaxLoss: c.listMaxLossCell(s),
 		MaxGain: c.listMoney(s.Figures.MaxGain), PnL: c.listMoney(s.Figures.UnrealizedPnL),
 	}

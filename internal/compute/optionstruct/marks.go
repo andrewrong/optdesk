@@ -2,6 +2,7 @@ package optionstruct
 
 import (
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,23 @@ const DefaultCaptureTarget = "0.50"
 // a caller passes it through StructureParams.ExitDTE.
 const DefaultExitDTE = 21
 
+// The defaults of the defend side of Decide; a caller passes them through StructureParams.
+const (
+	DefaultDefendDelta        = "0.5"
+	DefaultDefendLossMultiple = "2"
+	DefaultLongHoldOpenDTE    = 180
+)
+
+// The reason codes of Structure.DecideReasons.
+const (
+	ReasonCapture  = "capture"
+	ReasonExitDTE  = "exit_dte"
+	ReasonITM      = "itm"
+	ReasonDelta    = "delta"
+	ReasonLoss     = "loss"
+	ReasonEarnings = "earnings"
+)
+
 // The gaps the marked figures set besides those of optionstruct.go.
 const (
 	gapMissingQuote = "missing_quote"
@@ -33,6 +51,8 @@ type marker struct {
 	params compute.StructureParams
 	asOf   contracts.Day
 	days   []contracts.Day
+	// earnings is the next report day of each underlying symbol.
+	earnings map[string]contracts.Day
 }
 
 // legMark is the mark of one leg at mid and the profit it gives; gap names why not.
@@ -167,7 +187,8 @@ func (m marker) fill(s *compute.Structure, u unit) {
 	s.Figures.UnrealizedPnL = unrealized(marks)
 	s.Figures.EarnedShare, _ = earnedShare(u, s.Figures.UnrealizedPnL)
 	if shorts := shortLegs(u); len(shorts) == 1 {
-		s.Decide = m.decide(u, s.Figures.EarnedShare, shorts[0])
+		s.DecideReasons, s.LongHold = m.decide(s.Figures.EarnedShare, shorts[0])
+		s.Decide = len(s.DecideReasons) > 0
 	}
 	if len(u.legs) == 1 && u.legs[0].short() { // Decision 13: the compare row
 		s.CaptureParam, s.ExitDTEParam = m.params.CaptureTarget, itoa(m.params.ExitDTE)
@@ -218,16 +239,84 @@ func shortLegs(u unit) []leg {
 }
 
 // decide is true when the short leg expires within ExitDTE days or the earned share is at
-// least CaptureTarget (Decision 13).
-func (m marker) decide(u unit, earned compute.FigureValue, short leg) bool {
-	if target, ok := parseDec(m.params.CaptureTarget); ok && earned.Gap == "" {
-		if e, ok := parseDec(earned.Value); ok && e.Cmp(target) >= 0 {
-			return true
+// least CaptureTarget (Decision 13), or the defend side asks: the leg is in the money, its
+// |delta| reaches DefendDelta, the loss reaches DefendLossMultiple times the premium or a
+// report lies before its expiry. A long hold structure answers only capture, exit_dte and
+// loss. The codes come in that order.
+func (m marker) decide(earned compute.FigureValue, short leg) ([]string, bool) {
+	now, okNow := parseDay(m.asOf)
+	exp, okExp := parseDay(contracts.Day(short.p.Expiry))
+	var out []string
+	if share, ok := parseDec(earned.Value); ok && earned.Gap == "" {
+		if target, ok := parseDec(m.params.CaptureTarget); ok && share.Cmp(target) >= 0 {
+			out = append(out, ReasonCapture)
 		}
 	}
-	exp, ok1 := parseDay(contracts.Day(short.p.Expiry))
-	now, ok2 := parseDay(m.asOf)
-	return ok1 && ok2 && int(exp.Sub(now).Hours()/24) <= m.params.ExitDTE
+	if okNow && okExp && int(exp.Sub(now).Hours()/24) <= m.params.ExitDTE {
+		out = append(out, ReasonExitDTE)
+	}
+	hold := m.longHold(short, now, okNow, exp, okExp)
+	if !hold {
+		out = append(out, m.watchReasons(short, now, okNow, exp, okExp)...)
+	}
+	if m.lossReached(earned) {
+		out = append(out, ReasonLoss)
+	}
+	return reorder(out), hold
+}
+
+// reorder puts the codes in the fixed order of Structure.DecideReasons.
+func reorder(in []string) []string {
+	var out []string
+	for _, c := range []string{ReasonCapture, ReasonExitDTE, ReasonITM, ReasonDelta, ReasonLoss, ReasonEarnings} {
+		if slices.Contains(in, c) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// longHold tells whether the short leg had more than LongHoldOpenDTE days left when it was opened; with no
+// opening day it is the days left now.
+func (m marker) longHold(short leg, now time.Time, okNow bool, exp time.Time, okExp bool) bool {
+	if m.params.LongHoldOpenDTE <= 0 || !okExp {
+		return false
+	}
+	from, ok := parseDay(short.p.OpenedOn)
+	if !ok {
+		from, ok = now, okNow
+	}
+	return ok && int(exp.Sub(from).Hours()/24) > m.params.LongHoldOpenDTE
+}
+
+// watchReasons are the reasons itm, delta and earnings, which a long hold structure does not answer.
+func (m marker) watchReasons(short leg, now time.Time, okNow bool, exp time.Time, okExp bool) []string {
+	var out []string
+	if spot, gap := m.spotOf(short.p.Underlying); gap == "" {
+		if (short.p.Right == "P" && spot.Cmp(short.strike) < 0) || (short.p.Right == "C" && spot.Cmp(short.strike) > 0) {
+			out = append(out, ReasonITM)
+		}
+	}
+	if limit, ok := parseDec(m.params.DefendDelta); ok && limit.Sign() > 0 {
+		if q, gap := m.quoteOf(short); gap == "" && !m.stale(q.Day) {
+			if d, ok := parseDec(q.Delta); ok && new(big.Rat).Abs(d).Cmp(limit) >= 0 {
+				out = append(out, ReasonDelta)
+			}
+		}
+	}
+	if day, ok := m.earnings[short.p.Underlying]; ok && okNow && okExp {
+		if r, ok := parseDay(day); ok && !r.Before(now) && !r.After(exp) {
+			out = append(out, ReasonEarnings)
+		}
+	}
+	return out
+}
+
+// lossReached tells whether the earned share is at most minus DefendLossMultiple.
+func (m marker) lossReached(earned compute.FigureValue) bool {
+	mult, ok1 := parseDec(m.params.DefendLossMultiple)
+	e, ok2 := parseDec(earned.Value)
+	return ok1 && ok2 && earned.Gap == "" && mult.Sign() > 0 && e.Cmp(new(big.Rat).Neg(mult)) <= 0
 }
 
 func parseDay(d contracts.Day) (time.Time, bool) {

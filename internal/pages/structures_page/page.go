@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/dividend"
+	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
 // StockIDReader reads the instruments of type stock whose name is in names; a name returned once is one stock.
@@ -44,6 +45,10 @@ type Config struct {
 	Ledgers        compute.NewOptionLedgerFunc
 	Structures     compute.NewOptionStructuresFunc
 	Spreads        spreadlegsapi.NewSpreadFunc // nil gives the gap no_reader on the spread legs page; the other pages ignore it
+	// Underlying and Earnings give the next report day of a held underlying (its issuer from Underlying); either
+	// nil gives the rule no earnings.
+	Underlying underlying.Reader
+	Earnings   store.EarningsDateReader
 	// Notices gives the notice summary of each alias it knows on day; nil gives accounts without margin text.
 	Notices func(ctx context.Context, day contracts.Day) (map[string]AccountNotice, error)
 	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil gives the payoff no spot.

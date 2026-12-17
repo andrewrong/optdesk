@@ -145,8 +145,7 @@ func buildSpreads(ctx context.Context, c Config, alias string, day contracts.Day
 	if err != nil {
 		return nil, err
 	}
-	res := c.Structures().Evaluate(in, compute.StructureParams{MarkMaxAgeSessions: markMaxAgeSessions,
-		CaptureTarget: captureTarget, ExitDTE: exitDTE, CommissionDays: commissionDays})
+	res := c.Structures().Evaluate(in, structureParams())
 	spreads, singles := splitSpreads(res.Structures)
 	figs := c.Spreads().Spreads(spreadlegsapi.SpreadIn{
 		Structures: append(slices.Clone(spreads), res.Other...), AsOf: day})

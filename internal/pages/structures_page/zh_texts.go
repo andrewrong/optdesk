@@ -195,4 +195,11 @@ const (
 	usageHead      = "保证金占用 "
 	hintEarnedFmt  = "已赚 %d%%，可考虑平仓"
 	hintNearText   = "临近到期"
+	hintLongHold   = "长期持有"
+	hintSep        = "；"
+	hintItmFmt     = "价内 %s%%"
+	hintDeltaFmt   = "delta %s"
+	hintDeltaHigh  = "delta 偏高"
+	hintLossFmt    = "亏损 %s 倍权利金"
+	hintEarnFmt    = "财报 %s 早于到期"
 )

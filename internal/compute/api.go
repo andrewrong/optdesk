@@ -635,21 +635,33 @@ type StructureInput struct {
 	HeldDay     contracts.Day
 	AsOf        contracts.Day
 	SessionDays []contracts.Day
+	// Earnings is the next report day of each underlying symbol (the caller maps the issuer to the symbol);
+	// an underlying without an entry has no earnings rule.
+	Earnings map[string]contracts.Day
 }
 
-// StructureParams holds the parameters of Evaluate.
+// StructureParams holds the parameters of Evaluate. The defend parameters switch their rule off when empty
+// or zero: DefendDelta is the |delta| of the short leg (decimal text) at which a decision is asked,
+// DefendLossMultiple the multiple of the opening net premium the unrealized loss may reach (decimal text),
+// LongHoldOpenDTE the days left at opening above which the structure is long hold.
 type StructureParams struct {
 	MarkMaxAgeSessions int
 	CaptureTarget      string
 	ExitDTE            int
 	CommissionDays     int
+	DefendDelta        string
+	DefendLossMultiple string
+	LongHoldOpenDTE    int
 }
 
 // Structure is one recognised structure. Kind is one of put_spread, call_spread, put_debit_spread (new), call_debit_spread (new), calendar_spread (new),
 // diagonal_spread (new), long_straddle (new), short_straddle (new), long_strangle (new), short_strangle (new), iron_condor (new), reverse_iron_condor (new),
 // collar (new), covered_call, naked_call, short_put, long_put, long_call and other. A later unit of one alias whose first leg has the same PositionID gets
 // #2, #3 appended to ID, and the Quantity of a leg may be a part of the position's quantity. Decide is true when the short leg expires within ExitDTE days
-// or EarnedShare is at least CaptureTarget; the two Param texts are copied.
+// or EarnedShare is at least CaptureTarget, or (a single short leg) the defend side asks: the leg is in the money (itm), its |delta| is at least
+// DefendDelta (delta), the loss is DefendLossMultiple times the premium (loss) or a report lies before its expiry (earnings); DecideReasons holds
+// these codes in that order, with capture and exit_dte first. A LongHold structure (opened with more than LongHoldOpenDTE days left) is asked only
+// for capture, exit_dte and loss. The two Param texts are copied.
 type Structure struct {
 	ID, Alias, Underlying, Currency, Kind string
 	Legs                                  []StructureLeg
@@ -659,6 +671,8 @@ type Structure struct {
 	Levels                                []StructureLevel
 	Decide, PayoffWithStock               bool // PayoffWithStock: curve includes covered-call shares
 	CaptureParam, ExitDTEParam            string
+	DecideReasons                         []string
+	LongHold                              bool
 }
 
 // StructureLeg is one leg of a structure.
