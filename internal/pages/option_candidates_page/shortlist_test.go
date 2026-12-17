@@ -27,7 +27,7 @@ func TestShortListFromShortlister(t *testing.T) {
 	if got := l.Groups[1].Rows; len(got) != 2 || got[0].Strike.Main != "$90.00" || got[1].Strike.Main != "$85.00" {
 		t.Errorf("rows of AAA are not in the order of the result: %+v", got)
 	}
-	if l.Groups[1].Spot != "$96.50" || l.Groups[1].Summary != "2 rows, best 20.0%" {
+	if l.Groups[1].Spot != "$96.50" || l.Groups[1].Summary != "2 行，最高 20.0%" {
 		t.Errorf("group = %+v", l.Groups[1])
 	}
 	checkFigures(t, l.Groups[1].Rows[0])
@@ -37,13 +37,13 @@ func TestShortListFromShortlister(t *testing.T) {
 func checkFigures(t *testing.T, r shortRow) {
 	t.Helper()
 	if r.OTM.Main != "6.7%" || r.Delta.Main != "0.19" || r.Annualized.Main != "20.0%" || r.Expiry.Main != "2026-12-18" ||
-		r.Expiry.Sub == nil || *r.Expiry.Sub != "39d" {
+		r.Expiry.Sub == nil || *r.Expiry.Sub != "39 天" {
 		t.Errorf("row = %+v", r)
 	}
 	if r.Premium.Main != "$0.94" || r.Premium.Sub == nil || *r.Premium.Sub != "$42.00" {
 		t.Errorf("premium = %+v", r.Premium)
 	}
-	if r.Buy.Main != "$90.00" || r.Buy.Sub == nil || *r.Buy.Sub != "BE $84.58 vs $90.00, margin 6.0%" {
+	if r.Buy.Main != "$90.00" || r.Buy.Sub == nil || *r.Buy.Sub != "盈亏平衡价 $84.58 对 $90.00，余量 6.0%" {
 		t.Errorf("buy = %+v", r.Buy)
 	}
 }
@@ -51,7 +51,7 @@ func checkFigures(t *testing.T, r shortRow) {
 func checkBadges(t *testing.T, l *shortListView) {
 	t.Helper()
 	r, w := l.Groups[1].Rows[0], l.Groups[0].Rows[0]
-	if len(w.Badges) != 1 || w.Badges[0].Code != "wide_spread" || w.Badges[0].Label != "Wide spread" || w.Badges[0].Gloss == "" {
+	if len(w.Badges) != 1 || w.Badges[0].Code != "wide_spread" || w.Badges[0].Label != "买卖价差大" || w.Badges[0].Gloss == "" {
 		t.Errorf("badges = %+v", w.Badges)
 	}
 	if len(r.Badges) != 0 {
@@ -65,10 +65,10 @@ func TestShortListCountsLine(t *testing.T) {
 	res := shortResult(rows)
 	res.Scanned, res.Shown = 2343, 3
 	l := listOf(t, shortConfig(rows, &fakeShortlister{res: res}, false))
-	if l.Counts != "Scanned 2,343 puts / Shown 3 rows, 2 underlyings" || l.RunDay != "Run day 2026-11-09" {
+	if l.Counts != "扫描 2,343 个 put / 显示 3 行，2 个标的" || l.RunDay != "运行日 2026-11-09" {
 		t.Errorf("counts = %q run_day = %q", l.Counts, l.RunDay)
 	}
-	if l.FoldedTitle != "All 3 puts (tier view and stored tables)" {
+	if l.FoldedTitle != "共 3 个 put（分档视图和存储表）" {
 		t.Errorf("folded = %q", l.FoldedTitle)
 	}
 	if len(l.Columns) != 8 || l.Columns[0].ID != "strike" || l.Columns[7].ID != "liquidity" {
@@ -89,10 +89,10 @@ func TestDroppedItemsOrderAndZeroOmitted(t *testing.T) {
 	if strings.Join(codes, ",") != "no_bid=2,otm_low=3,over_cap=1" {
 		t.Errorf("items = %v", codes)
 	}
-	if l.Dropped == nil || *l.Dropped != "Not shown 6" {
+	if l.Dropped == nil || *l.Dropped != "未显示 6" {
 		t.Errorf("dropped = %v", l.Dropped)
 	}
-	if l.DroppedItems[1].Label != "OTM below 5%" || l.DroppedItems[2].Label != "Over 3 per underlying" {
+	if l.DroppedItems[1].Label != "价外低于 5%" || l.DroppedItems[2].Label != "超过 3 个/标的" {
 		t.Errorf("labels = %+v", l.DroppedItems)
 	}
 	rows := shortRows()
@@ -137,7 +137,7 @@ func TestBuyLinkOnlyWithoutBuyPrice(t *testing.T) {
 	t.Parallel()
 	l := okList(t)
 	noBuy := l.Groups[0].Rows[0]
-	if noBuy.BuyLink == nil || *noBuy.BuyLink != "/plan/price-lines" || noBuy.Buy.Gap == nil || noBuy.Buy.Gap.Text != "No buy price" {
+	if noBuy.BuyLink == nil || *noBuy.BuyLink != "/plan/price-lines" || noBuy.Buy.Gap == nil || noBuy.Buy.Gap.Text != "没有买入价" {
 		t.Errorf("row without buy price = %+v", noBuy)
 	}
 	if noBuy.BuySource != nil {
@@ -163,7 +163,7 @@ func TestDeltaGapWhenEmpty(t *testing.T) {
 	t.Parallel()
 	c := shortScenario("shortlist_gaps")
 	r := listOf(t, c).Groups[0].Rows[0]
-	if r.Delta.Gap == nil || r.Delta.Main != "No delta" {
+	if r.Delta.Gap == nil || r.Delta.Main != "没有 Delta" {
 		t.Errorf("delta = %+v", r.Delta)
 	}
 }
@@ -174,10 +174,10 @@ func TestExpiryChipFromResult(t *testing.T) {
 	res := shortResult(rows)
 	res.DTEMin, res.DTEMax = "23", "44"
 	l := listOf(t, shortConfig(rows, &fakeShortlister{res: res}, false))
-	if l.Filters[0].ID != "expiry" || l.Filters[0].Value != "23-44 d" || !strings.Contains(l.Filters[0].Hint, "job.toml") {
+	if l.Filters[0].ID != "expiry" || l.Filters[0].Value != "23-44 天" || !strings.Contains(l.Filters[0].Hint, "job.toml") {
 		t.Errorf("chip = %+v", l.Filters[0])
 	}
-	want := map[string]string{"strike": "5-15%", "delta": "0.15-0.30", "cap": "3", "bid": "present", "open_interest": "present"}
+	want := map[string]string{"strike": "5-15%", "delta": "0.15-0.30", "cap": "3", "bid": "有", "open_interest": "有"}
 	for _, f := range l.Filters[1:] {
 		if want[f.ID] != f.Value {
 			t.Errorf("chip %s = %q", f.ID, f.Value)

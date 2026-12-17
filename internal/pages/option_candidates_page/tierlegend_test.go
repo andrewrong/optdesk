@@ -32,7 +32,7 @@ func TestLegendPrintsCurrentValues(t *testing.T) {
 		t.Fatalf("legend = %+v", view.Legend)
 	}
 	fits := legendText(view, "fits")
-	for _, want := range []string{"|delta| 不高于 0.25、现金够付全额行权价"} {
+	for _, want := range []string{"|Delta| 不高于 0.25、现金够付全额行权价"} {
 		if !strings.Contains(fits, want) {
 			t.Errorf("fits text %q lacks %q", fits, want)
 		}
@@ -109,7 +109,7 @@ func TestLegendTextsShort(t *testing.T) {
 	built.Account, built.Aliases = &fakeAccount{values: cashAt("A", "2026-11-09", "1.00")}, []string{"A"}
 	v := buildTiersOf(t, built)
 	want := map[string]string{
-		"fits":  "满足你的全部条件：有买入价、价外、|delta| 不高于 0.25、现金够付全额行权价。这不是买入建议。",
+		"fits":  "满足你的全部条件：有买入价、价外、|Delta| 不高于 0.25、现金够付全额行权价。这不是买入建议。",
 		"check": check, "grey": grey, "cash": cash,
 	}
 	for _, l := range v.Legend {
@@ -120,7 +120,7 @@ func TestLegendTextsShort(t *testing.T) {
 	none := tierConfig(rows, judge(true))
 	none.Aliases = []string{"A"}
 	v = buildTiersOf(t, none)
-	if got, w := legendText(v, "fits"), "满足你的全部条件：有买入价、价外、|delta| 不高于 0.25、现金只做标记。这不是买入建议。"; got != w {
+	if got, w := legendText(v, "fits"), "满足你的全部条件：有买入价、价外、|Delta| 不高于 0.25、现金只做标记。这不是买入建议。"; got != w {
 		t.Errorf("unbuilt fits = %q, want %q", got, w)
 	}
 	if got := legendText(v, "cash"); got != cashNoFigure {

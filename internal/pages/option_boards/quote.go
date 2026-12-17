@@ -16,8 +16,8 @@ const (
 	sourceArchive  = "close_archive"
 )
 
-// archiveLabel is the word of a stored close value, shown with its date ("close archive, 11 Nov").
-const archiveLabel = "close archive"
+// archiveLabel is the word of a stored close value, shown with its date (the gap word).
+const archiveLabel = zhX11
 
 // The stored statuses of obs.option_open a page shows; any other status has no usable quote and the row falls back
 // to its close archive value.
@@ -115,13 +115,13 @@ func (q quoteSource) archive(instrumentID int) quote {
 	return quote{AsOf: archiveText(day), Source: sourceArchive}
 }
 
-// archiveText is "close archive, 11 Nov" of a day text; a text that is not a day is shown as it is.
+// archiveText is the gap word of a day text; a text that is not a day is shown as it is.
 func archiveText(day string) string {
 	t, err := time.Parse(time.DateOnly, day)
 	if err != nil {
-		return archiveLabel + ", " + day
+		return archiveLabel + zhX12 + day
 	}
-	return archiveLabel + ", " + t.Format("2 Jan")
+	return archiveLabel + zhX12 + t.Format(zhX13)
 }
 
 // dataTypeOf names the broker market data type: 1 live, 2 frozen, 3 delayed, 4 delayed frozen (shown as delayed);
@@ -142,7 +142,7 @@ func dataTypeOf(t int) *string {
 }
 
 // livePrices is the raw decimal text of the prices of an open pull or refresh row, shown next to the quote that names it.
-// A field the row does not hold is "n/a"; it is never filled from the close archive, whose label it would not carry.
+// A field the row does not hold is the gap word; it is never filled from the close archive, whose label it would not carry.
 type livePrices struct {
 	Bid, Ask, Delta, IV, Theta, Gamma, Vega, Volume string
 }
@@ -166,7 +166,7 @@ func (q quoteSource) live(instrumentID int) *livePrices {
 	return p
 }
 
-// DeltaText is the delta as displayed: signed with the minus sign, or "n/a".
+// DeltaText is the delta as displayed: signed with the minus sign, or the gap word.
 func (p livePrices) DeltaText() string {
 	if p.Delta == gapText {
 		return gapText

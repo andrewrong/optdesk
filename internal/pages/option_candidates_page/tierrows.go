@@ -288,7 +288,7 @@ func (e rowEnv) fieldsOf(v optiontierapi.Verdict, c store.Candidate, pos int) []
 	return fields
 }
 
-// storedCell is a stored optional text as its cell; no text is the gap "not stored".
+// storedCell is a stored optional text as its cell; no text is the gap the gap word.
 func storedCell(p *string, f func(*string) any) any {
 	if p == nil {
 		return mkGap("missing_input", gapNotStored)

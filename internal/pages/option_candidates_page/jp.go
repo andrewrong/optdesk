@@ -14,7 +14,7 @@ import (
 
 const (
 	colSecuredID    = "cash_secured"
-	colSecuredLabel = "Cash to secure"
+	colSecuredLabel = zhX22
 	jpZone          = "Asia/Tokyo"
 )
 

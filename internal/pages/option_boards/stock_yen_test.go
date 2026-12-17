@@ -47,10 +47,10 @@ func TestStockYenShowsUSD(t *testing.T) {
 	p, b := buildStockPayload(t, yenStockCfg(yenFX{rate: "125", day: time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)}), stockDay)
 	text := string(b)
 	for _, want := range []string{
-		"Strike ¥2,500 (≈$20.00)",
-		"Strike × multiplier ¥250,000 (≈$2,000)",
-		"Premium ¥1,200 (≈$9.60)",
-		"Last price ¥2,650 (≈$21.20)",
+		"行权价 ¥2,500 (≈$20.00)",
+		"行权价 × 乘数 ¥250,000 (≈$2,000)",
+		"权利金 ¥1,200 (≈$9.60)",
+		"现价 ¥2,650 (≈$21.20)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("page has no %q", want)
@@ -70,7 +70,7 @@ func TestStockYenNoFX(t *testing.T) {
 	if strings.Contains(text, "≈$") {
 		t.Errorf("page has a dollar value without a rate")
 	}
-	if !strings.Contains(text, "Strike × multiplier ¥250,000") {
+	if !strings.Contains(text, "行权价 × 乘数 ¥250,000") {
 		t.Errorf("page lost its yen amounts")
 	}
 	if p.Notice == nil || !strings.Contains(*p.Notice, "没有可用的 USDJPY 汇率") {

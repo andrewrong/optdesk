@@ -15,7 +15,7 @@ func TestMarksCellShowsOpenSourceHints(t *testing.T) {
 	}
 	for i, hint := range []string{
 		"数据来源：收盘",
-		"Open interest is from an earlier session",
+		"OI 取自更早的交易日",
 	} {
 		if !strings.Contains(cell.Badges[i], hint) {
 			t.Errorf("badge %d = %q, want hint %q", i, cell.Badges[i], hint)

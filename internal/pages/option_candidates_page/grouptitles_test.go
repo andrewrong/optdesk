@@ -7,7 +7,7 @@ func TestGroupTitlesByMarket(t *testing.T) {
 	t.Parallel()
 	c, _ := jpConfig(t)
 	p, _ := buildJP(t, c)
-	want := []string{"Short put · US", "Short put · JP", "Covered call", "Held call guard"}
+	want := []string{"Short put · 美股", "Short put · 日股", "covered call", "持有 call 保护"}
 	if len(p.Groups) != len(want) {
 		t.Fatalf("groups = %d, want %d", len(p.Groups), len(want))
 	}

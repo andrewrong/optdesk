@@ -34,9 +34,9 @@ const (
 type valueParts struct{ figure, day, reason string }
 
 const (
-	valueLabel     = "Valuation buy line B_hi"
-	gateLabel      = "Buy price used by the gate"
-	valueReviewTag = " (review "
+	valueLabel     = zhX172
+	gateLabel      = zhX173
+	valueReviewTag = zhX174
 	valueUSD       = "USD"
 )
 
@@ -87,7 +87,7 @@ func valueLineOf(cv *companyView, p valueParts) *valueLineView {
 	hint, gateHint := valueHintZh, gateHintZh
 	text := ""
 	if p.figure != "" {
-		text = p.figure + valueReviewTag + p.day + ")"
+		text = p.figure + valueReviewTag + p.day + zhX175
 	}
 	v := &valueLineView{Label: valueLabel, Text: text, Hint: &hint, GateLabel: gateLabel, GateText: notJudged, GateHint: &gateHint,
 		LineLabel: zhValueLineLabel, LineText: p.figure, RunState: runStateNone}

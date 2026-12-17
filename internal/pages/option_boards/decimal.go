@@ -24,7 +24,7 @@ const minus = "\x2d"
 
 var (
 	decimalPattern = regexp.MustCompile(`^(-?)([0-9]+)(?:\.([0-9]+))?$`)
-	weekdayNames   = [...]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
+	weekdayNames   = [...]string{zhX1, zhX2, zhX3, zhX4, zhX5, zhX6, zhX7}
 )
 
 var errBadDecimal = errors.New("option_boards: bad decimal text")
@@ -143,7 +143,7 @@ func monthDay(day contracts.Day) (string, error) {
 	return t.Format("01-02"), nil
 }
 
-// weekdayText is the Chinese weekday of a date text, "Fri" for a Friday; the date text is read as a date, with
+// weekdayText is the Chinese weekday of a date text, the gap word for a Friday; the date text is read as a date, with
 // no zone and no calendar.
 func weekdayText(day contracts.Day) (string, error) {
 	t, err := parseDay(day)

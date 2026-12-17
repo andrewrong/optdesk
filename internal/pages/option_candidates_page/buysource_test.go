@@ -71,7 +71,7 @@ func TestStripBuySourceBadge(t *testing.T) {
 			}
 		}
 	})[0]
-	if val.BuySource == nil || val.BuySource.Code != "valuation" || val.BuySource.Label != "Valuation buy zone" || val.BuyPrice == nil {
+	if val.BuySource == nil || val.BuySource.Code != "valuation" || val.BuySource.Label != "估值买入区间" || val.BuyPrice == nil {
 		t.Errorf("valuation strip = %+v", val)
 	}
 	hand := stripsOf(t, func(rows []store.Candidate) {
@@ -81,7 +81,7 @@ func TestStripBuySourceBadge(t *testing.T) {
 			}
 		}
 	})[0]
-	if hand.BuySource == nil || hand.BuySource.Code != "hand" || hand.BuySource.Label != "Hand price" {
+	if hand.BuySource == nil || hand.BuySource.Code != "hand" || hand.BuySource.Label != "手填价" {
 		t.Errorf("hand strip = %+v", hand.BuySource)
 	}
 	old := buildTiersOf(t, mustScenario(t)).Companies[0]
@@ -122,13 +122,13 @@ func TestStripNotJudgedText(t *testing.T) {
 	if bbb == nil {
 		t.Fatal("no BBB strip")
 	}
-	if bbb.BuyPrice != nil || bbb.BuyPriceNote == nil || *bbb.BuyPriceNote != "not judged" {
+	if bbb.BuyPrice != nil || bbb.BuyPriceNote == nil || *bbb.BuyPriceNote != "未判定" {
 		t.Errorf("strip = %+v", bbb)
 	}
-	if bbb.Valuation == nil || bbb.Valuation.GateText != "not judged" || bbb.Valuation.GateLabel != "Buy price used by the gate" {
+	if bbb.Valuation == nil || bbb.Valuation.GateText != "未判定" || bbb.Valuation.GateLabel != "闸门使用的买入价" {
 		t.Errorf("valuation = %+v", bbb.Valuation)
 	}
-	if bbb.BuySource == nil || bbb.BuySource.Code != "none" || bbb.BuySource.Label != "Not judged" {
+	if bbb.BuySource == nil || bbb.BuySource.Code != "none" || bbb.BuySource.Label != "未判定" {
 		t.Errorf("source = %+v", bbb.BuySource)
 	}
 }
@@ -137,7 +137,7 @@ func TestShortRowValuationBadge(t *testing.T) {
 	t.Parallel()
 	r := okList(t).Groups[1].Rows[0]
 	b := r.BuySource
-	if b == nil || b.Code != "valuation" || b.Label != "Valuation buy zone" || b.Gloss != zhBuySourceValuation || r.BuyLink != nil {
+	if b == nil || b.Code != "valuation" || b.Label != "估值买入区间" || b.Gloss != zhBuySourceValuation || r.BuyLink != nil {
 		t.Errorf("row = %+v", r)
 	}
 	noBuy := okList(t).Groups[0].Rows[0]

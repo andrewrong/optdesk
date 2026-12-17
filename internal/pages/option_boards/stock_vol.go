@@ -17,6 +17,7 @@ const (
 	volSubjectKind = "underlying"
 	volNoInput     = "no_input"
 	volEdgeLabel   = "edge"
+	volErrLabel    = "forecast_err"
 	volIVLabel     = "iv_name"
 )
 
@@ -25,18 +26,18 @@ type volFigure struct{ label, id string }
 
 // volFigures are the rows of the view, in the order written.
 var volFigures = []volFigure{
-	{"iv_name", "market.iv_ibkr"},
+	{volIVLabel, "market.iv_ibkr"},
 	{"rv20", "market.rv20"},
 	{"rv60", "market.rv60"},
 	{"rv120", "market.rv120"},
 	{"forecast", "market.vol_forecast"},
 	{volEdgeLabel, "market.vol_edge"},
 	{"ivp", "market.ivp_ibkr"},
-	{"forecast_err", "market.vol_forecast_err"},
+	{volErrLabel, "market.vol_forecast_err"},
 }
 
 // signedLabels are the difference rows, written with an explicit sign.
-var signedLabels = map[string]bool{volEdgeLabel: true, "forecast_err": true}
+var signedLabels = map[string]bool{volEdgeLabel: true, volErrLabel: true}
 
 // volReasons are the stored reason codes of a missing reading; an unknown or absent code is no_input.
 var volReasons = map[int]string{1: volNoInput, 2: "short_history", 3: "stale_input", 4: "zero_range", 5: "bad_input"}

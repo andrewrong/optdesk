@@ -77,7 +77,7 @@ func TestFigureColumnsCells(t *testing.T) {
 		t.Errorf("itm = %+v", itm)
 	}
 	ex := g.Main.Rows[1].Cells["excess"].(valueCell)
-	if ex.Text != "above 4.5%" || string(*ex.Value) != "450" {
+	if ex.Text != "高于 4.5%" || string(*ex.Value) != "450" {
 		t.Errorf("excess = %+v", ex)
 	}
 	if _, ok := g.Other.Rows[0].Cells["itm"]; ok {
@@ -89,7 +89,7 @@ func TestFigureBelowAndGaps(t *testing.T) {
 	t.Parallel()
 	f := &fakeFigs{res: optionfigapi.PutFigures{ExcessPercent: "1.0%", ExcessKey: "-100", ItmGap: "stale_input", ItmWhy: "cash rate is 9 days old"}}
 	g := buildGroup(groupSpecs[0], "2026-11-09", "2026-11-09", []store.Candidate{cand("short_put", 1, "ok")}, f, rateRead{}, evidenceSet{})
-	if c := g.Main.Rows[0].Cells["excess"].(valueCell); c.Text != "below 1.0%" || string(*c.Value) != "-100" {
+	if c := g.Main.Rows[0].Cells["excess"].(valueCell); c.Text != "低于 1.0%" || string(*c.Value) != "-100" {
 		t.Errorf("excess = %+v", c)
 	}
 	if c, ok := g.Main.Rows[0].Cells["itm"].(gap); !ok || c.Reason != "stale_input" || c.Text != "cash rate is 9 days old" {
@@ -173,11 +173,11 @@ func TestEarningsCell(t *testing.T) {
 	}
 	c.NextEarnings = nil
 	for state, want := range map[string][2]string{
-		"none": {"no_data", "No earnings date known"}, "absent": {"no_data", "No earnings date known"},
-		"listed":      {"no_data", "No earnings date known"},
-		"unsupported": {"no_data", "Earnings dates are not available for this company"},
-		"error":       {"missing_input", "Earnings date could not be read"},
-		"":            {"unreadable", "Unreadable"}, "weird": {"unreadable", "Unreadable"},
+		"none": {"no_data", "不知道财报日"}, "absent": {"no_data", "不知道财报日"},
+		"listed":      {"no_data", "不知道财报日"},
+		"unsupported": {"no_data", "这家公司没有财报日数据"},
+		"error":       {"missing_input", "财报日读不出来"},
+		"":            {"unreadable", "读不出"}, "weird": {"unreadable", "读不出"},
 	} {
 		c.EarningsState = state
 		if g, ok := earningsCell(c).(gap); !ok || g.Reason != want[0] || g.Text != want[1] {

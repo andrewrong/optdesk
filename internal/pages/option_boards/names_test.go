@@ -53,7 +53,7 @@ func TestNamesReaderError(t *testing.T) {
 func TestChainDayNoteShown(t *testing.T) {
 	t.Parallel()
 	p, _ := buildStockPayload(t, stockCfg(stockDay, stockFixture(), "AAPL"), stockDay)
-	if p.Notice == nil || !strings.HasSuffix(*p.Notice, ". Volume from 2026-11-09 (chain day)") {
+	if p.Notice == nil || !strings.HasSuffix(*p.Notice, ". 成交量取自 2026-11-09（期权链日）") {
 		t.Errorf("notice = %v", p.Notice)
 	}
 }

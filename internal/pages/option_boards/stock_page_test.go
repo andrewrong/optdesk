@@ -117,7 +117,7 @@ func TestStockNoKeyGolden(t *testing.T) {
 	t.Parallel()
 	p, b := buildStockPayload(t, stockCfg(stockDay, stockFixture(), "NOPE"), stockDay)
 	checkGolden(t, "stock_option_page_no_key", b)
-	if p.NoCard == nil || *p.NoCard != "No candidate rows for this underlying" || p.RunStatus != "partial" || p.Stale != nil || len(p.Matrix.Cells) != 0 {
+	if p.NoCard == nil || *p.NoCard != "该标的没有候选行" || p.RunStatus != "partial" || p.Stale != nil || len(p.Matrix.Cells) != 0 {
 		t.Errorf("unexpected empty page: %+v", p)
 	}
 }
@@ -144,7 +144,7 @@ func TestMatrixOrder(t *testing.T) {
 	if got := strings.Join(p.Matrix.Strikes, ","); got != "60,62,65" {
 		t.Errorf("strikes = %s", got)
 	}
-	if len(p.Matrix.Expiries) != 2 || p.Matrix.Expiries[0].Expiry != "2026-11-13" || p.Matrix.Expiries[0].Text != "11-13 Fri · 3 days" {
+	if len(p.Matrix.Expiries) != 2 || p.Matrix.Expiries[0].Expiry != "2026-11-13" || p.Matrix.Expiries[0].Text != "11-13 周五 · 3 天" {
 		t.Errorf("expiries = %+v", p.Matrix.Expiries)
 	}
 	if len(p.Matrix.Cells) != 3 || p.Matrix.Cells[0].Key != "c102" {
@@ -180,10 +180,10 @@ func TestMatrixFlagsFromGates(t *testing.T) {
 
 func checkFlagTexts(t *testing.T, p stockPayload, byKey map[string]matrixCell) {
 	t.Helper()
-	if c := byKey["c101"]; c.YieldText != "Annualised 12.3456%" || c.Premium != "Premium 1.20" || c.Delta != "Δ −0.15" || c.Volume != "Volume 250" {
+	if c := byKey["c101"]; c.YieldText != "年化 12.3456%" || c.Premium != "权利金 1.20" || c.Delta != "Δ −0.15" || c.Volume != "成交量 250" {
 		t.Errorf("c101 texts = %+v", c)
 	}
-	if byKey["c103"].Volume != "Volume n/a" {
+	if byKey["c103"].Volume != "成交量 无" {
 		t.Errorf("c103 volume = %q", byKey["c103"].Volume)
 	}
 	if len(p.Cards) != 2 || !p.Cards[1].Chosen || p.Cards[0].Chosen || p.Cards[0].Title != "put 62 11-20" {
@@ -194,7 +194,7 @@ func checkFlagTexts(t *testing.T, p stockPayload, byKey map[string]matrixCell) {
 func TestContractsElevenColumns(t *testing.T) {
 	t.Parallel()
 	p, _ := buildStockPayload(t, stockCfg(stockDay, stockFixture(), "AAPL"), stockDay)
-	if len(p.Contracts.Columns) != 11 || p.Contracts.Columns[6] != "Θ/day" {
+	if len(p.Contracts.Columns) != 11 || p.Contracts.Columns[6] != "Θ/天" {
 		t.Fatalf("columns = %v", p.Contracts.Columns)
 	}
 	if len(p.Contracts.Rows) != 3 {
@@ -209,7 +209,7 @@ func TestContractsElevenColumns(t *testing.T) {
 	if want := "11-13|65|1.20|1.30|−0.15|38.0%|−0.0200|0.0310|0.0500|250|12.3%"; got != want {
 		t.Errorf("row 1 = %s, want %s", got, want)
 	}
-	if !strings.Contains(strings.Join(p.Contracts.Rows[2].Cells, "|"), "n/a|n/a|n/a|n/a") {
+	if !strings.Contains(strings.Join(p.Contracts.Rows[2].Cells, "|"), "无|无|无|无") {
 		t.Errorf("row without eod = %v", p.Contracts.Rows[2].Cells)
 	}
 }
@@ -251,7 +251,7 @@ func TestStockStaleLabel(t *testing.T) {
 		rows[i].SessionDay = prev
 	}
 	p, _ := buildStockPayload(t, stockCfg(prev, rows, "AAPL"), stockDay)
-	if p.Stale == nil || p.Stale.Text != "Data day 2026-11-09, before today" || p.Stale.StaleAfter != "2026-11-09T23:59:59+08:00" ||
+	if p.Stale == nil || p.Stale.Text != "数据日 2026-11-09，早于今天" || p.Stale.StaleAfter != "2026-11-09T23:59:59+08:00" ||
 		p.Stale.DataTime != "2026-11-10T14:30:00+08:00" {
 		t.Errorf("stale = %+v", p.Stale)
 	}
@@ -275,13 +275,13 @@ func TestStockZoneRequired(t *testing.T) {
 
 func TestPremiumTextMissingBidIsGap(t *testing.T) {
 	t.Parallel()
-	if got := premiumText(""); got != "Premium n/a" {
+	if got := premiumText(""); got != "权利金 无" {
 		t.Errorf("empty bid: %q", got)
 	}
-	if got := premiumText("n/a"); got != "Premium n/a" {
+	if got := premiumText("无"); got != "权利金 无" {
 		t.Errorf("n/a bid: %q", got)
 	}
-	if got := premiumText("1.20"); got != "Premium 1.20" {
+	if got := premiumText("1.20"); got != "权利金 1.20" {
 		t.Errorf("bid 1.20: %q", got)
 	}
 }
@@ -296,7 +296,7 @@ func TestStockEmptyBidIsGap(t *testing.T) {
 	for _, c := range p.Matrix.Cells {
 		if c.Key == cellKey(101) {
 			found = true
-			if c.YieldText != "Annualised n/a" || c.Premium != "Premium n/a" {
+			if c.YieldText != "年化 无" || c.Premium != "权利金 无" {
 				t.Errorf("matrix cell = %q, %q", c.YieldText, c.Premium)
 			}
 		}
@@ -305,7 +305,7 @@ func TestStockEmptyBidIsGap(t *testing.T) {
 		t.Fatal("cell 101 missing")
 	}
 	cells := p.Contracts.Rows[1].Cells
-	if cells[2] != "n/a" || cells[10] != "n/a" {
+	if cells[2] != "无" || cells[10] != "无" {
 		t.Errorf("contract cells = %v", cells)
 	}
 }
@@ -355,7 +355,7 @@ func TestStockMatrixSomeYieldKeepsGrid(t *testing.T) {
 	}
 	na := 0
 	for _, c := range p.Matrix.Cells {
-		if c.YieldText == "Annualised n/a" {
+		if c.YieldText == "年化 无" {
 			na++
 			if c.Key != cellKey(101) {
 				t.Errorf("unexpected n/a cell %s", c.Key)
@@ -376,8 +376,8 @@ func TestStockSpotFromCurrentPrice(t *testing.T) {
 		return shared.CurrentPrice{Price: "70.25", At: at, Stale: true}, true, nil
 	}
 	p, _ := buildStockPayload(t, c, stockDay)
-	if p.Top.Spot == nil || !strings.HasPrefix(*p.Top.Spot, "Last price 70.25") ||
-		!strings.Contains(*p.Top.Spot, "2026-11-10 14:05") || !strings.Contains(*p.Top.Spot, "stale") {
+	if p.Top.Spot == nil || !strings.HasPrefix(*p.Top.Spot, "现价 70.25") ||
+		!strings.Contains(*p.Top.Spot, "2026-11-10 14:05") || !strings.Contains(*p.Top.Spot, "已过期") {
 		t.Errorf("top spot = %v, want the cached 70.25 with its time and stale mark", p.Top.Spot)
 	}
 	for _, m := range p.Maps {
@@ -445,7 +445,7 @@ func TestLiveSpotMissingKeepsCacheOnStockPage(t *testing.T) {
 	c := stockCfg(stockDay, stockFixture(), "AAPL")
 	c.LiveSpot = func(string) (LiveSpot, bool) { return LiveSpot{}, false }
 	p, _ := buildStockPayload(t, c, stockDay)
-	if p.Top.Spot == nil || !strings.HasPrefix(*p.Top.Spot, "Last price 68") {
+	if p.Top.Spot == nil || !strings.HasPrefix(*p.Top.Spot, "现价 68") {
 		t.Errorf("top spot = %v, want the cached price text", p.Top.Spot)
 	}
 }

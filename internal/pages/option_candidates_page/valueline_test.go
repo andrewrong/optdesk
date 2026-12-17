@@ -44,10 +44,10 @@ func TestValueLineFromCalculator(t *testing.T) {
 	c, _ := valueConfig(valueState(valueEntry("AAA", valueReview())), calc)
 	cs := companiesOfBuild(t, c)
 	v := cs[0].Valuation
-	if v == nil || v.Reason != nil || v.Text != "$91.20 (review 2026-11-10)" {
+	if v == nil || v.Reason != nil || v.Text != "$91.20（复核 2026-11-10）" {
 		t.Fatalf("valuation = %+v", v)
 	}
-	if v.Label != "Valuation buy line B_hi" || v.GateLabel != "Buy price used by the gate" {
+	if v.Label != "估值买入线 B_hi" || v.GateLabel != "闸门使用的买入价" {
 		t.Errorf("labels = %q, %q", v.Label, v.GateLabel)
 	}
 	if len(calc.in) != 2 {
@@ -73,7 +73,7 @@ func TestStripFigureEqualsResolver(t *testing.T) {
 	zones, tables := zonesOf(st)
 	res := calc.Resolve(buypriceapi.Input{Symbol: "AAA", Currency: "USD", Zones: zones, Tables: tables})
 	m, ok := moneyText(res.Price, "USD")
-	if !ok || v.Text != m+" (review "+res.ReviewDay+")" || v.Text != "$91.24 (review 2026-11-10)" {
+	if !ok || v.Text != m+"（复核 "+res.ReviewDay+"）" || v.Text != "$91.24（复核 2026-11-10）" {
 		t.Errorf("text = %q, resolver price %q", v.Text, res.Price)
 	}
 	if !reflect.DeepEqual(calc.in[0], buypriceapi.Input{Symbol: "AAA", Currency: "USD", Zones: zones, Tables: tables}) {
@@ -194,7 +194,7 @@ func TestValueLineGateTextIsBuyPrice(t *testing.T) {
 	if cs[0].BuyPrice == nil || cs[0].Valuation.GateText != *cs[0].BuyPrice {
 		t.Errorf("AAA = %+v", cs[0])
 	}
-	if cs[1].BuyPrice != nil || cs[1].Valuation.GateText != "not judged" {
+	if cs[1].BuyPrice != nil || cs[1].Valuation.GateText != "未判定" {
 		t.Errorf("BBB = %+v", cs[1])
 	}
 }

@@ -5,56 +5,56 @@ import "github.com/andrewrong/optdesk/internal/compute/buypriceapi"
 // English texts of the short put list (candidates-page-v2.md Decisions 2, 9, 10, 11 and 14). The Chinese hints
 // and glosses are in zh_texts.go.
 const (
-	slRunDayHead   = "Run day "
-	slScanned      = "Scanned "
-	slPutsSep      = " puts / Shown "
-	slRows         = " rows, "
-	slUnderlyings  = " underlyings"
-	slFoldedHead   = "All "
-	slFoldedTail   = " puts (tier view and stored tables)"
-	slDroppedHead  = "Not shown "
-	slRowOne       = " row"
-	slRowMany      = " rows"
-	slBest         = ", best "
+	slRunDayHead   = zhX23
+	slScanned      = zhX24
+	slPutsSep      = zhX25
+	slRows         = zhX26
+	slUnderlyings  = zhX27
+	slFoldedHead   = zhX28
+	slFoldedTail   = zhX29
+	slDroppedHead  = zhX30
+	slRowOne       = zhX31
+	slRowMany      = zhX31
+	slBest         = zhX32
 	slRange        = "-"
 	slPct          = "%"
-	slDaysSuffix   = " d"
-	slMarginJoin   = ", margin "
-	slNoDelta      = "No delta"
-	slNoYield      = "No yield"
-	slNoBuyPrice   = "No buy price"
+	slDaysSuffix   = zhX33
+	slMarginJoin   = zhX34
+	slNoDelta      = zhX35
+	slNoYield      = zhX36
+	slNoBuyPrice   = zhX37
 	slPriceLines   = "/plan/price-lines"
 	slWideSpreadID = "wide_spread"
-	slWideSpread   = "Wide spread"
+	slWideSpread   = zhX38
 
-	slColStrikeID, slColStrikeLabel         = "strike", "Strike"
-	slColExpiryID, slColExpiryLabel         = "expiry", "Expiry"
-	slColOTMID, slColOTMLabel               = "otm", "OTM %"
+	slColStrikeID, slColStrikeLabel         = "strike", zhX8
+	slColExpiryID, slColExpiryLabel         = "expiry", zhX7
+	slColOTMID, slColOTMLabel               = "otm", zhX39
 	slColDeltaID, slColDeltaLabel           = "delta", "Delta"
-	slColPremiumID, slColPremiumLabel       = "premium", "Premium (bid)"
-	slColAnnualizedID, slColAnnualizedLabel = "annualized", "Annualized"
-	slColBuyID, slColBuyLabel               = "buy", "Buy price"
-	slColLiquidityID, slColLiquidityLabel   = "liquidity", "Liquidity"
+	slColPremiumID, slColPremiumLabel       = "premium", zhX40
+	slColAnnualizedID, slColAnnualizedLabel = "annualized", zhX41
+	slColBuyID, slColBuyLabel               = "buy", zhX42
+	slColLiquidityID, slColLiquidityLabel   = "liquidity", zhX43
 
-	slChipExpiryID, slChipExpiryLabel = "expiry", "Expiry"
-	slChipStrikeID, slChipStrikeLabel = "strike", "Strike below spot"
+	slChipExpiryID, slChipExpiryLabel = "expiry", zhX7
+	slChipStrikeID, slChipStrikeLabel = "strike", zhX44
 	slChipDeltaID, slChipDeltaLabel   = "delta", "|Delta|"
-	slChipCapID, slChipCapLabel       = "cap", "Max per underlying"
-	slChipBidID, slChipBidLabel       = "bid", "Bid"
-	slChipOIID, slChipOILabel         = "open_interest", "Open interest"
-	slChipPresent                     = "present"
+	slChipCapID, slChipCapLabel       = "cap", zhX45
+	slChipBidID, slChipBidLabel       = "bid", "bid"
+	slChipOIID, slChipOILabel         = "open_interest", "OI"
+	slChipPresent                     = zhX46
 
-	slDropOverHead = "Over "
-	slDropOverTail = " per underlying"
-	slDropOTMLow   = "OTM below "
-	slDropOTMHigh  = "OTM above "
+	slDropOverHead = zhX47
+	slDropOverTail = zhX48
+	slDropOTMLow   = zhX49
+	slDropOTMHigh  = zhX50
 )
 
 // dropLabels are the labels of the codes of optionshortlist; otm_low, otm_high and over_cap are written with
 // the bounds of the result by dropLabel.
 var dropLabels = map[string]string{
-	"bad_row": "Unreadable row", "no_bid": "No bid", "no_open_interest": "No open interest", "no_spot": "No spot",
-	"no_delta": slNoDelta, "delta_out": "Delta out of band",
+	"bad_row": zhX51, "no_bid": zhX52, "no_open_interest": zhX53, "no_spot": zhX54,
+	"no_delta": slNoDelta, "delta_out": zhX55,
 }
 
 // dropHints are the Chinese hints of the codes, by code.
@@ -66,7 +66,7 @@ var dropHints = map[string]string{
 
 // buySourceTexts are the label and Chinese gloss of each source code of buySourceCode.
 var buySourceTexts = map[string]struct{ label, gloss string }{
-	buypriceapi.SourceValuation: {"Valuation buy zone", zhBuySourceValuation},
-	buypriceapi.SourceHand:      {"Hand price", zhBuySourceHand},
+	buypriceapi.SourceValuation: {zhX56, zhBuySourceValuation},
+	buypriceapi.SourceHand:      {zhX57, zhBuySourceHand},
 	buypriceapi.SourceNone:      {tierGreyWord, zhBuySourceNone},
 }

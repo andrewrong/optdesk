@@ -5,20 +5,20 @@ const (
 	pageTitle    = zhPageTitle
 	estimateNote = zhEstimateNote
 	jpNote       = zhJPNote
-	bidLabel     = "Bid (EOD estimate)"
-	bidHint      = "Closing bid, sold on the next trading day, not a traded price"
-	itmHint      = "Model estimate of the chance the put ends in the money; not an assignment probability"
-	wordAbove    = "above"
-	wordBelow    = "below"
-	staleBadge   = "Stale"
+	bidLabel     = zhX58
+	bidHint      = zhX59
+	itmHint      = zhX60
+	wordAbove    = zhX61
+	wordBelow    = zhX62
+	staleBadge   = zhX63
 	dash         = "—"
-	unreadable   = "Unreadable"
-	passText     = "Pass"
+	unreadable   = zhX64
+	passText     = zhX1
 
-	gapNoReader       = "No candidate reader: cannot show"
-	gapUnknownCompany = "Unknown company key; the whole page is shown"
-	gapNoRun          = "No candidate run in the last 7 days"
-	gapNoRows         = "No candidates of this kind in the last 7 days"
+	gapNoReader       = zhX65
+	gapUnknownCompany = zhX66
+	gapNoRun          = zhX67
+	gapNoRows         = zhX68
 	fitSeparator      = " "
 	listSeparator     = ";"
 
@@ -31,7 +31,7 @@ const (
 	countsLineOpen  = zhCountsLineOpen
 	countsLineClose = zhCountsLineClose
 	countsLineTail  = zhCountsLineTail
-	countsGloss     = "Last close: the open pull had no usable quote, so the price is from the previous close."
+	countsGloss     = zhX69
 )
 
 // groupTitleOf is the title of a group: the two short-put groups differ by currency.
@@ -50,105 +50,105 @@ var groupTitles = map[string]string{
 
 // markHints are the short Chinese hints of the marks; a mark not listed is shown as it is stored.
 var markHints = map[string]string{
-	"itm":                     "in the money",
-	"earnings_unconfirmed":    "earnings date not confirmed",
-	"earnings_beyond_horizon": "earnings after the contract",
-	"no_dividend":             "no dividend",
-	"eod_fallback":            "Price is from the last close, the open pull had no usable quote for this stock",
-	"oi_prior_session":        "Open interest is from an earlier session",
+	"itm":                     zhX70,
+	"earnings_unconfirmed":    zhX71,
+	"earnings_beyond_horizon": zhX72,
+	"no_dividend":             zhX73,
+	"eod_fallback":            zhX74,
+	"oi_prior_session":        zhX75,
 	"no_jpy_rate":             markHintNoJPYRateZh,
 	"no_jpy_funds":            markHintNoJPYFundsZh,
-	"strong_buy":              "· Strike is at or below the buy price, ranked first", //
-	"above_buy_price":         "· Strike is above the buy price",                     // the dot is part of the hint: fitSeparator joins it
+	"strong_buy":              zhX76, //
+	"above_buy_price":         zhX77, // the dot is part of the hint: fitSeparator joins it
 }
 
 // fitHints are the hints of the stored fit words.
 var fitHints = map[string]string{
-	"fit":     "Enough cash",
-	"no_fit":  "Not enough cash",
-	"unknown": "Unknown",
+	"fit":     zhX78,
+	"no_fit":  zhX79,
+	"unknown": zhX80,
 }
 
 // reasonTexts holds the sentence of each known code: the codes of option-candidates.md Decisions 7, 11 and 12.
 var reasonTexts = map[string]string{
-	"no_buy_price":           "No buy price set",
-	"earnings_before_expiry": "Earnings date is before expiry",
-	"yield_below_cash":       "Annualised yield is not above the short-term Treasury rate",
-	"stale_chain":            "Option chain is not from the latest trading day",
-	"no_fx":                  "Different currency, not converted",
-	"no_free_shares":         "No free shares to cover",
-	"strike_floor":           "Strike is below the sell price floor",
-	"early_assignment_risk":  "Early assignment risk before the ex-dividend date",
-	"no_quote":               "No quote for this contract",
-	"no_bid":                 "No bid price",
-	"no_ask":                 "No ask price",
-	"small_bid_size":         "Too few contracts at the bid",
-	"wide_spread":            "Gap between bid and ask is too wide",
-	"low_open_interest":      "Too few open contracts",
-	"delayed_data":           "Quote is delayed, not live",
-	"above_buy_price":        "Strike is above the buy price",
-	"earnings_unsupported":   "Earnings dates are not available for this company",
-	"earnings_error":         "Earnings date could not be read",
-	"no_earnings":            "No earnings date known",
-	"stale_earnings":         "Earnings date is out of date",
-	"beyond_horizon":         "Earnings date is beyond the checked period",
-	"no_fit":                 "Not enough cash to cover the put",
-	"stale_account":          "Account data is out of date",
-	"no_account":             "No account data",
-	"no_rate":                "No short-term Treasury rate",
-	"stale_rate":             "Short-term Treasury rate is out of date",
-	"below_floor":            "Strike is below the price floor for selling",
-	"no_floor":               "No price floor set for selling",
-	"no_dividend_info":       "No dividend information",
-	"stale_dividend":         "Dividend information is out of date",
+	"no_buy_price":           zhX81,
+	"earnings_before_expiry": zhX82,
+	"yield_below_cash":       zhX83,
+	"stale_chain":            zhX84,
+	"no_fx":                  zhX85,
+	"no_free_shares":         zhX86,
+	"strike_floor":           zhX87,
+	"early_assignment_risk":  zhX88,
+	"no_quote":               zhX89,
+	"no_bid":                 zhX52,
+	"no_ask":                 zhX90,
+	"small_bid_size":         zhX91,
+	"wide_spread":            zhX92,
+	"low_open_interest":      zhX93,
+	"delayed_data":           zhX94,
+	"above_buy_price":        zhX95,
+	"earnings_unsupported":   zhX96,
+	"earnings_error":         zhX97,
+	"no_earnings":            zhX98,
+	"stale_earnings":         zhX99,
+	"beyond_horizon":         zhX100,
+	"no_fit":                 zhX101,
+	"stale_account":          zhX102,
+	"no_account":             zhX103,
+	"no_rate":                zhX104,
+	"stale_rate":             zhX105,
+	"below_floor":            zhX87,
+	"no_floor":               zhX106,
+	"no_dividend_info":       zhX107,
+	"stale_dividend":         zhX108,
 }
 
 // Texts of the evidence columns (candidates-evidence.md Decisions 6, 9, 10, 14 and 15).
 const (
-	evBelowBuyLabel   = "Below buy"
-	evOneSigmaLabel   = "One-sigma move"
-	evBidFcstLabel    = "Bid vs forecast price"
-	evSkewLabel       = "Skew"
-	evForecastLabel   = "Forecast vol"
+	evBelowBuyLabel   = zhX109
+	evOneSigmaLabel   = zhX110
+	evBidFcstLabel    = zhX111
+	evSkewLabel       = zhX112
+	evForecastLabel   = zhX113
 	evIVPLabel        = "IVP"
-	evVolEdgeLabel    = "Name IV vs forecast"
-	evLabelsLabel     = "Labels"
-	evDayHead         = "; data day "
-	evBadgeDay        = "data day in the badge"
-	evBelowBuyHint    = "The break-even is this far below your buy price, in dollars and as a share of it"
-	evOneSigmaHint    = "one-sigma = a one standard deviation move by expiry, from the contract's IV"
-	evSkewHint        = "skew = this contract's IV minus the IV of the at-the-money put, in percentage points"
-	evLabelsHint      = "Soft labels; they never change which row passes or where it is shown"
-	evForecastHint    = "the mean of the 20-, 60- and 120-session realised volatility"
-	evIVPHint         = "IV percentile: today's IV is at or above this share of the last year's days"
-	evVolEdgeHint     = "the name's implied volatility minus the forecast, in percentage points"
-	evBidFcstHintHead = "Bid minus a model price from the forecast vol (a proxy, sign often wrong; European, no dividends). "
-	trialRateSentence = "DGS3MO is the cash rate for every currency (a trial)."
-	evBidFcstDays     = " Data days: chain "
-	evBidFcstRate     = ", rate "
-	evNoRateDay       = "none"
+	evVolEdgeLabel    = zhX114
+	evLabelsLabel     = zhX115
+	evDayHead         = zhX116
+	evBadgeDay        = zhX117
+	evBelowBuyHint    = zhX118
+	evOneSigmaHint    = zhX119
+	evSkewHint        = zhX120
+	evLabelsHint      = zhX121
+	evForecastHint    = zhX122
+	evIVPHint         = zhX123
+	evVolEdgeHint     = zhX124
+	evBidFcstHintHead = zhX125
+	trialRateSentence = zhX126
+	evBidFcstDays     = zhX127
+	evBidFcstRate     = zhX128
+	evNoRateDay       = zhX129
 	trialRateNote     = zhTrialNote
 
-	evPerShare    = " per share ("
-	evPerContract = " per contract)"
-	evModelPrice  = "model price "
-	evSigmaBadge  = " sigma to break-even"
-	evATMBadge    = "ATM IV "
-	evATMAt       = " at "
-	evLastError   = "last error "
-	evAsOf        = "as of "
-	evPts         = " pts"
-	evDeltaNone   = "delta not stored"
+	evPerShare    = zhX130
+	evPerContract = zhX131
+	evModelPrice  = zhX132
+	evSigmaBadge  = zhX133
+	evATMBadge    = zhX134
+	evATMAt       = zhX135
+	evLastError   = zhX136
+	evAsOf        = zhX137
+	evPts         = zhX138
+	evDeltaNone   = zhX139
 
-	gapNoSpot      = "no spot"
-	gapNotStored   = "not stored"
-	gapNoATM       = "no ATM quote"
-	gapNoBuy       = "No buy price set"
-	gapNoForecast  = "No forecast volatility stored"
-	gapNoRate      = "No cash rate within 7 days (DGS3MO)"
-	gapNoFair      = "The model price could not be made"
-	gapNoReadings  = "No reading reader"
-	gapNoTicker    = "No ticker: readings are by ticker"
+	gapNoSpot      = zhX54
+	gapNotStored   = zhX140
+	gapNoATM       = zhX141
+	gapNoBuy       = zhX81
+	gapNoForecast  = zhX142
+	gapNoRate      = zhX143
+	gapNoFair      = zhX144
+	gapNoReadings  = zhX145
+	gapNoTicker    = zhX146
 	readNoReader   = "no_reader"
 	readNoInput    = "no_input"
 	forecastBrOpen = " ("
@@ -156,9 +156,9 @@ const (
 
 // labelTexts are the badge words of Evidence.Labels (Decision 14); a label not listed is shown as it is.
 var labelTexts = map[string]string{
-	"no_edge_at_bid":     "bid not above the forecast price",
-	"delta_outside_band": "delta outside the trial band",
-	"ex_div_inside_life": "ex-dividend inside the life",
+	"no_edge_at_bid":     zhX147,
+	"delta_outside_band": zhX148,
+	"ex_div_inside_life": zhX149,
 }
 
 // readingReasons are the stored reason codes of a missing reading, as the single-name page names them.

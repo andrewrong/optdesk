@@ -19,8 +19,8 @@ func TestReasonsFromGates(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []reason{
-		{"events", "block", "earnings_before_expiry", "Earnings date is before expiry"},
-		{"chain_fresh", "unknown", "stale_chain", "Option chain is not from the latest trading day"},
+		{"events", "block", "earnings_before_expiry", "财报日在到期日之前"},
+		{"chain_fresh", "unknown", "stale_chain", "期权链不是最新交易日的"},
 	}
 	if got := reasonsOf(gates); !reflect.DeepEqual(got, want) {
 		t.Errorf("reasons = %+v", got)
@@ -105,7 +105,7 @@ func TestAboveBuyMarkCarriesItsSentence(t *testing.T) {
 	if !ok {
 		t.Fatalf("cell = %#v", marksCell(c))
 	}
-	if want := []string{"above_buy_price · Strike is above the buy price"}; !reflect.DeepEqual(cell.Badges, want) {
+	if want := []string{"above_buy_price · 行权价高于买入价"}; !reflect.DeepEqual(cell.Badges, want) {
 		t.Errorf("badges = %v", cell.Badges)
 	}
 }
