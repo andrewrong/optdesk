@@ -116,9 +116,13 @@ type liveBroker struct {
 	block   chan struct{}
 	entered chan struct{}
 	err     error
+	spot    *float64 // the last price of a stock contract; nil: no data
 }
 
 func (b *liveBroker) Snapshot(_ context.Context, _ broker.Kind, cs []broker.Contract) ([]broker.Quote, error) {
+	if len(cs) > 0 && cs[0].SecType == "STK" { // the price of the underlying: not an option call
+		return b.stockQuotes(cs), nil
+	}
 	b.calls.Add(1)
 	b.mu.Lock()
 	b.sizes = append(b.sizes, len(cs))
@@ -138,6 +142,17 @@ func (b *liveBroker) Snapshot(_ context.Context, _ broker.Kind, cs []broker.Cont
 		out[i] = broker.Quote{Contract: c, Status: broker.StatusOK, Bid: &bid, Ask: &bid, ReceivedAt: time.Date(2026, 11, 11, 16, 0, 0, 0, time.UTC)}
 	}
 	return out, nil
+}
+
+func (b *liveBroker) stockQuotes(cs []broker.Contract) []broker.Quote {
+	out := make([]broker.Quote, len(cs))
+	for i, c := range cs {
+		out[i] = broker.Quote{Contract: c, Status: broker.StatusNoData}
+		if b.spot != nil {
+			out[i] = broker.Quote{Contract: c, Status: broker.StatusOK, Last: b.spot, ReceivedAt: time.Date(2026, 11, 11, 16, 0, 0, 0, time.UTC)}
+		}
+	}
+	return out
 }
 
 type liveRig struct {
@@ -177,7 +192,7 @@ func TestLiveRefreshOverlaysRowsWithTheRefreshSlot(t *testing.T) {
 	stored2 := contracts.OptionOpen{InstrumentID: 999, Slot: "0945", ReceivedAt: liveNoon.Add(-time.Hour)}
 	r.l.d.Stored = storedRows{stored, stored2}
 	a := r.l.refresh(t.Context(), []string{"aapl"})
-	if a.Notice != "3 of 3 quotes fresh" || a.Fresh != 3 || a.Total != 3 {
+	if !strings.HasPrefix(a.Notice, "3 of 3 quotes fresh") || a.Fresh != 3 || a.Total != 3 {
 		t.Fatalf("answer %+v", a)
 	}
 	rows, err := r.l.OptionOpen(t.Context(), liveDay)
@@ -204,7 +219,7 @@ func TestLiveRefreshReusesUnderSixtySeconds(t *testing.T) {
 	r.l.refresh(t.Context(), []string{"AAPL"})
 	r.clk.add(41 * time.Second)
 	a := r.l.refresh(t.Context(), []string{"AAPL"})
-	if a.Notice != "reused, 41 s old" || r.brk.calls.Load() != 1 {
+	if !strings.HasPrefix(a.Notice, "reused, 41 s old") || r.brk.calls.Load() != 1 {
 		t.Fatalf("%+v calls %d", a, r.brk.calls.Load())
 	}
 	r.clk.add(20 * time.Second)
@@ -400,7 +415,7 @@ func TestLiveStateEnabledFollowsTheSession(t *testing.T) {
 		t.Errorf("open: %+v", s)
 	}
 	r.l.refresh(t.Context(), []string{"AAPL"})
-	if s := r.l.state(t.Context(), []string{"AAPL"}); s.Notice != "3 of 3 quotes fresh" || s.Fresh != 3 || s.Total != 3 {
+	if s := r.l.state(t.Context(), []string{"AAPL"}); !strings.HasPrefix(s.Notice, "3 of 3 quotes fresh") || s.Fresh != 3 || s.Total != 3 {
 		t.Errorf("after a call: %+v", s)
 	}
 	closed := newLiveRig(t, false, nil, liveNoon)
@@ -468,7 +483,7 @@ func TestLiveRefreshFormRedirectsToTheStockPage(t *testing.T) {
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	s := r.l.state(t.Context(), []string{"AAPL"})
-	if s.Notice != "3 of 3 quotes fresh" || s.Fresh != 3 || s.Total != 3 {
+	if !strings.HasPrefix(s.Notice, "3 of 3 quotes fresh") || s.Fresh != 3 || s.Total != 3 {
 		t.Errorf("state after the form call: %+v", s)
 	}
 }
@@ -541,3 +556,61 @@ func TestServeLiveQuotesFlagWins(t *testing.T) {
 
 // remoteAddr is a listen address that is not loopback, built at run time.
 func remoteAddr() string { return net.JoinHostPort("localhost", "8080") }
+
+func liveSpotRig(t *testing.T, spot *float64) *liveRig {
+	t.Helper()
+	r := newLiveRig(t, true, append(liveItems(1, 3), liveItems(2, 3)...), liveNoon)
+	r.brk.spot = spot
+	return r
+}
+
+// covers: A1
+func TestLiveRefreshUpdatesSpot(t *testing.T) {
+	t.Parallel()
+	r := liveSpotRig(t, new(5480.0))
+	r.l.refresh(t.Context(), []string{"AAPL"})
+	got, ok := r.l.liveSpot("AAPL")
+	if !ok || got.Price != "5480" || !got.At.Equal(liveNoon) {
+		t.Fatalf("live spot %+v ok %v, want 5480 pulled at %s", got, ok, liveNoon)
+	}
+	if _, ok := r.l.liveSpot("MSFT"); ok {
+		t.Fatal("a symbol that was not refreshed has a live spot")
+	}
+}
+
+// covers: A2
+func TestLiveNoticeShowsPullTime(t *testing.T) {
+	t.Parallel()
+	r := liveSpotRig(t, new(5480.0))
+	a := r.l.refresh(t.Context(), []string{"AAPL"})
+	want := "实时：期权 2026-11-11 16:00:00 拉取（东京 01:00:00），股价 5480 同时拉取"
+	if !strings.Contains(a.Notice, want) {
+		t.Fatalf("notice %q, want it to contain %q", a.Notice, want)
+	}
+}
+
+// covers: A3
+func TestLiveNoticeOldestReused(t *testing.T) {
+	t.Parallel()
+	r := liveSpotRig(t, new(5480.0))
+	r.l.refresh(t.Context(), []string{"AAPL"})
+	r.clk.add(30 * time.Second)
+	a := r.l.refresh(t.Context(), []string{"AAPL", "MSFT"})
+	want := "最早 2026-11-11 16:00:00 拉取"
+	if !strings.Contains(a.Notice, want) {
+		t.Fatalf("notice %q, want it to contain %q", a.Notice, want)
+	}
+}
+
+// covers: A4
+func TestLiveSpotMissingKeepsCache(t *testing.T) {
+	t.Parallel()
+	r := liveSpotRig(t, nil)
+	a := r.l.refresh(t.Context(), []string{"AAPL"})
+	if _, ok := r.l.liveSpot("AAPL"); ok {
+		t.Error("a symbol without a pulled price has a live spot")
+	}
+	if !strings.Contains(a.Notice, "股价未更新") || !strings.Contains(a.Notice, "实时：期权 2026-11-11 16:00:00 拉取") {
+		t.Fatalf("notice %q, want the option pull time and 股价未更新", a.Notice)
+	}
+}

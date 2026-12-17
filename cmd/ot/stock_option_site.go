@@ -45,6 +45,7 @@ func stockBuild(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	cfg := stockConfig(a, rd, key, sitePrice(a, rd, clk.Now))
 	cfg.Candidates = cands
 	cfg.Refresh = rd.live.stateIn(ctx, syms, market)
+	cfg.LiveSpot = rd.live.liveSpot
 	return option_boards.NewStockPage(cfg).Build(ctx, nil, day, clk.Now().UTC())
 }
 

@@ -11,6 +11,9 @@ import (
 // spotTimeLayout is the layout of the price time in the top bar text.
 const spotTimeLayout = "2006-01-02 15:04"
 
+// liveTimeLayout is the full pull time of a live price.
+const liveTimeLayout = "2006-01-02 15:04:05"
+
 const staleMark = " · stale"
 
 const (
@@ -20,8 +23,10 @@ const (
 
 // fillTop writes the stored parts of the top bar; the day change, quote and refresh fields have no source and
 // stay null.
-func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, zone *time.Location) error {
-	if spot != nil {
+func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, live bool, zone *time.Location) error {
+	if spot != nil && live {
+		t.Spot = new(ZhSpotLabel + spot.Price + " · " + spot.At.In(zone).Format(liveTimeLayout) + ZhLiveMark)
+	} else if spot != nil {
 		t.Spot = new("Last price " + spot.Price + " · " + spot.At.In(zone).Format(spotTimeLayout) + staleIf(spot.Stale))
 	}
 	t.IV = new(ivMissing)

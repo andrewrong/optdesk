@@ -121,14 +121,18 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 		return nil, "", err
 	}
 	p.Top.Name = names.ticker(mine[0].UnderlyingID)
-	spot, err := cachedSpot(ctx, c, names.of(mine[0]))
+	spot, live, err := currentSpot(ctx, c, names.of(mine[0]))
 	if err != nil {
 		return nil, "", err
 	}
 	if spot != nil {
-		p.DataTimes = append(p.DataTimes, sourceTime{Source: spotSource, DataTime: zoneTime(spot.At, c.Zone)})
+		src := spotSource
+		if live {
+			src = spotLiveSource
+		}
+		p.DataTimes = append(p.DataTimes, sourceTime{Source: src, DataTime: zoneTime(spot.At, c.Zone)})
 	}
-	if err := fillTop(&p.Top, rows, spot, c.Zone); err != nil {
+	if err := fillTop(&p.Top, rows, spot, live, c.Zone); err != nil {
 		return nil, "", err
 	}
 	if ld.Stale {
@@ -149,7 +153,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 	if p.Cards, err = buildCards(rows, chosen, matrix.Cells); err != nil {
 		return nil, "", err
 	}
-	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot); err != nil {
+	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot, live); err != nil {
 		return nil, "", err
 	}
 	if noYieldAnywhere(matrix.Cells) {
@@ -233,6 +237,20 @@ func chosenIndex(rows []stockRow) int {
 
 // spotSource is the source name of the price time in data_times.
 const spotSource = "spot_cache"
+
+// spotLiveSource is the source name of the price time of a price the refresh pulled.
+const spotLiveSource = "spot_live"
+
+// currentSpot is the live price of the refresh when there is one (live true, never stale), else the cached price.
+func currentSpot(ctx context.Context, c StockConfig, symbol string) (*shared.CurrentPrice, bool, error) {
+	if c.LiveSpot != nil {
+		if l, ok := c.LiveSpot(symbol); ok {
+			return &shared.CurrentPrice{Price: l.Price, At: l.At}, true, nil
+		}
+	}
+	p, err := cachedSpot(ctx, c, symbol)
+	return p, false, err
+}
 
 // cachedSpot is the current price of symbol from the one reader; nil without a reader or a cached price. A reader
 // error is an error of the build.

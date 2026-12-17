@@ -37,6 +37,14 @@ type StockConfig struct {
 	Readings              store.ReadingViewReader // nil: every row of the volatility view is a gap
 	// CurrentPrice is the one reader of the current price (shared.PriceReader.Current); nil shows no price.
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
+	// LiveSpot is the price the refresh of today pulled for symbol (in memory); nil or false keeps the cached price.
+	LiveSpot func(symbol string) (LiveSpot, bool)
+}
+
+// LiveSpot is a price pulled by the live refresh and the time it was pulled.
+type LiveSpot struct {
+	Price string
+	At    time.Time
 }
 
 // NewStockPage is the stock_option_page page for c; its Build ignores the series reader and reads those of c.

@@ -52,13 +52,17 @@ func buildCards(rows []stockRow, chosen int, cells []matrixCell) ([]chosenCard, 
 }
 
 // buildMaps is one price map per matrix expiry: the cached spot and the break-even and strike of its ok rows.
-func buildMaps(rows []stockRow, expiries []matrixExpiry, spot *shared.CurrentPrice) ([]priceMap, error) {
+func buildMaps(rows []stockRow, expiries []matrixExpiry, spot *shared.CurrentPrice, live bool) ([]priceMap, error) {
 	maps := make([]priceMap, 0, len(expiries))
 	for _, e := range expiries {
 		pm := priceMap{Expiry: e.Expiry, Heading: e.Text, Description: "Move range n/a (compute has none yet)", Marks: []mapMark{}, Bands: []mapBand{}}
 		if spot != nil {
 			if _, ok := numberLiteral(spot.Price); ok {
-				pm.Marks = append(pm.Marks, mapMark{Kind: "spot", Price: spot.Price, Text: "Last price " + spot.Price})
+				text := "Last price " + spot.Price
+				if live {
+					text = ZhSpotLabel + spot.Price
+				}
+				pm.Marks = append(pm.Marks, mapMark{Kind: "spot", Price: spot.Price, Text: text})
 			}
 		}
 		for _, r := range rows {
