@@ -178,7 +178,7 @@ func TestStockPageVolView(t *testing.T) {
 	t.Parallel()
 	p := stockVolRows(t, siteReaders{cands: demoCandidates{}, view: okView{}})
 	for _, r := range p.VolView.Rows {
-		if r.Label == "rv20" && r.Text == "0.31" {
+		if r.Label == "rv20" && r.Text == "31.0%" {
 			return
 		}
 	}
@@ -213,7 +213,7 @@ func TestStockPageVolViewBySubject(t *testing.T) {
 	t.Parallel()
 	p := stockVolRows(t, siteReaders{cands: demoCandidates{}, view: demoOnlyView{}})
 	for _, r := range p.VolView.Rows {
-		if r.Label == "rv20" && r.Text == "0.31" {
+		if r.Label == "rv20" && r.Text == "31.0%" {
 			return
 		}
 	}

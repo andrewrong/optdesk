@@ -1,6 +1,8 @@
 package option_boards
 
 import (
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,6 +64,46 @@ func TestStockGreeksFixedDecimals(t *testing.T) {
 	for _, l := range lp.Contracts.Rows {
 		if l.Quote.Source == "open_pull" && (l.Cells[6] != "−0.0200" || l.Cells[7] != "0.0310" || l.Cells[8] != "0.0500") {
 			t.Errorf("live greeks = %v", l.Cells[6:9])
+		}
+	}
+}
+
+func TestStockVolAllRowsPercent(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	f := figuresOf("AAPL", "2026-11-10", "0.030000")
+	set := func(id, val string) {
+		f.rows[volKey{id, "AAPL"}] = []contracts.ReadingRecord{volRec("2026-11-10", val)}
+	}
+	set("market.rv20", "0.468253000000")
+	set("market.rv60", "0.368376000000")
+	set("market.vol_forecast_err", "-0.012000")
+	v := volOf(t, f, stockFixture(), "AAPL")
+	want := map[string]string{"rv20": "46.8%", "rv60": "36.8%", "edge": "+3.0%", "forecast_err": "-1.2%"}
+	for _, r := range v.Rows {
+		if w, ok := want[r.Label]; ok && r.Text != w {
+			t.Errorf("%s = %q, want %q", r.Label, r.Text, w)
+		}
+		if !strings.HasSuffix(r.Text, "%") {
+			t.Errorf("%s = %q, not a percent", r.Label, r.Text)
+		}
+	}
+	if v.Coaching != volAbove {
+		t.Errorf("coaching = %q, want above", v.Coaching)
+	}
+}
+
+func TestStockContractsYieldOneDecimal(t *testing.T) {
+	t.Parallel()
+	// covers: A2
+	p, _ := buildStockPayload(t, stockCfg(stockDay, stockFixture(), "AAPL"), stockDay)
+	for i, r := range p.Contracts.Rows {
+		y := r.Cells[10]
+		if y == gapText {
+			continue
+		}
+		if !regexp.MustCompile(`^-?\d+\.\d%$`).MatchString(y) {
+			t.Errorf("row %d yield = %q, want one decimal percent", i, y)
 		}
 	}
 }
