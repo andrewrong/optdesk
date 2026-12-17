@@ -117,7 +117,8 @@ func buildPositions(ctx context.Context, a *app, clk clock.Clock, dayFlag string
 	case kindResult:
 		page = a.deps.optionResultPage(option_result_page.Config{RunID: "ot-serve", BuildID: buildID,
 			Zone: a.profile.Zone, Aliases: aliases, Ledger: rd.ledger, Sessions: rd.sessions,
-			Ledgers: rd.ledgers, Results: rd.results}, alias)
+			Ledgers: rd.ledgers, Results: rd.results, Review: rd.review, Bars: rd.bars,
+			StockIDs: resultStockIDs(rd)}, alias)
 	}
 	vm, err := page.Build(ctx, nil, day, clk.Now().UTC())
 	if err != nil || gapText == "" {
@@ -161,4 +162,13 @@ func structuresConfig(a *app, rd siteReaders, aliases []string, buildID string, 
 		Ledgers: rd.ledgers, Structures: rd.structures, Bars: rd.bars, Dividends: rd.dividends,
 		StockIDs: structuresStockIDs(rd), CurrentPrice: currentPriceFunc(price), Notices: structuresNotices(a, rd),
 		Underlying: rd.underlying, Earnings: rd.earnings, Candidates: rd.cands}
+}
+
+// resultStockIDs is the stock-id reader of the result page, the same reader as the structures pages use; a nil
+// reader stays a nil interface: the early closes then have no expiry close.
+func resultStockIDs(rd siteReaders) option_result_page.StockIDReader {
+	if ids, ok := siteReaderOf[market_state_page.StockIDReader](rd, siteMarketStateIDsKey); ok && ids != nil {
+		return ids
+	}
+	return nil
 }

@@ -1,5 +1,66 @@
 {
   "$defs": {
+    "EarlyVsHold": {
+      "additionalProperties": false,
+      "description": "The early closes against holding to expiry, with one summary line per currency.",
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Title"
+        },
+        "note": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string",
+          "title": "Note"
+        },
+        "headers": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "title": "Headers"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "maxItems": 1000,
+          "type": "array",
+          "title": "Rows"
+        },
+        "summary": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "title": "Summary"
+        }
+      },
+      "required": [
+        "title",
+        "note",
+        "headers",
+        "rows",
+        "summary"
+      ],
+      "title": "EarlyVsHold",
+      "type": "object"
+    },
     "Pair": {
       "additionalProperties": false,
       "description": "A term and its value, both text as Python wrote them.",
@@ -199,6 +260,87 @@
       "title": "ResultSection",
       "type": "object"
     },
+    "ReviewFigure": {
+      "additionalProperties": false,
+      "description": "One headline value with a note.",
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Title"
+        },
+        "value": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Value"
+        },
+        "note": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string",
+          "title": "Note"
+        }
+      },
+      "required": [
+        "title",
+        "value",
+        "note"
+      ],
+      "title": "ReviewFigure",
+      "type": "object"
+    },
+    "ReviewTable": {
+      "additionalProperties": false,
+      "description": "A titled table of text cells; the front end only draws it.",
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "title": "Title"
+        },
+        "note": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string",
+          "title": "Note"
+        },
+        "headers": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "title": "Headers"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "maxItems": 1000,
+          "type": "array",
+          "title": "Rows"
+        }
+      },
+      "required": [
+        "title",
+        "note",
+        "headers",
+        "rows"
+      ],
+      "title": "ReviewTable",
+      "type": "object"
+    },
     "Series": {
       "additionalProperties": false,
       "description": "A chart's title and points. ``summary`` is the points' ``{label} {text}`` joined by ``；``, the\ntext that stands for the chart (its ARIA text); ``empty`` is the sentence that stands in when\nthere is no point (then ``summary`` is absent).",
@@ -353,6 +495,9 @@
       "title": "Build Id",
       "type": "string"
     },
+    "by_underlying": {
+      "$ref": "#/$defs/ReviewTable"
+    },
     "data_times": {
       "items": {
         "$ref": "#/$defs/SourceTime"
@@ -360,6 +505,9 @@
       "maxItems": 20,
       "title": "Data Times",
       "type": "array"
+    },
+    "early_vs_hold": {
+      "$ref": "#/$defs/EarlyVsHold"
     },
     "facts": {
       "items": {
@@ -458,6 +606,12 @@
       "minLength": 1,
       "title": "Title",
       "type": "string"
+    },
+    "trades": {
+      "$ref": "#/$defs/ReviewTable"
+    },
+    "win_rate": {
+      "$ref": "#/$defs/ReviewFigure"
     }
   },
   "required": [

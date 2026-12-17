@@ -421,3 +421,22 @@ func TestSiteDividendNilOpener(t *testing.T) {
 		t.Fatalf("dividends %v", rd.dividends)
 	}
 }
+
+func TestResultWirePrices(t *testing.T) {
+	t.Parallel()
+	// covers: A6
+	a, rec := positionsApp(t)
+	rd := withPositionsRules(a, positionsReaders())
+	rd.bars = fakeBarsReader{}
+	rd.ext = map[string]any{siteMarketStateIDsKey: market_state_page.StockIDReader(fakeStockReader{})}
+	h := siteHandler(a, positionsClock, "2026-11-05", rd, echoHandler, http.NotFoundHandler())
+	positionsGet(t, h, http.MethodGet, "/"+siteResultRoute)
+	c := rec.last(t)
+	if c.res.Bars == nil || c.res.StockIDs == nil || c.res.Review == nil {
+		t.Errorf("result config: bars %v, stock ids %v, review %v", c.res.Bars, c.res.StockIDs, c.res.Review != nil)
+	}
+	positionsGet(t, h, http.MethodGet, "/"+siteResultRoute+"?account=nobody")
+	if c := rec.last(t); c.res.Bars != nil || c.res.StockIDs != nil {
+		t.Errorf("gap case: bars %v, stock ids %v", c.res.Bars, c.res.StockIDs)
+	}
+}
