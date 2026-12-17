@@ -35,19 +35,21 @@ type today struct {
 	DataLine *Link       `json:"data_line,omitempty"`
 }
 
+type noticeRow struct {
+	Severity string `json:"severity"`
+	Title    string `json:"title"`
+	Contract string `json:"contract"`
+	Expiry   string `json:"expiry"`
+	Facts    []struct {
+		Label string `json:"label"`
+		Text  string `json:"text"`
+	} `json:"facts"`
+}
+
 type noticesView struct {
 	Accounts []struct {
-		Alias   string `json:"alias"`
-		Notices []struct {
-			Severity string `json:"severity"`
-			Title    string `json:"title"`
-			Contract string `json:"contract"`
-			Expiry   string `json:"expiry"`
-			Facts    []struct {
-				Label string `json:"label"`
-				Text  string `json:"text"`
-			} `json:"facts"`
-		} `json:"notices"`
+		Alias   string      `json:"alias"`
+		Notices []noticeRow `json:"notices"`
 	} `json:"accounts"`
 }
 
@@ -116,6 +118,7 @@ func noticeItems(doc []byte) ([]todayItem, error) {
 	}
 	for _, sev := range []string{"act", "warn"} {
 		for _, a := range v.Accounts {
+			hasUsage := hasMarginUsage(a.Notices)
 			for _, n := range a.Notices {
 				if n.Severity != sev || len(out) >= maxTodayItems {
 					continue
@@ -130,6 +133,9 @@ func noticeItems(doc []byte) ([]todayItem, error) {
 					facts[zh] = f.Text
 				}
 				text := who + noticeSep + zhPart(n.Title)
+				if _, isShort := facts[factDue]; isShort && hasUsage {
+					continue
+				}
 				if due, ok := facts[factDue]; ok {
 					text = fmt.Sprintf(cashShortFmt, who, due, facts[factAvailable], strings.TrimPrefix(facts[factLeft], "-"))
 				}
@@ -141,6 +147,19 @@ func noticeItems(doc []byte) ([]todayItem, error) {
 		}
 	}
 	return out, nil
+}
+
+// hasMarginUsage reports whether one of the notices of an account is a margin_usage notice; the account is then
+// judged by margin, so its cash_short notices are not shown.
+func hasMarginUsage(ns []noticeRow) bool {
+	for _, n := range ns {
+		for _, f := range n.Facts {
+			if zh, _, _ := strings.Cut(f.Label, " "); zh == factUsage {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func decideRows(doc []byte) ([]Link, string, error) {

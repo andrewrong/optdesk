@@ -109,6 +109,7 @@ const (
 
 	riskLineNotCounted = "家庭风险各块不含 %d 个账户"
 	riskLineShort      = "指派后现金：有 %d 个账户现金不够"
+	riskLineMarginOver = "有 %d 个账户保证金占用超 70%%"
 	riskLineHidden     = "家庭风险表只列前 60 行，另有 %d 行没有列出"
 )
 

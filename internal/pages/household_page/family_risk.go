@@ -33,7 +33,7 @@ type riskItem struct {
 // an error; another alias failing is left out of the sums and named in the gap of each block. Config.Marks or
 // Config.Holdings nil makes only the concentration the gap no_reader.
 func (c Config) familyRisk(ctx context.Context, aliases []string, res blockapi.FamilyResult, caps map[string]capture,
-	sessions []contracts.Day) (*riskBlocks, error) {
+	sessions []contracts.Day, day contracts.Day) (*riskBlocks, error) {
 	if c.FamilyRisk == nil {
 		return nil, nil
 	}
@@ -76,7 +76,26 @@ func (c Config) familyRisk(ctx context.Context, aliases []string, res blockapi.F
 		in.Accounts = append(in.Accounts, a)
 	}
 	out := c.FamilyRisk().FamilyRisk(in)
-	return layoutRisk(res, out, unread, haveMarks, c.notCountedLine(res)), nil
+	return layoutRisk(res, out, unread, haveMarks, c.notCountedLine(res), c.marginNotes(ctx, day)), nil
+}
+
+// marginNotes are the margin usage texts of the accounts whose margin source is real or estimate; an account
+// with no text (no hook, a failed read, no notice for it) is judged by cash like a cash account.
+func (c Config) marginNotes(ctx context.Context, day contracts.Day) map[string]MarginNote {
+	if c.Margin == nil || len(c.MarginSources) == 0 {
+		return nil
+	}
+	all, err := c.Margin(ctx, day)
+	if err != nil {
+		return nil
+	}
+	out := map[string]MarginNote{}
+	for alias, n := range all {
+		if src := c.MarginSources[alias]; (src == "real" || src == "estimate") && n.Text != "" {
+			out[alias] = n
+		}
+	}
+	return out
 }
 
 // notCountedLine is the lead note that counts the accounts of the book the blocks do not hold.
@@ -146,7 +165,8 @@ func riskBlock(title, meaning string, items []riskItem, total *compute.FigureVal
 }
 
 // layoutRisk copies the text of the figure's result into the four blocks.
-func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread []string, haveMarks bool, lead []string) *riskBlocks {
+func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread []string, haveMarks bool, lead []string,
+	margin map[string]MarginNote) *riskBlocks {
 	r := &riskBlocks{leadNotes: lead}
 
 	var puts []riskItem
@@ -164,8 +184,20 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 	r.obligations = riskBlock(riskTitleObligations, riskMeaningObligations, puts, &out.NeedTotal, unread)
 
 	var accts []riskItem
+	shortCash, overMargin := out.ShortCount, 0
 	for _, a := range out.Accounts {
 		it := riskItem{name: familyAccountLabel(a.Alias), scope: a.Alias, amount: a.CashAfter}
+		if m, ok := margin[a.Alias]; ok {
+			it.note = clip(m.Text)
+			if a.Short {
+				shortCash--
+			}
+			if m.Over {
+				overMargin++
+			}
+			accts = append(accts, it)
+			continue
+		}
 		cashC, cok := usdCell(a.Cash)
 		needC, nok := usdCell(a.Need)
 		if cok && nok {
@@ -177,8 +209,11 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 		accts = append(accts, it)
 	}
 	r.cashAfter = riskBlock(riskTitleCashAfter, riskMeaningCashAfter, accts, &out.AfterTotal, unread)
-	if out.ShortCount > 0 {
-		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineShort, out.ShortCount))
+	if shortCash > 0 {
+		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineShort, shortCash))
+	}
+	if overMargin > 0 {
+		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineMarginOver, overMargin))
 	}
 
 	stress := []riskItem{

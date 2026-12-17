@@ -37,7 +37,18 @@ func householdConfig(a *app, rd siteReaders) household_page.Config {
 		Figures: pagefig.New, Marks: rd.marks, Holdings: pagefig.NewHoldings, Fx: rd.fx,
 		Statement: pageStatementAliases(a), Family: pagefig.NewFamily,
 		FamilyTrend: pagefig.NewFamilyTrend, FamilyRisk: pagefig.NewFamilyRisk,
+		MarginSources: householdMarginSources(a), Margin: householdMargin(a, rd),
 	}
+}
+
+// householdMarginSources is the margin source of each alias (OT_MARGIN_SOURCES, as the notices page reads it);
+// a book that cannot be read leaves every account judged by cash.
+func householdMarginSources(a *app) map[string]string {
+	book, err := a.loadBook()
+	if err != nil {
+		return nil
+	}
+	return marginSources(a.getenv(marginSourcesEnv), book.Main(), bookAliasList(book))
 }
 
 // buildHousehold builds household_page per request for the day of dayFlag or today and the account of the

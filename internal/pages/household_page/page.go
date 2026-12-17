@@ -57,6 +57,18 @@ type Config struct {
 	Underlying underlying.Reader
 	Earnings   store.EarningsDateReader
 	Held       blockapi.HeldFigure
+	// MarginSources is the margin source of each alias (real, estimate or cash; OT_MARGIN_SOURCES); an alias that
+	// is real or estimate is judged by margin usage in the family risk block, any other by cash. Margin gives, per
+	// alias, the margin usage text of the notices page; both nil leave every account judged by cash.
+	MarginSources map[string]string
+	Margin        func(ctx context.Context, day contracts.Day) (map[string]MarginNote, error)
+}
+
+// MarginNote is the margin usage of one account on the notices page: Text is its usage line (current and projected
+// ratio with the two limits, labelled as an estimate for an estimate) and Over is true when it is above the act limit.
+type MarginNote struct {
+	Text string
+	Over bool
 }
 
 // NewPage is the household_page page of one account; alias "" means the main account.
