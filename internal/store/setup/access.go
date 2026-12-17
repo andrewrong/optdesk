@@ -62,6 +62,7 @@ var accessRegistry = map[string]roleAccess{
 		Reads: []string{
 			"obs.macro_event",
 			"rd.series_point_r1", "rd.option_eod_r1", "rd.quote_snapshot_r1", "rd.option_terms_r1", "rd.instrument_r1",
+			"rd.instrument_spec_r1", "rd.instrument_identifier_r1",
 			"rd.job_gap_r1", "rd.expectation_r1", "rd.reading_r1", "rd.reading_parameter_r1", "rd.fundamental_fact_r1",
 			"rd.fundamental_fact_r2", "rd.option_candidate_r1", "rd.account_capture_r1", "rd.account_position_r1",
 			"rd.account_value_r1", "rd.account_execution_r1", "rd.earnings_date_r1", "rd.dividend_expectation_r1",

@@ -116,9 +116,8 @@ import (
 
 // deps holds the constructors the subcommands call; a test fills it with fakes.
 type deps struct {
-	newClock    clock.NewClockFunc
-	newCalendar clock.NewCalendarFunc
-	// newCalendarSource builds the lazy session source over the pyside socket (grpcbroker.NewCalendarSource).
+	newClock              clock.NewClockFunc
+	newCalendar           clock.NewCalendarFunc
 	newCalendarSource     newCalendarSourceFunc
 	newDiffer             clock.NewSessionDayDifferFunc
 	newCalendarRefresh    calendarrefresh.NewCalendarRefreshFunc
@@ -134,6 +133,7 @@ type deps struct {
 	dialBroker            broker.DialFunc
 	newReference          broker.NewReferenceFunc
 	openInstrument        store.OpenInstrumentFunc
+	openInstrumentView    func(ctx context.Context, dsn string) (instrumentView, error)
 	listSourceIdentifiers func(ctx context.Context, dsn string) ([]sourceIdentifier, error) // nil: sources show lists no identifiers
 	openOptionEod         store.OpenOptionEodFunc
 	openQuoteSnapshot     store.OpenQuoteSnapshotFunc
@@ -267,7 +267,7 @@ var defaultReadEnv store.ReadEnvFunc = setup.ReadEnv
 func newDeps() deps {
 	d := newBaseDeps()
 	d.ext = newExt()
-	d.openCandidateRW, d.openStrategyResults = openCandidateWriter, openStrategyResults
+	d.openCandidateRW, d.openStrategyResults, d.openInstrumentView = openCandidateWriter, openStrategyResults, openInstrumentViewDefault
 	// run-once and the scheduler build option_eod over the watch list; newOptionEod (job.toml, SPY) is what the dry run builds.
 	d.newOptionEodWatch, d.newOptionEod = optioneod.NewWithWatchSymbols, optioneod.NewWithSymbols
 	// option_eod_jp is built over the watch list too: each JP stock entry adds a key (the dry run included).

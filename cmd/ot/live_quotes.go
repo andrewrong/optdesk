@@ -145,14 +145,14 @@ func newLive(d liveDeps) (*liveQuotes, error) {
 // instrument store of the pages line; the client of the pyside socket is dialled at the first refresh. It returns a
 // close function. A missing store gives an error, never a half-wired route.
 func newLiveQuotes(ctx context.Context, a *app, clk clock.Clock, rd siteReaders) (*liveQuotes, func(), error) {
-	if rd.plan == nil || rd.optContracts == nil || a.deps.openInstrument == nil || a.deps.dialBroker == nil {
+	if rd.plan == nil || rd.optContracts == nil || a.deps.openInstrumentView == nil || a.deps.dialBroker == nil {
 		return nil, nil, errors.New("serve: --live-quotes needs the option open stores and the instrument store")
 	}
 	env, err := a.envFile()
 	if err != nil {
 		return nil, nil, err
 	}
-	insts, err := a.deps.openInstrument(ctx, env[pagesDSNName])
+	insts, err := a.deps.openInstrumentView(ctx, env[pagesDSNName])
 	if err != nil {
 		return nil, nil, causefDSN(err, env[pagesDSNName], "serve: --live-quotes could not open the instrument store")
 	}
