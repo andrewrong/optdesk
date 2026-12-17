@@ -21,6 +21,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -47,6 +48,9 @@ type Config struct {
 	Aliases               []string                    // the account aliases whose cash is read; nil gives the gap no_reader
 	Owner                 ownerset.Reader             // the stored rule parameters; nil gives the default 0.3
 	RuleParams            settingsapi.RuleParams      // resolves the stored parameters; nil gives the default 0.3
+	// FX reads the USDJPY rate of the yen group: it is passed to the tier judge and gives the dollar value written
+	// beside each yen amount; nil leaves the yen amounts without a dollar value and the funds of yen rows unknown.
+	FX bar.FxRateReader
 	// Valuation reads the current valuation of each company; nil gives no valuation block on the strips.
 	Valuation valuation.Reader
 	// Buy resolves the buy price of a company from its zones; nil gives no valuation block on the strips.

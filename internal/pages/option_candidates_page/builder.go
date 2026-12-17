@@ -79,7 +79,11 @@ func Build(ctx context.Context, c Config, series store.SeriesReader, day contrac
 	p := pageV2Of(vm)
 	p.Recaptures = recapturesOf(ctx, c)
 	p.ScanProgress = scanProgressOf(ctx, c)
-	return json.Marshal(p)
+	b, err := json.Marshal(p)
+	if err != nil {
+		return nil, err
+	}
+	return annotateYen(ctx, c, b, tokyoDay(generatedAt))
 }
 
 // buildModel is the view model of the page in the v1 shape (page.option_candidates_page.v1, schema_version 1);

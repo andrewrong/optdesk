@@ -102,6 +102,7 @@ func (t *tierer) Judge(in optiontierapi.Input) (optiontierapi.Result, error) {
 	p := fillParams(in.Params)
 	env := fundsEnv{accts: buildAccounts(in.Accounts, p), margins: buildMargins(in.Margins, p)}
 	env.built = cashBuilt(env.accts) || marginBuilt(env.margins)
+	env.fx, env.fxOK = readFX(in)
 	states := make([]*rowState, 0, len(in.Rows))
 	for _, r := range in.Rows {
 		s, err := t.judgeRow(r, p, env)
@@ -135,8 +136,9 @@ func (t *tierer) judgeRow(r optiontierapi.Row, p optiontierapi.Params, env funds
 		}
 	}
 	writeFigures(&s.v, r, n, p, ev, evaluated, grey)
-	// A yen row is never compared with USD funds: its cash cells are unknown and the row has no cash figure.
-	env.built = env.built && isUSD(r)
+	// A yen row is compared with USD funds only at a usable USDJPY rate; without one its cash cells are unknown (no_fx).
+	fits, _ := env.comparable(r)
+	env.built = env.built && fits
 	writeCash(s, n, env, p)
 	if grey != "" {
 		s.v.Tier, s.v.Grey = tierGrey, grey

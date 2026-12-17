@@ -77,7 +77,7 @@ func TestJPYCashOtherCurrency(t *testing.T) {
 	f := loadJPY(t)
 	// main and small hold USD; neither may be compared with a yen strike (a comparison would say short).
 	v := judgeJPY(t, f, f.JPY, "main", "small", "empty")
-	want := []struct{ alias, why string }{{"main", "other_currency"}, {"small", "other_currency"}, {"empty", "no_cash"}}
+	want := []struct{ alias, why string }{{"main", "no_fx"}, {"small", "no_fx"}, {"empty", "no_cash"}}
 	for i, w := range want {
 		c := v.Cash[i]
 		if c.Alias != w.alias || c.Verdict != "unknown" || c.Why != w.why || c.Free != "" || c.Committed != "" {

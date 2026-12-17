@@ -49,6 +49,7 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 		return nil, err
 	}
 	readers := candidateReaders{Cands: rd.cands, CandCur: rd.candCur, Names: rd.names, View: rd.view, Terms: rd.terms, Days: rd.days,
+		FX:        rd.fx,
 		Company:   queryOf(ctx).Get("company"),
 		Shortlist: newShortlister(), Price: sitePrice(a, rd, clk.Now),
 		Recapture:    recaptureStates(rd.jobReq, clk.Now(), watchMarketKeys(a)),

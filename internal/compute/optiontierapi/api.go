@@ -25,6 +25,9 @@ type Params struct {
 	UsageAct  string // "0.70"
 }
 
+// MaxFXAgeDays is the oldest a USDJPY rate may be, in days before Input.Day.
+const MaxFXAgeDays = 5
+
 // Margin sources of an account (OT_MARGIN_SOURCES); an account with no entry in Input.Margins is a cash account.
 const (
 	SourceReal     = "real"
@@ -74,6 +77,10 @@ type Input struct {
 	Rows     []Row
 	Accounts []AccountCash
 	Margins  []AccountMargin // the margin figure of the aliases judged by margin usage; nil judges every alias by cash
+	// USDJPY is the yen per dollar as decimal text and USDJPYDay the day it is for; a JPY row is judged in dollars
+	// at this rate when it is set and at most MaxFXAgeDays before Day, else its funds are unknown with no_fx.
+	USDJPY    string
+	USDJPYDay contracts.Day
 }
 
 // CashCell is one alias's verdict for one row: Verdict is fits, short or unknown; Free and Committed are
