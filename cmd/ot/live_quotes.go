@@ -94,6 +94,7 @@ type liveDeps struct {
 	Cands     store.CandidateReader      // the card contract of each symbol; nil: none
 	Names     store.InstrumentNameReader // the ticker of a card; nil: none
 	Dial      func(ctx context.Context) (broker.Broker, error)
+	Zone      *time.Location                       // the zone of the pull times in the notice; nil: UTC
 	After     func(time.Duration) <-chan time.Time // nil: time.After
 	Log       *slog.Logger                         // nil: slog.Default
 }
@@ -103,11 +104,16 @@ type liveAnswer struct {
 	Notice string `json:"notice"`
 	Fresh  int    `json:"fresh_count"`
 	Total  int    `json:"total_count"`
+
+	// The pull times of the rows and the price the notice speaks of; zero when nothing was pulled.
+	OptOldest, OptNewest, SpotAt time.Time `json:"-"`
 }
 
 type liveEntry struct {
-	at   time.Time
-	rows map[int]contracts.OptionOpen // by instrument id
+	at     time.Time                    // when the newest rows were pulled
+	rows   map[int]contracts.OptionOpen // by instrument id
+	spot   string                       // the price of the underlying pulled with the rows; "" none
+	spotAt time.Time
 }
 
 // liveQuotes holds the in-memory rows of the refresh calls and the limits of Decisions 15 and 17.
@@ -152,7 +158,7 @@ func newLiveQuotes(ctx context.Context, a *app, clk clock.Clock, rd siteReaders)
 	}
 	sock := filepath.Join(a.getenv("OT_HOME"), "run", "ibkr.sock")
 	d := liveDeps{
-		Clock: clk, Plan: rd.plan, Contracts: rd.optContracts, Insts: insts, Stored: rd.open, Cands: rd.cands, Names: rd.names,
+		Clock: clk, Zone: a.profile.Zone, Plan: rd.plan, Contracts: rd.optContracts, Insts: insts, Stored: rd.open, Cands: rd.cands, Names: rd.names,
 		Dial: func(ctx context.Context) (broker.Broker, error) {
 			return a.deps.dialBroker(ctx, sock, broker.Options{})
 		},
@@ -293,6 +299,32 @@ func (l *liveQuotes) stateIn(ctx context.Context, symbols []string, market strin
 	return s
 }
 
+// liveSpot is the price the refresh pulled today for symbol; false when there is none. Nil-safe.
+// A price of an earlier day is not shown.
+func (l *liveQuotes) liveSpot(symbol string) (option_boards.LiveSpot, bool) {
+	if l == nil {
+		return option_boards.LiveSpot{}, false
+	}
+	l.mu.Lock()
+	e := l.cache[strings.ToUpper(symbol)]
+	var spot string
+	var at time.Time
+	if e != nil {
+		spot, at = e.spot, e.spotAt
+	}
+	l.mu.Unlock()
+	if spot == "" {
+		return option_boards.LiveSpot{}, false
+	}
+	now := l.d.Clock.Now()
+	for _, m := range l.markets {
+		if m.dayOf(at) == m.dayOf(now) {
+			return option_boards.LiveSpot{Price: spot, At: at}, true
+		}
+	}
+	return option_boards.LiveSpot{}, false
+}
+
 // cleanSymbols upper-cases, drops empty and repeated symbols and keeps the first liveMaxSymbols.
 func cleanSymbols(in []string) []string {
 	var out []string
@@ -380,7 +412,8 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 	}
 	reused, reusedRows, oldest, ask := l.reuse(syms, now)
 	if len(ask) == 0 {
-		return liveAnswer{Notice: fmt.Sprintf("reused, %d s old", int(oldest.Seconds())), Fresh: reusedRows, Total: reusedRows}
+		a := liveAnswer{Notice: fmt.Sprintf("reused, %d s old", int(oldest.Seconds())), Fresh: reusedRows, Total: reusedRows}
+		return l.withPullTimes(a, syms)
 	}
 	targets, err := l.targets(ctx, open, now, ask)
 	if err != nil {
@@ -405,6 +438,7 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 	}
 	res := optionopen.Refresh(ctx, b, l.d.Clock, targets, chunk)
 	l.keep(targets, res.Rows, ask, l.d.Clock.Now())
+	l.keepSpots(ctx, b, targets, ask)
 	total, fresh := len(targets)+reusedRows, len(res.Rows)+reusedRows
 	notice := fmt.Sprintf("%d of %d quotes fresh", fresh, total)
 	if n := total - fresh; n > 0 {
@@ -413,7 +447,7 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 	if len(reused) > 0 {
 		notice += fmt.Sprintf("; reused, %d s old", int(oldest.Seconds()))
 	}
-	return liveAnswer{Notice: notice, Fresh: fresh, Total: total}
+	return l.withPullTimes(liveAnswer{Notice: notice, Fresh: fresh, Total: total}, syms)
 }
 
 // reuse splits syms into those whose newest refresh is under 60 s old (reused) and those to ask.

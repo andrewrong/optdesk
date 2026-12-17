@@ -406,3 +406,46 @@ func TestStockNoCachedPriceNoSpot(t *testing.T) {
 		t.Errorf("top spot = %q, want none without a cached price (stored 68 is not a source)", *p.Top.Spot)
 	}
 }
+
+func liveSpotCfg(price string) StockConfig {
+	c := stockCfg(stockDay, stockFixture(), "AAPL")
+	c.LiveSpot = func(string) (LiveSpot, bool) {
+		return LiveSpot{Price: price, At: time.Date(2026, 11, 10, 7, 45, 12, 0, time.UTC)}, true
+	}
+	return c
+}
+
+// covers: A1
+func TestLiveRefreshUpdatesSpotOnStockPage(t *testing.T) {
+	t.Parallel()
+	p, _ := buildStockPayload(t, liveSpotCfg("70.5"), stockDay)
+	want := "现价 70.5 · 2026-11-10 15:45:12 实时"
+	if p.Top.Spot == nil || *p.Top.Spot != want {
+		t.Errorf("top spot = %v, want %q", p.Top.Spot, want)
+	}
+	for _, m := range p.Maps {
+		for _, k := range m.Marks {
+			if k.Kind == "spot" && k.Price != "70.5" {
+				t.Errorf("map spot mark = %v, want 70.5", k)
+			}
+		}
+	}
+	var live, cache bool
+	for _, d := range p.DataTimes {
+		live = live || d.Source == "spot_live"
+		cache = cache || d.Source == "spot_cache"
+	}
+	if !live || cache {
+		t.Errorf("data_times = %v, want the live price time and no cache time", p.DataTimes)
+	}
+}
+
+func TestLiveSpotMissingKeepsCacheOnStockPage(t *testing.T) {
+	t.Parallel()
+	c := stockCfg(stockDay, stockFixture(), "AAPL")
+	c.LiveSpot = func(string) (LiveSpot, bool) { return LiveSpot{}, false }
+	p, _ := buildStockPayload(t, c, stockDay)
+	if p.Top.Spot == nil || !strings.HasPrefix(*p.Top.Spot, "Last price 68") {
+		t.Errorf("top spot = %v, want the cached price text", p.Top.Spot)
+	}
+}
