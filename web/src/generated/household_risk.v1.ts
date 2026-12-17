@@ -839,6 +839,7 @@ export interface HouseholdRisk {
   sigma: SigmaBlock;
   stale: StaleLabel;
   standard_metrics: MetricsBlock;
+  stress?: StressBlock;
   title: Title4;
   vega: VegaBlock;
   vega_title: VegaTitle;
@@ -946,6 +947,364 @@ export interface MetricTable {
 }
 export interface MetricRow {
   cells: Cells1;
+}
+export interface StressBlock {
+  gap: Gap | null;
+  /**
+   * @minItems 6
+   * @maxItems 6
+   */
+  heads: [string, string, string, string, string, string];
+  meaning: string;
+  /**
+   * @maxItems 20
+   */
+  notes:
+    | []
+    | [string]
+    | [string, string]
+    | [string, string, string]
+    | [string, string, string, string]
+    | [string, string, string, string, string]
+    | [string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+    | [string, string, string, string, string, string, string, string, string, string, string, string, string, string]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ]
+    | [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ];
+  range_text: string;
+  /**
+   * @maxItems 20
+   */
+  rows:
+    | []
+    | [StressRow]
+    | [StressRow, StressRow]
+    | [StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow]
+    | [StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow, StressRow]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ]
+    | [
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow,
+        StressRow
+      ];
+  title: string;
+}
+export interface StressRow {
+  assignment_cash?: StressMoney;
+  data_day: string;
+  excess_ratio_text?: string;
+  /**
+   * @maxItems 200
+   */
+  ladder: StressPoint[];
+  move_text?: string;
+  name: string;
+  worst_loss: StressMoney;
+}
+export interface StressMoney {
+  text: string;
+  value: number;
+}
+export interface StressPoint {
+  assignment_cash_text: string;
+  move_text: string;
+  pnl_text: string;
 }
 export interface VegaBlock {
   gap?: Gap | null;

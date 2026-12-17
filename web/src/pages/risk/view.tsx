@@ -130,6 +130,55 @@ function VegaBlock({ title, block }: { title: string; block: Payload['vega'] }) 
   )
 }
 
+function StressBlock({ block }: { block: NonNullable<Payload['stress']> }) {
+  const [name, loss, move, cash, ratio, day] = block.heads
+  const rows = block.rows.map((row) => ({
+    name: figure(row.name, row.name),
+    loss: figure(row.worst_loss.text, row.worst_loss.value),
+    move: figure(row.move_text ?? '', row.move_text ?? ''),
+    cash: figure(row.assignment_cash?.text ?? '', row.assignment_cash?.value ?? ''),
+    ratio: figure(row.excess_ratio_text ?? '', row.excess_ratio_text ?? ''),
+    day: figure(row.data_day, row.data_day),
+  }))
+  return (
+    <Block name="stress" title={block.title} meaning={block.meaning} gap={block.gap ?? null}>
+      <p className="text-xs text-muted-foreground" data-range>
+        {block.range_text}
+      </p>
+      <DataTable
+        columns={[
+          labelColumn('name', name),
+          labelColumn('loss', loss, 'right'),
+          labelColumn('move', move),
+          labelColumn('cash', cash, 'right'),
+          labelColumn('ratio', ratio, 'right'),
+          labelColumn('day', day),
+        ]}
+        rows={rows}
+      />
+      {block.rows
+        .filter((row) => row.ladder.length > 0)
+        .map((row) => (
+          <details key={row.name} data-ladder>
+            <summary className="cursor-pointer text-sm">{row.name}</summary>
+            <ul className="text-xs text-muted-foreground">
+              {row.ladder.map((point) => (
+                <li key={point.move_text}>
+                  {point.move_text} · {point.pnl_text} · {point.assignment_cash_text}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      {block.notes.map((note) => (
+        <p key={note} className="text-xs text-muted-foreground" data-stress-note>
+          {note}
+        </p>
+      ))}
+    </Block>
+  )
+}
+
 function MetricsBlock({ block }: { block: Payload['standard_metrics'] }) {
   return (
     <Card data-block="standard-metrics">
@@ -188,6 +237,11 @@ export function HouseholdRiskView({ payload }: { payload: Payload }) {
         <div className="min-w-0 lg:col-span-2" data-cell="standard-metrics">
           <MetricsBlock block={payload.standard_metrics} />
         </div>
+        {payload.stress ? (
+          <div className="min-w-0 lg:col-span-2" data-cell="stress">
+            <StressBlock block={payload.stress} />
+          </div>
+        ) : null}
       </div>
       <CardNotes notes={[...payload.notes]} gaps={[...payload.gaps]} />
     </div>

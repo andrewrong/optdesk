@@ -618,6 +618,161 @@
       "title": "StaleLabel",
       "type": "object"
     },
+    "StressBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "gap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Gap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heads": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 6,
+          "type": "array"
+        },
+        "meaning": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "notes": {
+          "items": {
+            "maxLength": 400,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "range_text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/StressRow"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "meaning",
+        "range_text",
+        "heads",
+        "rows",
+        "notes",
+        "gap"
+      ],
+      "type": "object"
+    },
+    "StressMoney": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "text"
+      ],
+      "type": "object"
+    },
+    "StressPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "assignment_cash_text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "move_text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "pnl_text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "move_text",
+        "pnl_text",
+        "assignment_cash_text"
+      ],
+      "type": "object"
+    },
+    "StressRow": {
+      "additionalProperties": false,
+      "properties": {
+        "assignment_cash": {
+          "$ref": "#/$defs/StressMoney"
+        },
+        "data_day": {
+          "maxLength": 10,
+          "minLength": 10,
+          "type": "string"
+        },
+        "excess_ratio_text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "ladder": {
+          "items": {
+            "$ref": "#/$defs/StressPoint"
+          },
+          "maxItems": 200,
+          "type": "array"
+        },
+        "move_text": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 400,
+          "minLength": 1,
+          "type": "string"
+        },
+        "worst_loss": {
+          "$ref": "#/$defs/StressMoney"
+        }
+      },
+      "required": [
+        "name",
+        "data_day",
+        "worst_loss",
+        "ladder"
+      ],
+      "type": "object"
+    },
     "UsdFigure": {
       "additionalProperties": false,
       "description": "A displayed US-dollar amount (two decimals in ``value``, whole dollars in ``text``).",
@@ -851,6 +1006,9 @@
     },
     "standard_metrics": {
       "$ref": "#/$defs/MetricsBlock"
+    },
+    "stress": {
+      "$ref": "#/$defs/StressBlock"
     },
     "title": {
       "maxLength": 200,

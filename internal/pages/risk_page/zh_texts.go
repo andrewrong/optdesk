@@ -55,3 +55,25 @@ const (
 	// textTotalSeparator joins the Delta totals of the currencies in the total cell.
 	textTotalSeparator = "；"
 )
+
+// Texts of the stress block (FINRA 4210 ladder of the book_risk job).
+const (
+	titleStress = "压力情景 Stress"
+	// meaningStress explains the block; the range comes from book_risk.
+	meaningStress   = "按 FINRA 4210 阶梯压力：各账户与全家在最坏价格变动下的损失，以及该情形下被指派需要的现金；点开可见阶梯各点。"
+	textStressRange = "压力区间取自 book_risk 的类别区间（range_basis）：美股股票类按 FINRA 4210 区间，其他币种沿用同一区间。"
+
+	headStressName   = "账户 Account"
+	headStressLoss   = "最坏损失 Worst loss"
+	headStressMove   = "最坏情形价格变动 Move"
+	headStressAssign = "被指派需现金 Assignment cash"
+	headStressRatio  = "占超额流动性 vs Excess liquidity"
+	headStressDay    = "数据日 Data day"
+
+	unitStress = " 美元"
+
+	textStressRatio      = "最坏损失 %s / 超额流动性 %s"
+	textStressReadFailed = "压力情景暂无数据：读取 book_risk 结果失败"
+	textStressNoData     = "压力情景暂无数据：当日没有 book_risk 结果"
+	textStressUnknown    = "压力情景未知："
+)

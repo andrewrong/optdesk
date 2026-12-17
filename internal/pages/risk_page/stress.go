@@ -1,0 +1,209 @@
+package risk_page
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store/strategyresult"
+)
+
+const (
+	bookRiskStrategy = "book_risk"
+	householdKey     = "household"
+	maxReasonRunes   = 150
+)
+
+type stressMoney struct {
+	Value json.Number `json:"value"`
+	Text  string      `json:"text"`
+}
+
+type stressPoint struct {
+	MoveText           string `json:"move_text"`
+	PnLText            string `json:"pnl_text"`
+	AssignmentCashText string `json:"assignment_cash_text"`
+}
+
+type stressRow struct {
+	Name            string        `json:"name"`
+	DataDay         string        `json:"data_day"`
+	WorstLoss       stressMoney   `json:"worst_loss"`
+	MoveText        string        `json:"move_text,omitempty"`
+	AssignmentCash  *stressMoney  `json:"assignment_cash,omitempty"`
+	ExcessRatioText string        `json:"excess_ratio_text,omitempty"`
+	Ladder          []stressPoint `json:"ladder"`
+}
+
+type stressJSON struct {
+	Title     string      `json:"title"`
+	Meaning   string      `json:"meaning"`
+	RangeText string      `json:"range_text"`
+	Heads     []string    `json:"heads"`
+	Rows      []stressRow `json:"rows"`
+	Notes     []string    `json:"notes"`
+	Gap       *gapJSON    `json:"gap"`
+}
+
+type pointFact struct {
+	Move           string `json:"move"`
+	PnL            string `json:"pnl"`
+	AssignmentCash string `json:"assignment_cash"`
+}
+
+// stressBlock is nil without a reader; otherwise it reads the book_risk rows of day: one row per configured account and the household, in USD. A reader
+// error, no rows or only unknown rows give the block a gap, never an error of Build.
+func stressBlock(ctx context.Context, c Config, day contracts.Day) *stressJSON {
+	if c.StrategyResults == nil {
+		return nil
+	}
+	b := &stressJSON{Title: titleStress, Meaning: meaningStress, RangeText: textStressRange,
+		Heads: []string{headStressName, headStressLoss, headStressMove, headStressAssign, headStressRatio, headStressDay},
+		Rows:  []stressRow{}, Notes: []string{}}
+	rows, err := c.StrategyResults.Results(ctx, day, bookRiskStrategy)
+	if err != nil {
+		b.Gap = &gapJSON{Reason: "missing_input", Text: textStressReadFailed}
+		return b
+	}
+	byKey := map[string]strategyresult.Row{}
+	for _, r := range rows {
+		byKey[r.Key] = r
+	}
+	var reasons []string
+	for _, name := range append(slices.Clone(c.Aliases), householdKey) {
+		r, found := byKey[name+":"+currency]
+		if !found {
+			continue
+		}
+		if row, ok := stressRowOf(name, r); ok {
+			b.Rows = append(b.Rows, row)
+			continue
+		}
+		reasons = append(reasons, name+": "+unknownReasonOf(r))
+	}
+	switch {
+	case len(b.Rows) == 0 && len(reasons) == 0:
+		b.Gap = &gapJSON{Reason: "no_data", Text: textStressNoData}
+	case len(b.Rows) == 0:
+		b.Gap = &gapJSON{Reason: "missing_input", Text: textStressUnknown + strings.Join(reasons, "; ")}
+	default:
+		for _, r := range reasons {
+			b.Notes = append(b.Notes, textStressUnknown+r)
+		}
+	}
+	return b
+}
+
+func unknownReasonOf(r strategyresult.Row) string {
+	facts := factsOf(r)
+	reason := facts["unknown_reason"]
+	if reason == "" {
+		reason = facts["reason"]
+	}
+	if reason == "" {
+		reason = "unknown"
+	}
+	if rs := []rune(reason); len(rs) > maxReasonRunes {
+		reason = string(rs[:maxReasonRunes])
+	}
+	return reason
+}
+
+func factsOf(r strategyresult.Row) map[string]string {
+	facts := map[string]string{}
+	if err := json.Unmarshal([]byte(r.Facts), &facts); err != nil {
+		return map[string]string{}
+	}
+	return facts
+}
+
+// stressRowOf is the row of one ok book_risk result; ok is false for an unknown result or an unreadable loss.
+func stressRowOf(name string, r strategyresult.Row) (stressRow, bool) {
+	if r.Status != "ok" {
+		return stressRow{}, false
+	}
+	facts := factsOf(r)
+	loss := facts["worst_loss_"+currency]
+	cents, ok := roundCents(loss)
+	if !ok {
+		return stressRow{}, false
+	}
+	row := stressRow{Name: name, DataDay: string(r.SessionDay), Ladder: []stressPoint{},
+		WorstLoss: stressMoney{Value: json.Number(cents), Text: cents + unitStress}}
+	if cash, ok := roundCents(facts["assignment_cash"]); ok {
+		row.AssignmentCash = &stressMoney{Value: json.Number(cash), Text: cash + unitStress}
+	}
+	var moves []string
+	for _, k := range sortedKeys(facts) {
+		class, isWorst := strings.CutPrefix(k, "worst_")
+		if isWorst && !strings.HasPrefix(k, "worst_loss_") {
+			var p pointFact
+			if json.Unmarshal([]byte(facts[k]), &p) == nil {
+				moves = append(moves, class+" "+percent(p.Move))
+			}
+		}
+		if class, isLadder := strings.CutPrefix(k, "ladder_"); isLadder {
+			row.Ladder = append(row.Ladder, ladderOf(class, facts[k])...)
+		}
+	}
+	row.MoveText = strings.Join(moves, textTotalSeparator)
+	row.ExcessRatioText = excessRatio(facts["equity_loss_vs_excess_liquidity"])
+	return row, true
+}
+
+func ladderOf(class, text string) []stressPoint {
+	var pts []pointFact
+	if json.Unmarshal([]byte(text), &pts) != nil {
+		return nil
+	}
+	out := make([]stressPoint, 0, len(pts))
+	for _, p := range pts {
+		pnl, _ := roundCents(p.PnL)
+		cash, _ := roundCents(p.AssignmentCash)
+		out = append(out, stressPoint{MoveText: class + " " + percent(p.Move), PnLText: pnl, AssignmentCashText: cash})
+	}
+	return out
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// percent writes a fraction text ("-0.20") as a percentage ("-20.00%") by moving the decimal point two places; an
+// unreadable text is kept.
+func percent(fraction string) string {
+	m := decimalParts.FindStringSubmatch(fraction)
+	if m == nil {
+		return fraction
+	}
+	sign, whole, frac := m[1], m[2], m[3]+"00"
+	head := strings.TrimLeft(whole+frac[:2], "0")
+	if head == "" {
+		head = "0"
+	}
+	out := head
+	if rest := frac[2:]; rest != "" {
+		out += "." + rest
+	}
+	return sign + out + "%"
+}
+
+// excessRatio puts the worst loss next to the excess liquidity as the two stored numbers; the page divides nothing.
+func excessRatio(fact string) string {
+	var p struct {
+		WorstLoss       string `json:"worst_loss"`
+		ExcessLiquidity string `json:"excess_liquidity"`
+	}
+	if json.Unmarshal([]byte(fact), &p) != nil || p.WorstLoss == "" || p.ExcessLiquidity == "" {
+		return ""
+	}
+	return fmt.Sprintf(textStressRatio, p.WorstLoss, p.ExcessLiquidity)
+}
