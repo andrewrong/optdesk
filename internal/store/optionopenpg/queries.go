@@ -351,7 +351,7 @@ const (
 		`DO UPDATE SET instrument_id = EXCLUDED.instrument_id, resolved_at = EXCLUDED.resolved_at, retired_at = NULL`
 	// listOptionsSQL argument: underlying_id.
 	listOptionsSQL = `SELECT instrument_id, underlying_id, currency, exchange, trading_class, multiplier::text, ` +
-		`expiry, strike, "right", retired_at IS NOT NULL FROM master.option_contract WHERE underlying_id = $1 ` +
+		`expiry, strike, "right", retired FROM rd.option_contract_r1 WHERE underlying_id = $1 ` +
 		`ORDER BY expiry, strike::numeric, "right", trading_class, exchange, currency, multiplier`
 )
 
