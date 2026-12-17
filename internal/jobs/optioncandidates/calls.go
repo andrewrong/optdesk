@@ -252,7 +252,7 @@ func matchHeld(terms []heldTerms, quotes []compute.OptionQuote) ([]string, int) 
 
 // heldShortCalls lists the terms of the short calls on symbol in the newest capture of each alias, without
 // duplicates. A nil account reader gives none.
-func (j *callsJob) heldShortCalls(ctx context.Context, symbol string, days []contracts.Day) ([]heldTerms, error) {
+func (j *job) heldShortCalls(ctx context.Context, symbol string, days []contracts.Day) ([]heldTerms, error) {
 	if j.st.Accounts == nil {
 		return nil, nil
 	}
