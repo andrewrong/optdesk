@@ -1,0 +1,541 @@
+# The glossary of optdesk pages. Each [[term]] is one entry; usage must follow the thresholds in the code.
+
+[[term]]
+term = "put"
+zh = "卖权（看跌期权）"
+full = "put option"
+category = "期权"
+meaning = "赋予持有人以行权价卖出标的的权利；卖方收权利金，股价跌破行权价可能被指派买入。"
+usage = "候选页和期权页的 Short put 都从 put 链里选：Delta 区间 0.15–0.30（上限 put_delta_max 默认 0.30，可在设置页改），价外 5%–15%，每家公司最多留 3 条。"
+keep_english = true
+
+[[term]]
+term = "call"
+zh = "买权（看涨期权）"
+full = "call option"
+category = "期权"
+meaning = "赋予持有人以行权价买入标的的权利；卖方收权利金，股价涨过行权价股票可能被叫走。"
+usage = "covered call 用持有的正股卖 call；持仓页和结构页显示已持有的短 call，临近到期时按到期提示规则（5 个自然日内）提醒。"
+keep_english = true
+
+[[term]]
+term = "Short put"
+zh = "卖出看跌期权"
+full = "short put"
+category = "期权"
+meaning = "卖出一张 put，先收权利金，愿意在行权价接股。"
+usage = "optdesk 的主要候选策略：候选页按年化收益排序，Delta 0.15–0.30、价外 5%–15%、到期 21–45 天；权利金收回 50% 或剩余 21 天时提示平仓。"
+keep_english = true
+
+[[term]]
+term = "covered call"
+zh = "备兑看涨期权"
+full = "covered call"
+category = "期权"
+meaning = "持有正股的同时卖出 call，收权利金，以放弃上方涨幅为代价。"
+usage = "用于已持有的美股和日股；美股规则在 call 候选里，持有的短 call 在持仓与结构页检查。"
+keep_english = true
+
+[[term]]
+term = "行权价"
+zh = "行权价"
+full = "strike price"
+category = "期权"
+meaning = "期权约定买入或卖出标的的价格。"
+usage = "合约表按行权价排列；每个到期日最多列 24 个行权价（max_strikes 默认值）。"
+keep_english = false
+
+[[term]]
+term = "DTE"
+zh = "距到期天数"
+full = "days to expiration"
+category = "期权"
+meaning = "离期权到期日还有多少天。"
+usage = "候选只收 21–45 天（min_dte、max_dte 默认值）；剩余 21 天（exit_dte）提示平仓；宏观“窗口内”也指不超过最长到期天数 45 天。"
+keep_english = true
+
+[[term]]
+term = "Delta"
+zh = "Delta"
+full = "delta"
+category = "期权"
+meaning = "期权价格随标的价格变动的敏感度；卖 put 时也近似于被指派的概率。"
+usage = "卖 put 的 Delta 区间 0.15–0.30，超出界限的行在候选页标 delta_out，不进策略。"
+keep_english = true
+
+[[term]]
+term = "Theta"
+zh = "Theta"
+full = "theta"
+category = "期权"
+meaning = "期权价值每天因时间流逝而损耗的数额；对卖方是每天的收入。"
+usage = "没有规则读取 Theta，也不按它阻挡候选；看它只为了知道时间对卖方有利。"
+keep_english = true
+
+[[term]]
+term = "Gamma"
+zh = "Gamma"
+full = "gamma"
+category = "期权"
+meaning = "Delta 随标的价格变动的速度；临近到期且价格靠近行权价时最大。"
+usage = "没有规则读取 Gamma，也不按它阻挡候选。"
+keep_english = true
+
+[[term]]
+term = "Vega"
+zh = "Vega"
+full = "vega"
+category = "期权"
+meaning = "期权价格随隐含波动率变动一个点的敏感度。"
+usage = "没有规则读取 Vega；卖方 Vega 为负，波动率上升会亏。"
+keep_english = true
+
+[[term]]
+term = "IV"
+zh = "隐含波动率"
+full = "implied volatility"
+category = "期权"
+meaning = "由期权价格反推出的、市场预期的未来波动幅度。"
+usage = "期权页和波动视图显示；IV 越高权利金越贵，收入高、风险也高；与 IVP、HV 对照看。"
+keep_english = true
+
+[[term]]
+term = "IVP"
+zh = "隐含波动率百分位"
+full = "IV percentile"
+category = "期权"
+meaning = "今天的 IV 在过去已有交易日里排第几位（低于或等于今天的占比）。"
+usage = "候选页和期权详情的 IVP 列；只作参考，不阻挡候选。"
+keep_english = true
+
+[[term]]
+term = "HV"
+zh = "历史波动率"
+full = "historical volatility"
+category = "期权"
+meaning = "标的过去实际价格波动的年化幅度。"
+usage = "与 IV 对比：IV 明显高于 HV 说明权利金偏贵；只作参考。"
+keep_english = true
+
+[[term]]
+term = "年化"
+zh = "年化收益率"
+full = "annualized yield"
+category = "期权"
+meaning = "把一笔期权的权利金收益按持有天数折成一年的比率。"
+usage = "候选页按年化收益从高到低排序；每家公司只留年化最高的 3 条。"
+keep_english = false
+
+[[term]]
+term = "盈亏平衡价"
+zh = "盈亏平衡价"
+full = "breakeven price"
+category = "期权"
+meaning = "卖 put 时等于行权价减权利金：标的跌到此价以下才开始亏损。"
+usage = "候选页和结构页显示，用来判断标的跌多少才开始亏；不单独作为阻挡规则。"
+keep_english = false
+
+[[term]]
+term = "权利金"
+zh = "权利金"
+full = "premium"
+category = "期权"
+meaning = "买方付给卖方的期权价格，卖方先收。"
+usage = "候选页以 mid 估算；权利金过薄时标 thin_premium，高于买入价时标 above_buy_price。"
+keep_english = false
+
+[[term]]
+term = "价外"
+zh = "价外"
+full = "out of the money"
+category = "期权"
+meaning = "put 的行权价低于股价，或 call 的行权价高于股价。"
+usage = "卖 put 要求价外 5%–15%：小于 5% 标 otm_low，大于 15% 标 otm_high，都不进策略。"
+keep_english = false
+
+[[term]]
+term = "价内"
+zh = "价内"
+full = "in the money"
+category = "期权"
+meaning = "put 的行权价高于股价，或 call 的行权价低于股价，到期有内在价值。"
+usage = "价内的短仓有被指派风险；卖 put 候选要求价外 5%–15%，所以不收价内合约。"
+keep_english = false
+
+[[term]]
+term = "bid"
+zh = "买价"
+full = "bid"
+category = "报价与流动性"
+meaning = "市场上愿意买入的最高报价，卖方实际成交接近这一价。"
+usage = "没有 bid 或买量小于 1 张标 one_sided_quote；候选没有 bid 就不进可卖行。"
+keep_english = true
+
+[[term]]
+term = "ask"
+zh = "卖价"
+full = "ask"
+category = "报价与流动性"
+meaning = "市场上愿意卖出的最低报价。"
+usage = "与 bid 一起算买卖价差；没有 ask 同样标 one_sided_quote。"
+keep_english = true
+
+[[term]]
+term = "mid"
+zh = "中间价"
+full = "mid price"
+category = "报价与流动性"
+meaning = "bid 与 ask 的中点，常用作合理成交价的估计。"
+usage = "候选的权利金与年化按 mid 算；价差 >10% 进需挂单档，不能当作随手可成交价。"
+keep_english = true
+
+[[term]]
+term = "OI"
+zh = "未平仓量"
+full = "open interest"
+category = "报价与流动性"
+meaning = "市场上尚未平仓的合约总数，反映合约是否活跃。"
+usage = "未平仓量低于 10 张（min_open_interest 默认值）标 low_open_interest，为 0 标 no_open_interest。"
+keep_english = true
+
+[[term]]
+term = "买卖价差"
+zh = "买卖价差"
+full = "bid-ask spread"
+category = "报价与流动性"
+meaning = "ask 减 bid，除以 mid 得到价差比例；越大越难按合理价成交。"
+usage = "价差大于 10%（max_spread 默认 0.1）标 wide_spread，候选页显示“价差过大”并进需挂单档。"
+keep_english = false
+
+[[term]]
+term = "EFFR"
+zh = "联邦基金有效利率"
+full = "effective federal funds rate"
+category = "宏观利率"
+meaning = "美国银行间隔夜拆借的实际加权利率，美联储政策利率的实际水平。"
+usage = "宏观页与首页宏观块取 FRED DFF；短期资金的价格，只显示，不阻挡候选。"
+keep_english = true
+
+[[term]]
+term = "SOFR"
+zh = "担保隔夜融资利率"
+full = "secured overnight financing rate"
+category = "宏观利率"
+meaning = "以美债做抵押的隔夜融资利率，美元货币市场的基准。"
+usage = "流动性块取 FRED SOFR，并显示它减 IORB 的差（基点）；高于 IORB 常说明资金偏紧；只显示。"
+keep_english = true
+
+[[term]]
+term = "IORB"
+zh = "准备金余额利率"
+full = "interest on reserve balances"
+category = "宏观利率"
+meaning = "美联储给银行存放在它那里的准备金付的利率。"
+usage = "流动性块与 SOFR 对比；SOFR 持续高于 IORB 说明回购市场偏紧；只显示。"
+keep_english = true
+
+[[term]]
+term = "3 个月美债收益率"
+zh = "3 个月美债收益率"
+full = "3-month Treasury yield"
+category = "宏观利率"
+meaning = "三个月期美国国债收益率，视为无风险现金利率。"
+usage = "宏观页和首页宏观块（FRED DGS3MO）：卖期权的收入要拿它来比，它高时现金本身就有回报。"
+keep_english = false
+
+[[term]]
+term = "2 年美债收益率"
+zh = "2 年美债收益率"
+full = "2-year Treasury yield"
+category = "宏观利率"
+meaning = "两年期美国国债收益率，反映市场对未来一两年政策利率的预期。"
+usage = "宏观页和首页宏观块（FRED DGS2），只显示。"
+keep_english = false
+
+[[term]]
+term = "10 年美债收益率"
+zh = "10 年美债收益率"
+full = "10-year Treasury yield"
+category = "宏观利率"
+meaning = "十年期美国国债收益率，长期利率的基准。"
+usage = "宏观页显示（FRED DGS10）；估值页建议折现率 R 时也取它的最新一笔。"
+keep_english = false
+
+[[term]]
+term = "2s10s"
+zh = "2 年与 10 年美债利差"
+full = "2s10s spread"
+category = "宏观利率"
+meaning = "十年期减两年期美债收益率之差；为负是曲线倒挂，常被当作衰退预警。"
+usage = "宏观页显示 FRED T10Y2Y，只作参考，不阻挡候选。"
+keep_english = true
+
+[[term]]
+term = "10y-3m"
+zh = "10 年与 3 个月美债利差"
+full = "10y-3m spread"
+category = "宏观利率"
+meaning = "十年期减三个月美债收益率之差；倒挂更受美联储关注。"
+usage = "宏观页显示 FRED T10Y3M，只作参考。"
+keep_english = true
+
+[[term]]
+term = "breakeven"
+zh = "盈亏平衡通胀率"
+full = "breakeven inflation"
+category = "宏观利率"
+meaning = "名义国债与通胀保值国债的收益率差，市场隐含的未来通胀预期。"
+usage = "宏观页显示十年期 breakeven（FRED T10YIE），只作参考。"
+keep_english = true
+
+[[term]]
+term = "DXY"
+zh = "美元指数"
+full = "US dollar index"
+category = "宏观利率"
+meaning = "衡量美元对一篮子货币强弱的指数。"
+usage = "宏观页显示美联储广义美元指数（FRED DTWEXBGS，周频）；美元走强常对应全球流动性收紧；只作参考。"
+keep_english = true
+
+[[term]]
+term = "USD/JPY"
+zh = "美元兑日元"
+full = "USD/JPY"
+category = "宏观利率"
+meaning = "一美元兑多少日元。"
+usage = "宏观页显示 FRED DEXJPUS（周频）；日元急升常伴随套利交易平仓，波动放大；只作参考。"
+keep_english = true
+
+[[term]]
+term = "日本 10 年国债收益率"
+zh = "日本 10 年国债收益率"
+full = "Japan 10-year government bond yield"
+category = "宏观利率"
+meaning = "日本十年期国债收益率，日元利率水平的基准。"
+usage = "宏观页显示 OECD 经 FRED 的月度序列（IRLTLT01JPM156N），只作参考。"
+keep_english = false
+
+[[term]]
+term = "FOMC"
+zh = "联邦公开市场委员会"
+full = "Federal Open Market Committee"
+category = "宏观利率"
+meaning = "美联储决定政策利率的议息会议。"
+usage = "事件日历按 FRED 发布日历列出；期权到期窗口内的议息日算重大事件，合约跨过这一天要把事件风险算进去。"
+keep_english = true
+
+[[term]]
+term = "CPI"
+zh = "消费者物价指数"
+full = "consumer price index"
+category = "宏观利率"
+meaning = "衡量居民消费品价格变化的通胀指标。"
+usage = "事件日历与事件值显示同比（FRED CPIAUCNS）；窗口内的发布日算重大事件。"
+keep_english = true
+
+[[term]]
+term = "PCE"
+zh = "个人消费支出物价指数"
+full = "personal consumption expenditures price index"
+category = "宏观利率"
+meaning = "美联储偏好的通胀指标。"
+usage = "事件值显示同比（FRED PCEPI）；窗口内的发布日算重大事件。"
+keep_english = true
+
+[[term]]
+term = "PPI"
+zh = "生产者物价指数"
+full = "producer price index"
+category = "宏观利率"
+meaning = "衡量生产端价格变化的指标，常领先消费通胀。"
+usage = "事件值显示同比（FRED PPIFID）。"
+keep_english = true
+
+[[term]]
+term = "NFP"
+zh = "非农就业人数"
+full = "nonfarm payrolls"
+category = "宏观利率"
+meaning = "美国每月新增的非农业就业人数。"
+usage = "事件值显示月增（千人，FRED PAYEMS）；窗口内的发布日算重大事件。"
+keep_english = true
+
+[[term]]
+term = "JOLTS"
+zh = "职位空缺与劳动力流动调查"
+full = "job openings and labor turnover survey"
+category = "宏观利率"
+meaning = "美国职位空缺数，衡量劳动力市场的紧张程度。"
+usage = "事件值显示（FRED JTSJOL）；只作参考。"
+keep_english = true
+
+[[term]]
+term = "HY OAS"
+zh = "高收益债期权调整利差"
+full = "high yield option-adjusted spread"
+category = "信用与金融条件"
+meaning = "高收益债相对国债的信用利差；越大说明市场越怕违约。"
+usage = "宏观页与首页宏观块显示（ICE BofA，FRED BAMLH0A0HYM2）；常在股市下跌前后走阔；只提示，不挡单。"
+keep_english = true
+
+[[term]]
+term = "IG OAS"
+zh = "投资级债期权调整利差"
+full = "investment grade option-adjusted spread"
+category = "信用与金融条件"
+meaning = "投资级公司债相对国债的信用利差。"
+usage = "流动性块信用行显示（FRED BAMLC0A0CM），只显示。"
+keep_english = true
+
+[[term]]
+term = "Baa-10y"
+zh = "Baa 级公司债与 10 年美债利差"
+full = "Baa minus 10-year Treasury spread"
+category = "信用与金融条件"
+meaning = "穆迪 Baa 级公司债收益率减十年期美债收益率。"
+usage = "流动性块信用行显示（FRED BAA10Y），只显示。"
+keep_english = true
+
+[[term]]
+term = "NFCI"
+zh = "芝加哥联储金融状况指数"
+full = "Chicago Fed national financial conditions index"
+category = "信用与金融条件"
+meaning = "综合多项金融指标；0 是平均，越高金融环境越紧。"
+usage = "宏观页和首页宏观块显示（FRED NFCI，周频）；高于 0 表示比平均更紧；只显示。"
+keep_english = true
+
+[[term]]
+term = "STLFSI4"
+zh = "圣路易斯联储金融压力指数"
+full = "St. Louis Fed financial stress index 4"
+category = "信用与金融条件"
+meaning = "0 是 1993 年末以来的平均水平；高于 0 表示压力高于平均。"
+usage = "流动性块显示（FRED STLFSI4）；只显示，没有规则读取。"
+keep_english = true
+
+[[term]]
+term = "VIX"
+zh = "标普 500 隐含波动率指数"
+full = "CBOE volatility index"
+category = "信用与金融条件"
+meaning = "由标普 500 期权价格算出的 30 天隐含波动率，常称恐慌指数。"
+usage = "宏观页显示 FRED 收盘值，不是实时报价；越高权利金越贵，卖方收入高、风险也高；只作参考。"
+keep_english = true
+
+[[term]]
+term = "VXN"
+zh = "纳指 100 隐含波动率指数"
+full = "CBOE Nasdaq-100 volatility index"
+category = "信用与金融条件"
+meaning = "纳斯达克 100 期权的 30 天隐含波动率。"
+usage = "与 VIX 一起显示在首页指数波动行（FRED 收盘值）；只作参考。"
+keep_english = true
+
+[[term]]
+term = "RVX"
+zh = "罗素 2000 隐含波动率指数"
+full = "CBOE Russell 2000 volatility index"
+category = "信用与金融条件"
+meaning = "罗素 2000 小盘股期权的 30 天隐含波动率。"
+usage = "与 VIX 一起显示在指数波动行（FRED 收盘值）；只作参考。"
+keep_english = true
+
+[[term]]
+term = "MOVE"
+zh = "美债隐含波动率指数"
+full = "ICE BofA MOVE index"
+category = "信用与金融条件"
+meaning = "由美国国债期权价格算出的隐含波动率，衡量利率市场的不确定性。"
+usage = "列入宏观术语：用来对照 VIX 看利率波动；目前没有规则读取。"
+keep_english = true
+
+[[term]]
+term = "准备金"
+zh = "银行准备金"
+full = "reserve balances"
+category = "流动性与准备金"
+meaning = "商业银行存在美联储的资金（FRED WRESBAL）。"
+usage = "流动性块显示余额及 4 周、13 周变化；准备金下降说明银行体系流动性收紧；只显示。"
+keep_english = false
+
+[[term]]
+term = "贴现窗口"
+zh = "贴现窗口"
+full = "discount window"
+category = "流动性与准备金"
+meaning = "银行向美联储借款的渠道，一级信贷余额（FRED WLCFLPCL）上升说明有银行缺资金。"
+usage = "流动性块里单独一栏显示，只显示。"
+keep_english = false
+
+[[term]]
+term = "净流动性"
+zh = "净流动性"
+full = "net liquidity"
+category = "流动性与准备金"
+meaning = "美联储总资产减 TGA 与 RRP，自拟指标。"
+usage = "流动性块显示；没有证据表明它领先价格，没有规则读取。"
+keep_english = false
+
+[[term]]
+term = "TGA"
+zh = "财政部一般账户"
+full = "Treasury General Account"
+category = "流动性与准备金"
+meaning = "美国财政部存在美联储的现金账户；余额上升会抽走银行体系资金。"
+usage = "流动性块计算净流动性时扣除（FRED WDTGAL）；只显示。"
+keep_english = true
+
+[[term]]
+term = "RRP"
+zh = "隔夜逆回购"
+full = "overnight reverse repo"
+category = "流动性与准备金"
+meaning = "货币基金把闲置资金存在美联储的隔夜工具（FRED RRPONTSYD）。"
+usage = "流动性块准备金行显示；计算净流动性时扣除；只显示。"
+keep_english = true
+
+[[term]]
+term = "NLV"
+zh = "账户净清算值"
+full = "net liquidation value"
+category = "账户与资金"
+meaning = "账户全部资产按市价结算后的净值（IB 的 NetLiquidation）。"
+usage = "账户汇总里的净值；保证金与现金的比例以它为基准。"
+keep_english = true
+
+[[term]]
+term = "保证金占用"
+zh = "保证金占用"
+full = "margin usage"
+category = "账户与资金"
+meaning = "期权与股票占用的保证金占 NLV 的比例。"
+usage = "按 Reg T 规则估算，达到 50% 提示注意，达到 70% 提示处理，低于 10% 且近期无到期提示资金闲置。"
+keep_english = false
+
+[[term]]
+term = "Cushion"
+zh = "保证金缓冲"
+full = "cushion"
+category = "账户与资金"
+meaning = "IB 的缓冲比例：（净值减维持保证金）除以净值，越低越接近强平。"
+usage = "通知规则读取券商 Cushion：不高于 15% 提示注意，不高于 5% 提示处理。"
+keep_english = true
+
+[[term]]
+term = "Reg T"
+zh = "Reg T 保证金规则"
+full = "Regulation T"
+category = "账户与资金"
+meaning = "美国联储 T 条例规定的保证金规则，是保证金账户的基础要求。"
+usage = "保证金占用估算：卖 put 取标的价的 20% 减价外额，下限为行权价的 10%；多头股票 25%、空头股票 30%。"
+keep_english = true
+
+[[term]]
+term = "ExcessLiquidity"
+zh = "剩余流动性"
+full = "excess liquidity"
+category = "账户与资金"
+meaning = "账户净值减维持保证金后还可动用的额度（IB 的 ExcessLiquidity）。"
+usage = "家庭页和风险页显示它占 NLV 的比例；指派后现金块对保证金账户只显示保证金占用说明。"
+keep_english = true
