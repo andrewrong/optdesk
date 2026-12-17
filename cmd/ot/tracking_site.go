@@ -36,6 +36,7 @@ type trackingReaders struct {
 	Marks      mark.Reader
 	Days       optionday.DayReader
 	Bars       bar.PriceBarReader
+	FX         bar.FxRateReader
 }
 
 // trackingReadersOf picks the readers of the page from the readers of the site. Sessions is rd.sessions, opened
@@ -47,7 +48,7 @@ func trackingReadersOf(rd siteReaders) trackingReaders {
 	}
 	return trackingReaders{
 		Ledger: ledger, Account: rd.noticeAccount, Candidates: rd.cands, Eod: rd.eod,
-		Catalog: rd.catalog, Names: rd.names, Terms: rd.terms, Sessions: rd.sessions, Marks: rd.marks, Days: rd.days, Bars: rd.bars,
+		Catalog: rd.catalog, Names: rd.names, Terms: rd.terms, Sessions: rd.sessions, Marks: rd.marks, Days: rd.days, Bars: rd.bars, FX: rd.fx,
 	}
 }
 
