@@ -36,6 +36,8 @@ var specs = []settingsapi.RuleParamSpec{
 	{Key: "capture_target", Label: "权利金收回目标", Unit: "ratio", Kind: kindDecimal, Default: "0.5", Min: "0.1", Max: "0.95"},
 	{Key: "exit_dte", Label: "退出到期天数", Unit: "days", Kind: kindInt, Default: "21", Min: "1", Max: "45"},
 	{Key: "put_delta_max", Label: "卖出看跌期权 Delta 上限", Unit: "delta", Kind: kindDecimal, Default: "0.3", Min: "0.05", Max: "0.5"},
+	{Key: "wide_spread_max", Label: "价差宽档上限", Unit: "ratio", Kind: kindDecimal, Default: "0.3", Min: "0.1", Max: "0.6"},
+	{Key: "spread_abs_ok", Label: "价差绝对值豁免", Unit: "usd", Kind: kindDecimal, Default: "0.1", Min: "0", Max: "0.5"},
 }
 
 type registry struct{}
@@ -43,7 +45,7 @@ type registry struct{}
 // New builds the registry; it is a settingsapi.NewRuleParamsFunc.
 func New() settingsapi.RuleParams { return registry{} }
 
-// Specs returns a copy of the thirteen keys in their fixed order.
+// Specs returns a copy of the fifteen keys in their fixed order.
 func (registry) Specs() []settingsapi.RuleParamSpec {
 	return append([]settingsapi.RuleParamSpec(nil), specs...)
 }

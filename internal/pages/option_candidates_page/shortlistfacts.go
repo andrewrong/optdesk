@@ -14,8 +14,11 @@ import (
 // owner setting and no rule parameter here; a row whose gates or marks cannot be read is passed with the
 // mark unreadable_gates and is never dropped by the page.
 func shortlistInputOf(rows []store.Candidate, tickers map[int]string) optionshortlistapi.Input {
-	in := optionshortlistapi.Input{Rows: make([]optionshortlistapi.Row, len(rows))}
+	in := optionshortlistapi.Input{Rows: make([]optionshortlistapi.Row, 0, len(rows))}
 	for i, c := range rows {
+		if hasWideLimitMark(c) {
+			continue // a wide-spread row needs a limit order: it is not on the short list
+		}
 		r := optionshortlistapi.Row{
 			Key: tierKey(c, i), Company: strconv.Itoa(c.UnderlyingID), Ticker: tickers[c.UnderlyingID],
 			Strike: c.Strike, Spot: deref(c.Spot), Delta: deref(c.Delta), Bid: c.BidEod,
@@ -29,7 +32,7 @@ func shortlistInputOf(rows []store.Candidate, tickers map[int]string) optionshor
 			r.Marks = marks
 			r.QuoteReason, r.EventsReason = firstReason(gates, "quote"), firstReason(gates, "events")
 		}
-		in.Rows[i] = r
+		in.Rows = append(in.Rows, r)
 	}
 	return in
 }

@@ -35,6 +35,9 @@ var volFigures = []volFigure{
 	{"forecast_err", "market.vol_forecast_err"},
 }
 
+// signedLabels are the difference rows, written with an explicit sign.
+var signedLabels = map[string]bool{volEdgeLabel: true, "forecast_err": true}
+
 // volReasons are the stored reason codes of a missing reading; an unknown or absent code is no_input.
 var volReasons = map[int]string{1: volNoInput, 2: "short_history", 3: "stale_input", 4: "zero_range", 5: "bad_input"}
 
@@ -55,14 +58,17 @@ func buildVolView(ctx context.Context, r store.ReadingViewReader, subject string
 				return volView{}, fmt.Errorf("option_boards: readings of %s: %w", f.id, err)
 			}
 			row = volRowOf(f.label, recs, from, day)
-			if f.label == volIVLabel && row.Text != "" {
+			if f.label == volEdgeLabel {
+				edge = row.Text
+			}
+			if row.Text != "" {
 				if t, err := percentOne(row.Text); err == nil {
+					if signedLabels[f.label] && !strings.HasPrefix(t, "-") && t != "0.0%" {
+						t = "+" + t
+					}
 					row.Text = t
 				}
 			}
-		}
-		if f.label == volEdgeLabel {
-			edge = row.Text
 		}
 		v.Rows = append(v.Rows, row)
 	}

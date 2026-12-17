@@ -6,6 +6,7 @@ package optioncand
 import (
 	"math/big"
 	"slices"
+	"strconv"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 )
@@ -110,6 +111,13 @@ func evaluatePutIn(in compute.CandidateInput, p compute.CandidateParams, q compu
 		marks = append(marks, "strong_buy")
 	case aboveBuyPrice(in, strike, premium):
 		marks = append(marks, "above_buy_price")
+	}
+	if quote.Status != compute.GateBlock && hasBid && hasAsk && spreadTier(bid, ask, p) == spreadLimit {
+		marks = append(marks, "wide_spread_limit")
+		marks = append(marks, limitGuidance(bid, ask, strike, dte)...)
+		if q.OpenInterest >= 0 {
+			marks = append(marks, "open_interest:"+strconv.Itoa(q.OpenInterest))
+		}
 	}
 	if q.OpenInterest < 0 {
 		marks = append(marks, "no_open_interest")

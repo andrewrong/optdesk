@@ -473,6 +473,8 @@ type CandidateParams struct {
 	MaxDTE              int
 	MinBidSize          int
 	MaxSpread           string
+	WideSpreadMax       string // spread up to this share of mid passes with the mark wide_spread_limit; empty turns the tier off
+	SpreadAbsOk         string // a spread up to this many dollars passes whatever the share; empty is 0
 	MinOpenInterest     int
 	DivGuardFactor      string
 	MaxRateAgeDays      int

@@ -10,7 +10,7 @@ import (
 const maxStockCards = 10
 
 // buildCards is one card per ok row in the stored order, at most maxStockCards.
-func buildCards(rows []stockRow, chosen int, cells []matrixCell) ([]chosenCard, error) {
+func buildCards(rows []stockRow, chosen int, cells []matrixCell, yen yenView) ([]chosenCard, error) {
 	inMatrix := map[string]bool{}
 	for _, c := range cells {
 		inMatrix[c.Key] = true
@@ -37,13 +37,22 @@ func buildCards(rows []stockRow, chosen int, cells []matrixCell) ([]chosenCard, 
 			ask = *c.Ask
 		}
 		key := cellKey(c.InstrumentID)
+		amounts := []string{fmt.Sprintf("Strike %s · Multiplier %d", c.Strike, c.Multiplier), "Breakeven " + c.BreakEven}
+		if yen.on {
+			amounts = []string{
+				fmt.Sprintf("Strike %s · Multiplier %d", yen.money(c.Strike), c.Multiplier),
+				"Strike × multiplier " + yen.money(times(c.Strike, c.Multiplier)),
+				"Premium " + yen.money(times(c.BidEod, c.Multiplier)),
+				"Breakeven " + yen.money(c.BreakEven),
+			}
+		}
 		cards = append(cards, chosenCard{
 			Key: key, Expiry: string(c.Expiry), Strike: c.Strike, Chosen: i == chosen, InMatrix: inMatrix[key],
 			Title: fmt.Sprintf("put %s %s", c.Strike, md), PassTag: true,
 			YieldLine: fmt.Sprintf("%s · %d days", yt, c.DTE),
 			Ladder:    []pair{{Label: "Bid", Text: c.BidEod}, {Label: "Mid", Text: gapText}, {Label: "Ask", Text: ask}},
 			Advice:    "Advice: sell 1 put contract (close bid est., sold next day)",
-			Amounts:   []string{fmt.Sprintf("Strike %s · Multiplier %d", c.Strike, c.Multiplier), "Breakeven " + c.BreakEven},
+			Amounts:   amounts,
 			Risk:      fmt.Sprintf("Risk: assigned if the stock is below %s", c.Strike),
 			Liquidity: fmt.Sprintf("Liquidity: volume %s · open interest %s", r.Eod.Volume, r.Eod.OpenInterest),
 		})
@@ -52,15 +61,19 @@ func buildCards(rows []stockRow, chosen int, cells []matrixCell) ([]chosenCard, 
 }
 
 // buildMaps is one price map per matrix expiry: the cached spot and the break-even and strike of its ok rows.
-func buildMaps(rows []stockRow, expiries []matrixExpiry, spot *shared.CurrentPrice, live bool) ([]priceMap, error) {
+func buildMaps(rows []stockRow, expiries []matrixExpiry, spot *shared.CurrentPrice, live bool, yen yenView) ([]priceMap, error) {
 	maps := make([]priceMap, 0, len(expiries))
 	for _, e := range expiries {
 		pm := priceMap{Expiry: e.Expiry, Heading: e.Text, Description: "Move range n/a (compute has none yet)", Marks: []mapMark{}, Bands: []mapBand{}}
 		if spot != nil {
 			if _, ok := numberLiteral(spot.Price); ok {
-				text := "Last price " + spot.Price
+				shown := spot.Price
+				if yen.on {
+					shown = yen.money(spot.Price)
+				}
+				text := "Last price " + shown
 				if live {
-					text = ZhSpotLabel + spot.Price
+					text = ZhSpotLabel + shown
 				}
 				pm.Marks = append(pm.Marks, mapMark{Kind: "spot", Price: spot.Price, Text: text})
 			}
@@ -73,9 +86,13 @@ func buildMaps(rows []stockRow, expiries []matrixExpiry, spot *shared.CurrentPri
 			if !r.ok() {
 				continue
 			}
+			be, strike := c.BreakEven, c.Strike
+			if yen.on {
+				be, strike = yen.money(be), yen.money(strike)
+			}
 			pm.Marks = append(pm.Marks,
-				mapMark{Kind: "breakeven", Price: c.BreakEven, Text: "Breakeven " + c.BreakEven},
-				mapMark{Kind: "strike", Price: c.Strike, Text: "Strike " + c.Strike})
+				mapMark{Kind: "breakeven", Price: c.BreakEven, Text: "Breakeven " + be},
+				mapMark{Kind: "strike", Price: c.Strike, Text: "Strike " + strike})
 		}
 		maps = append(maps, pm)
 	}

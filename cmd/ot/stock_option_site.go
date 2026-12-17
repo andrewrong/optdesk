@@ -44,6 +44,9 @@ func stockBuild(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 	}
 	cfg := stockConfig(a, rd, key, sitePrice(a, rd, clk.Now))
 	cfg.Candidates = cands
+	if market == "JP" {
+		cfg.Currency = instrumentclass.CurrencyJPY
+	}
 	cfg.Refresh = rd.live.stateIn(ctx, syms, market)
 	cfg.LiveSpot = rd.live.liveSpot
 	return option_boards.NewStockPage(cfg).Build(ctx, nil, day, clk.Now().UTC())
@@ -54,7 +57,7 @@ func stockConfig(a *app, rd siteReaders, key string, price *shared.PriceReader) 
 	return option_boards.StockConfig{
 		RunID: "ot-serve", BuildID: buildIDOf(version), Scope: "stock", Zone: a.profile.Zone,
 		Candidates: rd.cands, Eod: rd.eod, Names: rd.names, Readings: rd.view, Key: key,
-		Quotes: rd.openQuotes(), CurrentPrice: currentPriceFunc(price),
+		Quotes: rd.openQuotes(), CurrentPrice: currentPriceFunc(price), FX: rd.fx,
 	}
 }
 
