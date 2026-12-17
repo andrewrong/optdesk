@@ -115,9 +115,49 @@ func TestRiskDeltaTotalsPerCurrency(t *testing.T) {
 		if len(got.DeltaTotals) != 1 || got.DeltaTotals[0] != (blockapi.RiskTotal{Currency: "USD", Value: fv("10.00")}) {
 			t.Fatalf("totals: %+v", got.DeltaTotals)
 		}
-		if got.Delta[0].Currency != "USD" || got.Delta[1] != (blockapi.RiskLine{Key: "E", Currency: "EUR", Value: gap("unsupported_currency")}) ||
-			got.Delta[2] != (blockapi.RiskLine{Key: "M", Currency: "", Value: gap("missing_input")}) {
+		wantE := blockapi.RiskLine{Key: "E", Currency: "EUR", Value: gap("unsupported_currency"), DollarDelta: gap("unsupported_currency")}
+		wantM := blockapi.RiskLine{Key: "M", Currency: "", Value: gap("missing_input"), DollarDelta: gap("missing_input")}
+		if got.Delta[0].Currency != "USD" || got.Delta[1] != wantE || got.Delta[2] != wantM {
 			t.Fatalf("lines: %+v", got.Delta)
 		}
 	})
+}
+
+func TestRiskDollarDelta(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	got := NewHoldings().Risk(blockapi.RiskIn{
+		Currency: "USD",
+		Stocks:   []blockapi.HoldingIn{hold("AAA", "USD", "100", "1", "1", ""), hold("T", "JPY", "500", "1", "1", "")},
+		Greeks:   []blockapi.GreekIn{{Underlying: "AAA", Expiry: "2026-12-18", Delta: "-30", Vega: "1"}},
+		Spots:    map[string]string{"AAA": "10.5", "T": "2000"},
+	})
+	if len(got.Delta) != 2 || got.Delta[0].Value != fv("70.00") || got.Delta[0].Spot != "10.5" || got.Delta[0].DollarDelta != fv("735.00") {
+		t.Fatalf("AAA line: %+v", got.Delta)
+	}
+	if got.Delta[1].DollarDelta != fv("1000000.00") {
+		t.Fatalf("T line: %+v", got.Delta[1])
+	}
+	if len(got.DollarTotals) != 2 || got.DollarTotals[0].Currency != "USD" || got.DollarTotals[0].Value != fv("735.00") ||
+		got.DollarTotals[1].Currency != "JPY" || got.DollarTotals[1].Value != fv("1000000.00") || got.DollarMissing != 0 {
+		t.Fatalf("totals: %+v missing %d", got.DollarTotals, got.DollarMissing)
+	}
+}
+
+func TestRiskDollarDeltaMissingSpot(t *testing.T) {
+	t.Parallel()
+	// covers: A2
+	got := NewHoldings().Risk(blockapi.RiskIn{
+		Currency: "USD",
+		Stocks: []blockapi.HoldingIn{hold("AAA", "USD", "100", "1", "1", ""), hold("BBB", "USD", "5", "1", "1", ""),
+			hold("CCC", "USD", "7", "1", "1", "")},
+		Spots: map[string]string{"AAA": "2", "CCC": ""},
+	})
+	if got.Delta[1].DollarDelta.Gap != "missing_quote" || got.Delta[2].DollarDelta.Gap != "missing_quote" ||
+		got.Delta[1].Spot != "" {
+		t.Fatalf("lines: %+v", got.Delta)
+	}
+	if len(got.DollarTotals) != 1 || got.DollarTotals[0].Value != fv("200.00") || got.DollarMissing != 2 {
+		t.Fatalf("totals: %+v missing %d", got.DollarTotals, got.DollarMissing)
+	}
 }

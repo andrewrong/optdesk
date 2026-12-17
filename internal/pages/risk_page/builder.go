@@ -139,6 +139,15 @@ func riskInput(ctx context.Context, c Config, l loaded, res compute.StructureRes
 			in.UsdJpy = rate.Rate
 		}
 	}
+	for _, q := range l.in.Quotes {
+		if q.UnderlyingClose == "" {
+			continue
+		}
+		if in.Spots == nil {
+			in.Spots = map[string]string{}
+		}
+		in.Spots[q.Underlying] = q.UnderlyingClose
+	}
 	for _, s := range l.stocks {
 		in.Stocks = append(in.Stocks, blockapi.HoldingIn{Underlying: s.symbol, SecType: instrumentclass.SecTypeStock, Currency: s.currency,
 			Quantity: s.quantity, Multiplier: "1"})
@@ -168,20 +177,20 @@ func deltaBlock(r blockapi.RiskResult) deltaJSON {
 	b := deltaJSON{Title: titleDelta, Meaning: meaningDelta, Heads: []string{headName, headDelta}, Rows: []deltaRow{}}
 	var gap *gapJSON
 	for _, ln := range r.Delta {
-		cell, ok := deltaCell(ln.Value, ln.Currency)
+		cell, ok := dollarCell(ln.DollarDelta, ln.Currency, true)
 		if !ok {
-			if gap == nil {
-				gap = riskGap(ln.Value)
+			if gap == nil && ln.DollarDelta.Gap != "missing_quote" {
+				gap = riskGap(ln.DollarDelta)
 			}
 			continue
 		}
-		b.Rows = append(b.Rows, deltaRow{Name: ln.Key, Delta: cell})
+		b.Rows = append(b.Rows, deltaRow{Name: ln.Key + textShareDelta + shareText(ln.Value), Delta: cell})
 	}
 	var texts []string
-	for _, t := range r.DeltaTotals {
-		cell, ok := deltaCell(t.Value, t.Currency)
+	for _, t := range r.DollarTotals {
+		cell, ok := dollarCell(t.Value, t.Currency, false)
 		if !ok {
-			if gap == nil {
+			if gap == nil && t.Value.Gap != "missing_quote" {
 				gap = riskGap(t.Value)
 			}
 			continue
@@ -195,8 +204,72 @@ func deltaBlock(r blockapi.RiskResult) deltaJSON {
 	if b.Total != nil {
 		b.Total.Text = strings.Join(texts, textTotalSeparator)
 	}
+	if r.DollarMissing > 0 {
+		b.Gap = &gapJSON{Reason: "missing_quote", Text: fmt.Sprintf(textMissingSpot, r.DollarMissing)}
+		return b
+	}
 	b.Gap = gap
 	return b
+}
+
+// shareText is the share Delta of a line with its sign, or its gap word.
+func shareText(v compute.FigureValue) string {
+	if v.Gap != "" {
+		return textShareGap
+	}
+	cents, ok := roundCents(v.Value)
+	if !ok {
+		return textShareGap
+	}
+	if !strings.HasPrefix(cents, "-") && strings.Trim(cents, "0.") != "" {
+		cents = "+" + cents
+	}
+	return cents
+}
+
+// dollarCell is a dollar Delta of the given currency ("" is USD) as a money cell, rounded half up to cents; with
+// perPct the text also gives the gain or loss of 1% of the underlying's move. ok is false for a gap or an unreadable
+// number.
+func dollarCell(v compute.FigureValue, cur string, perPct bool) (moneyCell, bool) {
+	if v.Gap != "" {
+		return moneyCell{}, false
+	}
+	cents, ok := roundCents(v.Value)
+	if !ok {
+		return moneyCell{}, false
+	}
+	if cur == "" {
+		cur = currency
+	}
+	unit := unitDollarUSD
+	if cur == "JPY" {
+		unit = unitDollarJPY
+	}
+	text := signed(cents) + unit
+	if pct, ok := onePercent(cents); ok && perPct {
+		text += fmt.Sprintf(textPerPercent, signed(pct), unit)
+	}
+	return moneyCell{Value: json.Number(cents), Text: text, Unit: "usd_signed", Currency: cur}, true
+}
+
+// signed puts a plus sign before a positive cents text.
+func signed(cents string) string {
+	if !strings.HasPrefix(cents, "-") && strings.Trim(cents, "0.") != "" {
+		return "+" + cents
+	}
+	return cents
+}
+
+// onePercent is a hundredth of a cents text, in cents: the decimal point moves two places left.
+func onePercent(cents string) (string, bool) {
+	sign, digits := "", strings.Replace(cents, ".", "", 1)
+	if strings.HasPrefix(digits, "-") {
+		sign, digits = "-", digits[1:]
+	}
+	for len(digits) < 5 {
+		digits = "0" + digits
+	}
+	return roundCents(sign + digits[:len(digits)-4] + "." + digits[len(digits)-4:])
 }
 
 func vegaBlock(r blockapi.RiskResult) vegaJSON {
@@ -235,30 +308,6 @@ func gapText(reason string) string {
 		return textNoCapture
 	}
 	return textDeltaGap
-}
-
-// deltaCell is a delta of the given currency ("" is USD) as a money cell, rounded half up to cents; ok is false for a gap or an
-// unreadable number.
-func deltaCell(v compute.FigureValue, cur string) (moneyCell, bool) {
-	if v.Gap != "" {
-		return moneyCell{}, false
-	}
-	cents, ok := roundCents(v.Value)
-	if !ok {
-		return moneyCell{}, false
-	}
-	text := cents
-	if !strings.HasPrefix(cents, "-") && strings.Trim(cents, "0.") != "" {
-		text = "+" + cents
-	}
-	if cur == "" {
-		cur = currency
-	}
-	unit := unitDeltaUSD
-	if cur == "JPY" {
-		unit = unitDeltaJPY
-	}
-	return moneyCell{Value: json.Number(cents), Text: text + " " + unit, Unit: "usd_signed", Currency: cur}, true
 }
 
 func vegaCell(v compute.FigureValue) (vegaFigure, bool) {
