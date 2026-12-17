@@ -28,6 +28,7 @@ function Block({
   children,
   name,
   ariaText,
+  rowsWithGap,
 }: {
   title: string
   meaning: string
@@ -36,6 +37,8 @@ function Block({
   children: React.ReactNode
   name: string
   ariaText?: string
+  // rowsWithGap keeps the rows of the block under its gap text (a gap that names only some missing figures).
+  rowsWithGap?: boolean
 }) {
   return (
     <Card data-block={name}>
@@ -48,9 +51,8 @@ function Block({
           <Alert data-gap>
             <AlertDescription>{gap.text}</AlertDescription>
           </Alert>
-        ) : (
-          children
-        )}
+        ) : null}
+        {!gap || rowsWithGap ? children : null}
         {total ? (
           <Badge variant="secondary" data-total>
             {total}
@@ -68,7 +70,7 @@ function DeltaBlock({ block }: { block: Payload['delta'] }) {
     delta: moneyCell(row.delta),
   }))
   return (
-    <Block name="delta" title={block.title} meaning={block.meaning} gap={block.gap} total={block.total?.text}>
+    <Block name="delta" title={block.title} meaning={block.meaning} gap={block.gap} total={block.total?.text} rowsWithGap>
       <DataTable columns={[labelColumn('name', name), labelColumn('delta', delta, 'right')]} rows={rows} />
     </Block>
   )

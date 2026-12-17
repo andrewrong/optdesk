@@ -22,17 +22,37 @@ func deltaSource(set bool) string {
 	return deltaSourceFixed
 }
 
-func cashClause(built bool) string {
-	if built {
-		return cashClauseBuilt
+// fundsBasis says which kinds of account the verdicts judged: by margin usage after the put, by cash.
+func fundsBasis(res optiontierapi.Result) (margin, cash bool) {
+	for _, v := range res.Verdicts {
+		for _, c := range v.Cash {
+			if c.Source != "" && c.Usage != "" {
+				margin = true
+			} else {
+				cash = true
+			}
+		}
 	}
-	return cashClauseMark
+	return margin, cash
+}
+
+func cashClause(res optiontierapi.Result) string {
+	margin, cash := fundsBasis(res)
+	switch {
+	case !res.CashBuilt:
+		return cashClauseMark
+	case margin && cash:
+		return cashClauseMargin
+	case margin:
+		return cashClauseMarginOnly
+	}
+	return cashClauseBuilt
 }
 
 // explainFits is the Chinese sentence of the Fits tier with the bound of the rule in force.
 func explainFits(res optiontierapi.Result, f tierFacts) string {
 	return explainFitsHead + res.Params.DeltaMax + explainFitsMid + deltaSource(f.deltaSet) + explainFitsClose +
-		cashClause(res.CashBuilt) + explainFitsTail
+		cashClause(res) + explainFitsTail
 }
 
 // legendOf is the four legend items as short sentences with the values of the rule in force: the delta
@@ -41,6 +61,12 @@ func legendOf(res optiontierapi.Result, f tierFacts, n tierCounts) []legendItem 
 	cash, cashClauseShort := cashNoFigure, legendCashMark
 	if res.CashBuilt {
 		cash, cashClauseShort = legendCashText, legendCashBuilt
+		switch margin, byCash := fundsBasis(res); {
+		case margin && byCash:
+			cashClauseShort = legendCashMargin
+		case margin:
+			cashClauseShort = legendMarginOnly
+		}
 	}
 	return []legendItem{
 		{Tier: tierFitsID, Title: legendFitsTitle + strconv.Itoa(n.fits),

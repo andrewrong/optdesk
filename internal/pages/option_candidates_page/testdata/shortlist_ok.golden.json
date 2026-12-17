@@ -993,7 +993,7 @@
     "badge_defs": [
       {
         "code": "cash_A",
-        "label": "A: enough, $120,000.00 free after $0.00 committed ()",
+        "label": "A：现金够，$120,000.00 可用，已占用 $0.00（）",
         "gloss": "各账户的现金情况：每一行单独对照，不在各行之间扣减。",
         "tone": "none"
       },

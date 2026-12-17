@@ -62,12 +62,6 @@ const (
 	gapBelowIntr       = "bid below intrinsic"
 	whyBelowIntr       = "bid_below_intrinsic"
 	belowIntrinsicText = gapBelowIntr + hintBelowIntrinsic
-	aliasSep           = ": "
-	cashEnough         = "enough, "
-	cashShort          = "short, "
-	cashFree           = " free after "
-	cashCommitted      = " committed ("
-	cashNoFig          = "no figure: "
 	gapNoAccount       = "No account cash figure"
 	earningsLabelSp    = " "
 	badgeToneWarn      = "warn"

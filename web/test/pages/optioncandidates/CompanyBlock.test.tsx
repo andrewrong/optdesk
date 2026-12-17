@@ -118,6 +118,14 @@ describe('CompanyBlock', () => {
     expect(ids).toContain('a1')
   })
 
+  // covers: A6
+  it('TestBlockToggleHasText', async () => {
+    const page = await drawClosed('AAA')
+    const toggle = page.querySelector('[data-block-toggle]')!
+    const n = block('AAA').row_ids.length
+    expect(toggle.textContent).toBe(`其余 ${n} 个，展开查看`)
+  })
+
   // covers: A2
   it('TestCollapsedHeaderShowsThresholdAndHiddenCount', async () => {
     const company = bycompany.companies.find((c) => c.key === 'AAA')!

@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/strategyresult"
+	"github.com/shopspring/decimal"
 )
 
 const (
@@ -80,6 +81,11 @@ func stressBlock(ctx context.Context, c Config, day contracts.Day) *stressJSON {
 		}
 		if row, ok := stressRowOf(name, r); ok {
 			b.Rows = append(b.Rows, row)
+			continue
+		}
+		if row, note, ok := partialRowOf(name, r); ok {
+			b.Rows = append(b.Rows, row)
+			b.Notes = append(b.Notes, note)
 			continue
 		}
 		reasons = append(reasons, name+": "+unknownReasonOf(r))
@@ -225,4 +231,79 @@ func excessRatio(fact string) string {
 		return ""
 	}
 	return fmt.Sprintf(textStressRatio, moneyText(p.WorstLoss, currency), moneyText(p.ExcessLiquidity, currency))
+}
+
+type excludedFact struct {
+	Underlying string `json:"underlying"`
+	Reason     string `json:"reason"`
+}
+
+// partialRowOf is the row of an unknown book_risk result that still has a ladder: the loss of the counted part (the
+// worst point of each class) and a note naming the holdings left out with the reason. ok is false without a ladder.
+func partialRowOf(name string, r strategyresult.Row) (stressRow, string, bool) {
+	if r.Status != "unknown" {
+		return stressRow{}, "", false
+	}
+	facts := factsOf(r)
+	row := stressRow{Name: name + textPartialSuffix, DataDay: string(r.SessionDay), Ladder: []stressPoint{}}
+	loss, haveLoss := decimal.Zero, false
+	var moves []string
+	for _, k := range sortedKeys(facts) {
+		if class, ok := strings.CutPrefix(k, "ladder_"); ok {
+			row.Ladder = append(row.Ladder, ladderOf(class, facts[k])...)
+		}
+		class, isWorst := strings.CutPrefix(k, "worst_")
+		var p pointFact
+		if !isWorst || json.Unmarshal([]byte(facts[k]), &p) != nil {
+			continue
+		}
+		moves = append(moves, classText(class)+" "+percent(p.Move))
+		if v, err := decimal.NewFromString(p.PnL); err == nil {
+			loss = loss.Sub(v)
+			haveLoss = true
+		}
+	}
+	if len(row.Ladder) == 0 || !haveLoss {
+		return stressRow{}, "", false
+	}
+	cents := loss.StringFixed(2)
+	row.WorstLoss = stressMoney{Value: json.Number(cents), Text: fmt.Sprintf(textPartialLoss, moneyText(cents, currency))}
+	if cash, ok := roundCents(facts["assignment_cash"]); ok {
+		row.AssignmentCash = &stressMoney{Value: json.Number(cash), Text: moneyText(cash, currency)}
+	}
+	row.MoveText = strings.Join(moves, textTotalSeparator)
+	return row, fmt.Sprintf(textPartialNote, name, excludedText(facts["excluded"], r)), true
+}
+
+// excludedText lists the left-out holdings grouped by reason, in the order of the reasons' first appearance.
+func excludedText(fact string, r strategyresult.Row) string {
+	var list []excludedFact
+	if json.Unmarshal([]byte(fact), &list) != nil || len(list) == 0 {
+		return unknownReasonOf(r)
+	}
+	var order []string
+	byReason := map[string][]string{}
+	for _, e := range list {
+		if _, seen := byReason[e.Reason]; !seen {
+			order = append(order, e.Reason)
+		}
+		if !slices.Contains(byReason[e.Reason], e.Underlying) {
+			byReason[e.Reason] = append(byReason[e.Reason], e.Underlying)
+		}
+	}
+	parts := make([]string, 0, len(order))
+	for _, reason := range order {
+		parts = append(parts, reasonText(reason)+textReasonColon+strings.Join(byReason[reason], textNameSep))
+	}
+	return strings.Join(parts, textExcludedSep)
+}
+
+func reasonText(reason string) string {
+	switch reason {
+	case "no_vol":
+		return reasonNoVolZh
+	case "not_in_ledger":
+		return reasonNotInLedgerZh
+	}
+	return reason
 }

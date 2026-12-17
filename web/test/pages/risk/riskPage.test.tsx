@@ -98,9 +98,17 @@ describe('HouseholdRiskView', () => {
     expect(host.querySelector('[data-block=delta]')?.textContent).toContain(gap.delta.gap.text)
     expect(host.querySelector('[data-block=sigma]')?.textContent).toContain(gap.sigma.gap.text)
     expect(host.querySelector('[data-block=sigma] table')).toBeNull()
-    expect(host.querySelector('[data-block=delta] table')).toBeNull()
     for (const item of gap.gaps) expect(host.querySelector('[data-gaps]')?.textContent).toContain(item.text)
     expectBody(text, [gap.beta_delta.title, gap.vega.meaning])
+  })
+
+  // covers: A6
+  it('TestRiskDeltaRowsWithGap renders the delta rows next to the gap text', async () => {
+    const host = await show(gap)
+    const block = host.querySelector('[data-block=delta]')
+    expect(block?.textContent).toContain(gap.delta.gap.text)
+    expect(block?.querySelector('table')).not.toBeNull()
+    for (const row of gap.delta.rows) expectBody(block?.textContent ?? '', [row.name, row.delta.text])
   })
 
   it('is registered under its schema and validate refuses a version it does not read', () => {

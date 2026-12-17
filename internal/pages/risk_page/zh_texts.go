@@ -56,7 +56,7 @@ const (
 	textShareDelta = "　股数 Delta "
 	textShareGap   = "无法计算"
 	// textMissingSpot is a format: the count of underlyings left out of the dollar Delta for lack of a spot.
-	textMissingSpot = "%d 个标的缺现价，未计入美元 Delta 和合计"
+	textMissingSpot = "%d 个标的缺现价未计入合计"
 
 	// textTotalSeparator joins the Delta totals of the currencies in the total cell.
 	textTotalSeparator = "；"
@@ -84,4 +84,17 @@ const (
 	textStressReadFailed = "压力情景暂无数据：读取 book_risk 结果失败"
 	textStressNoData     = "压力情景暂无数据：当日没有 book_risk 结果"
 	textStressUnknown    = "压力情景未知："
+
+	// textPartialSuffix marks an account whose stress is computed over part of its holdings; textPartialLoss is a
+	// format: the loss of the counted part; textPartialNote is a format: the account and the holdings left out.
+	textPartialSuffix = "（部分）"
+	textPartialLoss   = "已计入部分 %s"
+	textPartialNote   = "%s 压力为部分结果，未计入：%s"
+	textExcludedSep   = "；"
+	textReasonColon   = "："
+	textNameSep       = "、"
+	textMeaningJoin   = "；"
+	// reasonZh names why a holding is left out of the stress.
+	reasonNoVolZh       = "缺波动率"
+	reasonNotInLedgerZh = "不在账本"
 )

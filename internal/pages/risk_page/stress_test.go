@@ -3,6 +3,7 @@ package risk_page_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -123,5 +124,43 @@ func TestStressAbsentWithoutReader(t *testing.T) {
 	m, _ := build(t, defaultConfig(), "main")
 	if _, ok := m["stress"]; ok {
 		t.Fatal("stress present without a reader")
+	}
+}
+
+const partialFacts = `{"unknown_reason":"no_vol x5; not_in_ledger x1",` +
+	`"worst_equity":"{\"move\":\"-0.20\",\"pnl\":\"-900.00\",\"assignment_cash\":\"20000.00\"}",` +
+	`"assignment_cash":"20000.00",` +
+	`"ladder_equity":"[{\"move\":\"-0.20\",\"pnl\":\"-900.00\",\"assignment_cash\":\"20000.00\"}]",` +
+	`"excluded":"[{\"underlying\":\"CPSH\",\"reason\":\"no_vol\",\"count\":1},{\"underlying\":\"GOOG\",\"reason\":\"not_in_ledger\",\"count\":1},` +
+	`{\"underlying\":\"LMND\",\"reason\":\"no_vol\",\"count\":4}]"}`
+
+func TestStressPartialAccount(t *testing.T) {
+	// covers: A2
+	t.Parallel()
+	c := defaultConfig()
+	c.StrategyResults = fakeResults{rows: []strategyresult.Row{
+		bookRow("main:USD", "unknown", partialFacts),
+		bookRow("household:USD", "unknown", `{"unknown_reason":"main: no_vol x5"}`),
+	}}
+	m, _ := build(t, c, "main")
+	s := stressOf(t, m)
+	if s["gap"] != nil {
+		t.Fatalf("gap %v", s["gap"])
+	}
+	rows := s["rows"].([]any)
+	if len(rows) != 1 {
+		t.Fatalf("rows = %v", rows)
+	}
+	row := rows[0].(map[string]any)
+	if !containsText(row["name"], "main") || !containsText(row["name"], "部分") {
+		t.Errorf("name = %v", row["name"])
+	}
+	if len(row["ladder"].([]any)) != 1 {
+		t.Errorf("ladder = %v", row["ladder"])
+	}
+	for _, want := range []string{"缺波动率", "CPSH", "LMND", "不在账本", "GOOG"} {
+		if !containsText(fmt.Sprint(s["notes"]), want) {
+			t.Errorf("notes lack %q: %v", want, s["notes"])
+		}
 	}
 }

@@ -206,8 +206,7 @@ func deltaBlock(r blockapi.RiskResult) deltaJSON {
 		b.Total.Text = strings.Join(texts, textTotalSeparator)
 	}
 	if r.DollarMissing > 0 {
-		b.Gap = &gapJSON{Reason: "missing_quote", Text: fmt.Sprintf(textMissingSpot, r.DollarMissing)}
-		return b
+		b.Meaning += textMeaningJoin + fmt.Sprintf(textMissingSpot, r.DollarMissing)
 	}
 	b.Gap = gap
 	return b

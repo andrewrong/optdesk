@@ -136,6 +136,19 @@ func (b *builder) greekFig(f compute.FigureValue) any {
 	return greekFigure{Value: n, Text: f.Value, Unit: "greek"}
 }
 
+// greekFigFixed is greekFig with the text rounded to places decimals (half away from zero); the value keeps every digit.
+func (b *builder) greekFigFixed(f compute.FigureValue, places int32) any {
+	fig := b.greekFig(f)
+	g, ok := fig.(greekFigure)
+	if !ok {
+		return fig
+	}
+	if d, err := decimal.NewFromString(f.Value); err == nil {
+		g.Text = d.StringFixed(places)
+	}
+	return g
+}
+
 // quoteOfLeg is the newest quote of the contract of a leg, matched by terms.
 func (b *builder) quoteOfLeg(l compute.StructureLeg) compute.StructureQuote {
 	var out compute.StructureQuote
@@ -174,8 +187,8 @@ func (b *builder) greeks() any {
 		}
 		q := b.quoteOfLeg(l)
 		rows = append(rows, greekRow{Label: clip(b.legLabel(l) + " per share"), Cells: []any{
-			b.greekFig(quoteFigure(q.Delta)), b.greekFig(quoteFigure(q.Gamma)),
-			b.greekFig(quoteFigure(q.Theta)), b.greekFig(quoteFigure(q.Vega)),
+			b.greekFigFixed(quoteFigure(q.Delta), 2), b.greekFigFixed(quoteFigure(q.Gamma), 4),
+			b.greekFigFixed(quoteFigure(q.Theta), 2), b.greekFigFixed(quoteFigure(q.Vega), 2),
 		}})
 	}
 	g := s.Greeks
