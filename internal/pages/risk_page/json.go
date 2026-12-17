@@ -106,6 +106,7 @@ type pageJSON struct {
 	BetaDelta       betaJSON     `json:"beta_delta"`
 	Sigma           sigmaJSON    `json:"sigma"`
 	StandardMetrics metricsJSON  `json:"standard_metrics"`
+	Stress          *stressJSON  `json:"stress,omitempty"`
 	Notes           []string     `json:"notes"`
 	Gaps            []gapJSON    `json:"gaps"`
 	Stale           staleLabel   `json:"stale"`

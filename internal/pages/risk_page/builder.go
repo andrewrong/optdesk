@@ -64,6 +64,7 @@ func build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 	}
 	risk := c.Holdings().Risk(in)
 	p := assemble(c, alias, at, risk, len(res.Other) > 0)
+	p.Stress = stressBlock(ctx, c, day)
 	if skipped > 0 {
 		p.Notes = append(p.Notes, textNoExpiry)
 	}
