@@ -249,7 +249,7 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 	params := j.runParams(ctx)
 	for _, ul := range ulist {
 		entry := entryOf(es, ul.issuer)
-		ch, err := src.chain(ctx, ul, entry, false)
+		ch, err := src.chain(ctx, ul, entry, true)
 		if err != nil {
 			return fail("read_chain_failed", err)
 		}
@@ -268,6 +268,13 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 		if err != nil {
 			return fail("read_account_failed", err)
 		}
+		held, line, err := j.heldIDs(ctx, ul.symbol, days, ch.quotes)
+		if err != nil {
+			return fail("read_account_failed", err)
+		}
+		if line != "" {
+			skipped = append(skipped, line)
+		}
 		inputs := []contracts.Day{ul.chainDay}
 		if info != nil {
 			inputs = append(inputs, info.RowDay)
@@ -278,7 +285,9 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 		in := optioncandapi.CurrencyInput{
 			RunDay: day, RunAt: now, ChainDay: ul.chainDay, SessionDays: trimSessionDays(days, inputs...), Underlying: ul.symbol,
 			Spot: ch.spot, Quotes: ch.quotes, BuyPrice: entry.BuyPrice, SalePrice: entry.SalePrice, Earnings: info,
-			Accounts: accts, Kinds: []compute.CandidateKind{compute.KindShortPut}, Currency: currency}
+			Accounts: accts, Currency: currency,
+			OpenShortIDs: held,
+			Kinds:        []compute.CandidateKind{compute.KindShortPut, compute.KindCoveredCall, compute.KindHeldCallGuard}}
 		cands := j.rule.EvaluateIn(in, params)
 		spreadMin, spreadMed := spreadFigures(ch.quotes, day, j.params.MinDTE, j.params.MaxDTE)
 		j.logger().Info("option_candidates_jp name", "component", "jobs", "job", j.m.ID, "symbol", ul.symbol,
@@ -295,10 +304,16 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 			rows = append(rows, row)
 		}
 	}
-	if err := rankRun(rows); err != nil {
+	rows, err = rankByKind(rows)
+	if err != nil {
 		return fail("rank_candidates_failed", err)
 	}
 	setRunID(day, rows)
+	return j.write(ctx, rows, currency)
+}
+
+// write stores the rows with their currency and counts the usable ones.
+func (j *jpJob) write(ctx context.Context, rows []store.Candidate, currency string) contracts.JobResult {
 	out := make([]candidatecur.Row, len(rows))
 	for i, r := range rows {
 		out[i] = candidatecur.Row{Candidate: r, Currency: currency}
@@ -313,4 +328,40 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 		}
 	}
 	return res
+}
+
+// heldIDs are the instrument ids of the quotes that match the short calls the accounts hold on symbol; line names the
+// held calls with no quote of the same terms (empty when there is none).
+func (j *jpJob) heldIDs(ctx context.Context, symbol string, days []contracts.Day, quotes []compute.OptionQuote) ([]string, string, error) {
+	terms, err := j.heldShortCalls(ctx, symbol, days)
+	if err != nil {
+		return nil, "", err
+	}
+	held, unmatched := matchHeld(terms, quotes)
+	if unmatched == 0 {
+		return held, "", nil
+	}
+	return held, fmt.Sprintf("%s: %d held short call(s) with no quote of the same terms, no guard row", symbol, unmatched), nil
+}
+
+// rankByKind ranks the puts and the covered calls apart and lists puts, calls, then guards; a guard has no rank.
+func rankByKind(rows []store.Candidate) ([]store.Candidate, error) {
+	var puts, calls, guards []store.Candidate
+	for _, r := range rows {
+		switch compute.CandidateKind(r.Kind) {
+		case compute.KindShortPut:
+			puts = append(puts, r)
+		case compute.KindCoveredCall:
+			calls = append(calls, r)
+		case compute.KindHeldCallGuard:
+			guards = append(guards, r)
+		}
+	}
+	if err := rankRun(puts); err != nil {
+		return nil, err
+	}
+	if err := rankRun(calls); err != nil {
+		return nil, err
+	}
+	return append(append(puts, calls...), guards...), nil
 }
