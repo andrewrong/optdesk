@@ -570,6 +570,29 @@
             }
           ]
         },
+        "other_summary": {
+          "description": "Size and blocking reasons of all the not-passed rows of the group, of which the other table shows at most 30. Additive and optional.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "reasons", "note"],
+          "properties": {
+            "total": {"type": "integer", "minimum": 0},
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["code", "text", "count"],
+                "properties": {
+                  "code": {"type": "string"},
+                  "text": {"type": "string"},
+                  "count": {"type": "integer", "minimum": 0}
+                }
+              }
+            },
+            "note": {"type": "string"}
+          }
+        },
         "limit_counts": {
           "description": "Counts of the rows by limit, or null. Additive and optional.",
           "oneOf": [

@@ -296,7 +296,7 @@ func TestJPLimitCountsAllBlocked(t *testing.T) {
 	c, _ := jpConfig(t, 2, 3, 4, 5)
 	p, _ := buildJP(t, c)
 	jp := p.Groups[1]
-	if jp.Gap != nil || jp.Main != nil || jp.Other == nil || len(jp.Other.Rows) != 4 || jp.Counts.Blocked != 4 {
+	if jp.Gap != nil || jp.Main != nil || jp.Other == nil || len(jp.Other.Rows) != 2 || jp.Counts.Blocked != 4 {
 		t.Fatalf("group = %+v", jp)
 	}
 	want := []limitCount{

@@ -62,7 +62,9 @@ type group struct {
 	Counts counts  `json:"counts"`
 	Main   *table  `json:"main"`
 	Other  *table  `json:"other"`
-	Gap    *gap    `json:"gap"`
+	// OtherSummary is the size and reasons of all the not-passed rows, of which Other shows a few (optional).
+	OtherSummary *otherSummary `json:"other_summary,omitempty"`
+	Gap          *gap          `json:"gap"`
 	// The yen group only (candidates-jp.md Decisions 12, 22): absent from the US groups.
 	Currency    *string      `json:"currency,omitempty"`
 	Note        *string      `json:"note,omitempty"`
@@ -141,8 +143,10 @@ func buildGroup(spec groupSpec, groupDay, buildDay contracts.Day, rows []store.C
 	if len(main) > 0 {
 		g.Main = buildTable(bindFigures(spec, groupDay, main, figs, rate, ev), spec.kind, main, g.Stale, false)
 	}
-	if len(other) > 0 {
-		g.Other = buildTable(otherColumns, spec.kind, other, g.Stale, true)
+	shown, sum := cappedOther(other)
+	g.OtherSummary = sum
+	if len(shown) > 0 {
+		g.Other = buildTable(otherColumns, spec.kind, shown, g.Stale, true)
 	}
 	return g
 }

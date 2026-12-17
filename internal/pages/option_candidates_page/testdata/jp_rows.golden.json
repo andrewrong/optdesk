@@ -477,58 +477,7 @@
    ],
    "rows": [
     {
-     "id": "cand-short_put-2-0",
-     "cells": {
-      "alias": {
-       "text": "—",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "company": {
-       "text": "6758",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "contract": {
-       "text": "put 3000 2026-12-18",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "reasons": {
-       "text": "Gap between bid and ask is too wide;Too few contracts at the bid",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "status": {
-       "text": "blocked",
-       "value": null,
-       "badges": [
-        "blocked"
-       ],
-       "tone": "down"
-      }
-     },
-     "reasons": [
-      {
-       "gate": "quote",
-       "status": "block",
-       "code": "wide_spread",
-       "text": "Gap between bid and ask is too wide"
-      },
-      {
-       "gate": "quote",
-       "status": "block",
-       "code": "small_bid_size",
-       "text": "Too few contracts at the bid"
-      }
-     ]
-    },
-    {
-     "id": "cand-short_put-3-1",
+     "id": "cand-short_put-3-0",
      "cells": {
       "alias": {
        "text": "—",
@@ -573,7 +522,7 @@
      ]
     },
     {
-     "id": "cand-short_put-4-2",
+     "id": "cand-short_put-4-1",
      "cells": {
       "alias": {
        "text": "—",
@@ -616,59 +565,39 @@
        "text": "No quote for this contract"
       }
      ]
-    },
-    {
-     "id": "cand-short_put-5-3",
-     "cells": {
-      "alias": {
-       "text": "—",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "company": {
-       "text": "6758",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "contract": {
-       "text": "put 3250 2026-12-18",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "reasons": {
-       "text": "Gap between bid and ask is too wide;Too few open contracts",
-       "value": null,
-       "badges": [],
-       "tone": "none"
-      },
-      "status": {
-       "text": "blocked",
-       "value": null,
-       "badges": [
-        "blocked"
-       ],
-       "tone": "down"
-      }
-     },
-     "reasons": [
-      {
-       "gate": "quote",
-       "status": "block",
-       "code": "wide_spread",
-       "text": "Gap between bid and ask is too wide"
-      },
-      {
-       "gate": "quote",
-       "status": "block",
-       "code": "low_open_interest",
-       "text": "Too few open contracts"
-      }
-     ]
     }
    ]
+  },
+  "other_summary": {
+   "total": 4,
+   "reasons": [
+    {
+     "code": "wide_spread",
+     "text": "买卖价差过宽",
+     "count": 2
+    },
+    {
+     "code": "low_open_interest",
+     "text": "未平仓量不足",
+     "count": 1
+    },
+    {
+     "code": "no_bid",
+     "text": "没有买价",
+     "count": 1
+    },
+    {
+     "code": "no_quote",
+     "text": "合约没有报价",
+     "count": 1
+    },
+    {
+     "code": "small_bid_size",
+     "text": "买价挂单量太小",
+     "count": 1
+    }
+   ],
+   "note": "其余见个股页"
   },
   "gap": null,
   "currency": "JPY",
