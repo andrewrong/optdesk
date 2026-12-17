@@ -172,6 +172,13 @@ func (c Config) capture(ctx context.Context, alias string, sessions []contracts.
 // obligations replays the ledger of alias and returns its open short puts and the newest record time.
 func (c Config) obligations(ctx context.Context, alias string, sessions []contracts.Day,
 	day contracts.Day) ([]blockapi.ObligationIn, []ledgerPut, time.Time, error) {
+	return c.obligationsOf(ctx, alias, sessions, day, false)
+}
+
+// obligationsOf is obligations; with protect, a short put covered by a bought put of a put spread is split into
+// the paired contracts (carrying the strike of the bought put) and the rest (in full).
+func (c Config) obligationsOf(ctx context.Context, alias string, sessions []contracts.Day,
+	day contracts.Day, protect bool) ([]blockapi.ObligationIn, []ledgerPut, time.Time, error) {
 	var newest time.Time
 	rows, err := c.Ledger.FlexTradeRows(ctx, alias)
 	if err != nil {
@@ -192,6 +199,10 @@ func (c Config) obligations(ctx context.Context, alias string, sessions []contra
 		compute.LedgerParams{MarkMaxAgeSessions: markMaxAgeSessions})
 	var out []blockapi.ObligationIn
 	var keys []ledgerPut
+	var cover map[string][]putCover
+	if protect {
+		cover = c.putCovers(alias, res, sessions, day)
+	}
 	for _, p := range res.Positions {
 		if p.Status != "open" || p.Right != "P" || !strings.HasPrefix(p.Quantity, "-") {
 			continue
@@ -199,10 +210,10 @@ func (c Config) obligations(ctx context.Context, alias string, sessions []contra
 		contracts := strings.TrimPrefix(p.Quantity, "-")
 		keys = append(keys, ledgerPut{key: putKey(p.Underlying, p.Strike, p.Expiry),
 			name: putName(p.Underlying, p.Strike, p.Expiry), contracts: contractsOf(contracts)})
-		out = append(out, blockapi.ObligationIn{
+		out = append(out, splitCover(blockapi.ObligationIn{
 			Underlying: p.Underlying, Currency: p.Currency, Strike: p.Strike, Multiplier: p.Multiplier,
 			Contracts: contracts, PremiumIncome: p.PremiumIncome,
-		})
+		}, cover[putKey(p.Underlying, p.Strike, p.Expiry)])...)
 	}
 	return out, keys, newest, nil
 }

@@ -169,3 +169,52 @@ func TestFamilyRiskCap(t *testing.T) {
 		t.Fatalf("rows %d hidden %d first %s", len(r.Companies), r.Hidden, r.Companies[0].Underlying)
 	}
 }
+
+func frSpread(under, short, long, n string) blockapi.ObligationIn {
+	o := frPut(under, "USD", short, n, "")
+	o.ProtectStrike = long
+	return o
+}
+
+func TestFamilyRiskSpreadWidth(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	r := NewFamilyRisk().FamilyRisk(blockapi.FamilyRiskIn{
+		Accounts: []blockapi.FamilyRiskAccountIn{frAcc("main", "50000", frSpread("AAA", "100", "90", "2"))},
+		Net:      hv("1000000"),
+	})
+	a := r.Accounts[0]
+	if a.MaxLoss.Value != "2000.00" || r.MaxLossTotal.Value != "2000.00" || r.Puts[0].MaxLoss.Value != "2000.00" {
+		t.Fatalf("max loss %+v %+v %+v", a.MaxLoss, r.MaxLossTotal, r.Puts[0].MaxLoss)
+	}
+	if a.Need.Value != "20000.00" || r.NeedTotal.Value != "20000.00" {
+		t.Fatalf("need stays full %+v %+v", a.Need, r.NeedTotal)
+	}
+}
+
+func TestFamilyRiskPartialProtect(t *testing.T) {
+	t.Parallel()
+	// covers: A2
+	// 3 short contracts, 2 protected: the caller sends the protected pair and the rest as two obligations.
+	r := NewFamilyRisk().FamilyRisk(blockapi.FamilyRiskIn{
+		Accounts: []blockapi.FamilyRiskAccountIn{frAcc("main", "50000", frSpread("AAA", "100", "90", "2"), frPut("AAA", "USD", "100", "1", ""))},
+		Net:      hv("1000000"),
+	})
+	if got := r.Accounts[0].MaxLoss.Value; got != "12000.00" {
+		t.Fatalf("max loss %q, want 12000.00", got)
+	}
+	if got := r.Accounts[0].Need.Value; got != "30000.00" {
+		t.Fatalf("need %q, want 30000.00", got)
+	}
+}
+
+func TestFamilyRiskNoSpreadMaxLossEqualsNeed(t *testing.T) {
+	t.Parallel()
+	r := NewFamilyRisk().FamilyRisk(blockapi.FamilyRiskIn{
+		Accounts: []blockapi.FamilyRiskAccountIn{frAcc("main", "22000", frPut("AAA", "USD", "180", "1", ""))},
+		Net:      hv("1000000"),
+	})
+	if r.Accounts[0].MaxLoss.Value != "18000.00" || r.MaxLossTotal.Value != "18000.00" {
+		t.Fatalf("%+v %+v", r.Accounts[0].MaxLoss, r.MaxLossTotal)
+	}
+}

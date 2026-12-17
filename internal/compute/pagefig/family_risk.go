@@ -25,7 +25,34 @@ func usdNeed(o blockapi.ObligationIn, usdJpy string) (*big.Rat, string) {
 	if !ok {
 		return nil, "missing_input"
 	}
-	switch o.Currency {
+	return obligationUSD(n, o.Currency, usdJpy)
+}
+
+// usdMaxLoss is the worst loss of one obligation in USD: the strike width when a bought put protects it, the
+// full strike otherwise.
+func usdMaxLoss(o blockapi.ObligationIn, usdJpy string) (*big.Rat, string) {
+	if o.ProtectStrike == "" {
+		return usdNeed(o, usdJpy)
+	}
+	long, ok := parse(o.ProtectStrike)
+	if !ok {
+		return nil, "missing_input"
+	}
+	w := o
+	short, ok := parse(o.Strike)
+	if !ok {
+		return nil, "missing_input"
+	}
+	width := new(big.Rat).Sub(short, long)
+	if width.Sign() < 0 {
+		width.SetInt64(0)
+	}
+	w.Strike = width.FloatString(6)
+	return usdNeed(w, usdJpy)
+}
+
+func obligationUSD(n *big.Rat, currency, usdJpy string) (*big.Rat, string) {
+	switch currency {
 	case instrumentclass.CurrencyUSD:
 		return n, ""
 	case instrumentclass.CurrencyJPY:
@@ -122,6 +149,7 @@ func (s *frSum) val() *big.Rat {
 type frPutAcc struct {
 	row     blockapi.FamilyRiskPut
 	cash    *frSum
+	maxLoss *frSum
 	premium *big.Rat // nil when unknown
 	seen    map[string]bool
 }
@@ -145,7 +173,7 @@ func (familyRisk) FamilyRisk(in blockapi.FamilyRiskIn) blockapi.FamilyRiskResult
 // familyAccounts fills the account rows, the totals and the shares of res and returns the puts per underlying,
 // their order of first appearance and whether an account was unread.
 func familyAccounts(in blockapi.FamilyRiskIn, res *blockapi.FamilyRiskResult) (map[string]*frPutAcc, []string, bool) {
-	needT, cashT, afterT := newSum(), newSum(), newSum()
+	needT, cashT, afterT, lossT := newSum(), newSum(), newSum(), newSum()
 	unread := false
 	puts := map[string]*frPutAcc{}
 	var putOrder []string
@@ -155,33 +183,20 @@ func familyAccounts(in blockapi.FamilyRiskIn, res *blockapi.FamilyRiskResult) (m
 		cashT.add(cashR, cashG)
 		if !a.Read {
 			unread = true
-			out.Need, out.CashAfter = gap("missing_input"), gap("missing_input")
+			out.Need, out.CashAfter, out.MaxLoss = gap("missing_input"), gap("missing_input"), gap("missing_input")
 			res.Accounts = append(res.Accounts, out)
 			continue
 		}
-		need := newSum()
+		need, loss := newSum(), newSum()
 		for _, o := range a.Obligations {
 			amt, g := usdNeed(o, in.UsdJpy)
 			need.add(amt, g)
-			p := puts[o.Underlying]
-			if p == nil {
-				p = &frPutAcc{seen: map[string]bool{}, premium: new(big.Rat), cash: newSum()}
-				p.row.Underlying = o.Underlying
-				puts[o.Underlying] = p
-				putOrder = append(putOrder, o.Underlying)
-			}
-			if !p.seen[a.Alias] {
-				p.seen[a.Alias] = true
-				p.row.Aliases = append(p.row.Aliases, a.Alias)
-			}
-			p.cash.add(amt, g)
-			if pr, ok := usdPremium(o, in.UsdJpy); ok && p.premium != nil {
-				p.premium.Add(p.premium, pr)
-			} else {
-				p.premium = nil
-			}
+			lossAmt, lg := usdMaxLoss(o, in.UsdJpy)
+			loss.add(lossAmt, lg)
+			putOrder = addPut(puts, putOrder, a.Alias, o, in.UsdJpy, amt, g, lossAmt, lg)
 		}
-		out.Need = need.fig()
+		out.Need, out.MaxLoss = need.fig(), loss.fig()
+		lossT.add(loss.val(), loss.gap)
 		out.CashAfter = gap(need.gap)
 		if need.gap == "" && cashG != "" {
 			out.CashAfter = gap(cashG)
@@ -202,9 +217,10 @@ func familyAccounts(in blockapi.FamilyRiskIn, res *blockapi.FamilyRiskResult) (m
 		}
 		res.Accounts = append(res.Accounts, out)
 	}
-	res.NeedTotal, res.CashTotal, res.AfterTotal = needT.fig(), cashT.fig(), afterT.fig()
+	res.NeedTotal, res.CashTotal, res.AfterTotal, res.MaxLossTotal = needT.fig(), cashT.fig(), afterT.fig(), lossT.fig()
 	if unread {
 		res.NeedTotal, res.CashTotal, res.AfterTotal = gap("missing_input"), gap("missing_input"), gap("missing_input")
+		res.MaxLossTotal = gap("missing_input")
 	}
 	res.NeedShare, res.AfterShare = pctOf(res.NeedTotal, in.Net), pctOf(res.AfterTotal, in.Net)
 	return puts, putOrder, unread
@@ -219,7 +235,7 @@ func familyPutRows(puts map[string]*frPutAcc, putOrder []string) []blockapi.Fami
 	var rp []rankedPut
 	for _, u := range putOrder {
 		p := puts[u]
-		p.row.Cash = p.cash.fig()
+		p.row.Cash, p.row.MaxLoss = p.cash.fig(), p.maxLoss.fig()
 		if p.premium != nil {
 			p.row.Premium = money(p.premium)
 		}
@@ -299,4 +315,28 @@ func rankLess(a, b *big.Rat, ua, ub string) bool {
 		}
 	}
 	return ua < ub
+}
+
+// addPut adds one obligation to the put row of its underlying and returns the order of first appearance.
+func addPut(puts map[string]*frPutAcc, order []string, alias string, o blockapi.ObligationIn, usdJpy string,
+	amt *big.Rat, g string, lossAmt *big.Rat, lg string) []string {
+	p := puts[o.Underlying]
+	if p == nil {
+		p = &frPutAcc{seen: map[string]bool{}, premium: new(big.Rat), cash: newSum(), maxLoss: newSum()}
+		p.row.Underlying = o.Underlying
+		puts[o.Underlying] = p
+		order = append(order, o.Underlying)
+	}
+	if !p.seen[alias] {
+		p.seen[alias] = true
+		p.row.Aliases = append(p.row.Aliases, alias)
+	}
+	p.cash.add(amt, g)
+	p.maxLoss.add(lossAmt, lg)
+	if pr, ok := usdPremium(o, usdJpy); ok && p.premium != nil {
+		p.premium.Add(p.premium, pr)
+	} else {
+		p.premium = nil
+	}
+	return order
 }
