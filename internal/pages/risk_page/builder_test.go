@@ -772,17 +772,20 @@ func TestDeltaBlockDollar(t *testing.T) {
 	}
 }
 
-func TestDeltaBlockDollarMissingSpot(t *testing.T) {
+func TestDeltaRowsWithMissingSpot(t *testing.T) {
 	t.Parallel()
+	// covers: A1
 	c := dollarConfig(stk("AAA", 1, "100", "USD"), stk("ZZZ", 9, "5", "USD"))
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
 	if rows := d["rows"].([]any); len(rows) != 1 {
 		t.Fatalf("rows = %v", rows)
 	}
-	g, _ := d["gap"].(map[string]any)
-	if g["reason"] != "missing_quote" || !strings.Contains(g["text"].(string), "1 个标的缺现价") {
-		t.Errorf("gap = %v", d["gap"])
+	if d["gap"] != nil {
+		t.Errorf("a missing spot is not a block gap: %v", d["gap"])
+	}
+	if mean := d["meaning"].(string); !strings.Contains(mean, "1 个标的缺现价未计入合计") {
+		t.Errorf("meaning = %q", mean)
 	}
 	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 {
 		t.Errorf("total = %v", tot)

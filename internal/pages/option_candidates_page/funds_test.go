@@ -143,3 +143,40 @@ func TestMarginBadgesHaveChineseLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestTierFitsExplainMargin(t *testing.T) {
+	t.Parallel()
+	// covers: A5
+	rows := []store.Candidate{tierPut(1, "ok", "85.00", "0.42")}
+	v := fitsVerdict(keyOf(rows, 0))
+	v.Cash = []optiontierapi.CashCell{
+		{Alias: "daughter", Verdict: "fits", Free: "120000.00", Committed: "0.00"},
+		{Alias: "mine", Verdict: "fits", Source: "real", Usage: "0.4137", Level: "ok"},
+	}
+	res := resultOf(v)
+	res.CashBuilt = true
+	c := tierConfig(rows, &fakeTierer{res: res})
+	c.Account, c.Aliases = &fakeAccount{values: cashAt("daughter", "2026-11-09", "5000.00")}, []string{"daughter"}
+	view := buildTiersOf(t, c)
+	explain := tierByID(view, "fits").Explain
+	if !strings.Contains(explain, "保证金账户按加这笔后") || !strings.Contains(explain, "现金账户按现金") {
+		t.Errorf("fits explain = %q, want both the margin and the cash basis", explain)
+	}
+	if legend := legendText(view, "fits"); !strings.Contains(legend, "保证金账户按加这笔后") {
+		t.Errorf("fits legend = %q", legend)
+	}
+	f := fieldByID(tierByID(view, "fits").Rows[0], fieldCashID)
+	if f == nil || len(f.Badges) != 2 {
+		t.Fatalf("cash field = %+v", f)
+	}
+	for _, w := range []string{"daughter", "现金够", "$120,000.00"} {
+		if !strings.Contains(f.Badges[0].Label, w) {
+			t.Errorf("cash badge %q lacks %q", f.Badges[0].Label, w)
+		}
+	}
+	for _, en := range []string{"enough", "free after", "committed"} {
+		if strings.Contains(f.Badges[0].Label, en) {
+			t.Errorf("cash badge %q still has English %q", f.Badges[0].Label, en)
+		}
+	}
+}

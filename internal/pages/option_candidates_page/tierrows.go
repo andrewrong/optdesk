@@ -317,8 +317,8 @@ func (e rowEnv) cashField(v optiontierapi.Verdict) fieldView {
 	return f
 }
 
-// cashLine is "A: enough, $120,000.00 free after $0.00 committed (2026-11-17)", the same with "short", or
-// "A: no figure: <reason>".
+// cashLine is the funds line of a cash account: alias, enough or short, the free and the committed amount, the day;
+// or the alias and the reason it has no figure.
 func (e rowEnv) cashLine(cc optiontierapi.CashCell) string {
 	if cc.Source != "" && cc.Usage != "" {
 		return marginLine(cc, e.cashDay[cc.Alias])
@@ -340,5 +340,5 @@ func (e rowEnv) cashLine(cc optiontierapi.CashCell) string {
 	if !ok1 || !ok2 {
 		return head + cashNoFig + unreadable
 	}
-	return head + word + free + cashFree + committed + cashCommitted + e.cashDay[cc.Alias] + ")"
+	return head + word + free + cashFree + committed + cashCommitted + e.cashDay[cc.Alias] + zhFundsClose
 }

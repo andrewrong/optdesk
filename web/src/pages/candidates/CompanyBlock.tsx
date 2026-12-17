@@ -32,7 +32,7 @@ export function CompanyBlock({ block, tiers, market }: { block: BlockT; tiers: T
       <Accordion type="single" collapsible data-block-collapse>
         <AccordionItem value="rows">
           <AccordionTrigger data-block-toggle className="py-1 text-xs text-muted-foreground">
-            <span>{block.row_ids.length}</span>
+            <span>{`其余 ${block.row_ids.length} 个，展开查看`}</span>
           </AccordionTrigger>
           <AccordionContent className="space-y-1">
             {rowsOf(tiers, block.row_ids).map((row) => (

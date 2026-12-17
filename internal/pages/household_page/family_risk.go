@@ -226,12 +226,10 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 	}
 
 	stress := []riskItem{
-		{name: riskStressNeed, amount: out.NeedTotal, share: shareOf(out.NeedShare)},
-		{name: riskStressCash, amount: out.CashTotal, share: shareOf(res.CashShare)},
-		{name: riskStressAfter, amount: out.AfterTotal, share: shareOf(out.AfterShare)},
+		{name: riskStressWorst, amount: out.MaxLossTotal},
+		{name: riskStressNeed, amount: out.NeedTotal, share: shareOf(out.NeedShare), note: stressNeedNote(marginRows)},
 	}
 	r.stress = riskBlock(riskTitleStress, riskMeaningStress, stress, nil, unread)
-	r.gaps = append(r.gaps, gapJSON{Reason: "missing_quote", Text: riskStressGap})
 
 	if !haveMarks {
 		r.concentration = gapBlock(riskTitleConcentration, riskMeaningConc, gapJSON{Reason: "no_reader", Text: riskGapNoMarks})
@@ -252,6 +250,14 @@ func layoutRisk(res blockapi.FamilyResult, out blockapi.FamilyRiskResult, unread
 		r.leadNotes = append(r.leadNotes, fmt.Sprintf(riskLineHidden, out.Hidden))
 	}
 	return r
+}
+
+// stressNeedNote points a family with margin accounts to the margin usage of the cash-after block.
+func stressNeedNote(marginRows int) string {
+	if marginRows == 0 {
+		return ""
+	}
+	return riskStressMarginNote
 }
 
 // cashAfterBlock lays out the accounts; with margin accounts among them the total adds the cash accounts only.

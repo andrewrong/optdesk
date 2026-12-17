@@ -188,3 +188,33 @@ func TestStructuresLevelDistanceFromCurrentPrice(t *testing.T) {
 		t.Errorf("distances = %v, want %v from the cached 330", got, want)
 	}
 }
+
+// longGreekEod stores the per-share greeks with every digit of a float.
+type longGreekEod struct{ stubEod }
+
+func (longGreekEod) OptionEod(context.Context, int64, contracts.Day, contracts.Day) ([]contracts.OptionEod, error) {
+	day := types.SerializableDate{Time: time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)}
+	u, bid, ask := 320.0, 1.0, 1.2
+	delta, gamma, theta, vega := -0.23138795369969734, 0.012345678, -0.0456789, 0.1234567
+	row := func(id int) contracts.OptionEod {
+		return contracts.OptionEod{InstrumentID: id, SessionDay: day, Bid: &bid, Ask: &ask, UnderlyingPrice: &u,
+			Delta: &delta, Gamma: &gamma, ThetaPerCalendarDay: &theta, VegaPerVolPoint: &vega}
+	}
+	return []contracts.OptionEod{row(1), row(2)}, nil
+}
+
+func TestDetailGreeksFormatted(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	c := readFixture(t, "detail_spread").config(true)
+	c.Eod = longGreekEod{}
+	rows := list(t, obj(t, buildWith(t, c, spreadID)["greeks"])["rows"])
+	want := []string{"-0.23", "0.0123", "-0.05", "0.12"} // Delta 2, Gamma 4, Theta 2, Vega 2 places
+	for _, r := range rows[:2] {
+		for i, cell := range list(t, obj(t, r)["cells"]) {
+			if got := obj(t, cell)["text"]; got != want[i] {
+				t.Errorf("%v cell %d text = %v, want %s", obj(t, r)["label"], i, got, want[i])
+			}
+		}
+	}
+}

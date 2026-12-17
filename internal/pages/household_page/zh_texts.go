@@ -88,7 +88,7 @@ const (
 	riskMeaningCashAfterMargin = "现金账户：现金减去本账户全部卖出看跌被指派所需现金，负数是缺口（现金不够的部分），现金不能互相担保。保证金账户：不按现金判断，金额列写保证金占用和行权后占用，超限看提示；合计仅含现金账户。"
 	marginClauseEnds           = "（；"
 	riskTotalCashOnly          = "仅现金账户"
-	riskMeaningStress          = "全部卖出看跌都被指派的情形；跌幅 -10 / -20 / -30 % 的档位还没有，因为没有存下标的最新价。"
+	riskMeaningStress          = "全家最坏损失，以及全部卖出看跌被指派时需要的现金；标的下跌各档的压力情景见账户风险页（/risk）的压力情景。"
 	riskMeaningConc            = "若全部被指派，每家公司占全家净值几成：股票市值 + 被指派要买入的金额（行权价计）。注：现金结算（只收付现金、不交割股票）的指数期权仍按行权价全额计入，数字偏高。"
 
 	riskNameSuffix   = " 卖出看跌"
@@ -99,10 +99,9 @@ const (
 	riskNoteShort    = "；缺口：现金不够"
 	riskNoteStock    = "股票 %s + 指派 %s"
 
-	riskStressNeed  = "全部指派所需现金"
-	riskStressCash  = "全家现金"
-	riskStressAfter = "指派后全家现金"
-	riskStressGap   = "压力测试：跌幅 -10 / -20 / -30 % 的档位还没有，因为没有存下标的最新价"
+	riskStressWorst      = "全家最坏损失"
+	riskStressNeed       = "被指派需现金"
+	riskStressMarginNote = "保证金账户不按现金判断，见指派后现金块的保证金占用"
 
 	riskGapRow      = "%s：数据不全，该行不显示"
 	riskGapTotal    = "合计不显示：有一项数据不全"

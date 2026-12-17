@@ -104,7 +104,6 @@ func TestFamilyRiskBlocks(t *testing.T) {
 
 	checkObligations(t, m)
 	checkCashAfter(t, m)
-	checkStress(t, m)
 	checkConcentration(t, m)
 	if !has(strs(m["lead_notes"]), "有 1 个账户现金不够") {
 		t.Errorf("lead_notes = %v", m["lead_notes"])
@@ -150,14 +149,31 @@ func checkCashAfter(t *testing.T, m map[string]any) {
 	}
 }
 
-func checkStress(t *testing.T, m map[string]any) {
-	t.Helper()
+func TestHouseholdStressLinksRisk(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	m, b := riskRig().build(t)
+	validate(t, b)
 	st := blockRows(m, "stress")
-	if len(st) != 3 || rowText(st[0]) != "$15,000.00" || rowText(st[1]) != "$43,000.00" || rowText(st[2]) != "$28,000.00" || st[0]["share"] == nil {
+	if len(st) != 2 || st[0]["name"] != "全家最坏损失" || rowText(st[0]) != "$15,000.00" ||
+		st[1]["name"] != "被指派需现金" || rowText(st[1]) != "$15,000.00" {
 		t.Fatalf("stress rows = %v", st)
 	}
-	if !strings.Contains(block(m, "stress")["meaning"].(string), "没有存下标的最新价") {
-		t.Errorf("stress meaning = %v", block(m, "stress")["meaning"])
+	if mean := block(m, "stress")["meaning"].(string); !strings.Contains(mean, "/risk") || strings.Contains(mean, "档位还没有") {
+		t.Errorf("stress meaning = %q", mean)
+	}
+	if g := block(m, "stress")["gap"]; g != nil {
+		t.Errorf("stress gap = %v", g)
+	}
+	for _, g := range m["gaps"].([]any) {
+		if txt := g.(map[string]any)["text"].(string); strings.Contains(txt, "档位还没有") {
+			t.Errorf("page gap still says the ladder is missing: %q", txt)
+		}
+	}
+	for _, r := range st {
+		if strings.Contains(r["name"].(string), "指派后全家现金") {
+			t.Errorf("row %v", r)
+		}
 	}
 }
 
@@ -362,7 +378,7 @@ func TestFamilyRiskTwoMeasures(t *testing.T) {
 		t.Errorf("title = %v", block(m, "obligations")["title"])
 	}
 	st := blockRows(m, "stress")
-	if rowText(st[0]) != "$15,000.00" {
+	if rowText(st[1]) != "$15,000.00" {
 		t.Errorf("assignment cash must stay full: %v", st)
 	}
 	if !has(strs(m["lead_notes"]), "被指派需现金 $15,000.00") {
