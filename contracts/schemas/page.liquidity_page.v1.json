@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://optdesk.invalid/schemas/page.liquidity_page.v1.json",
+  "title": "LiquidityPage",
+  "description": "View model of the liquidity page: a first screen (state word, one-line verdict, three evidence cards) and five question blocks. Every chart has the one Chart shape; amounts are in 亿美元, rates in percent, spreads in basis points. Every window of a chart is computed by the builder; the front end only switches between them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "schema_version", "run_id", "built_at", "day", "title", "hero", "questions"],
+  "properties": {
+    "schema": {"const": "liquidity_page", "type": "string"},
+    "schema_version": {"const": 1, "type": "integer"},
+    "run_id": {"$ref": "common.v2.json#/$defs/Id"},
+    "built_at": {"$ref": "common.v2.json#/$defs/Timestamp"},
+    "day": {"$ref": "#/$defs/Day"},
+    "title": {"$ref": "#/$defs/Text"},
+    "hero": {"$ref": "#/$defs/Hero"},
+    "questions": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/Question"}}
+  },
+  "$defs": {
+    "Text": {"type": "string", "minLength": 1, "maxLength": 600},
+    "Day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "Point": {"type": "array", "prefixItems": [{"$ref": "#/$defs/Day"}, {"type": "number"}], "items": false, "minItems": 2},
+    "Hero": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "headline", "cards", "footer"],
+      "properties": {
+        "state": {"$ref": "#/$defs/Text"},
+        "headline": {"$ref": "#/$defs/Text"},
+        "cards": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/Card"}},
+        "footer": {"$ref": "#/$defs/Text"}
+      }
+    },
+    "Card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "title", "value", "day", "spark"],
+      "properties": {
+        "kind": {"enum": ["quantity", "price", "spread"]},
+        "title": {"$ref": "#/$defs/Text"},
+        "value": {"$ref": "#/$defs/Text"},
+        "note": {"$ref": "#/$defs/Text"},
+        "day": {"anyOf": [{"$ref": "#/$defs/Day"}, {"type": "null"}]},
+        "spark": {"type": "array", "items": {"$ref": "#/$defs/Point"}}
+      }
+    },
+    "Question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "summary", "charts"],
+      "properties": {
+        "id": {"enum": ["q1", "q2", "q3", "q4", "q5"]},
+        "title": {"$ref": "#/$defs/Text"},
+        "summary": {"$ref": "#/$defs/Text"},
+        "charts": {"type": "array", "items": {"$ref": "#/$defs/ChartSet"}},
+        "calendar": {"type": "array", "items": {"$ref": "#/$defs/CalendarItem"}}
+      }
+    },
+    "CalendarItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["day", "kind", "text"],
+      "properties": {
+        "day": {"$ref": "#/$defs/Day"},
+        "kind": {"enum": ["month_end", "quarter_end", "tax_day", "event"]},
+        "text": {"$ref": "#/$defs/Text"}
+      }
+    },
+    "ChartSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "shape", "default_window", "windows"],
+      "properties": {
+        "id": {"enum": ["a1", "a2", "b1", "b2", "c", "d1", "d2"]},
+        "title": {"$ref": "#/$defs/Text"},
+        "shape": {"enum": ["stack_area", "line", "waterfall", "bars"]},
+        "default_window": {"enum": ["1y", "2y", "5y", "all"]},
+        "windows": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "1y": {"$ref": "#/$defs/Chart"},
+            "2y": {"$ref": "#/$defs/Chart"},
+            "5y": {"$ref": "#/$defs/Chart"},
+            "all": {"$ref": "#/$defs/Chart"}
+          }
+        }
+      }
+    },
+    "Chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "series", "bands", "ref_lines", "markers", "shade_days", "summary", "evidence"],
+      "properties": {
+        "unit": {"enum": ["亿美元", "%", "bp", "指数点"]},
+        "series": {"type": "array", "items": {"$ref": "#/$defs/Series"}},
+        "bands": {"type": "array", "items": {"$ref": "#/$defs/Band"}},
+        "ref_lines": {"type": "array", "items": {"$ref": "#/$defs/RefLine"}},
+        "markers": {"type": "array", "items": {"$ref": "#/$defs/Marker"}},
+        "shade_days": {"type": "array", "items": {"$ref": "#/$defs/Shade"}},
+        "summary": {"type": "string", "maxLength": 600},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/Evidence"}}
+      }
+    },
+    "Series": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "points"],
+      "properties": {
+        "key": {"type": "string", "minLength": 1},
+        "label": {"$ref": "#/$defs/Text"},
+        "points": {"type": "array", "items": {"$ref": "#/$defs/Point"}}
+      }
+    },
+    "Band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "label"],
+      "properties": {
+        "from": {"type": "number"},
+        "to": {"type": "number"},
+        "label": {"$ref": "#/$defs/Text"}
+      }
+    },
+    "RefLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label", "source"],
+      "properties": {
+        "value": {"type": "number"},
+        "label": {"$ref": "#/$defs/Text"},
+        "source": {"type": "string"}
+      }
+    },
+    "Marker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["day", "value", "text", "kind"],
+      "properties": {
+        "day": {"$ref": "#/$defs/Day"},
+        "value": {"type": "number"},
+        "text": {"$ref": "#/$defs/Text"},
+        "kind": {"enum": ["high", "low", "now", "event"]}
+      }
+    },
+    "Shade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["day", "kind"],
+      "properties": {
+        "day": {"$ref": "#/$defs/Day"},
+        "kind": {"enum": ["month_end", "quarter_end", "tax_day"]}
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["series", "day", "value"],
+      "properties": {
+        "series": {"type": "string", "minLength": 1},
+        "day": {"$ref": "#/$defs/Day"},
+        "value": {"type": "number"}
+      }
+    }
+  }
+}
