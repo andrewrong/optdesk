@@ -1,0 +1,38 @@
+# Historic days marked on the long charts of question 4. Each date is checked against the stored series: an event
+# whose day has no stored Baa spread is not drawn. The text states what happened, without a cause or an outlook.
+
+[[event]]
+date = "2008-09-15"
+kind = "event"
+text = "雷曼兄弟申请破产保护"
+source = "美国破产法院公告；信用利差与波动率指数取当日值"
+
+[[event]]
+date = "2019-09-17"
+kind = "event"
+text = "隔夜回购利率一日内明显上行，美联储开始隔夜回购操作"
+source = "纽约联储公告；SOFR 取当日值"
+
+[[event]]
+date = "2020-03-16"
+kind = "event"
+text = "美联储宣布降息至零并重启资产购买，波动率指数创当时高位"
+source = "美联储 2020-03-15 声明；波动率指数取当日值"
+
+[[event]]
+date = "2023-03-10"
+kind = "event"
+text = "硅谷银行被监管机构接管"
+source = "加州金融保护与创新部公告"
+
+[[event]]
+date = "2024-08-05"
+kind = "event"
+text = "日元快速升值日，波动率指数日内大幅上行"
+source = "波动率指数取当日值"
+
+[[event]]
+date = "2025-04-08"
+kind = "event"
+text = "关税消息密集期间的市场波动日"
+source = "波动率指数取当日值"
