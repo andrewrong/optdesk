@@ -118,7 +118,6 @@ var keptLabels = map[string]string{
 	"margin_short":           zhKeptLabel_margin_short,
 	"delta_above_bound":      zhKeptLabel_delta_above_bound,
 	"delta_unknown":          zhKeptLabel_delta_unknown,
-	"no_jpy_rate":            badgeLabelNoJPYRate,
 	"no_jpy_funds":           badgeLabelNoJPYFunds,
 }
 

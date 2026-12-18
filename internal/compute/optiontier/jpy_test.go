@@ -56,7 +56,7 @@ func TestJPYMarkNeverFits(t *testing.T) {
 	// The mark is the only difference, also for a row with the currency empty.
 	r := f.USD
 	r.Marks = []string{"no_jpy_rate"}
-	if v := judgeJPY(t, f, r); v.Tier != "check" || !has(v.Badges, "no_jpy_rate") {
+	if v := judgeJPY(t, f, r); v.Tier != "fits" || has(v.Badges, "no_jpy_rate") {
 		t.Errorf("marked US row: %+v", v)
 	}
 }

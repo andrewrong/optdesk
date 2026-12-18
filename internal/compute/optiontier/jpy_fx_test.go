@@ -81,3 +81,30 @@ func TestJPYRowNoFX(t *testing.T) {
 		t.Errorf("5 days old: %+v", v.Cash[0])
 	}
 }
+
+// With a usable USDJPY the funds verdict is the dollar one: the yen marks are no reason to look again.
+// covers: A1
+func TestJPYMarksNotLookAtWithFX(t *testing.T) {
+	t.Parallel()
+	f := loadJPY(t)
+	f.JPY.Marks = []string{"no_jpy_rate", "no_jpy_funds"}
+	v := judgeFX(t, f, "160", "2026-11-17", nil, "main")
+	if v.Tier != "fits" || has(v.Badges, "no_jpy_rate") || has(v.Badges, "no_jpy_funds") {
+		t.Errorf("tier %q badges %v, want fits without yen badges", v.Tier, v.Badges)
+	}
+	if has(v.Infos, "no_jpy_funds") {
+		t.Errorf("infos = %v, no_jpy_funds must not show", v.Infos)
+	}
+}
+
+// Without a USDJPY the funds are still unchecked, so no_jpy_funds stays a look-at badge.
+// covers: A2
+func TestJPYFundsLookAtWithoutFX(t *testing.T) {
+	t.Parallel()
+	f := loadJPY(t)
+	f.JPY.Marks = []string{"no_jpy_funds"}
+	v := judgeFX(t, f, "", "", nil, "main")
+	if v.Tier != "check" || !has(v.Badges, "no_jpy_funds") {
+		t.Errorf("tier %q badges %v, want check with no_jpy_funds", v.Tier, v.Badges)
+	}
+}
