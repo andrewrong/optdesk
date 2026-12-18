@@ -25,20 +25,20 @@ const (
 	heldScope       = "held-family"
 	earningsDays    = 120 // days of stored earnings rows read up to the page day
 	heldSourceTime  = "account"
-	heldValueNoMark = "gap: no mark"
-	heldValueGap    = "gap: no value"
-	heldShareGap    = "gap"
+	heldValueNoMark = textHeldNoMark
+	heldValueGap    = textHeldNoValue
+	heldShareGap    = textHeldGap
 )
 
 // heldEarningsTexts are the words of a cell with no date, by reason.
 var heldEarningsTexts = map[string]string{
-	"no_row":        "no date: the earnings job has no row for this company",
-	"unsupported":   "no date: the earnings job does not support this company",
-	"row_error":     "no date: the earnings row is an error",
-	"no_reader":     "no date: no earnings reader",
-	"no_underlying": "no date: no underlying row for this symbol",
-	"no_issuer":     "no date: underlying row has no issuer",
-	"past_date":     "no date: the stored date is already past",
+	"no_row":        textEarnNoRow,
+	"unsupported":   textEarnUnsupported,
+	"row_error":     textEarnRowError,
+	"no_reader":     textEarnNoReader,
+	"no_underlying": textEarnNoUnderlying,
+	"no_issuer":     textEarnNoIssuer,
+	"past_date":     textEarnPast,
 }
 
 // HeldPage is page.held_family_page.v1.
@@ -131,11 +131,11 @@ type HeldPageRow struct {
 // heldColumns are the five columns: English labels, Chinese hints.
 func heldColumns() []HeldColumn {
 	return []HeldColumn{
-		{ID: "company", Label: "Company", Hint: heldHintCompany},
-		{ID: "accounts", Label: "Held in", Hint: heldHintAccounts},
-		{ID: "value", Label: "Market value (USD)", Hint: heldHintValue},
-		{ID: "share", Label: "Share of total", Hint: heldHintShare},
-		{ID: "earnings", Label: "Next earnings", Hint: heldHintEarnings},
+		{ID: "company", Label: headCompany, Hint: heldHintCompany},
+		{ID: "accounts", Label: headHeldIn, Hint: heldHintAccounts},
+		{ID: "value", Label: headMarketValueUSD, Hint: heldHintValue},
+		{ID: "share", Label: headShareTotal, Hint: heldHintShare},
+		{ID: "earnings", Label: headNextEarnings, Hint: heldHintEarnings},
 	}
 }
 
@@ -507,12 +507,12 @@ func heldEarningsCell(r blockapi.HeldRow) HeldEarnings {
 		return HeldEarnings{Kind: "gap", Text: text, Reason: r.EarnReason}
 	}
 	n := r.DaysTo
-	words := fmt.Sprintf("%s (in %d days)", r.Next, n)
+	words := fmt.Sprintf(textInDaysFmt, r.Next, n)
 	switch n {
 	case 0:
-		words = string(r.Next) + " (today)"
+		words = string(r.Next) + textToday
 	case 1:
-		words = string(r.Next) + " (in 1 day)"
+		words = string(r.Next) + textInOneDay
 	}
 	return HeldEarnings{Kind: "date", Date: string(r.Next), DaysTo: &n, Text: words}
 }

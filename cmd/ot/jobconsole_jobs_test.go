@@ -4,7 +4,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"testing"
 	"time"
@@ -288,20 +287,15 @@ func TestReconBarsRowIsAnyDay(t *testing.T) {
 	}
 }
 
-// TestJobTableNotesAreChineseWithEnglish: every note of the table reads Chinese first with the English
-// glossed in parentheses, within the schema limits, and every force-no and listed-only row has its text.
-func TestJobTableNotesAreChineseWithEnglish(t *testing.T) {
+// TestJobTableNotesAreChinese: every note of the table reads Chinese, within the schema limits, and every force-no and listed-only row has its text.
+func TestJobTableNotesAreChinese(t *testing.T) {
 	t.Parallel()
-	gloss := regexp.MustCompile(`\([A-Za-z]`)
 	check := func(id, field, text string, limit int) {
 		if text == "" {
 			return
 		}
 		if !slices.ContainsFunc([]rune(text), func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
 			t.Errorf("%s %s has no Chinese character: %q", id, field, text)
-		}
-		if !gloss.MatchString(text) {
-			t.Errorf("%s %s has no English gloss in parentheses: %q", id, field, text)
 		}
 		if n := utf8.RuneCountInString(text); n > limit {
 			t.Errorf("%s %s is %d runes, limit %d", id, field, n, limit)

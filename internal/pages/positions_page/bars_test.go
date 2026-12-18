@@ -171,7 +171,7 @@ func TestSharedSymbolAndCurrencyMismatchAreGaps(t *testing.T) {
 	}}
 	m, b := build(t, withBars(c, ids, bars), "main")
 	validate(t, b)
-	for row, want := range map[int]string{0: "No price: no data yet", 1: "No price: no data yet", 3: "No price: no data yet", 2: "$2.00"} {
+	for row, want := range map[int]string{0: "没有价格：暂无数据", 1: "没有价格：暂无数据", 3: "没有价格：暂无数据", 2: "$2.00"} {
 		if got := cellText(t, m, row, "price"); got != want {
 			t.Fatalf("row %d price = %q, want %q", row, got, want)
 		}
@@ -201,7 +201,7 @@ func TestBarPricedRowFillsFigures(t *testing.T) {
 		t.Fatalf("day = %q", got)
 	}
 	gap := at0(t, m, "gaps", 0, "text")
-	if gap != "期权 Options: Day result needs the previous trading day price: no data yet" {
+	if gap != "期权: 当日结果需要前一交易日价格：暂无数据" {
 		t.Fatalf("gap = %v", gap)
 	}
 }
@@ -234,11 +234,11 @@ func TestFallbackNoteWithinNotesCap(t *testing.T) {
 		if l := len([]rune(s)); l > 200 {
 			t.Fatalf("note of %d characters: %s", l, s)
 		}
-		if strings.Contains(s, "last stored close") {
+		if strings.Contains(s, "最近一次存储收盘价") {
 			fb = s
 		}
 	}
-	if !strings.Contains(fb, "STK01") || !strings.Contains(fb, " more is the last stored close") || strings.Contains(fb, "STK09") {
+	if !strings.Contains(fb, "STK01") || !strings.Contains(fb, " 个，取自最近一次存储收盘价") || strings.Contains(fb, "STK09") {
 		t.Fatalf("fallback note = %q", fb)
 	}
 }
@@ -352,7 +352,7 @@ func TestClosedMarketGivesNoDayResult(t *testing.T) {
 	}
 	var note string
 	for _, n := range notesOf(t, m) {
-		if s := n.(string); strings.Contains(s, "closed") {
+		if s := n.(string); strings.Contains(s, "休市") {
 			note = s
 		}
 	}
@@ -371,7 +371,7 @@ func TestOpenMarketKeepsDayResult(t *testing.T) {
 				t.Fatalf("day = %q, want 500 x (4854.9 - 4840)", got)
 			}
 			for _, n := range notesOf(t, m) {
-				if strings.Contains(n.(string), "closed") {
+				if strings.Contains(n.(string), "休市") {
 					t.Fatalf("note %q", n)
 				}
 			}

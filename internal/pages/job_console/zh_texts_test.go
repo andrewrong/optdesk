@@ -1,17 +1,14 @@
 package job_console
 
 import (
-	"regexp"
 	"testing"
 	"unicode"
 	"unicode/utf8"
 )
 
-// TestJobNoteConstantsAreChineseWithEnglish: each per-job note is Chinese first with the English in
-// parentheses, and fits the schema limit counted in runes.
-func TestJobNoteConstantsAreChineseWithEnglish(t *testing.T) {
+// TestJobNoteConstantsAreChinese: each per-job note is Chinese, and fits the schema limit counted in runes.
+func TestJobNoteConstantsAreChinese(t *testing.T) {
 	t.Parallel()
-	english := regexp.MustCompile(`\([A-Za-z]`)
 	cases := []struct {
 		name  string
 		text  string
@@ -37,9 +34,6 @@ func TestJobNoteConstantsAreChineseWithEnglish(t *testing.T) {
 			t.Parallel()
 			if !hasHan(c.text) {
 				t.Errorf("no Chinese character in %q", c.text)
-			}
-			if !english.MatchString(c.text) {
-				t.Errorf("no \"(\" followed by English letters in %q", c.text)
 			}
 			if n := utf8.RuneCountInString(c.text); n > c.limit {
 				t.Errorf("%d runes, limit %d", n, c.limit)

@@ -97,10 +97,10 @@ func TestLeadRowsKeepOrder(t *testing.T) {
 	if tb["text"] != "4.9%" || tb["data_day"] != "2026-11-04" || tb["state"] != "ok" {
 		t.Fatalf("tbill %v", tb)
 	}
-	if tb["change_text"] != "+0.50 pp vs 5 trading days" {
+	if tb["change_text"] != "+0.50 \u4e2a\u767e\u5206\u70b9\uff0c\u8f83 5 \u4e2a\u4ea4\u6613\u65e5\u524d" {
 		t.Fatalf("tbill change %v", tb["change_text"])
 	}
-	if rows[1]["change_text"] != "-0.10 pp vs 5 trading days" {
+	if rows[1]["change_text"] != "-0.10 \u4e2a\u767e\u5206\u70b9\uff0c\u8f83 5 \u4e2a\u4ea4\u6613\u65e5\u524d" {
 		t.Fatalf("hy change %v", rows[1]["change_text"])
 	}
 	if h, _ := tb["hint"].(string); h == "" {
@@ -114,7 +114,7 @@ func eventOn(kind, date string) macroevent.Event {
 
 func TestLeadNextEventWindow(t *testing.T) {
 	t.Parallel()
-	cases := []struct{ date, word string }{{"2026-12-20", "inside"}, {"2026-12-21", "after"}}
+	cases := []struct{ date, word string }{{"2026-12-20", "\u5728"}, {"2026-12-21", "\u8d85\u51fa"}}
 	for _, tc := range cases {
 		t.Run(tc.word, func(t *testing.T) {
 			t.Parallel()
@@ -122,8 +122,8 @@ func TestLeadNextEventWindow(t *testing.T) {
 			ev.events = append(ev.events, eventOn("cpi", tc.date))
 			row := leadRows(t, buildWith(t, leadSeries(t), leadCfg(ev)))[2]
 			text := row["text"].(string)
-			want := "CPI, " + tc.date + ", in "
-			if !strings.HasPrefix(text, want) || !strings.Contains(text, ", "+tc.word+" the 45-day option window (your max_dte setting)") {
+			want := "CPI\uff0c" + tc.date + "\uff0c"
+			if !strings.HasPrefix(text, want) || !strings.Contains(text, tc.word+" 45 \u5929\u671f\u6743\u7a97\u53e3\uff08\u53d6\u81ea\u4f60\u8bbe\u7f6e\u7684 max_dte\uff09") { //nolint:lll // escaped Chinese literal
 				t.Fatalf("text %q", text)
 			}
 			if row["state"] != "ok" {
@@ -138,7 +138,7 @@ func TestLeadNextEventNearestBigKind(t *testing.T) {
 	ev := healthy()
 	ev.events = append(ev.events, eventOn("ppi", "2026-11-06"), eventOn("gdp", "2026-11-30"), eventOn("cpi", "2026-12-01"))
 	text := leadRows(t, buildWith(t, leadSeries(t), leadCfg(ev)))[2]["text"].(string)
-	if !strings.HasPrefix(text, "GDP, 2026-11-30, in 25 days") {
+	if !strings.HasPrefix(text, "GDP\uff0c2026-11-30\uff0c25 \u5929\u540e") {
 		t.Fatalf("text %q", text)
 	}
 }
@@ -152,12 +152,12 @@ func TestLeadGapIsNotZero(t *testing.T) {
 		}
 		text := r["text"].(string)
 		if r["key"] == "next_event" {
-			if text != "no big event stored in the next 60 days" {
+			if text != "\u672a\u6765 60 \u5929\u6ca1\u6709\u5b58\u4e0b\u7684\u91cd\u5927\u4e8b\u4ef6" {
 				t.Errorf("next_event %q", text)
 			}
 			continue
 		}
-		if !strings.Contains(text, "no_data") || strings.Contains(text, "0%") || strings.Contains(text, "0.0") {
+		if !strings.Contains(text, "\u6682\u65e0\u6570\u636e") || strings.Contains(text, "0%") || strings.Contains(text, "0.0") {
 			t.Errorf("%v text %q", r["key"], text)
 		}
 		if r["change_text"] != nil || r["data_day"] != nil {
@@ -175,12 +175,12 @@ func TestLeadIndexIvThreeSeries(t *testing.T) {
 	}
 	r.points["VXNCLS"] = []contracts.SeriesPoint{pt(t, "2026-11-03", "2026-11-03", "index", f64(21))}
 	row = leadRows(t, buildWith(t, r, leadCfg(nil)))[3]
-	if row["text"] != "VIX 17.20 (2026-11-04) · VXN 21.00 (2026-11-03) · RVX 20.10 (2026-11-04)" {
+	if row["text"] != "VIX 17.20\uff082026-11-04\uff09 · VXN 21.00\uff082026-11-03\uff09 · RVX 20.10\uff082026-11-04\uff09" {
 		t.Fatalf("days differ: %v", row["text"])
 	}
 	delete(r.points, "RVXCLS")
 	row = leadRows(t, buildWith(t, r, leadCfg(nil)))[3]
-	if row["state"] != "gap" || !strings.Contains(row["text"].(string), "RVX no_data") {
+	if row["state"] != "gap" || !strings.Contains(row["text"].(string), "RVX "+"\u6682\u65e0\u6570\u636e") {
 		t.Fatalf("one missing: %v", row)
 	}
 }

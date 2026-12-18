@@ -84,13 +84,13 @@ func TestEaseFromReading(t *testing.T) {
 	if !reflect.DeepEqual(e["ticks"], []any{"0", "25", "50", "75", "100"}) {
 		t.Errorf("ticks %v", e["ticks"])
 	}
-	if v, s := fig(t, e, "week_change"); v != -0.2 || s != "−0.2" {
+	if v, s := fig(t, e, "week_change"); v != -0.2 || s != "\u22120.2" {
 		t.Errorf("week_change %v %q", v, s)
 	}
-	if e["reading_text"] != "Now 56, Steady; fixed scale 0 to 100." {
+	if e["reading_text"] != "\u73b0\u4e3a 56\uff0c\u4e2d\u6027\uff1b\u56fa\u5b9a\u523b\u5ea6 0 \u81f3 100\u3002" {
 		t.Errorf("reading_text %v", e["reading_text"])
 	}
-	if e["aria_text"] != "Ease 56, Steady, Week change −0.2; fixed scale 0 to 100, steady band 33.5 to 66.5." {
+	if e["aria_text"] != "\u5bbd\u677e\u5ea6 56\uff0c\u4e2d\u6027\uff0c\u8f83\u4e0a\u5468 \u22120.2\uff1b\u56fa\u5b9a\u523b\u5ea6 0 \u81f3 100\uff0c\u4e2d\u6027\u533a\u95f4 33.5 \u81f3 66.5\u3002" { //nolint:lll // escaped Chinese literal
 		t.Errorf("aria_text %v", e["aria_text"])
 	}
 	dt := m["data_times"].([]any)[0].(map[string]any)
@@ -98,7 +98,7 @@ func TestEaseFromReading(t *testing.T) {
 		t.Errorf("data_times %v", m["data_times"])
 	}
 	gaps := m["gaps"].([]any)
-	if len(gaps) != 1 || gaps[0].(map[string]any)["text"] != "Event calendar: no data yet" {
+	if len(gaps) != 1 || gaps[0].(map[string]any)["text"] != "\u4e8b\u4ef6\u65e5\u5386\uff1a\u6682\u65e0\u6570\u636e" {
 		t.Errorf("gaps %v", gaps)
 	}
 }
@@ -113,10 +113,10 @@ func TestEaseWeekChangeSign(t *testing.T) {
 
 func TestEaseBandWords(t *testing.T) {
 	t.Parallel()
-	for band, word := range map[string]string{"tighter": "Tighter", "steady": "Steady", "looser": "Looser"} {
+	for band, word := range map[string]string{"tighter": "\u504f\u7d27", "steady": "\u4e2d\u6027", "looser": "\u504f\u677e"} {
 		m := easeBuild(t, easeRow(t, easeDay, "50.00", band))
 		rt := m["ease"].(map[string]any)["reading_text"].(string)
-		if !strings.Contains(rt, ", "+word+";") {
+		if !strings.Contains(rt, "\uff0c"+word+"\uff1b") {
 			t.Errorf("band %s: reading_text %q", band, rt)
 		}
 	}
@@ -126,7 +126,7 @@ func TestEaseWeekChangeGap(t *testing.T) {
 	t.Parallel()
 	m := easeBuild(t, easeRow(t, easeDay, "56.42", "steady"))
 	wc := m["ease"].(map[string]any)["week_change"].(map[string]any)
-	if wc["reason"] != "no_data" || wc["text"] != "Week change: no data yet" {
+	if wc["reason"] != "no_data" || wc["text"] != "\u8f83\u4e0a\u5468\u7684\u53d8\u5316\uff1a\u6682\u65e0\u6570\u636e" {
 		t.Errorf("week_change %v", wc)
 	}
 }
@@ -139,7 +139,7 @@ func TestEaseMissingReadingKeepsGap(t *testing.T) {
 	} {
 		m := easeBuild(t, rows...)
 		b, _ := json.Marshal(m["ease"])
-		if string(b) != `{"reason":"no_data","text":"Ease: no data yet"}` {
+		if string(b) != `{"reason":"no_data","text":"`+"\u5bbd"+``+"\u677e"+``+"\u5ea6"+``+"\uff1a"+``+"\u6682"+``+"\u65e0"+``+"\u6570"+``+"\u636e"+`"}` {
 			t.Errorf("%s: ease %s", name, b)
 		}
 		if len(m["gaps"].([]any)) != 2 {
@@ -163,7 +163,7 @@ func TestEaseMarkerInsideBandIsSteady(t *testing.T) {
 	t.Parallel()
 	m := easeBuild(t, easeRow(t, easeDay, "33.70", "steady"))
 	e := m["ease"].(map[string]any)
-	if !strings.Contains(e["reading_text"].(string), "Steady") {
+	if !strings.Contains(e["reading_text"].(string), "\u4e2d\u6027") {
 		t.Errorf("reading_text %v", e["reading_text"])
 	}
 	mv, _ := fig(t, e, "marker_percent")

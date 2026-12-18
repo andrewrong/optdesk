@@ -78,7 +78,7 @@ func monthStart(t time.Time) time.Time {
 
 func monthBack(o time.Time, n int) time.Time { return monthStart(o).AddDate(0, -n, 0) }
 
-func monthLabel(o time.Time) string { return o.Format("Jan 2006") }
+func monthLabel(o time.Time) string { return o.Format("2006-01") }
 
 func quarterStart(t time.Time) time.Time {
 	return time.Date(t.Year(), time.Month((int(t.Month())-1)/3*3+1), 1, 0, 0, 0, 0, time.UTC)
@@ -130,12 +130,12 @@ var specs = map[string]kindSpec{
 			s := m["PAYEMS"]
 			cur, ok := s.at(o)
 			if !ok {
-				return eventFigure{}, noPoint("PAYEMS", "payrolls "+monthLabel(o), s, o)
+				return eventFigure{}, noPoint("PAYEMS", textPayrolls+monthLabel(o), s, o)
 			}
 			ref := monthBack(o, 1)
 			old, ok := s.at(ref)
 			if !ok {
-				return eventFigure{}, noPoint("PAYEMS", "payrolls "+monthLabel(ref), s, ref)
+				return eventFigure{}, noPoint("PAYEMS", textPayrolls+monthLabel(ref), s, ref)
 			}
 			v := round((cur-old)/1000, 0)
 			return eventFigure{Value: v, Unit: unitEventThou, Text: fmt.Sprintf("%+.0fK", v)}, nil
@@ -145,12 +145,12 @@ var specs = map[string]kindSpec{
 			s := m["RSAFS"]
 			cur, ok := s.at(o)
 			if !ok {
-				return eventFigure{}, noPoint("RSAFS", "retail sales "+monthLabel(o), s, o)
+				return eventFigure{}, noPoint("RSAFS", textRetailSales+monthLabel(o), s, o)
 			}
 			ref := monthBack(o, 1)
 			old, ok := s.at(ref)
 			if !ok || old == 0 {
-				return eventFigure{}, noPoint("RSAFS", "retail sales "+monthLabel(ref), s, ref)
+				return eventFigure{}, noPoint("RSAFS", textRetailSales+monthLabel(ref), s, ref)
 			}
 			v := round((cur/old-1)*100, 1)
 			return eventFigure{Value: v, Unit: unitEventPercent, Text: fmt.Sprintf("%+.1f%%", v)}, nil
@@ -172,7 +172,7 @@ var specs = map[string]kindSpec{
 			s := m["A191RL1Q225SBEA"]
 			cur, ok := s.at(o)
 			if !ok {
-				return eventFigure{}, noPoint("A191RL1Q225SBEA", fmt.Sprintf("GDP Q%d %d", (int(o.Month())-1)/3+1, o.Year()), s, o)
+				return eventFigure{}, noPoint("A191RL1Q225SBEA", fmt.Sprintf(textGDPFmt, o.Year(), (int(o.Month())-1)/3+1), s, o)
 			}
 			v := round(cur, 1)
 			return eventFigure{Value: v, Unit: unitEventPercent, Text: fmt.Sprintf("%.1f%%", v)}, nil
@@ -196,11 +196,11 @@ var specs = map[string]kindSpec{
 		figure: func(m map[string]*series, o time.Time) (eventFigure, *gap) {
 			up, ok := m["DFEDTARU"].at(o)
 			if !ok {
-				return eventFigure{}, noPoint("DFEDTARU", "target "+o.Format(dayLayout), m["DFEDTARU"], o)
+				return eventFigure{}, noPoint("DFEDTARU", textTarget+o.Format(dayLayout), m["DFEDTARU"], o)
 			}
 			lo, ok := m["DFEDTARL"].at(o)
 			if !ok {
-				return eventFigure{}, noPoint("DFEDTARL", "target "+o.Format(dayLayout), m["DFEDTARL"], o)
+				return eventFigure{}, noPoint("DFEDTARL", textTarget+o.Format(dayLayout), m["DFEDTARL"], o)
 			}
 			return eventFigure{Value: up, Unit: unitEventRange, Text: fmt.Sprintf("%.2f-%.2f%%", lo, up)}, nil
 		}},
@@ -251,7 +251,7 @@ func newestVintage(id string, rows []contracts.SeriesPoint, d time.Time) *series
 func missingSeries(spec kindSpec, m map[string]*series) *gap {
 	for _, id := range spec.ids {
 		if len(m[id].pts) == 0 {
-			return &gap{Reason: "no_data", Text: id + " has no stored point"}
+			return &gap{Reason: "no_data", Text: id + textNoStored}
 		}
 	}
 	return nil

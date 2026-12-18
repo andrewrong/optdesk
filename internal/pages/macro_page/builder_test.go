@@ -120,19 +120,19 @@ func indicator(m map[string]any, i int) map[string]any {
 const golden = `{"schema":"macro_page","schema_version":1,"run_id":"run-1","build_id":"build-1",` +
 	`"scope":"macro","generated_at":"2026-11-06T00:00:00+08:00",` +
 	`"data_times":[{"source":"DGS10","data_time":"2026-11-04T00:00:00+08:00"}],` +
-	`"run_status":"partial","title":"` + "\u5b8f\u89c2" + ` Macro","sentence":"` + sentenceNone + `",` +
-	`"ease_title":"` + "\u5bbd\u677e\u5ea6" + ` Ease",` +
-	`"events_title":"` + "\u672c\u5468\u548c\u4e0b\u5468" + ` This week and next",` +
-	`"indicators_title":"` + "\u6307\u6807" + ` Indicators","notes_title":"` + "\u8bf4\u660e" + ` Notes",` +
-	`"ease":{"reason":"no_data","text":"Ease: no data yet"},"events":[],"indicators":[{"name":"Name DGS10",` +
-	`"latest":{"value":4.3,"text":"4.3%","unit":"percent"},"status":"good","label":"` + "\u6309\u65f6" + ` On time",` +
+	`"run_status":"partial","title":"` + "\u5b8f\u89c2" + `","sentence":"` + sentenceNone + `",` +
+	`"ease_title":"` + "\u5bbd\u677e\u5ea6" + `",` +
+	`"events_title":"` + "\u672c\u5468\u548c\u4e0b\u5468" + `",` +
+	`"indicators_title":"` + "\u6307\u6807" + `","notes_title":"` + "\u8bf4\u660e" + `",` +
+	`"ease":{"reason":"no_data","text":"` + "\u5bbd" + `` + "\u677e" + `` + "\u5ea6" + `` + "\uff1a" + `` + "\u6682" + `` + "\u65e0" + `` + "\u6570" + `` + "\u636e" + `"},"events":[],"indicators":[{"name":"Name DGS10",` + //nolint:lll // escaped Chinese literal
+	`"latest":{"value":4.3,"text":"4.3%","unit":"percent"},"status":"good","label":"` + "\u6309\u65f6" + `",` +
 	`"source_text":"FRED","detail_href":"/indicator/DGS10"},{"name":"Name DGS2",` +
-	`"latest":{"reason":"no_data","text":"no data yet"},"status":"missing","label":"n/a",` +
+	`"latest":{"reason":"no_data","text":"` + "\u6682\u65e0\u6570\u636e" + `"},"status":"missing","label":"n/a",` +
 	`"source_text":"FRED","detail_href":null}],"notes":["` + noteEventDates + `",` +
 	`"` + noteLatestPeriod + `"],"gaps":[{"reason":"no_data",` +
-	`"text":"Ease: no data yet"},{"reason":"no_data","text":"Event calendar: no data yet"}],` +
+	`"text":"` + "\u5bbd" + `` + "\u677e" + `` + "\u5ea6" + `` + "\uff1a" + `` + "\u6682" + `` + "\u65e0" + `` + "\u6570" + `` + "\u636e" + `"},{"reason":"no_data","text":"` + "\u4e8b" + `` + "\u4ef6" + `` + "\u65e5" + `` + "\u5386" + `` + "\uff1a" + `` + "\u6682" + `` + "\u65e0" + `` + "\u6570" + `` + "\u636e" + `"}],` + //nolint:lll // escaped Chinese literal
 	`"stale":{"data_time":"2026-11-04T00:00:00+08:00",` +
-	`"stale_after":"2026-11-05T09:30:00+08:00","text":"Data day 11-04, Name DGS10 (FRED publishes with a lag)"}}`
+	`"stale_after":"2026-11-05T09:30:00+08:00","text":"` + "\u6570" + `` + "\u636e" + `` + "\u65e5" + ` 11-04` + "\uff0c" + `Name DGS10` + "\uff08" + `FRED ` + "\u53d1" + `` + "\u5e03" + `` + "\u6709" + `` + "\u6ede" + `` + "\u540e" + `` + "\uff09" + `"}}` //nolint:lll // escaped Chinese literal
 
 func TestBuildGolden(t *testing.T) {
 	t.Parallel()
@@ -162,11 +162,11 @@ func TestIndicatorStatus(t *testing.T) {
 		status, text string
 		latestKey    string
 	}{
-		{"good", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "percent", new(4.5))}, "good", "\u6309\u65f6 On time", "unit"},
-		{"good at limit", []contracts.SeriesPoint{pt(t, "2026-10-30", "2026-10-30", "percent", f64(4))}, "good", "\u6309\u65f6 On time", "unit"},
+		{"good", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "percent", new(4.5))}, "good", "\u6309\u65f6", "unit"},
+		{"good at limit", []contracts.SeriesPoint{pt(t, "2026-10-30", "2026-10-30", "percent", f64(4))}, "good", "\u6309\u65f6", "unit"},
 		{"missing", nil, "missing", "n/a", "reason"},
 		{"nil value only", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "percent", nil)}, "missing", "n/a", "reason"},
-		{"other unit", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "index", f64(1))}, "good", "\u6309\u65f6 On time", "reason"},
+		{"other unit", []contracts.SeriesPoint{pt(t, "2026-11-04", "2026-11-04", "index", f64(1))}, "good", "\u6309\u65f6", "reason"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -222,10 +222,10 @@ func TestStaleLabel(t *testing.T) {
 		dt, sa, tx string
 		nTimes     int
 	}{
-		{"one", one, []string{"A"}, "2026-11-04T00:00:00+08:00", "2026-11-05T09:30:00+08:00", "Data day 11-04, Name A (FRED publishes with a lag)", 1},
+		{"one", one, []string{"A"}, "2026-11-04T00:00:00+08:00", "2026-11-05T09:30:00+08:00", "\u6570\u636e\u65e5 11-04\uff0cName A\uff08FRED \u53d1\u5e03\u6709\u6ede\u540e\uff09", 1}, //nolint:lll // escaped Chinese literal
 		{"two", two, []string{"A", "B"}, "2026-11-02T00:00:00+08:00", "2026-11-03T09:30:00+08:00",
-			"Data day 11-02, Name B (FRED publishes with a lag)", 2},
-		{"none", fakeReader{}, []string{"A"}, "2026-11-05T00:00:00+08:00", "2026-11-06T09:30:00+08:00", "No data day", 0},
+			"\u6570\u636e\u65e5 11-02\uff0cName B\uff08FRED \u53d1\u5e03\u6709\u6ede\u540e\uff09", 2},
+		{"none", fakeReader{}, []string{"A"}, "2026-11-05T00:00:00+08:00", "2026-11-06T09:30:00+08:00", "\u65e0\u6570\u636e\u65e5", 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -349,7 +349,7 @@ func TestWeeklySeriesDoesNotSetStale(t *testing.T) {
 	}
 	m := buildWith(t, r, c)
 	s := m["stale"].(map[string]any)
-	if s["text"] != "Data day 11-04, ff (FRED publishes with a lag)" {
+	if s["text"] != "\u6570\u636e\u65e5 11-04\uff0c\u8054\u90a6\u57fa\u91d1\u6709\u6548\u5229\u7387\uff08EFFR\uff09\uff08FRED \u53d1\u5e03\u6709\u6ede\u540e\uff09" { //nolint:lll // escaped Chinese literal
 		t.Fatalf("stale = %v", s)
 	}
 	found := false
@@ -370,7 +370,7 @@ func TestH10SeriesDoNotSetStale(t *testing.T) {
 	r.points["DEXJPUS"] = daily(t, "2026-10-30", 10, 150, -1)
 	m := buildWith(t, r, groupCfg())
 	s := m["stale"].(map[string]any)
-	if s["text"] != "Data day 11-04, 10y (FRED publishes with a lag)" {
+	if s["text"] != "\u6570\u636e\u65e5 11-04\uff0c10 \u5e74\u671f\u7f8e\u503a\u6536\u76ca\u7387\uff08FRED \u53d1\u5e03\u6709\u6ede\u540e\uff09" {
 		t.Fatalf("stale = %v", s)
 	}
 	times := fmt.Sprint(m["data_times"])

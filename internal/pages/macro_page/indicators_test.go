@@ -53,7 +53,7 @@ func TestGroupsKeepOrder(t *testing.T) {
 		names = append(names, row["name"].(string))
 		groups = append(groups, row["group"].(string))
 	}
-	if got := strings.Join(names, ","); got != "10y,ff,nfci,usd,yen,jgb" {
+	if got := strings.Join(names, ","); got != "10 \u5e74\u671f\u7f8e\u503a\u6536\u76ca\u7387,\u8054\u90a6\u57fa\u91d1\u6709\u6548\u5229\u7387\uff08EFFR\uff09,\u829d\u52a0\u54e5\u8054\u50a8\u91d1\u878d\u72b6\u51b5\u6307\u6570\uff08NFCI\uff09,\u5e7f\u4e49\u7f8e\u5143\u6307\u6570\uff08DXY\uff09,\u7f8e\u5143\u5151\u65e5\u5143\uff08USD/JPY\uff09,\u65e5\u672c 10 \u5e74\u56fd\u503a\u6536\u76ca\u7387" { //nolint:lll // escaped Chinese literal
 		t.Fatalf("names %s", got)
 	}
 	if got := strings.Join(groups, ","); got != "rates,rates,credit,dollar_japan,dollar_japan,dollar_japan" {
@@ -81,19 +81,19 @@ func TestGroupsKeepOrder(t *testing.T) {
 func TestChangeLabelMatchesLookback(t *testing.T) {
 	t.Parallel()
 	m := buildWith(t, groupSeries(t), groupCfg())
-	if got := indicator(m, 0)["change_text"]; got != "+0.50 pp vs 5 trading days" {
+	if got := indicator(m, 0)["change_text"]; got != "+0.50 \u4e2a\u767e\u5206\u70b9\uff0c\u8f83 5 \u4e2a\u4ea4\u6613\u65e5\u524d" {
 		t.Fatalf("rate change %v", got)
 	}
-	if got := indicator(m, 1)["change_text"]; got != "0.00 pp vs 5 trading days" {
+	if got := indicator(m, 1)["change_text"]; got != "0.00 \u4e2a\u767e\u5206\u70b9\uff0c\u8f83 5 \u4e2a\u4ea4\u6613\u65e5\u524d" {
 		t.Fatalf("flat change %v", got)
 	}
-	if got := indicator(m, 3)["change_text"]; got != "+2.50 index points vs 5 trading days" {
+	if got := indicator(m, 3)["change_text"]; got != "+2.50 \u70b9\uff0c\u8f83 5 \u4e2a\u4ea4\u6613\u65e5\u524d" {
 		t.Fatalf("level change %v", got)
 	}
-	if got := indicator(m, 4)["change_text"]; got != "-5.00 JPY per USD vs 5 trading days" {
+	if got := indicator(m, 4)["change_text"]; got != "-5.00 \u65e5\u5143/\u7f8e\u5143\uff0c\u8f83 5 \u4e2a\u4ea4\u6613\u65e5\u524d" {
 		t.Fatalf("yen change %v", got)
 	}
-	if got := indicator(m, 5)["change_text"]; got != "+0.25 pp vs previous month" {
+	if got := indicator(m, 5)["change_text"]; got != "+0.25 \u4e2a\u767e\u5206\u70b9\uff0c\u8f83\u4e0a\u6708" {
 		t.Fatalf("monthly change %v", got)
 	}
 }
@@ -173,7 +173,7 @@ func TestGroupsOnlyPageKeepsDataDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(b), `"No data day"`) || strings.Contains(string(b), `"data_times":[]`) {
+	if strings.Contains(string(b), `"`+"\u65e0"+``+"\u6570"+``+"\u636e"+``+"\u65e5"+`"`) || strings.Contains(string(b), `"data_times":[]`) {
 		t.Fatalf("page with a 2026-11-04 row says no data day: %s", b)
 	}
 }
@@ -191,7 +191,7 @@ func TestNFCIPrintedAsIndex(t *testing.T) {
 	if text, _ := latest["text"].(string); text == "" || strings.Contains(text, "%") {
 		t.Fatalf("latest text %q", latest["text"])
 	}
-	if got := row["change_text"]; got != "+0.05 index points vs 5 weeks" {
+	if got := row["change_text"]; got != "+0.05 \u70b9\uff0c\u8f83 5 \u5468\u524d" {
 		t.Fatalf("change %v", got)
 	}
 }

@@ -35,6 +35,7 @@ type Group struct {
 // seriesSpec is how the producer prints a series: its unit, whether it is monthly or weekly, and its Chinese hint.
 type seriesSpec struct {
 	unit    string
+	name    string
 	monthly bool
 	weekly  bool
 	// weeklyData marks a series observed once a week: its change looks back weeks, not trading days.
@@ -44,18 +45,18 @@ type seriesSpec struct {
 
 // seriesSpecs is the one table of the grouped series. A series not in it is a daily percent series without a hint.
 var seriesSpecs = map[string]seriesSpec{
-	"DFF":             {unit: unitPercent, hint: hintDFF},
-	"DGS3MO":          {unit: unitPercent, hint: hintTbill},
-	"DGS2":            {unit: unitPercent, hint: hintDGS2},
-	"DGS10":           {unit: unitPercent, hint: hintDGS10},
-	"T10Y2Y":          {unit: unitPercent, hint: hintT10Y2Y},
-	"T10Y3M":          {unit: unitPercent, hint: hintT10Y3M},
-	"T10YIE":          {unit: unitPercent, hint: hintT10YIE},
-	"BAMLH0A0HYM2":    {unit: unitPercent, hint: hintHySpread},
-	"NFCI":            {unit: unitIndex, weekly: true, weeklyData: true, hint: hintNFCI},
-	"DTWEXBGS":        {unit: unitIndex, weekly: true, hint: hintDTWEXBGS},
-	"DEXJPUS":         {unit: unitJPY, weekly: true, hint: hintDEXJPUS},
-	"IRLTLT01JPM156N": {unit: unitPercent, monthly: true, hint: hintIRLTJP},
+	"DFF":             {unit: unitPercent, name: nameDFF, hint: hintDFF},
+	"DGS3MO":          {unit: unitPercent, name: nameDGS3MO, hint: hintTbill},
+	"DGS2":            {unit: unitPercent, name: nameDGS2, hint: hintDGS2},
+	"DGS10":           {unit: unitPercent, name: nameDGS10, hint: hintDGS10},
+	"T10Y2Y":          {unit: unitPercent, name: nameT10Y2Y, hint: hintT10Y2Y},
+	"T10Y3M":          {unit: unitPercent, name: nameT10Y3M, hint: hintT10Y3M},
+	"T10YIE":          {unit: unitPercent, name: nameT10YIE, hint: hintT10YIE},
+	"BAMLH0A0HYM2":    {unit: unitPercent, name: nameHY, hint: hintHySpread},
+	"NFCI":            {unit: unitIndex, name: nameNFCI, weekly: true, weeklyData: true, hint: hintNFCI},
+	"DTWEXBGS":        {unit: unitIndex, name: nameDXY, weekly: true, hint: hintDTWEXBGS},
+	"DEXJPUS":         {unit: unitJPY, name: nameUSDJPY, weekly: true, hint: hintDEXJPUS},
+	"IRLTLT01JPM156N": {unit: unitPercent, name: nameJGB10, monthly: true, hint: hintIRLTJP},
 }
 
 type obsPoint struct {
@@ -93,7 +94,7 @@ func valueText(v float64, unit string) string {
 	case unitPercent:
 		return strconv.FormatFloat(v, 'f', -1, 64) + "%"
 	case unitJPY:
-		return strconv.FormatFloat(v, 'f', 2, 64) + " JPY per USD"
+		return strconv.FormatFloat(v, 'f', 2, 64) + unitTextJPY
 	default:
 		return strconv.FormatFloat(v, 'f', 2, 64)
 	}
@@ -112,19 +113,19 @@ func changeText(obs []obsPoint, back int, unit, words string) string {
 	text := sign + strconv.FormatFloat(delta, 'f', 2, 64)
 	switch unit {
 	case unitPercent:
-		text += " pp"
+		text += unitTextPP
 	case unitJPY:
-		text += " JPY per USD"
+		text += unitTextJPY
 	default:
-		text += " index points"
+		text += unitTextPoints
 	}
-	return text + " vs " + words
+	return text + textVs + words
 }
 
 // changeOf is the change text of a series: five observations back for a daily one, the previous point for a monthly one.
 func changeOf(obs []obsPoint, sp seriesSpec) string {
 	if sp.monthly {
-		return changeText(obs, 1, sp.unit, "previous month")
+		return changeText(obs, 1, sp.unit, wordsPrevMonth)
 	}
 	return changeText(obs, changeBack, sp.unit, backWords(sp.weeklyData))
 }
@@ -132,9 +133,17 @@ func changeOf(obs []obsPoint, sp seriesSpec) string {
 // backWords names the lookback of a change of changeBack observations in the unit of the series.
 func backWords(weekly bool) string {
 	if weekly {
-		return "5 weeks"
+		return words5Weeks
 	}
-	return "5 trading days"
+	return words5Days
+}
+
+// nameOf is the Chinese name of a grouped series from the table; the caller's own name is kept for a series not in it.
+func nameOf(ind Indicator, sp seriesSpec) string {
+	if sp.name != "" {
+		return sp.name
+	}
+	return ind.Name
 }
 
 func specOf(id string) seriesSpec {
@@ -179,7 +188,7 @@ func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d ti
 			rows = append(rows, groupRow(g.Key, ind, obs, isLate))
 			if len(obs) > 0 {
 				sp := specOf(ind.SeriesID)
-				days = append(days, groupDay{ind.SeriesID, ind.Name, obs[len(obs)-1].day, sp.monthly, sp.weekly, isLate})
+				days = append(days, groupDay{ind.SeriesID, nameOf(ind, sp), obs[len(obs)-1].day, sp.monthly, sp.weekly, isLate})
 			}
 		}
 	}
@@ -189,13 +198,13 @@ func buildGroups(ctx context.Context, r store.SeriesReader, groups []Group, d ti
 // groupRow is one row of a group: the old fields of row plus group, change, data day and hint.
 func groupRow(key string, ind Indicator, obs []obsPoint, late bool) indicatorRow {
 	sp := specOf(ind.SeriesID)
-	out := indicatorRow{Name: ind.Name, SourceText: ind.SourceText, Group: key, Hint: sp.hint}
+	out := indicatorRow{Name: nameOf(ind, sp), SourceText: ind.SourceText, Group: key, Hint: sp.hint}
 	if ind.DetailHref != "" {
 		h := ind.DetailHref
 		out.DetailHref = &h
 	}
 	if len(obs) == 0 {
-		out.Latest = gap{Reason: "no_data", Text: "no data yet"}
+		out.Latest = gap{Reason: "no_data", Text: textNoDataYet}
 		out.Status, out.Label = "missing", "n/a"
 		return out
 	}

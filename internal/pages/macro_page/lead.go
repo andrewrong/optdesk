@@ -16,14 +16,9 @@ import (
 // Design: docs/design/macro-page-v2.md#decisions 2, 3 and 10.
 
 const (
-	leadTitle = "What a put seller reads first"
 
 	// defaultWindowDays is the window the page uses when Window answers with no days; cmd/ot gives the registry default.
 	defaultWindowDays = 45
-
-	noBigEvent = "no big event stored in the next 60 days"
-	sourceSet  = "(your max_dte setting)"
-	sourceNone = "(default, none set)"
 )
 
 // WindowFunc returns the option window in days at the time at and whether the owner stored it. A failed read of the
@@ -86,8 +81,8 @@ func buildLead(ctx context.Context, r store.SeriesReader, vr vol.Reader, events 
 	return &lead{
 		Title: leadTitle,
 		Rows: []leadRow{
-			rateRow("tbill", "3-month T-bill", "DGS3MO", tbill, hintTbill),
-			rateRow("hy_spread", "High-yield spread", "BAMLH0A0HYM2", hy, hintHySpread),
+			rateRow("tbill", labelTbill, "DGS3MO", tbill, hintTbill),
+			rateRow("hy_spread", labelHYSpread, "BAMLH0A0HYM2", hy, hintHySpread),
 			nextEventRow(events, d, days, stored),
 			indexIVRow(iv),
 		},
@@ -127,7 +122,7 @@ func gapRow(key, label, text, hint string) leadRow {
 // rateRow prints the latest value of a percent series with its day and its change against five observations earlier.
 func rateRow(key, label, id string, obs []obsPoint, hint string) leadRow {
 	if len(obs) == 0 {
-		return gapRow(key, label, "no_data: "+id+" has no stored point", hint)
+		return gapRow(key, label, fmt.Sprintf(textNoPointFmt, id), hint)
 	}
 	last := obs[len(obs)-1]
 	day := last.day.Format(dayLayout)
@@ -140,7 +135,7 @@ func rateRow(key, label, id string, obs []obsPoint, hint string) leadRow {
 
 // nextEventRow is the nearest stored event of the big kinds, with the days to it and the window words.
 func nextEventRow(events []macroevent.Event, d time.Time, days int, stored bool) leadRow {
-	const label = "Next big event"
+	const label = labelNextEvent
 	hint := hintNextEvent + hintWindow + hintEventValues
 	var best *macroevent.Event
 	var bestDay time.Time
@@ -164,21 +159,17 @@ func nextEventRow(events []macroevent.Event, d time.Time, days int, stored bool)
 	if c, ok := conventionOf[best.Kind]; ok {
 		name = c.name
 	}
-	where := "inside"
+	where := wordInside
 	if n > days {
-		where = "after"
+		where = wordOutside
 	}
-	unit := "days"
-	if n == 1 {
-		unit = "day"
-	}
-	text := fmt.Sprintf("%s, %s, in %d %s, %s the %d-day option window %s", name, best.Date, n, unit, where, days, sourceWords(stored))
+	text := fmt.Sprintf(textNextEventFmt, name, best.Date, n, where, days, sourceWords(stored))
 	return leadRow{Key: "next_event", Label: label, Text: text, Hint: hint, State: "ok"}
 }
 
 // indexIVRow prints VIX, VXN and RVX in one line; a day is added to a part when the days differ.
 func indexIVRow(iv map[string][]obsPoint) leadRow {
-	const key, label = "index_iv", "Index implied volatility"
+	const key, label = "index_iv", labelIndexIV
 	parts := []struct{ name, id string }{{"VIX", "VIXCLS"}, {"VXN", "VXNCLS"}, {"RVX", "RVXCLS"}}
 	var newest time.Time
 	differ, missing := false, false
@@ -197,13 +188,13 @@ func indexIVRow(iv map[string][]obsPoint) leadRow {
 		}
 	}
 	if newest.IsZero() {
-		return gapRow(key, label, "no_data: VIXCLS, VXNCLS and RVXCLS have no stored point", hintIndexIV)
+		return gapRow(key, label, textNoIVPoint, hintIndexIV)
 	}
 	texts := make([]string, 0, len(parts))
 	for _, p := range parts {
 		obs := iv[p.id]
 		if len(obs) == 0 {
-			texts = append(texts, p.name+" no_data")
+			texts = append(texts, p.name+textNoDataSuffix)
 			continue
 		}
 		last := obs[len(obs)-1]
@@ -212,7 +203,7 @@ func indexIVRow(iv map[string][]obsPoint) leadRow {
 			t += " [" + l + "]"
 		}
 		if differ {
-			t += " (" + last.day.Format(dayLayout) + ")"
+			t += textOpen + last.day.Format(dayLayout) + textClose
 		}
 		texts = append(texts, t)
 	}

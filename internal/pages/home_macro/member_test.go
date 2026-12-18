@@ -109,6 +109,11 @@ func TestGoldenOK(t *testing.T) {
 		t.Fatal(err)
 	}
 	pretty.WriteByte('\n')
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		if err := os.WriteFile(filepath.Join("testdata", "ok.golden.json"), pretty.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	want, err := os.ReadFile(filepath.Join("testdata", "ok.golden.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -253,10 +258,10 @@ func TestSayIsReservesFact(t *testing.T) {
 	s := seriesFake{points: []contracts.SeriesPoint{wresbal(t, "2026-11-04", 2.97e12)}}
 	read := readerOf(row(t, day, "56.04", "steady"), row(t, weekAgo, "56.24", "steady"))
 	cases := []struct{ level, change, want string }{
-		{"2970000000000", "-40000000000", "Reserves $3.0tn，4 周 −$40bn（2026-11-04）。"},
-		{"2970000000000", "48000000000", "Reserves $3.0tn，4 周 +$48bn（2026-11-04）。"},
-		{"820000000000", "0", "Reserves $820bn，4 周 $0bn（2026-11-04）。"},
-		{"1000000000000", "-400000000", "Reserves $1.0tn，4 周 $0bn（2026-11-04）。"},
+		{"2970000000000", "-40000000000", "准备金 $3.0tn，4 周 −$40bn（2026-11-04）。"},
+		{"2970000000000", "48000000000", "准备金 $3.0tn，4 周 +$48bn（2026-11-04）。"},
+		{"820000000000", "0", "准备金 $820bn，4 周 $0bn（2026-11-04）。"},
+		{"1000000000000", "-400000000", "准备金 $1.0tn，4 周 $0bn（2026-11-04）。"},
 	}
 	for _, tc := range cases {
 		if got := sayOf(t, buildReserves(t, s, reservesResult(tc.level, tc.change), read)); got != tc.want {
@@ -282,12 +287,12 @@ func TestSayMissingReserves(t *testing.T) {
 	}
 	for name, tc := range cases {
 		b := buildReserves(t, tc.s, tc.res, nil)
-		if got := sayOf(t, b); got != "Reserves：暂无数据。" {
+		if got := sayOf(t, b); got != "准备金：暂无数据。" {
 			t.Errorf("%s: say = %q", name, got)
 		}
 		found := false
 		for _, g := range decode(t, b)["card"].(map[string]any)["gaps"].([]any) {
-			if g.(map[string]any)["reason"] == "no_data" && g.(map[string]any)["text"] == "Reserves：暂无数据" {
+			if g.(map[string]any)["reason"] == "no_data" && g.(map[string]any)["text"] == "准备金：暂无数据" {
 				found = true
 			}
 		}
@@ -306,7 +311,7 @@ func TestSayHasNoEaseWords(t *testing.T) {
 		buildReserves(t, nil, liquidityapi.Result{}, read),
 	} {
 		say := sayOf(t, b)
-		if strings.Contains(say, "Ease") || strings.Contains(say, "较上周") {
+		if strings.Contains(say, "宽松度") || strings.Contains(say, "较上周") {
 			t.Errorf("say = %q", say)
 		}
 	}
@@ -322,10 +327,10 @@ func TestSayUnchangedWithoutLiquidity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := sayOf(t, b); got != "Ease neutral，较上周 −0.2。" {
+	if got := sayOf(t, b); got != "宽松度 中性，较上周 −0.2。" {
 		t.Errorf("say = %q", got)
 	}
-	if got := sayOf(t, build(t, nil)); got != "Ease：暂无数据。" {
+	if got := sayOf(t, build(t, nil)); got != "宽松度：暂无数据。" {
 		t.Errorf("say = %q", got)
 	}
 }
@@ -351,6 +356,11 @@ func TestGoldenReserves(t *testing.T) {
 		t.Fatal(err)
 	}
 	pretty.WriteByte('\n')
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		if err := os.WriteFile(filepath.Join("testdata", "reserves.golden.json"), pretty.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	want, err := os.ReadFile(filepath.Join("testdata", "reserves.golden.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -410,7 +420,7 @@ func TestEventsListKeptKindsInOrder(t *testing.T) {
 	if p := first["previous"].(map[string]any); p["reason"] != "not_built" || p["text"] != "前值：尚未建成" {
 		t.Fatalf("previous = %v", p)
 	}
-	if ev[1].(map[string]any)["name_text"] != "FOMC decision" {
+	if ev[1].(map[string]any)["name_text"] != "FOMC 议息" {
 		t.Fatalf("second = %v", ev[1])
 	}
 	for _, g := range card["gaps"].([]any) {
@@ -485,6 +495,11 @@ func TestGoldenEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	pretty.WriteByte('\n')
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		if err := os.WriteFile(filepath.Join("testdata", "events.golden.json"), pretty.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	want, err := os.ReadFile(filepath.Join("testdata", "events.golden.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -561,13 +576,13 @@ func TestCardDateIsHonest(t *testing.T) {
 	if err := json.Unmarshal(build(t, readerOf(r)), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if got := doc.Card.Stale.Text; got != "Data day 10-30 to 11-05" {
+	if got := doc.Card.Stale.Text; got != "数据日 10-30 至 11-05" {
 		t.Errorf("stale text = %q, want the range of the inputs", got)
 	}
 	if got := doc.Card.Stale.DataTime; !strings.HasPrefix(got, "2026-10-30") {
 		t.Errorf("data_time = %q, want the oldest input day", got)
 	}
-	if !strings.Contains(doc.Card.DataTimesText, "10-30 to 11-05") {
+	if !strings.Contains(doc.Card.DataTimesText, "10-30 至 11-05") {
 		t.Errorf("data_times_text = %q", doc.Card.DataTimesText)
 	}
 }
@@ -628,7 +643,7 @@ func TestEaseFallsBackToLatestReading(t *testing.T) {
 	if e.Figure.Value != "56.0" || e.Figure.Text != "56" {
 		t.Fatalf("figure = %+v, want 56.0 from the latest reading on or before the day", e.Figure)
 	}
-	if c.Card.Say != "Ease neutral，较上周的变化：暂无数据。" {
+	if c.Card.Say != "宽松度 中性，较上周的变化：暂无数据。" {
 		t.Fatalf("say = %q, want the band of the 2026-11-03 reading", c.Card.Say)
 	}
 }
@@ -639,13 +654,13 @@ func TestEaseFallbackShowsReadingDate(t *testing.T) {
 	if e.Reason != "" {
 		t.Fatalf("ease is a gap %q, want the 2026-11-03 reading", e.Reason)
 	}
-	if c.Card.Stale.DataTime != "2026-11-03T00:00:00+08:00" || c.Card.Stale.Text != "Data day 11-03" {
+	if c.Card.Stale.DataTime != "2026-11-03T00:00:00+08:00" || c.Card.Stale.Text != "数据日 11-03" {
 		t.Errorf("stale = %+v, want the reading's own day 2026-11-03", c.Card.Stale)
 	}
 	if len(c.DataTimes) != 1 || c.DataTimes[0].Source != "macro_ease" || c.DataTimes[0].DataTime != "2026-11-03T00:00:00+08:00" {
 		t.Errorf("data_times = %+v, want macro_ease at 2026-11-03", c.DataTimes)
 	}
-	if !strings.HasPrefix(c.Card.DataTimesText, "Ease data day 11-03.") {
+	if !strings.HasPrefix(c.Card.DataTimesText, "宽松度数据日 11-03。") {
 		t.Errorf("data_times_text = %q", c.Card.DataTimesText)
 	}
 }
@@ -695,7 +710,7 @@ func TestEasePreviousFromFallbackDay(t *testing.T) {
 		if e.WeekChange.Reason != "" || e.WeekChange.Value != "6.0" || e.WeekChange.Text != "+6.0" {
 			t.Fatalf("week_change = %+v, want +6.0 against the 2026-10-26 reading", e.WeekChange)
 		}
-		if c.Card.Say != "Ease neutral，较上周 +6.0。" {
+		if c.Card.Say != "宽松度 中性，较上周 +6.0。" {
 			t.Errorf("say = %q", c.Card.Say)
 		}
 	})
@@ -708,7 +723,7 @@ func TestEasePreviousFromFallbackDay(t *testing.T) {
 		if e.WeekChange.Reason != "no_data" || e.WeekChange.Text != "较上周的变化：暂无数据" {
 			t.Fatalf("week_change = %+v, want the no_data gap", e.WeekChange)
 		}
-		if c.Card.Say != "Ease neutral，较上周的变化：暂无数据。" {
+		if c.Card.Say != "宽松度 中性，较上周的变化：暂无数据。" {
 			t.Errorf("say = %q", c.Card.Say)
 		}
 	})
@@ -747,10 +762,10 @@ func TestEaseNoReadingAtAllStaysEmpty(t *testing.T) {
 				}
 				return
 			}
-			if e.Reason != "no_data" || e.Text != "Ease：暂无数据" {
+			if e.Reason != "no_data" || e.Text != "宽松度：暂无数据" {
 				t.Fatalf("ease = %+v, want the no_data gap", e)
 			}
-			if c.Card.Say != "Ease：暂无数据。" || c.Card.Stale.Text != "无数据日" || len(c.DataTimes) != 0 {
+			if c.Card.Say != "宽松度：暂无数据。" || c.Card.Stale.Text != "无数据日" || len(c.DataTimes) != 0 {
 				t.Errorf("say = %q, stale = %+v, data_times = %+v", c.Card.Say, c.Card.Stale, c.DataTimes)
 			}
 		})

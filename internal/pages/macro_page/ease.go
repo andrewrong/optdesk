@@ -61,7 +61,7 @@ type easeReading struct {
 	dataDay time.Time
 }
 
-var bandWords = map[string]string{"tighter": "Tighter", "steady": "Steady", "looser": "Looser"}
+var bandWords = map[string]string{"tighter": wordTighter, "steady": wordSteady, "looser": wordLooser}
 
 // readEase reads macro.ease for day; nil with no error means no usable reading. An error
 // of read is returned.
@@ -179,9 +179,9 @@ func easeFor(ctx context.Context, c Config, day time.Time) (*easeBlock, *easeRea
 			High: trackFigure(easeBandHigh, easeBandHigh+"%"),
 		},
 		Ticks:      []string{"0", "25", "50", "75", "100"},
-		WeekChange: gap{Reason: "no_data", Text: "Week change: no data yet"},
+		WeekChange: gap{Reason: "no_data", Text: textWeekNoData},
 	}
-	weekText := "Week change: no data yet"
+	weekText := textWeekNoData
 	if prev != nil {
 		num := roundHalfUp(new(big.Rat).Sub(cur.value, prev.value), 1)
 		text := signedText(num)
@@ -192,10 +192,9 @@ func easeFor(ctx context.Context, c Config, day time.Time) (*easeBlock, *easeRea
 			tone = "down"
 		}
 		b.WeekChange = easeFigure{Value: json.Number(num), Text: text, Unit: "index_points", Tone: tone}
-		weekText = "Week change " + text
+		weekText = textWeekChange + text
 	}
-	b.ReadingText = "Now " + whole + ", " + word + "; fixed scale 0 to 100."
-	b.AriaText = "Ease " + whole + ", " + word + ", " + weekText +
-		"; fixed scale 0 to 100, steady band " + easeBandLow + " to " + easeBandHigh + "."
+	b.ReadingText = fmt.Sprintf(textReadingFmt, whole, word)
+	b.AriaText = fmt.Sprintf(textAriaFmt, whole, word, weekText, easeBandLow, easeBandHigh)
 	return b, cur, nil
 }

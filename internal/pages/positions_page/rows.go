@@ -417,7 +417,7 @@ func ledgerBehindNote(open []compute.LedgerPosition, held []store.Position, newe
 			s += " and " + strconv.Itoa(rest) + " more"
 		}
 		if !newest.IsZero() {
-			s += "; ledger newest record " + newest.Format(stampLayout)
+			s += textLedgerNewest + newest.Format(stampLayout)
 		}
 		if len([]rune(s)) <= noteMaxRunes || n == 1 {
 			return s

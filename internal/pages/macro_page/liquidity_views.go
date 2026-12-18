@@ -92,7 +92,7 @@ func levelView(v LiquidityViews) liquidityView {
 	}
 	rows := []liquidityViewRow{
 		viewRow(zhReserves, yiMoney(float64(l.Reserves.Value)), l.Reserves.Day),
-		viewRow("ON RRP", yiMoney(float64(l.ONRRP.Value)), l.ONRRP.Day),
+		viewRow(zhRRP, yiMoney(float64(l.ONRRP.Value)), l.ONRRP.Day),
 		viewRow(zhReservesRatio, fixed(l.ReservesOverAssets, 1)+"%", l.BankAssets.Day),
 	}
 	parts := make([]string, len(rows))

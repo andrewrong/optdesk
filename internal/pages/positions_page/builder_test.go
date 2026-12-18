@@ -261,7 +261,7 @@ func TestRowsCarryTheAccountLabelAndTheFigures(t *testing.T) {
 		t.Fatalf("key = %v", k)
 	}
 	for _, p := range [][]any{{"views", 0, "stocks", "rows", 0, "role", "text"}, {"views", 0, "options", "rows", 0, "role", "text"}} {
-		if r := at0(t, m, p...); r != "账户 Account (main)" {
+		if r := at0(t, m, p...); r != "账户（main）" {
 			t.Fatalf("role = %v", r)
 		}
 	}
@@ -306,7 +306,7 @@ func TestOptionWithoutLedgerMatchHasAGapPremium(t *testing.T) {
 func TestTradesAreClassifiedByFigures(t *testing.T) {
 	t.Parallel()
 	m, _ := build(t, config(account()), "main")
-	if a := at0(t, m, "views", 0, "trades", "rows", 0, "action", "text"); a != "卖出开仓 Sell to open" {
+	if a := at0(t, m, "views", 0, "trades", "rows", 0, "action", "text"); a != "卖出开仓" {
 		t.Fatalf("action = %v", a)
 	}
 	if i := at0(t, m, "views", 0, "trades", "rows", 0, "instrument", "text"); i != "XYZ 2026-11-20 100 put" {
@@ -452,7 +452,7 @@ func TestDayResultCellIsShortAndTheSentenceIsInPageGaps(t *testing.T) {
 	if len(gaps) != 1 {
 		t.Fatalf("gaps = %v", gaps)
 	}
-	if g := at0(t, m, "gaps", 0, "text"); g != "股票 Stocks, 期权 Options: Day result needs the previous trading day price: no data yet" {
+	if g := at0(t, m, "gaps", 0, "text"); g != "股票, 期权: 当日结果需要前一交易日价格：暂无数据" {
 		t.Fatalf("gap text = %v", g)
 	}
 }
@@ -460,7 +460,7 @@ func TestDayResultCellIsShortAndTheSentenceIsInPageGaps(t *testing.T) {
 func TestMissingMarkPriceGapIsPrintedOnce(t *testing.T) {
 	t.Parallel()
 	m, b := build(t, config(account()), "main")
-	want := map[string]string{"price": "No price: no data yet", "unrealised": "n/a"}
+	want := map[string]string{"price": "没有价格：暂无数据", "unrealised": "n/a"}
 	for f, txt := range want {
 		if g := at0(t, m, "views", 0, "stocks", "rows", 1, f, "text"); g != txt {
 			t.Fatalf("%s text = %v", f, g)
@@ -469,12 +469,12 @@ func TestMissingMarkPriceGapIsPrintedOnce(t *testing.T) {
 			t.Fatalf("%s reason = %v", f, g)
 		}
 	}
-	if n := strings.Count(string(b), "No price: no data yet"); n != 1 {
+	if n := strings.Count(string(b), "没有价格：暂无数据"); n != 1 {
 		t.Fatalf("sentence printed %d times", n)
 	}
 }
 
-const statementNote = "From the broker statement of 2026-11-10; this account has no live gateway."
+const statementNote = "来自券商对账单，日期 2026-11-10；该账户没有实时网关。"
 
 func notesOf(t *testing.T, m map[string]any) []any {
 	t.Helper()
@@ -503,7 +503,7 @@ func TestStatementNoteNamesTheDataDay(t *testing.T) {
 	c.Statement = []string{"main"}
 	m, _ := build(t, c, "main")
 	n := notesOf(t, m)
-	if len(n) != 1 || n[0] != "From the broker statement of 2026-11-09; this account has no live gateway." {
+	if len(n) != 1 || n[0] != "来自券商对账单，日期 2026-11-09；该账户没有实时网关。" {
 		t.Fatalf("notes = %v", n)
 	}
 }
@@ -609,7 +609,7 @@ func TestLedgerOnlyLegIsNoted(t *testing.T) {
 		t.Fatalf("notes = %v", n)
 	}
 	s, _ := n[0].(string)
-	for _, w := range []string{"PDD 60 put 2027-06-17", "behind", "2026-11-10T"} {
+	for _, w := range []string{"PDD 60 put 2027-06-17", "落后于采集", "2026-11-10T"} {
 		if !strings.Contains(s, w) {
 			t.Fatalf("note %q lacks %q", s, w)
 		}
@@ -658,7 +658,7 @@ func TestAccountLinksListEveryAlias(t *testing.T) {
 		page, b := build(t, c, shown)
 		validate(t, b)
 		for i, k := range c.Aliases {
-			for f, want := range map[string]any{"key": k, "label": "账户 Account (" + k + ")", "href": "/positions?account=" + k, "current": k == shown} {
+			for f, want := range map[string]any{"key": k, "label": "账户（" + k + "）", "href": "/positions?account=" + k, "current": k == shown} {
 				if got := at0(t, page, "accounts", i, f); got != want {
 					t.Errorf("page of %s: accounts[%d].%s = %v, want %v", shown, i, f, got, want)
 				}

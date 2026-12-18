@@ -387,7 +387,7 @@ func TestHomeMacroSayIsReserves(t *testing.T) {
 		t.Fatal(err)
 	}
 	level, _ := strconv.ParseFloat(want.Reserves.Value, 64)
-	if got := p.Macro.Card.Say; !strings.HasPrefix(got, fmt.Sprintf("Reserves $%.1ftn，4 周 ", level/1e12)) ||
+	if got := p.Macro.Card.Say; !strings.HasPrefix(got, fmt.Sprintf("准备金 $%.1ftn，4 周 ", level/1e12)) ||
 		!strings.HasSuffix(got, "（"+string(want.Reserves.Day)+"）。") {
 		t.Fatalf("say %q, want the reserves fact of %+v", got, want.Reserves)
 	}
@@ -508,7 +508,7 @@ func TestHomeMacroCardListsStoredEvents(t *testing.T) {
 		{Kind: "fomc", Source: "fred", Date: "2026-12-09", RunDay: "2026-11-05"},
 	}})
 	ev := p.Macro.Card.Events
-	if len(ev) != 2 || ev[0].Date != "2026-11-12" || ev[0].NameText != "CPI" || ev[1].Date != "2026-12-09" || ev[1].NameText != "FOMC decision" {
+	if len(ev) != 2 || ev[0].Date != "2026-11-12" || ev[0].NameText != "CPI" || ev[1].Date != "2026-12-09" || ev[1].NameText != "FOMC 议息" {
 		t.Fatalf("events = %+v", ev)
 	}
 }

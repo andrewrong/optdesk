@@ -17,7 +17,7 @@
   ],
   "run_status": "partial",
   "stale": null,
-  "title": "Held companies 持仓公司",
+  "title": "持仓公司",
   "notes": [
     "把全家持有的股票按公司合并：哪些账户持有、值多少钱、占全家总资产几成、下次财报几号。"
   ],
@@ -31,27 +31,27 @@
   "columns": [
     {
       "id": "company",
-      "label": "Company",
+      "label": "公司",
       "hint": "公司"
     },
     {
       "id": "accounts",
-      "label": "Held in",
+      "label": "持有账户",
       "hint": "持有账户"
     },
     {
       "id": "value",
-      "label": "Market value (USD)",
+      "label": "市值（美元）",
       "hint": "市值（美元）"
     },
     {
       "id": "share",
-      "label": "Share of total",
+      "label": "占总额比例",
       "hint": "占全家总资产"
     },
     {
       "id": "earnings",
-      "label": "Next earnings",
+      "label": "下次财报",
       "hint": "下次财报（距今天数）"
     }
   ],
@@ -80,7 +80,7 @@
         "kind": "date",
         "date": "2026-11-14",
         "days_to": 4,
-        "text": "2026-11-14 (in 4 days)"
+        "text": "2026-11-14（4 天后）"
       }
     },
     {
@@ -103,7 +103,7 @@
         "kind": "date",
         "date": "2026-11-10",
         "days_to": 0,
-        "text": "2026-11-10 (today)"
+        "text": "2026-11-10（今天）"
       }
     },
     {
@@ -124,7 +124,7 @@
       },
       "earnings": {
         "kind": "gap",
-        "text": "no date: the stored date is already past",
+        "text": "没有日期：存储的日期已经过去",
         "reason": "past_date"
       }
     },
@@ -146,7 +146,7 @@
       },
       "earnings": {
         "kind": "gap",
-        "text": "no date: the earnings row is an error",
+        "text": "没有日期：财报记录出错",
         "reason": "row_error"
       }
     },
@@ -168,7 +168,7 @@
       },
       "earnings": {
         "kind": "gap",
-        "text": "no date: the earnings job does not support this company",
+        "text": "没有日期：财报任务不支持这家公司",
         "reason": "unsupported"
       }
     },
@@ -190,7 +190,7 @@
       },
       "earnings": {
         "kind": "gap",
-        "text": "no date: underlying row has no issuer",
+        "text": "没有日期：标的记录没有发行人",
         "reason": "no_issuer"
       }
     },
@@ -212,7 +212,7 @@
       },
       "earnings": {
         "kind": "gap",
-        "text": "no date: the earnings job has no row for this company",
+        "text": "没有日期：财报任务里没有这家公司的记录",
         "reason": "no_row"
       }
     },
@@ -226,17 +226,17 @@
       ],
       "value": {
         "kind": "gap",
-        "text": "gap: no mark",
+        "text": "缺口：没有价格",
         "reason": "missing_quote"
       },
       "share": {
         "kind": "gap",
-        "text": "gap",
+        "text": "缺口",
         "reason": "missing_quote"
       },
       "earnings": {
         "kind": "gap",
-        "text": "no date: no underlying row for this symbol",
+        "text": "没有日期：这个代码在标的表里没有记录",
         "reason": "no_underlying"
       }
     }

@@ -3,5 +3,4 @@ package risk_page
 // Short codes and unit symbols of the page; every sentence is in zh_texts.go.
 const (
 	headVega = "Vega"
-	headBeta = "Beta"
 )

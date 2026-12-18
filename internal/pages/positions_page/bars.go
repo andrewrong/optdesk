@@ -173,7 +173,7 @@ func closedNote(syms []string, capDay string) string {
 	for n := min(noteSymbols, len(syms)); ; n-- {
 		s := textClosedStart + strings.Join(syms[:n], ", ")
 		if rest := len(syms) - n; rest > 0 {
-			s += " and " + strconv.Itoa(rest) + " more"
+			s += textAndMoreStart + strconv.Itoa(rest) + textAndMoreEnd
 		}
 		s += textClosedMid + capDay
 		if len([]rune(s)) <= noteMaxRunes || n == 1 {
@@ -257,7 +257,7 @@ func fallbackNote(fb []fallback) string {
 		slices.Sort(days)
 		s := textBarStart + strings.Join(syms, ", ")
 		if rest := len(fb) - n; rest > 0 {
-			s += " and " + strconv.Itoa(rest) + " more"
+			s += textAndMoreStart + strconv.Itoa(rest) + textAndMoreEnd
 		}
 		s += textBarMid + strings.Join(days, ", ") + textBarEnd
 		if len([]rune(s)) <= noteMaxRunes || n == 1 {

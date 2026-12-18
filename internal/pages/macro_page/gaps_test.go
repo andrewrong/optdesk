@@ -52,7 +52,7 @@ func TestStaleFromGapDefinition(t *testing.T) {
 				t.Fatalf("row status %v, want late=%v", ind["status"], tc.wantLate)
 			}
 			text := m["stale"].(map[string]any)["text"].(string)
-			if got := strings.Contains(text, "late"); got != tc.wantBanner {
+			if got := strings.Contains(text, "\u8fdf\u5230"); got != tc.wantBanner {
 				t.Fatalf("banner %q, want late=%v", text, tc.wantBanner)
 			}
 		})

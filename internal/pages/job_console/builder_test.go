@@ -332,7 +332,7 @@ func TestQueuedWithdrawalPendingText(t *testing.T) {
 	if got != zhQueuedWithdrawing {
 		t.Errorf("text %q", got)
 	}
-	if !strings.Contains(got, "up to two hours") {
+	if !strings.Contains(got, "两小时") {
 		t.Errorf("no two-hour bound: %q", got)
 	}
 }
@@ -426,7 +426,7 @@ func TestForceNoJobHasNoSwitchAndShowsWhy(t *testing.T) {
 func TestNotASessionText(t *testing.T) {
 	t.Parallel()
 	got := one(t, rowReason(1, jobrequest.StateRefused, "no_key")).Requests[0].StateText
-	if !strings.Contains(got, "not a session") {
+	if !strings.Contains(got, "不是此任务日历上的交易日") {
 		t.Errorf("text %q", got)
 	}
 }
@@ -590,7 +590,7 @@ func TestRunningNowLine(t *testing.T) {
 		t.Fatalf("running = %d", len(p.Running))
 	}
 	r := p.Running[0]
-	for _, want := range []string{"compute_figures", "started 13:30 UTC", "已完成 12 / 40", "figures/US:AAPL", "跑了 36 分钟，平常 30 分钟"} {
+	for _, want := range []string{"compute_figures", "开始于 13:30 UTC", "已完成 12 / 40", "figures/US:AAPL", "跑了 36 分钟，平常 30 分钟"} {
 		if !strings.Contains(r.Line, want) {
 			t.Errorf("line %q lacks %q", r.Line, want)
 		}
@@ -637,7 +637,7 @@ func TestSlowRunLine(t *testing.T) {
 	waiting.HoldJob, waiting.HoldAt = "compute_figures", runStart
 	p := buildRuns(t, []jobrequest.Row{waiting}, Runs{Reader: oneRun("compute_figures"), Figures: fixedFigures(f)})
 	r := p.Running[0]
-	if !r.Slow || !strings.Contains(r.Line, "跑了 95 分钟，平常 20 分钟") || !strings.Contains(r.Line, "slow") {
+	if !r.Slow || !strings.Contains(r.Line, "跑了 95 分钟，平常 20 分钟") || !strings.Contains(r.Line, "偏慢") {
 		t.Errorf("slow run: %+v", r)
 	}
 	if len(p.Requests) != 1 || p.Requests[0].WaitingFor == nil {
@@ -728,14 +728,13 @@ func TestRunningPairsFigureWithItsOwnRun(t *testing.T) {
 	}
 }
 
-func TestConsoleTextsAreChineseWithEnglish(t *testing.T) {
+func TestConsoleTextsAreChinese(t *testing.T) {
 	t.Parallel()
 	han := regexp.MustCompile(`\p{Han}`)
-	gloss := regexp.MustCompile(`\([A-Za-z]`)
 	check := func(t *testing.T, what, text string) {
 		t.Helper()
-		if !han.MatchString(text) || !gloss.MatchString(text) {
-			t.Errorf("%s %q lacks Chinese or a glossed English meaning", what, text)
+		if !han.MatchString(text) {
+			t.Errorf("%s %q lacks Chinese", what, text)
 		}
 	}
 	due := time.Date(2026, 11, 12, 15, 30, 0, 0, time.UTC)
