@@ -44,7 +44,7 @@ const (
 	zhX19 = "行权价 × 乘数 "
 	zhX20 = "权利金 "
 	zhX21 = "%s · %d 天"
-	zhX22 = "建议：卖出 1 张 put（按收盘 bid 估算，次日成交）"
+	zhX22 = "建议：卖出 1 张 put（按%s bid 估算，次日成交）"
 	zhX23 = "风险：股价跌破 %s 会被指派"
 	zhX24 = "流动性：成交量 %s · 未平仓量 %s"
 	zhX25 = "波动区间：暂无"
@@ -89,4 +89,37 @@ const (
 	zhX64 = "隐含波动率低于预测值，差值见上。"
 	zhX65 = "隐含波动率与预测值相差不到 1 个波动点。"
 	zhX66 = "缺少输入，所以不显示差值，各行写明缺什么。"
+)
+
+// Texts of the quote line of a card (R-optdesk-315): where its bid, ask and volume come from.
+const (
+	zhQSnapshot  = "开盘快照 %s（纽约 %s）"
+	zhQRefresh   = "刷新 %s（纽约 %s）"
+	zhQSnapNoNY  = "开盘快照 %s"
+	zhQRefreshNo = "刷新 %s"
+	zhQClose     = "收盘 %s"
+	zhQBlocked   = "该行被拦截，不建议卖出：%s"
+	zhQGate      = "未通过闸门"
+	zhQVolume    = "流动性：成交量 %s（%s）· 未平仓量 %s（%s）"
+	zhQSnapDay   = "开盘快照 %s"
+	zhQSnapWord  = "开盘快照"
+	zhQRefrWord  = "刷新报价"
+	zhQCloseWord = "收盘"
+)
+
+// Texts of the gate reasons of a blocked card, the wording of the badges of the candidate page.
+const (
+	zhQGateWhy     = "未通过闸门：%s"
+	zhQRStale      = "报价过时"
+	zhQRNoOI       = "无未平仓量"
+	zhQRLowOI      = "未平仓量低"
+	zhQROneSided   = "单边报价"
+	zhQRWide       = "报价价差大"
+	zhQREarnings   = "到期前有财报"
+	zhQRCashShort  = "现金不足"
+	zhQRMarginHigh = "保证金偏高"
+	zhQRMarginShrt = "保证金不够"
+	zhQRDelta      = "Delta 超上限"
+	zhQRDeltaUnk   = "Delta 未知"
+	zhQRNoJPY      = "无日元账户"
 )

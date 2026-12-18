@@ -1,0 +1,7 @@
+rd.option_candidate_r1 (session_day=2026-12-18, MSFT short_put 445 2027-01-08):
+bid_eod=13.65 ask=15.3 spot=443.275 annualized_yield=0.565369 status=blocked computed_at=2026-12-18 23:10:53+08
+gates=[{"gate":"buy_price","status":"pass"},{"gate":"quote","status":"block","reason":"stale_quote"},{"gate":"events","status":"pass"},{"gate":"funding","status":"pass"},{"gate":"cash_rate","status":"pass"}]
+marks=["itm","earnings_unconfirmed","above_buy_price","not_in_strategy","otm_low:-0.389149:5-15","spot_open:2026-12-18","oi_prior_session","buy_from_valuation"]
+rd.option_open_r1 same instrument: slot=0945 market_data_type=1 received_at=2026-12-18 22:39:01+08 bid=13.65 ask=15.3 last=14 volume=2 underlying_price=443.275
+页面显示：现价 443.275 · 2026-12-18 23:11:48 实时；卡片 put 445 01-08 年化 56.5369%·21 天；bid 13.65 mid 无 ask 15.3；建议：卖出 1 张 put（按收盘 bid 估算，次日成交）；流动性：成交量 54 · 未平仓量 无
+IBKR 同时刻（23:1x）：标的 446.34，put 445 bid 11.70 ask 13.10 last 13.68

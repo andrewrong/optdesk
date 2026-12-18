@@ -3,6 +3,7 @@ package option_boards
 import (
 	"fmt"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 )
 
@@ -10,14 +11,14 @@ import (
 const maxStockCards = 10
 
 // buildCards is one card per ok row in the stored order, at most maxStockCards.
-func buildCards(rows []stockRow, chosen int, cells []matrixCell, yen yenView) ([]chosenCard, error) {
+func buildCards(rows []stockRow, day contracts.Day, chosen int, cells []matrixCell, yen yenView) ([]chosenCard, error) {
 	inMatrix := map[string]bool{}
 	for _, c := range cells {
 		inMatrix[c.Key] = true
 	}
 	cards := []chosenCard{}
 	for i, r := range rows {
-		if !r.ok() {
+		if !r.ok() && r.C.Status != "blocked" {
 			continue
 		}
 		if len(cards) == maxStockCards {
@@ -32,9 +33,12 @@ func buildCards(rows []stockRow, chosen int, cells []matrixCell, yen yenView) ([
 		if err != nil {
 			return nil, fmt.Errorf("option_boards: yield of instrument %d: %w", c.InstrumentID, err)
 		}
-		ask := gapText
+		bid, ask := c.BidEod, gapText
 		if c.Ask != nil {
 			ask = *c.Ask
+		}
+		if l := r.Live; l != nil {
+			bid, ask = l.Bid, l.Ask
 		}
 		key := cellKey(c.InstrumentID)
 		amounts := []string{fmt.Sprintf(zhX17, c.Strike, c.Multiplier), zhX18 + c.BreakEven}
@@ -48,13 +52,13 @@ func buildCards(rows []stockRow, chosen int, cells []matrixCell, yen yenView) ([
 		}
 		cards = append(cards, chosenCard{
 			Key: key, Expiry: string(c.Expiry), Strike: c.Strike, Chosen: i == chosen, InMatrix: inMatrix[key],
-			Title: fmt.Sprintf("put %s %s", c.Strike, md), PassTag: true,
+			Title: fmt.Sprintf("put %s %s", c.Strike, md), PassTag: r.ok(),
 			YieldLine: fmt.Sprintf(zhX21, yt, c.DTE),
-			Ladder:    []pair{{Label: "bid", Text: c.BidEod}, {Label: "mid", Text: gapText}, {Label: "ask", Text: ask}},
-			Advice:    zhX22,
+			Ladder:    []pair{{Label: "bid · " + quoteWhen(r), Text: bid}, {Label: "mid", Text: midText(bid, ask)}, {Label: "ask", Text: ask}},
+			Advice:    adviceOf(r),
 			Amounts:   amounts,
 			Risk:      fmt.Sprintf(zhX23, c.Strike),
-			Liquidity: fmt.Sprintf(zhX24, r.Eod.Volume, r.Eod.OpenInterest),
+			Liquidity: liquidityOf(r, day),
 		})
 	}
 	return cards, nil
