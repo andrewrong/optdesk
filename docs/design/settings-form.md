@@ -5,8 +5,8 @@ Note (2026-11-11): `docs/design/underlyings.md` replaces `$OT_HOME/watch.toml` a
 Author: the optdesk designer (draft)
 Owner approved: (pending)
 Date: 2026-11-09
-Revision: 5
-Revision note: revision 5 moves the compute interfaces (`RuleParams`, `SettingsForm`, their constructors and the `Form*` types) out of `internal/compute/api.go` into the new declarations-only package `internal/compute/settingsapi` (owner decision of 2026-11-09, answer "a"; Decision 15): the file is 835 lines on main under a ceiling of 840 in `docs/design/ratchet.json`, which an agent never raises; revisions 2 to 4 below said that no ratchet file existed, and that is stale. Nothing else changes. Revision 4 and earlier: revision 2 answers the adversarial read at `adv-settings-form.md` (section `## Adversarial`): a confirm step and a history list (Decision 10), realistic registry bounds (Decision 3), the Host and Origin check by loopback names (Decision 5), the 800-line text of AGENTS.md instead of a ratchet file, the grants for `ot_runner` and the one consumer on main (Decisions 7, 14, issue 11), an optional settings DSN (issue 10) and issue 9 split in two. Rebased on origin/main at adeca98. Revision 3 records the owner's answer of 2026-11-09 that the settings version is stored with each candidate run (Decision 13, issues 12 to 14). Revision 4 answers the design verdict at cbdecf1 (main merged at 16588f8): the declarations (`internal/store/ownerset`) and the implementation (`internal/store/ownersetpg`) are two packages under the one modules.md rule shared with `market-bars.md` (Decision 6, issue 2 carries the `scripts/arch` change), entry 9 waits for entry 6 and carries the setup-literal test, entry 10 carries `wire.go`, entry 13 states its cap precondition, `SettingsVersionFunc` sits in the jobs paragraph, and the acceptance items named in the verdict are fixed.
+Revision: 6
+Revision note: revision 6 adds the section `## Revision 6: per-strategy candidate parameters` (owner request of 2026-12-18). Revision 5 moves the compute interfaces (`RuleParams`, `SettingsForm`, their constructors and the `Form*` types) out of `internal/compute/api.go` into the new declarations-only package `internal/compute/settingsapi` (owner decision of 2026-11-09, answer "a"; Decision 15): the file is 835 lines on main under a ceiling of 840 in `docs/design/ratchet.json`, which an agent never raises; revisions 2 to 4 below said that no ratchet file existed, and that is stale. Nothing else changes. Revision 4 and earlier: revision 2 answers the adversarial read at `adv-settings-form.md` (section `## Adversarial`): a confirm step and a history list (Decision 10), realistic registry bounds (Decision 3), the Host and Origin check by loopback names (Decision 5), the 800-line text of AGENTS.md instead of a ratchet file, the grants for `ot_runner` and the one consumer on main (Decisions 7, 14, issue 11), an optional settings DSN (issue 10) and issue 9 split in two. Rebased on origin/main at adeca98. Revision 3 records the owner's answer of 2026-11-09 that the settings version is stored with each candidate run (Decision 13, issues 12 to 14). Revision 4 answers the design verdict at cbdecf1 (main merged at 16588f8): the declarations (`internal/store/ownerset`) and the implementation (`internal/store/ownersetpg`) are two packages under the one modules.md rule shared with `market-bars.md` (Decision 6, issue 2 carries the `scripts/arch` change), entry 9 waits for entry 6 and carries the setup-literal test, entry 10 carries `wire.go`, entry 13 states its cap precondition, `SettingsVersionFunc` sits in the jobs paragraph, and the acceptance items named in the verdict are fixed.
 
 Source: plan v2.5 section 11 row W11 "settings form (rule_param)" and plan 1.3 (owner settings versioned in the database, settings-as-of; only the gateway and the credentials live in files), as `docs/design/alignment-v25.md` cites them: the settings form is "design exists, not built" (schema, no POST handler, no persistence), the settings POST route of W1 is "NOT DESIGNED", and the tables for owner settings and exclusions are "NOT DESIGNED". Owner decisions 2026-11-08/09: options trading first and complete; `watch.toml` is hand-edited for `buy_price` and `sale_price` until valuation lands; the web renders data and computes nothing; own glue code sits behind an interface; prefer a mainstream library.
 Read on origin/main at 28d0e86 and again at adeca98: `AGENTS.md`, `docs/design/modules.md`, `docs/design/alignment-v25.md`, `docs/design/option-candidates.md` (Decision 15, the keys of the candidates job), `docs/design/option-positions.md` (Decision 13, the exit parameters), `docs/design/missing-pages.md` (the form precedent and the plan-edit switch), `docs/design/macro-page-wiring.md` and `docs/design/store-readers.md` (the owner-settings store with a code default), `contracts/schemas/page.settings_page.v1.json`, `internal/store/api.go`, `internal/compute/api.go`, `cmd/ot/serve.go`, `cmd/ot/site.go`, `web/src/pages/pricelines/PriceLinesPage.tsx`, `web/src/components/ui/SOURCES.md`, `frontend-whitelist.json`.
@@ -400,3 +400,40 @@ Revision 5 addition (the move out of `internal/compute/api.go`; Decision 15). Th
 4. Lock-in. Accepted and named: consumers name the new package; `compute.X` is no longer the one place to look; the next interface that does not fit forces another package.
 5. False claim. Adopted: line counts are stated with their source (835 on main, ceiling 840 in `docs/design/ratchet.json`); the check "`internal/compute/api.go` unchanged" is read against the merge base of the entry's own pull request.
 6. Slip. Adopted: the three arch files of the interface entries are shared with the sibling entries; each Order line says the later pull request rebases and reruns `go run ./scripts/arch`; `.go-arch-lint.yml` is regenerated, never hand-edited.
+
+## Revision 6: per-strategy candidate parameters
+
+Owner request of 2026-12-18: the owner tunes candidate parameters on `/settings`, with defaults, no saving of a wrong value, and per-strategy keys for strategies added later. Today only `put_delta_max` of the 15 global registry keys takes effect; the US and JP jobs read their own toml; there is no combination check and no strategy dimension.
+
+### Key names
+
+- A key is `<strategy>.<market>.<param>`. First batch: `short_put.us` and `short_put.jp`, each with `min_dte`, `max_dte`, `max_spread`, `put_delta_max` (8 keys).
+- `covered_call` and `held_call_guard` get no keys of their own for now; they read the `short_put` keys of the same market (as today's `job_jp.toml` already shares parameters).
+
+### Fallback order
+
+1. `<strategy>.<market>.<param>`
+2. market-shared key (reserved, not built)
+3. the job toml default.
+
+The registry `Default` equals the toml value; a test locks this. The page shows the default, and an empty value means "restore default".
+
+### Combination checks
+
+- Each key: its kind and its lower and upper bound.
+- Within one scope (strategy and market): `min_dte <= max_dte`.
+- JP: `max_dte - min_dte >= 35`.
+- If any check fails the whole save is rejected with HTTP 422, naming the key and the reason, and no row is written.
+
+### Page
+
+- Only keys that a job reads are listed, grouped by "strategy · market".
+- A new strategy is a new group of keys in the registry plus the job reading that scope; the table schema does not change.
+
+### DTE bounds (fetch windows)
+
+- US 15–45, JP 14–75: the intersection of the `option_open` and `option_eod` windows. Going beyond needs the fetch window changed first.
+
+### When it takes effect
+
+- From the next candidate run; rows already written that day are not recomputed. Every candidate row records `settings_version`.
