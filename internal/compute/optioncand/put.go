@@ -145,13 +145,25 @@ func sane(bid, ask *big.Rat, p compute.CandidateParams, sp sanityIn) bool {
 	return mid.Cmp(floor) >= 0
 }
 
-// stale is whether an open quote was received more than MaxQuoteAgeMinutes before the run. An eod row carries no
-// received_at, and a zero run time or limit turns the check off.
+// stale is whether an open quote is too old at the run: it belongs to an older capture than the latest, or the
+// capture it belongs to finished more than MaxQuoteAgeMinutes before the run (received_at of a batch does not count,
+// a capture takes minutes to arrive). Without a capture end the received_at stands in. An eod row carries neither,
+// and a zero run time or limit turns the check off.
 func stale(q compute.OptionQuote, p compute.CandidateParams, runAt time.Time) bool {
-	if p.MaxQuoteAgeMinutes <= 0 || runAt.IsZero() || q.ReceivedAt.IsZero() {
+	if p.MaxQuoteAgeMinutes <= 0 || runAt.IsZero() {
 		return false
 	}
-	return runAt.Sub(q.ReceivedAt) > time.Duration(p.MaxQuoteAgeMinutes)*time.Minute
+	at := q.CaptureEndAt
+	if at.IsZero() {
+		at = q.ReceivedAt
+	}
+	if at.IsZero() {
+		return false
+	}
+	if q.NotLatestCapture {
+		return true
+	}
+	return runAt.Sub(at) > time.Duration(p.MaxQuoteAgeMinutes)*time.Minute
 }
 
 // fundingGate checks strike x multiplier against each alias's available funds.
