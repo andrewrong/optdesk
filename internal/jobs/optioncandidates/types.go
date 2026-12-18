@@ -43,9 +43,9 @@ type CandidateStores struct {
 	Strategy strategy.Strategy
 	Results  strategyresult.Writer
 
-	// PutDeltaMax answers the owner's put_delta_max (decimal text) at an instant; the run asks once at its start and
-	// passes the value to the strategy screen of the rule. Nil, an error or empty text keeps the rule's default 0.3.
-	PutDeltaMax PutDeltaMaxFunc
+	// Overrides answers the owner's values of one scope (min_dte, max_dte, max_spread, put_delta_max); the run asks
+	// once, after its session days are read, and applies them over the job.toml params. Nil keeps the toml params.
+	Overrides ParamOverridesFunc
 
 	log *slog.Logger // the logger of the shadow; nil is slog.Default(), a test sets its own
 }
@@ -63,8 +63,10 @@ type NewOptionCandidatesJobFunc func(CandidateStores, compute.OptionCandidates, 
 // the amount of the newest dividend row. A nil dividend reader is an error; a read error of it fails the run.
 type NewOptionCandidatesCallsFunc func(CandidateStores, dividend.Reader, compute.OptionCandidates, []jobs.WatchEntry, clock.Clock) (contracts.Job, error)
 
-// PutDeltaMaxFunc answers the owner's put_delta_max in force at an instant; "" means none is stored.
-type PutDeltaMaxFunc func(ctx context.Context, at time.Time) (string, error)
+// ParamOverridesFunc answers the owner's values in force at an instant for one scope ("short_put.us" or
+// "short_put.jp"): key without the scope prefix (min_dte, max_dte, max_spread, put_delta_max) to decimal text. A key
+// that is absent or empty is not overridden.
+type ParamOverridesFunc func(ctx context.Context, at time.Time, scope string) (map[string]string, error)
 
 // SettingsVersionFunc answers the version of the owner settings in force at an instant (the shape of
 // ownerset.Reader.Version, so this package imports nothing of the store; docs/design/settings-form.md Decision 13).

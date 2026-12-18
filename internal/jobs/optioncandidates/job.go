@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,7 @@ type job struct {
 	m       manifest
 	slot    slot
 	params  compute.CandidateParams
+	scope   string // the owner-settings scope of the job, "short_put.us" or "short_put.jp"
 	st      CandidateStores
 	rule    compute.OptionCandidates
 	entries []jobs.WatchEntry
@@ -106,23 +108,54 @@ func New(st CandidateStores, rule compute.OptionCandidates, entries []jobs.Watch
 			return nil, err
 		}
 	}
-	return &job{m: m, slot: sl, params: params, st: st, rule: rule, entries: entries, clk: clk}, nil
+	return &job{m: m, slot: sl, params: params, scope: "short_put.us", st: st, rule: rule, entries: entries, clk: clk}, nil
 }
 
-// runParams is the manifest params with the owner's put_delta_max for the strategy screen. A missing reader, a read
-// error or an empty value keeps the default of the rule; the error is logged and never fails the run.
-func (j *job) runParams(ctx context.Context) compute.CandidateParams {
+// runParams is the manifest params with the owner's overrides of the job's scope. A missing reader or a read error
+// keeps the manifest params; the error is logged and never fails the run.
+func (j *job) runParams(ctx context.Context, at time.Time) compute.CandidateParams {
 	p := j.params
-	if j.st.PutDeltaMax == nil {
+	if j.st.Overrides == nil {
 		return p
 	}
-	v, err := j.st.PutDeltaMax(ctx, j.clk.Now().UTC())
+	m, err := j.st.Overrides(ctx, at, j.scope)
 	if err != nil {
-		j.logger().Warn("put_delta_max not read, default used", "component", "jobs", "job", j.m.ID, "status", "degraded")
+		j.logger().Warn("owner settings not read, job.toml params used", "component", "jobs", "job", j.m.ID,
+			"status", "degraded", "err", err)
 		return p
 	}
-	p.PutDeltaMax = v
-	return p
+	q, err := applyOverrides(p, m)
+	if err != nil {
+		j.logger().Warn("owner settings refused, job.toml params used", "component", "jobs", "job", j.m.ID,
+			"status", "degraded", "err", err)
+		return p
+	}
+	return q
+}
+
+// applyOverrides sets the non-empty values of m over p; a text that is no integer or a window with min_dte above
+// max_dte is an error, and the caller then keeps all of p.
+func applyOverrides(p compute.CandidateParams, m map[string]string) (compute.CandidateParams, error) {
+	for key, dst := range map[string]*int{"min_dte": &p.MinDTE, "max_dte": &p.MaxDTE} {
+		if m[key] == "" {
+			continue
+		}
+		n, err := strconv.Atoi(m[key])
+		if err != nil {
+			return p, fmt.Errorf("%s %q is not an integer", key, m[key])
+		}
+		*dst = n
+	}
+	if p.MinDTE > p.MaxDTE {
+		return p, fmt.Errorf("min_dte %d is above max_dte %d", p.MinDTE, p.MaxDTE)
+	}
+	if v := m["max_spread"]; v != "" {
+		p.MaxSpread = v
+	}
+	if v := m["put_delta_max"]; v != "" {
+		p.PutDeltaMax = v
+	}
+	return p, nil
 }
 
 // ID is the job id of the manifest.
@@ -206,8 +239,9 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 	if err != nil {
 		return fail("read_rate_failed", err)
 	}
-	params := j.runParams(ctx)
 	now := j.clk.Now().UTC()
+	params := j.runParams(ctx, now)
+	src.params = params
 	var rows []store.Candidate
 	shadow := newShadow(j.st)
 	for _, ul := range ulist {
@@ -275,25 +309,33 @@ func entryOf(us []jobs.WatchEntry, issuer string) jobs.WatchEntry {
 	return jobs.WatchEntry{}
 }
 
-// WithSettingsVersion sets f on a job built by New or NewWithCalls and returns the same job; any other job is an
+// WithSettingsVersion sets f on a job built by New, NewWithCalls or NewJP and returns the same job; any other job is an
 // error. Call it once per job. A run calls f once at its start, before any row is built and also when it writes no
 // row, with the run's instant (the same instant the run then stamps on its rows), and writes the value as
 // SettingsVersion on every row of the run, whatever its kind. A nil f, or an error from f, writes nil rows, the run
 // goes on and one slog line with component jobs and status degraded is logged. The job resolves no parameter.
 func WithSettingsVersion(jb contracts.Job, f SettingsVersionFunc) (contracts.Job, error) {
 	var base *job
+	var jp *jpJob
 	switch j := jb.(type) {
 	case *job:
 		base = j
+	case *jpJob:
+		base, jp = j.job, j
 	case *callsJob:
 		base = j.job
 	default:
-		return nil, errors.New("optioncandidates: WithSettingsVersion takes a job built by New or NewWithCalls")
+		return nil, errors.New("optioncandidates: WithSettingsVersion takes a job built by New, NewWithCalls or NewJP")
 	}
 	if f != nil {
 		r := &settingsRun{f: f, clk: base.clk}
 		base.st.SessionDays = settingsDays{inner: base.st.SessionDays, r: r}
-		base.st.Candidates = settingsRows{inner: base.st.Candidates, r: r}
+		if base.st.Candidates != nil {
+			base.st.Candidates = settingsRows{inner: base.st.Candidates, r: r}
+		}
+		if jp != nil {
+			jp.rows = settingsJPRows{inner: jp.rows, r: r}
+		}
 		if base.st.Results != nil {
 			base.st.Results = settingsResults{inner: base.st.Results, r: r}
 		}
@@ -405,4 +447,22 @@ func (w settingsRows) InsertCandidatesIn(ctx context.Context, rows []candidatecu
 		stamped[i].SettingsVersion = v
 	}
 	return inner.InsertCandidatesIn(ctx, stamped)
+}
+
+// settingsJPRows stamps the version of the run on every row the JP job writes.
+type settingsJPRows struct {
+	inner candidatecur.Writer
+	r     *settingsRun
+}
+
+func (w settingsJPRows) InsertCandidatesIn(ctx context.Context, rows []candidatecur.Row) (int, error) {
+	w.r.mu.Lock()
+	v := w.r.v
+	w.r.mu.Unlock()
+	stamped := make([]candidatecur.Row, len(rows))
+	copy(stamped, rows)
+	for i := range stamped {
+		stamped[i].SettingsVersion = v
+	}
+	return w.inner.InsertCandidatesIn(ctx, stamped)
 }

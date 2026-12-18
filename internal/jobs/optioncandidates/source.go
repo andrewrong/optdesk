@@ -89,6 +89,7 @@ func blockNoSpot(c *compute.Candidate) {
 // sourceRun is the source of one Run: the open snapshot of the day, read once, and the counts of the run.
 type sourceRun struct {
 	j       *job
+	params  compute.CandidateParams // the params of the run: the window of the owner or of job.toml
 	day     contracts.Day
 	days    []contracts.Day
 	begun   bool
@@ -110,7 +111,9 @@ type sourceRun struct {
 
 type openRow = contracts.OptionOpen
 
-func newSourceRun(j *job, day contracts.Day) *sourceRun { return &sourceRun{j: j, day: day} }
+func newSourceRun(j *job, day contracts.Day) *sourceRun {
+	return &sourceRun{j: j, day: day, params: j.params}
+}
 
 func (j *job) logger() *slog.Logger {
 	if j.st.log != nil {
@@ -378,7 +381,7 @@ func (s *sourceRun) inWindow(day time.Time, dayOK bool, expiry contracts.Day) bo
 		return false
 	}
 	dte := int(exp.Sub(day).Hours() / 24)
-	return dte >= s.j.params.MinDTE && dte <= s.j.params.MaxDTE
+	return dte >= s.params.MinDTE && dte <= s.params.MaxDTE
 }
 
 // enoughUsable is whether usable of the expected puts reach the ratio; no expected put is never enough. The ceiling

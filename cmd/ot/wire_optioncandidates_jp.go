@@ -65,13 +65,14 @@ func buildCandidatesJP(a *app, jc *jobCtx) (contracts.Job, string, error) {
 		Series: f.compute.Series, Earnings: f.earnRd, Accounts: f.accounts, Aliases: f.candAliases,
 		SessionDays: f.compute.SessionDays, Open: f.candOpen,
 		Rows: rows,
-	}
+
+		Overrides: f.overrides}
 	j, err := f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		j, err := optioncandidates.NewJP(st, f.d.newCurrencyRule(), entries, f.clk)
 		if err != nil {
 			return nil, fmt.Errorf("build %s job failed: %w", jobOptionCandidatesJP, err)
 		}
-		return j, nil
+		return f.withSettingsVersion(j)
 	})
 	if err != nil {
 		return nil, "", err

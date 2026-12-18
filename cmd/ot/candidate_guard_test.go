@@ -350,3 +350,25 @@ type memCandidateRW struct {
 }
 
 func (m *memCandidateRW) Close() error { m.closed.Add(1); return nil }
+
+// TestGuardAllowsSettingsChange: a same-day rerun under another settings version is a real change, not an input
+// fault: the rows that stopped being ok are not carried over from the earlier run.
+func TestGuardAllowsSettingsChange(t *testing.T) {
+	t.Parallel()
+	withVersion := func(v int64, rows ...store.Candidate) []store.Candidate {
+		for i := range rows {
+			rows[i].SettingsVersion = &v
+		}
+		return rows
+	}
+	r := newGuardRig()
+	r.write(t, withVersion(5, crow(1, 11, "", "run1", guardAt(0)), crow(1, 12, "", "run1", guardAt(0)), crow(1, 13, "", "run1", guardAt(0)))...)
+	r.write(t, withVersion(6, crow(1, 11, "stale_quote", "run2", guardAt(6)), crow(1, 12, "stale_quote", "run2", guardAt(6)),
+		crow(1, 13, "stale_quote", "run2", guardAt(6)))...)
+	if eff := r.effective(t); okCount(eff) != 0 {
+		t.Fatalf("effective ok %d, want the rerun of the other settings version as it is", okCount(eff))
+	}
+	if len(r.sender.Texts()) != 0 {
+		t.Fatalf("alert sent: %v", r.sender.Texts())
+	}
+}
