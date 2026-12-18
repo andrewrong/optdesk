@@ -258,7 +258,7 @@ func (a *app) candidateDelta(ctx context.Context, f *jobFactory, extra *closerSe
 }
 
 // putDeltaMaxKey is the rule parameter that bounds |delta| of a short put.
-const putDeltaMaxKey = "put_delta_max"
+const putDeltaMaxKey = "short_put.us.put_delta_max"
 
 // guardedCandidates puts the carry-over guard in front of the candidate writer, so the scheduled runs, the backfill
 // and the JP job, which all write through f.candidates, are compared with the effective run of the day. A store that

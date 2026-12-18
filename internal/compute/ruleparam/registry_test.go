@@ -2,62 +2,137 @@ package ruleparam
 
 import (
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"unicode"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/andrewrong/optdesk/internal/compute/settingsapi"
 )
 
 var _ settingsapi.NewRuleParamsFunc = New
 
-// table is Decisions 2 and 3 of docs/design/settings-form.md, key by key:
-// default, minimum, maximum.
-var table = [][4]string{
-	{"min_dte", "21", "7", "120"},
-	{"max_dte", "45", "14", "180"},
-	{"min_bid_size", "1", "1", "100"},
-	{"max_spread", "0.1", "0.01", "0.3"},
-	{"min_open_interest", "10", "1", "1000"},
-	{"div_guard_factor", "1", "0.5", "3"},
-	{"max_rate_age_days", "7", "1", "30"},
-	{"max_event_age_sessions", "2", "1", "10"},
-	{"min_report_gap_days", "60", "30", "100"},
-	{"max_strikes", "24", "4", "60"},
-	{"capture_target", "0.5", "0.1", "0.95"},
-	{"exit_dte", "21", "1", "45"},
+var scopedKeys = []string{
+	"short_put.us.min_dte", "short_put.us.max_dte", "short_put.us.max_spread", "short_put.us.put_delta_max",
+	"short_put.jp.min_dte", "short_put.jp.max_dte", "short_put.jp.max_spread", "short_put.jp.put_delta_max",
 }
 
-func TestTwelveKeysInOrder(t *testing.T) {
+// tomlText reads one params value of a job manifest as canonical text.
+func tomlText(t *testing.T, file, key string) string {
+	t.Helper()
+	b, err := os.ReadFile("../../jobs/optioncandidates/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Params map[string]any `toml:"params"`
+	}
+	if err := toml.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	switch v := m.Params[key].(type) {
+	case int64:
+		return strings.TrimSpace(strings.TrimLeft(toStr(v), "+"))
+	case string:
+		out, _ := canonical(v, true)
+		return out
+	}
+	t.Fatalf("%s: no %s", file, key)
+	return ""
+}
+
+func toStr(v int64) string {
+	const digits = "0123456789"
+	if v == 0 {
+		return "0"
+	}
+	s := ""
+	for ; v > 0; v /= 10 {
+		s = string(digits[v%10]) + s
+	}
+	return s
+}
+
+// covers: A1
+func TestRegistryScopedKeysMatchToml(t *testing.T) {
 	t.Parallel()
 	specs := New().Specs()
 	var keys []string
+	byKey := map[string]settingsapi.RuleParamSpec{}
 	for _, s := range specs {
 		keys = append(keys, s.Key)
-		if s.Label == "" || (s.Kind != "int" && s.Kind != "decimal") {
-			t.Errorf("%s: label %q kind %q", s.Key, s.Label, s.Kind)
-		}
+		byKey[s.Key] = s
 	}
-	want := []string{"min_dte", "max_dte", "min_bid_size", "max_spread", "min_open_interest",
-		"div_guard_factor", "max_rate_age_days", "max_event_age_sessions", "min_report_gap_days",
-		"max_strikes", "capture_target", "exit_dte", "put_delta_max", "wide_spread_max", "spread_abs_ok"}
-	if !reflect.DeepEqual(keys, want) {
+	if !reflect.DeepEqual(keys, scopedKeys) {
 		t.Fatalf("keys = %v", keys)
 	}
-	specs[0].Key = "changed"
-	if New().Specs()[0].Key != "min_dte" {
-		t.Fatal("Specs returns the table itself")
+	files := map[string]string{"us": "job.toml", "jp": "job_jp.toml"}
+	for market, file := range files {
+		for _, p := range []string{"min_dte", "max_dte", "max_spread"} {
+			key := "short_put." + market + "." + p
+			if got, want := byKey[key].Default, tomlText(t, file, p); got != want {
+				t.Errorf("%s default %q, toml %q", key, got, want)
+			}
+		}
+		if got := byKey["short_put."+market+".put_delta_max"].Default; got != "0.3" {
+			t.Errorf("%s put_delta_max default %q", market, got)
+		}
+	}
+	// legacy global keys are gone and Resolve drops a stored one
+	if _, err := New().Normalize("min_dte", "21"); !errors.Is(err, ErrUnknownKey) {
+		t.Errorf("legacy key: %v", err)
+	}
+	got := New().Resolve(map[string]string{"min_dte": "30", "short_put.us.min_dte": "25"})
+	if len(got) != 8 || got["short_put.us.min_dte"] != "25" || got["short_put.jp.max_dte"] != "60" {
+		t.Errorf("Resolve = %v", got)
+	}
+	if _, ok := got["min_dte"]; ok {
+		t.Error("legacy key kept")
 	}
 }
 
-func TestDefaultsMatchDesign(t *testing.T) {
+// covers: A4
+func TestDTEBoundsWithinFetchWindow(t *testing.T) {
 	t.Parallel()
-	specs := New().Specs()
-	for i, row := range table {
-		s := specs[i]
-		if s.Key != row[0] || s.Default != row[1] || s.Min != row[2] || s.Max != row[3] {
-			t.Errorf("%s: got default %s min %s max %s, want %v", s.Key, s.Default, s.Min, s.Max, row)
+	p := New()
+	cases := []struct {
+		key, text string
+		ok        bool
+	}{
+		{"short_put.us.min_dte", "15", true}, {"short_put.us.min_dte", "14", false},
+		{"short_put.us.max_dte", "45", true}, {"short_put.us.max_dte", "46", false},
+		{"short_put.us.max_dte", "14", false},
+		{"short_put.jp.min_dte", "14", true}, {"short_put.jp.min_dte", "13", false},
+		{"short_put.jp.max_dte", "75", true}, {"short_put.jp.max_dte", "76", false},
+	}
+	for _, c := range cases {
+		_, err := p.Normalize(c.key, c.text)
+		if c.ok && err != nil {
+			t.Errorf("%s %s: %v", c.key, c.text, err)
+		}
+		if !c.ok && !errors.Is(err, ErrRefused) {
+			t.Errorf("%s %s: err = %v, want refusal", c.key, c.text, err)
+		}
+	}
+}
+
+func TestLabelsNameStrategyAndMarket(t *testing.T) {
+	t.Parallel()
+	seen := map[string]bool{}
+	for _, s := range New().Specs() {
+		if !strings.ContainsFunc(s.Label, func(r rune) bool { return unicode.Is(unicode.Han, r) }) || seen[s.Label] {
+			t.Errorf("%s: label %q", s.Key, s.Label)
+		}
+		seen[s.Label] = true
+		want := "美股·卖 put"
+		if strings.Contains(s.Key, ".jp.") {
+			want = "日股·卖 put"
+		}
+		if !strings.Contains(s.Label, want) {
+			t.Errorf("%s: label %q lacks %q", s.Key, s.Label, want)
 		}
 	}
 }
@@ -66,94 +141,66 @@ func TestEmptyMeansDefault(t *testing.T) {
 	t.Parallel()
 	p := New()
 	for _, s := range p.Specs() {
-		got, err := p.Normalize(s.Key, "")
-		if err != nil || got != "" {
-			t.Errorf("%s: Normalize(\"\") = %q, %v", s.Key, got, err)
-		}
-		got, err = p.Normalize(s.Key, "  ")
-		if err != nil || got != "" {
-			t.Errorf("%s: blank = %q, %v", s.Key, got, err)
+		for _, in := range []string{"", "  "} {
+			if got, err := p.Normalize(s.Key, in); err != nil || got != "" {
+				t.Errorf("%s %q = %q, %v", s.Key, in, got, err)
+			}
 		}
 	}
 }
 
-func TestResolveFillsDefaults(t *testing.T) {
+func TestNormalizeCanonicalAndKinds(t *testing.T) {
 	t.Parallel()
 	p := New()
-	got := p.Resolve(map[string]string{"min_dte": "30", "max_spread": "", "nope": "1"})
-	if len(got) != 15 {
-		t.Fatalf("len = %d", len(got))
-	}
-	if got["min_dte"] != "30" || got["max_spread"] != "0.1" || got["exit_dte"] != "21" {
-		t.Fatalf("got %v", got)
-	}
-	if _, ok := got["nope"]; ok {
-		t.Fatal("unknown key kept")
-	}
-	if len(p.Resolve(nil)) != 15 {
-		t.Fatal("nil stored")
-	}
-}
-
-func TestUnknownKeyRefused(t *testing.T) {
-	t.Parallel()
-	_, err := New().Normalize("min_dtes", "21")
-	if !errors.Is(err, ErrUnknownKey) {
-		t.Fatalf("err = %v", err)
-	}
-	if _, err := New().Normalize("", ""); !errors.Is(err, ErrUnknownKey) {
-		t.Fatalf("empty key err = %v", err)
-	}
-}
-
-func TestSpecsThirteenWithPutDeltaMax(t *testing.T) {
-	t.Parallel()
-	specs := New().Specs()
-	if len(specs) != 15 {
-		t.Fatalf("len = %d", len(specs))
-	}
-	if specs[12].Key != "put_delta_max" {
-		t.Fatalf("13th = %q", specs[12].Key)
-	}
-}
-
-func TestRuleParamLabelsChinese(t *testing.T) {
-	t.Parallel()
-	specs := New().Specs()
-	if len(specs) != 15 {
-		t.Fatalf("len = %d", len(specs))
-	}
-	seen := map[string]string{}
-	for _, s := range specs {
-		if !strings.ContainsFunc(s.Label, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
-			t.Errorf("%s: label %q has no Chinese character", s.Key, s.Label)
+	for _, c := range [][3]string{
+		{"short_put.us.min_dte", "021", "21"}, {"short_put.us.max_spread", "0.10", "0.1"},
+		{"short_put.jp.put_delta_max", "0.30", "0.3"}, {"short_put.us.min_dte", " 20 ", "20"},
+	} {
+		if got, err := p.Normalize(c[0], c[1]); err != nil || got != c[2] {
+			t.Errorf("%v: %q, %v", c, got, err)
 		}
-		if other, dup := seen[s.Label]; dup {
-			t.Errorf("%s and %s share label %q", s.Key, other, s.Label)
+	}
+	for _, c := range [][2]string{
+		{"short_put.us.min_dte", "1e1"}, {"short_put.us.min_dte", "20.0"}, {"short_put.us.min_dte", "-20"},
+		{"short_put.us.max_spread", ".1"}, {"short_put.us.max_spread", "0.31"}, {"short_put.us.max_spread", "0.009"},
+		{"short_put.jp.put_delta_max", "0.04"}, {"short_put.jp.put_delta_max", "0.51"},
+	} {
+		if _, err := p.Normalize(c[0], c[1]); !errors.Is(err, ErrRefused) {
+			t.Errorf("%v: err = %v", c, err)
 		}
-		seen[s.Label] = s.Key
+	}
+	if _, err := p.Normalize("nope", "1"); !errors.Is(err, ErrUnknownKey) {
+		t.Errorf("unknown: %v", err)
 	}
 }
 
-// covers: A4
-func TestSpreadTierParams(t *testing.T) {
+// covers: A2
+func TestValidateCombinations(t *testing.T) {
 	t.Parallel()
-	want := map[string][5]string{
-		"wide_spread_max": {"价差宽档上限", "ratio", "0.3", "0.1", "0.6"},
-		"spread_abs_ok":   {"价差绝对值豁免", "usd", "0.1", "0", "0.5"},
+	p := New()
+	cases := []struct {
+		name    string
+		in      map[string]string
+		wantKey string
+	}{
+		{"defaults", nil, ""},
+		{"us min above max", map[string]string{"short_put.us.min_dte": "40", "short_put.us.max_dte": "30"}, "short_put.us.min_dte"},
+		{"us equal ok", map[string]string{"short_put.us.min_dte": "30", "short_put.us.max_dte": "30"}, ""},
+		{"jp min above default max", map[string]string{"short_put.jp.min_dte": "70"}, "short_put.jp.min_dte"},
+		{"jp narrow", map[string]string{"short_put.jp.min_dte": "30", "short_put.jp.max_dte": "64"}, "short_put.jp.max_dte"},
+		{"jp exactly 35", map[string]string{"short_put.jp.min_dte": "30", "short_put.jp.max_dte": "65"}, ""},
+		{"other scope not mixed", map[string]string{"short_put.us.min_dte": "40", "short_put.jp.max_dte": "65"}, ""},
 	}
-	for _, s := range New().Specs() {
-		w, ok := want[s.Key]
-		if !ok {
+	for _, c := range cases {
+		err := p.Validate(p.Resolve(c.in))
+		if c.wantKey == "" {
+			if err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
 			continue
 		}
-		delete(want, s.Key)
-		got := [5]string{s.Label, s.Unit, s.Default, s.Min, s.Max}
-		if got != w || s.Kind != "decimal" {
-			t.Errorf("%s: got %v kind %s, want %v", s.Key, got, s.Kind, w)
+		if err == nil || !strings.Contains(err.Error(), c.wantKey) {
+			t.Errorf("%s: err = %v, want key %s", c.name, err, c.wantKey)
 		}
-	}
-	for k := range want {
-		t.Errorf("%s missing", k)
 	}
 }
