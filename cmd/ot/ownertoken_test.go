@@ -53,14 +53,14 @@ func TestOwnerPostWithCookieAndOtherContentTypeIsRefused(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
 	for _, ct := range []string{"application/json", "multipart/form-data; boundary=x", "text/plain", ""} {
-		r := postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}})
+		r := postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}})
 		r.Header.Set("Content-Type", ct)
 		if rec := serve(h, r); rec.Code != http.StatusForbidden || st.calls() != 0 {
 			t.Errorf("%q: %d", ct, rec.Code)
 		}
 	}
 	// a parameter after the media type is still the right type
-	r := postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}})
+	r := postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}})
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
 	if rec := serve(h, r); rec.Code != http.StatusSeeOther {
 		t.Errorf("charset: %d", rec.Code)
@@ -71,7 +71,7 @@ func TestOwnerTokenUnsetOrShortIs403NamingTheLine(t *testing.T) {
 	t.Parallel()
 	for name, token := range map[string]string{"unset": "", "short": "short"} {
 		h, st := tokenSite(t, token)
-		posts := []*http.Request{postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}}), loginRequest(t, token)}
+		posts := []*http.Request{postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}}), loginRequest(t, token)}
 		withOwnerCookie(posts[0], token)
 		for _, r := range posts {
 			rec := serve(h, r)
@@ -116,7 +116,7 @@ func TestOwnerLoginSetsCookieAndRedirects(t *testing.T) {
 		t.Fatalf("Set-Cookie %q", hdr)
 	}
 	// the cookie it hands out is the proof of a post.
-	r := postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}})
+	r := postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}})
 	r.Header.Del("Cookie")
 	r.AddCookie(c)
 	if rec := serve(h, r); rec.Code != http.StatusSeeOther {

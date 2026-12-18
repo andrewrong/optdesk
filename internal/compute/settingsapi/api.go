@@ -12,13 +12,17 @@ type RuleParamSpec struct{ Key, Label, Unit, Kind, Default, Min, Max string }
 
 // RuleParams is the registry of the owner rule parameters.
 type RuleParams interface {
-	// Specs returns the thirteen keys in a fixed order.
+	// Specs returns the keys in a fixed order.
 	Specs() []RuleParamSpec
 	// Normalize returns the canonical text of a value; "" is valid and means
 	// the default.
 	Normalize(key, text string) (string, error)
 	// Resolve gives every key: the stored text, else the default.
 	Resolve(stored map[string]string) map[string]string
+	// Validate checks the combination rules over a resolved map (every key
+	// present): within one scope min_dte <= max_dte, and for the JP scope
+	// max_dte - min_dte >= 35. The error text is Chinese and names the key.
+	Validate(resolved map[string]string) error
 }
 
 // NewRuleParamsFunc builds the registry.

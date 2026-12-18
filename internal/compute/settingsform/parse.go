@@ -2,6 +2,7 @@ package settingsform
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,33 +18,13 @@ const paramPrefix = "param."
 // row without an excluded entry is included. A field not posted is unchanged.
 func (f form) Parse(values map[string][]string, shown []int64, cur settingsapi.FormState) (settingsapi.FormChange, error) {
 	var out settingsapi.FormChange
-	known := map[string]bool{}
-	specs := f.p.Specs()
-	for _, s := range specs {
-		known[s.Key] = true
+	params, err := f.parseParams(values, cur.Params)
+	if err != nil {
+		return out, err
 	}
-	names := make([]string, 0, len(values))
-	for name := range values {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if k, ok := strings.CutPrefix(name, paramPrefix); ok && !known[k] {
-			return out, fmt.Errorf("settings form: unknown key %q", k)
-		}
-	}
-	for _, s := range specs {
-		vs, ok := values[paramPrefix+s.Key]
-		if !ok || len(vs) == 0 {
-			continue
-		}
-		text, err := f.p.Normalize(s.Key, vs[0])
-		if err != nil {
-			return out, fmt.Errorf("settings form: %s: %w", s.Key, err)
-		}
-		if text != cur.Params[s.Key] {
-			out.Params = append(out.Params, settingsapi.FormField{Key: s.Key, Text: text})
-		}
+	out.Params = params
+	if err := f.validate(out.Params, cur.Params); err != nil {
+		return out, fmt.Errorf("settings form: %w", err)
 	}
 
 	isShown := map[int64]bool{}
@@ -87,6 +68,52 @@ func ids(texts []string, shown map[int64]bool) ([]int64, error) {
 			return nil, fmt.Errorf("settings form: instrument %q not shown", t)
 		}
 		out = append(out, id)
+	}
+	return out, nil
+}
+
+// validate resolves the stored texts with the posted changes laid over them
+// and asks the registry for the combination rules.
+func (f form) validate(changes []settingsapi.FormField, stored map[string]string) error {
+	merged := make(map[string]string, len(stored)+len(changes))
+	maps.Copy(merged, stored)
+	for _, c := range changes {
+		merged[c.Key] = c.Text
+	}
+	return f.p.Validate(f.p.Resolve(merged))
+}
+
+// parseParams refuses a key outside the registry, normalizes each posted value
+// and returns the fields that differ from the stored texts, in registry order.
+func (f form) parseParams(values map[string][]string, stored map[string]string) ([]settingsapi.FormField, error) {
+	known := map[string]bool{}
+	specs := f.p.Specs()
+	for _, s := range specs {
+		known[s.Key] = true
+	}
+	names := make([]string, 0, len(values))
+	for name := range values {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if k, ok := strings.CutPrefix(name, paramPrefix); ok && !known[k] {
+			return nil, fmt.Errorf("settings form: unknown key %q", k)
+		}
+	}
+	var out []settingsapi.FormField
+	for _, s := range specs {
+		vs, ok := values[paramPrefix+s.Key]
+		if !ok || len(vs) == 0 {
+			continue
+		}
+		text, err := f.p.Normalize(s.Key, vs[0])
+		if err != nil {
+			return nil, fmt.Errorf("settings form: %s: %w", s.Key, err)
+		}
+		if text != stored[s.Key] {
+			out = append(out, settingsapi.FormField{Key: s.Key, Text: text})
+		}
 	}
 	return out, nil
 }

@@ -109,7 +109,7 @@ func openMacroVol(ctx context.Context, a *app) (vol.Reader, func()) {
 }
 
 // windowKey is the rule parameter that is the option window.
-const windowKey = "max_dte"
+const windowKey = "short_put.us.max_dte"
 
 // registryWindow is the default window of the rule registry and the text it is resolved from.
 func registryWindow() int {

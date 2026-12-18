@@ -7,6 +7,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +34,7 @@ func (fakeParams) Normalize(_, text string) (string, error) {
 	return text, nil
 }
 func (fakeParams) Resolve(m map[string]string) map[string]string { return m }
+func (fakeParams) Validate(map[string]string) error              { return nil }
 
 type fakeOwner struct {
 	params []ownerset.Param
@@ -386,7 +389,34 @@ func TestBuildTitleAndAsOfAreChinese(t *testing.T) {
 	if m["title"] != "设置 Settings" {
 		t.Errorf("title = %v", m["title"])
 	}
-	if want := "设置截至 " + at + " (Settings as of " + at + ")"; m["as_of"] != want {
-		t.Errorf("as_of = %v, want %v", m["as_of"], want)
+	if want := "设置截至 " + at + " (Settings as of " + at + ")"; !strings.HasPrefix(m["as_of"].(string), want) {
+		t.Errorf("as_of = %v, want prefix %v", m["as_of"], want)
+	}
+}
+
+// covers: A5
+func TestSettingsGroupedByScope(t *testing.T) {
+	t.Parallel()
+	c := baseConfig()
+	c.Params = fakeParams{specs: []settingsapi.RuleParamSpec{
+		{Key: "short_put_us_min_dte", Label: "美股·卖 put 最短到期天数", Unit: "days", Kind: "int", Default: "21", Min: "15", Max: "45"},
+		{Key: "short_put_us_max_spread", Label: "美股·卖 put 最大买卖价差", Unit: "ratio", Kind: "decimal", Default: "0.1", Min: "0.01", Max: "0.3"},
+		{Key: "short_put_jp_min_dte", Label: "日股·卖 put 最短到期天数", Unit: "days", Kind: "int", Default: "21", Min: "14", Max: "75"},
+	}}
+	m := build(t, c)
+	rows := m["params"].([]any)
+	var labels, defaults []string
+	for _, r := range rows {
+		row := r.(map[string]any)
+		labels = append(labels, row["label"].(string))
+		defaults = append(defaults, row["default"].(string))
+	}
+	if !reflect.DeepEqual(labels, []string{"美股·卖 put 最短到期天数", "美股·卖 put 最大买卖价差", "日股·卖 put 最短到期天数"}) ||
+		!reflect.DeepEqual(defaults, []string{"21", "0.1", "21"}) {
+		t.Fatalf("labels %v defaults %v", labels, defaults)
+	}
+	const note = "改动在下一次候选运行生效，当日已出的候选不重算"
+	if as, _ := m["as_of"].(string); !strings.Contains(as, note) {
+		t.Errorf("as_of lacks the effect-time note: %q", as)
 	}
 }

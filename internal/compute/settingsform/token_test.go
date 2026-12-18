@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/compute/ruleparam"
 	"github.com/andrewrong/optdesk/internal/compute/settingsapi"
 )
 
@@ -36,13 +37,15 @@ func (fakeParams) Normalize(key, text string) (string, error) {
 
 func (fakeParams) Resolve(s map[string]string) map[string]string { return s }
 
+func (fakeParams) Validate(map[string]string) error { return nil }
+
 type badErr struct{}
 
 func (badErr) Error() string { return "bad value" }
 
 var errBad = badErr{}
 
-func newForm() settingsapi.SettingsForm { return New(testKey, 15*time.Minute, fakeParams{}) }
+func newForm() settingsapi.SettingsForm { return New(testKey, 15*time.Minute, ruleparam.New()) }
 
 func goodRequest(tok settingsapi.FormToken) settingsapi.FormRequest {
 	return settingsapi.FormRequest{
