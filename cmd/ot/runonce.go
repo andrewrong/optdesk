@@ -339,8 +339,10 @@ type jobFactory struct {
 	// candExcl reads the captures marked wrong for option_candidates; nil excludes nothing.
 	candExcl openquote.CaptureExclusionReader
 	// putDelta reads the owner's put_delta_max for the strategy screen of option_candidates; nil keeps the default.
-	putDelta optioncandidates.PutDeltaMaxFunc
-	earnRd   store.EarningsDateReader
+	overrides optioncandidates.ParamOverridesFunc
+	// settingsVer reads the settings version of a run, which the candidate jobs write on their rows; nil writes none.
+	settingsVer optioncandidates.SettingsVersionFunc
+	earnRd      store.EarningsDateReader
 	// div is the dividend store of dividend_capture, opened with the events line.
 	div dividend.Store
 	// bars and hist are what bars_refresh and fx_refresh get: the bar store opened with the bar line and the history client.
