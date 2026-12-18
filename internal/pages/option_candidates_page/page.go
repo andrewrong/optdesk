@@ -55,6 +55,8 @@ type Config struct {
 	Valuation valuation.Reader
 	// Buy resolves the buy price of a company from its zones; nil gives no valuation block on the strips.
 	Buy buypriceapi.Resolver
+	// Calendar is the trading calendar that gives the day a market's candidate rows are expected for; nil expects the build day.
+	Calendar SessionCalendar
 	// CandCur reads the yen candidate rows; nil gives no yen group and the page without one.
 	CandCur candidatecur.Reader
 	// Shortlist selects the short-put shortlist; nil gives no short_put_list.

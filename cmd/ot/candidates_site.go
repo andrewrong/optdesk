@@ -54,6 +54,9 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 		Shortlist: newShortlister(), Price: sitePrice(a, rd, clk.Now),
 		Recapture:    recaptureStates(rd.jobReq, clk.Now(), watchMarketKeys(a)),
 		ScanProgress: scanProgressReader(rd.plan, rd.open, optionReasonReader(rd), clk.Now())}
+	if rd.sessions != nil && a.deps.newCalendar != nil {
+		readers.Calendar = newCandidateCalendar(a.deps.newCalendar(rd.sessions))
+	}
 	if a.profile.Name != "demo" {
 		// The tier view: the demo profile has no stored cash or rule parameters, so it builds none.
 		readers.Tiers, readers.Account, readers.Aliases = newTierer(), rd.account, rd.aliasList()
