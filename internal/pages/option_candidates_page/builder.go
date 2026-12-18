@@ -139,7 +139,7 @@ func buildModel(ctx context.Context, c Config, series store.SeriesReader, day co
 			firstRow := rows[0]
 			rows, dist := visibleRows(ctx, c, s, rows, view)
 			gr.rows = rows
-			g, err := buildJudgedGroup(ctx, c, s, &gr, bday, generatedAt)
+			g, err := buildJudgedGroup(ctx, c, s, &gr, expectedDayOf(ctx, c, s, bday, generatedAt), generatedAt)
 			if err != nil {
 				return viewModel{}, err
 			}
