@@ -345,6 +345,7 @@ func (s *sourceRun) fromOpen(
 	}
 	s.noTerm += len(byID) - len(terms)
 	usable, expected := 0, 0
+	today, dayOK := parseDay(s.day)
 	for _, t := range terms {
 		if !calls && t.Right != "P" {
 			continue
@@ -352,7 +353,7 @@ func (s *sourceRun) fromOpen(
 		r := byID[int(t.InstrumentID)]
 		q := openQuote(t, r)
 		res.quotes = append(res.quotes, q)
-		if t.Right == "P" {
+		if t.Right == "P" && s.inWindow(today, dayOK, t.ExpirationDate) {
 			expected++
 			if countsAsUsable(q) {
 				usable++
@@ -367,6 +368,17 @@ func (s *sourceRun) fromOpen(
 		return res, false, err
 	}
 	return res, true, nil
+}
+
+// inWindow is whether an expiry lies within min_dte..max_dte of the day, the same DTE as countPuts; quotes outside it
+// stay in the chain but do not count toward open_min_ratio.
+func (s *sourceRun) inWindow(day time.Time, dayOK bool, expiry contracts.Day) bool {
+	exp, err := time.Parse(time.DateOnly, string(expiry))
+	if err != nil || !dayOK {
+		return false
+	}
+	dte := int(exp.Sub(day).Hours() / 24)
+	return dte >= s.j.params.MinDTE && dte <= s.j.params.MaxDTE
 }
 
 // enoughUsable is whether usable of the expected puts reach the ratio; no expected put is never enough. The ceiling

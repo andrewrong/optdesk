@@ -617,6 +617,7 @@ func TestOpenChainUsedWhenCapturedButUnfiltered(t *testing.T) {
 	e.put(7, 11, "500")                                                                                                           // strike far above the buy price
 	e.terms[11] = store.OptionTerms{InstrumentID: 11, Right: "P", Strike: "500", Multiplier: "100", ExpirationDate: "2030-01-18"} // far outside any DTE window
 	e.open = []contracts.OptionOpen{openRowOf(7, 11, 1, 2.0, 2.1)}
+	e.fillUsable(7, 9) // the ratio counts the puts inside the DTE window only
 	e.eod = []contracts.OptionEod{eodRowOf(7, 11, "2026-11-06", 1.5, 1.6, 40)}
 	e.run(t, true, entryFor("ABC", "cik:1", "91.5"))
 	if in := e.inputOf("ABC"); in.ChainDay != runDay {
