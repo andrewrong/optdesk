@@ -151,3 +151,19 @@ func TestUsageCarriesCodeThresholds(t *testing.T) {
 		}
 	}
 }
+
+// covers: A1
+func TestSpreadUsageThreeTiers(t *testing.T) {
+	t.Parallel()
+	var usage string
+	for _, x := range Terms() {
+		if x.Term == "买卖价差" {
+			usage = x.Usage
+		}
+	}
+	for _, p := range []string{"10%", "30%", "$0.10", "wide_spread_limit", "wide_spread", "价差宽·需挂单"} {
+		if !strings.Contains(usage, p) {
+			t.Errorf("usage lacks %q: %q", p, usage)
+		}
+	}
+}
