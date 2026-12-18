@@ -10,12 +10,14 @@ lookback_days = 14
 # Contract (docs/design/data-completeness.md): the observations each series is expected to have, from contract_start.
 # long also lists the Wednesday liquidity series and the two bank-credit series (TLAACBW027SBOG, WLCFLPCL) whose first
 # runs did not backfill: each run fetches from day-long_lookback_days, so the history before 2026-09-30 is filled.
+# NFCI and STLFSI4 are in long because the publisher re-estimates the whole history every week, so the 14-day window
+# would leave older points stale; the upsert rewrites a point whose value changed.
 # monthly series are fetched by observation period (from their oldest gap) so history can be backfilled; weekly lists the
 # series observed on the last business day of the week (the others are observed on a Wednesday and keep the ledger).
 monthly = ["IRLTLT01JPM156N", "CPIAUCNS", "PAYEMS", "PCEPI", "PPIFID", "RSAFS", "JTSJOL"]
 weekly = ["NFCI", "STLFSI4"]
 contract_start = "2026-01-01"
-long = ["CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N", "TLAACBW027SBOG", "WLCFLPCL", "WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD"]
+long = ["CPIAUCNS", "PAYEMS", "PCEPI", "A191RL1Q225SBEA", "PPIFID", "RSAFS", "JTSJOL", "DFEDTARU", "DFEDTARL", "WRESBAL", "IRLTLT01JPM156N", "TLAACBW027SBOG", "WLCFLPCL", "WRBWFRBL", "WLRRAL", "WLRRAFOIAL", "WLFN", "RPONTTLD", "NFCI", "STLFSI4"]
 long_lookback_days = 460
 
 [window]
