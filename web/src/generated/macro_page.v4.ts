@@ -900,6 +900,9 @@ export type Summary = string | null;
  * @maxItems 200
  */
 export type Detail = string[];
+export type Headline1 = string;
+export type Href = "/liquidity";
+export type StateWord1 = string;
 export type LiquidityTitle = string;
 /**
  * @maxItems 20
@@ -1067,6 +1070,7 @@ export interface MacroPageV4 {
   indicators_title: IndicatorsTitle;
   lead?: Lead;
   liquidity: Liquidity;
+  liquidity_card?: LiquidityCard;
   liquidity_title: LiquidityTitle;
   notes: Notes;
   notes_title: NotesTitle;
@@ -1230,6 +1234,14 @@ export interface LiquidityViewRow {
   data_day: DataDay3;
   day_text: DayText;
   bar_pct: BarPct;
+}
+/**
+ * The card that links the liquidity page: the tightness state word, the one-sentence headline and the page address.
+ */
+export interface LiquidityCard {
+  headline: Headline1;
+  href: Href;
+  state_word: StateWord1;
 }
 /**
  * The times and the label; the browser only compares its clock with stale_after.

@@ -91,7 +91,7 @@ func (routesLedger) StoredAliases(context.Context) ([]string, error) { return []
 
 // unavailable503 are the routes that answer 503 for a reader the site has not opened (item 6 of the issue); every
 // other route answers a page.
-var unavailable503 = map[string]bool{"/health": true, "/options/data": true, "/options/pnl": true, "/options/tracking": true}
+var unavailable503 = map[string]bool{"/health": true, "/liquidity": true, "/options/data": true, "/options/pnl": true, "/options/tracking": true}
 
 func TestEveryRouteAnswersBelow500(t *testing.T) {
 	t.Parallel()

@@ -90,6 +90,9 @@ type Config struct {
 	// Views is optional and needs Liquidity. Nil keeps page.macro_page.v2. With it Build writes page.macro_page.v4: the
 	// three rows level, drain and tightness after the lines and taps (liquidity_views.go).
 	Views ViewsFunc
+	// Card is optional and needs Views. With it Build writes liquidity_card (the tightness state word, the headline
+	// sentence and the link to /liquidity); an error of Card leaves the field out. Nil writes none.
+	Card CardFunc
 	// Vol is optional: the priority reader of VIX, VXN and RVX (store/vol). With it the index_iv lead row reads each
 	// part from the preferred source per day and prints the source it used. Nil reads FRED alone and prints none.
 	Vol vol.Reader
@@ -157,6 +160,8 @@ type viewModel struct {
 	// Written only with a Liquidity function (version 2).
 	LiquidityTitle string          `json:"liquidity_title,omitempty"`
 	Liquidity      *liquidityBlock `json:"liquidity,omitempty"`
+	// Written only with a Card function that answered.
+	LiquidityCard *liquidityCard `json:"liquidity_card,omitempty"`
 	// Written only with a Window function.
 	Lead   *lead `json:"lead,omitempty"`
 	events []macroevent.Event

@@ -659,6 +659,36 @@
       "title": "LiquidityTap",
       "type": "object"
     },
+    "LiquidityCard": {
+      "additionalProperties": false,
+      "description": "The card that links the liquidity page: the tightness state word, the one-sentence headline and the page address.",
+      "properties": {
+        "headline": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Headline",
+          "type": "string"
+        },
+        "href": {
+          "const": "/liquidity",
+          "title": "Href",
+          "type": "string"
+        },
+        "state_word": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "State Word",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state_word",
+        "headline",
+        "href"
+      ],
+      "title": "LiquidityCard",
+      "type": "object"
+    },
     "LiquidityView": {
       "additionalProperties": false,
       "description": "One of the three rows of the liquidity block: level, drain, tightness. text is the main line or the gap; headline is the one-line summary of the drain row; summary is the one-sentence ground of the tightness state; detail is the folded rule lines; state_word is plain text, set only on the tightness row. A gap row carries none of them.",
@@ -1070,6 +1100,9 @@
         }
       ],
       "title": "Liquidity"
+    },
+    "liquidity_card": {
+      "$ref": "#/$defs/LiquidityCard"
     },
     "liquidity_title": {
       "maxLength": 200,
