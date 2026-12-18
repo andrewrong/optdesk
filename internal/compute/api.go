@@ -352,18 +352,20 @@ type GateResult struct {
 // OptionQuote is one captured option contract of the chain day. Decimals are text (floats through
 // strconv.FormatFloat(v, 'f', -1, 64), rounded half-even to 4 places); an empty text means absent.
 type OptionQuote struct {
-	InstrumentID string
-	Expiry       contracts.Day
-	Right        string // "P" or "C"
-	Strike       string
-	Multiplier   string
-	Bid          string
-	Ask          string
-	BidSize      int
-	OpenInterest int // negative: none was captured (a captured 0 is 0)
-	Delta        string
-	IV           string
-	ReceivedAt   time.Time // when the open row was received; zero for an eod row, which has no age check
+	InstrumentID     string
+	Expiry           contracts.Day
+	Right            string // "P" or "C"
+	Strike           string
+	Multiplier       string
+	Bid              string
+	Ask              string
+	BidSize          int
+	OpenInterest     int // negative: none was captured (a captured 0 is 0)
+	Delta            string
+	IV               string
+	ReceivedAt       time.Time // when the open row was received; zero for an eod row, which has no age check
+	CaptureEndAt     time.Time // end of this open row's capture (latest received_at in it); stale_quote counts RunAt minus this, zero uses ReceivedAt
+	NotLatestCapture bool      // a newer capture exists: stale_quote at any age
 	// MarketDataType is the IBKR market data type: 1 live, 2 frozen, 3 delayed, 4 delayed frozen.
 	MarketDataType int
 	// QuoteOK is the row status of the capture: true when the row is "ok".
