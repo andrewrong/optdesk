@@ -115,7 +115,7 @@ func (t *tierer) Judge(in optiontierapi.Input) (optiontierapi.Result, error) {
 }
 
 func (t *tierer) judgeRow(r optiontierapi.Row, p optiontierapi.Params, env fundsEnv) (*rowState, error) {
-	s := &rowState{row: r, look: storedLookAt(r), infos: storedInfos(r)}
+	s := &rowState{row: r, look: storedLookAt(r, env.fxOK), infos: storedInfos(r)}
 	s.v = optiontierapi.Verdict{Key: r.Key, Why: map[string]string{}}
 	n := readNumbers(r)
 	grey := greyReason(r, n)

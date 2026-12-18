@@ -16,7 +16,7 @@ import (
 var pathWord = regexp.MustCompile(`/[a-z_]+(/[a-z_]+)*`)
 
 // codeName is a stored code or setting name such as no_input, NO_QUOTE or put_delta_max, and the file job.toml: a name, not wording.
-var codeName = regexp.MustCompile(`[A-Za-z0-9]+(_[A-Za-z0-9]+)+|job\.toml`)
+var codeName = regexp.MustCompile(`[A-Za-z0-9]+(_[A-Za-z0-9]+)+|job\.toml|USDJPY`)
 
 // englishWord has two letters or more: a single letter is a symbol such as A, V or x.
 var englishWord = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]+`)

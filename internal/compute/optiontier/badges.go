@@ -33,8 +33,8 @@ const (
 var (
 	lookOrder = []string{badgeNoOpenInterest, badgeLowOpenInterest, badgeOneSidedQuote, badgeWideQuote, badgeStaleQuote,
 		badgeEarningsBefore, badgeCashShort, badgeMarginHigh, badgeMarginShort, badgeDeltaAboveBound, badgeDeltaUnknown,
-		badgeNoJPYRate, badgeNoJPYFunds}
-	infoOrder = []string{infoEarningsUnconfirmed, infoEarningsBeyond, infoEarningsUnknown, infoCashUnknown}
+		badgeNoJPYFunds}
+	infoOrder = []string{infoEarningsUnconfirmed, infoEarningsBeyond, infoEarningsUnknown, infoCashUnknown, badgeNoJPYRate}
 )
 
 // quoteBadge maps a stored quote reason to its look-at badge.
@@ -72,7 +72,8 @@ var (
 )
 
 // storedLookAt is the set of look-at badges the stored reasons and marks give.
-func storedLookAt(r optiontierapi.Row) map[string]bool {
+// A yen row with a usable USDJPY (fxOK) is checked for funds in dollars, so no_jpy_funds is no reason to look again.
+func storedLookAt(r optiontierapi.Row, fxOK bool) map[string]bool {
 	set := map[string]bool{}
 	if b, ok := quoteBadge[r.QuoteReason]; ok {
 		set[b] = true
@@ -80,10 +81,11 @@ func storedLookAt(r optiontierapi.Row) map[string]bool {
 	if b, ok := eventsLook[r.EventsReason]; ok {
 		set[b] = true
 	}
-	for _, m := range []string{badgeNoOpenInterest, badgeNoJPYRate, badgeNoJPYFunds} {
-		if hasMark(r.Marks, m) {
-			set[m] = true
-		}
+	if hasMark(r.Marks, badgeNoOpenInterest) {
+		set[badgeNoOpenInterest] = true
+	}
+	if hasMark(r.Marks, badgeNoJPYFunds) && !fxOK {
+		set[badgeNoJPYFunds] = true
 	}
 	return set
 }
@@ -98,6 +100,9 @@ func storedInfos(r optiontierapi.Row) map[string]bool {
 		if b, ok := markInfo[m]; ok {
 			set[b] = true
 		}
+	}
+	if hasMark(r.Marks, badgeNoJPYRate) { // the yen cash rate is near zero: shown, never a reason to look again
+		set[badgeNoJPYRate] = true
 	}
 	return set
 }

@@ -11,9 +11,9 @@
     "IV": "0.305", "Delta": "-0.22", "Multiplier": "100"
   },
   "expect": {
-    "mark_rate": {"Tier": "check", "Badges": ["no_jpy_rate"]},
+    "mark_rate": {"Tier": "fits", "Badges": []},
     "mark_funds": {"Tier": "check", "Badges": ["no_jpy_funds"]},
-    "mark_both": {"Tier": "check", "Badges": ["no_jpy_rate", "no_jpy_funds"]},
+    "mark_both": {"Tier": "check", "Badges": ["no_jpy_funds"]},
     "no_mark": {"Tier": "fits", "Badges": []}
   }
 }

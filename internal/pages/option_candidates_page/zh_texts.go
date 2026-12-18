@@ -157,8 +157,8 @@ const (
 // Chinese texts of the Japanese group (candidates-jp.md Decisions 12, 16, 18, 24 and 26).
 const (
 	jpGroupNoteZh        = "日本：东证开盘行情，金额为日元，1 张合约 = 100 股（乘数以合约资料为准）"
-	markHintNoJPYRateZh  = "日元没有现金利率，年化收益未与现金利率比较；本行最高只到“需留意”，不会显示为“合适”"
-	markHintNoJPYFundsZh = "没有日元账户，资金检查按通过处理，不代表日元资金够用；指定日元账户后才真正检查"
+	markHintNoJPYRateZh  = "没有存日元现金利率，年化收益未与现金利率比较；日元利率极低，按信息显示，不作为需再看的理由"
+	markHintNoJPYFundsZh = "日元行的资金按 USDJPY 折成美元，再对照美元账户检查；没有可用的 USDJPY 时资金未检查，需再看"
 	jpNotComputedZh      = "日本合约不计算：该列用美元口径的利率和保证金规则，日元行不显示美元数字"
 	jpSecuredHintZh      = "全额行权价现金：行权价乘以乘数，等号后是所用的乘数；乘数取自存储的合约资料"
 	jpNoMultiplierZh     = "没有乘数，算不出全额行权价现金"
