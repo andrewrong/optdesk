@@ -166,13 +166,14 @@ func TestLiquidityViewsChineseUnits(t *testing.T) {
 	if got := rowDays(level); got[0] != "2026-11-12" {
 		t.Errorf("data_day lost: %v", got)
 	}
-	if got := viewOf(views, "drain")["headline"]; got != "\u672c\u5468\u51c6\u5907\u91d1 -480\u4ebf\u7f8e\u5143\uff0c11-05\u219211-12" {
+	const wantHead = "\u672c\u5468\u51c6\u5907\u91d1\u5468\u4e09\u65f6\u70b9(WRBWFRBL) -480\u4ebf\u7f8e\u5143\uff0c11-05\u219211-12"
+	if got := viewOf(views, "drain")["headline"]; got != wantHead {
 		t.Errorf("headline = %v", got)
 	}
 	f := okFlow()
 	f.ReserveChange = 131_677_000_000
 	got := viewOf(buildViews(t, LiquidityViews{Flow: f, State: okState()}), "drain")["headline"]
-	if got != "\u672c\u5468\u51c6\u5907\u91d1 +1317\u4ebf\u7f8e\u5143\uff0c11-05\u219211-12" {
+	if got != "\u672c\u5468\u51c6\u5907\u91d1\u5468\u4e09\u65f6\u70b9(WRBWFRBL) +1317\u4ebf\u7f8e\u5143\uff0c11-05\u219211-12" {
 		t.Errorf("headline rounds to whole yi: %v", got)
 	}
 }
@@ -197,14 +198,15 @@ func TestDrainRowsSortedWithBar(t *testing.T) {
 	t.Parallel()
 	// covers: A2
 	drain := viewOf(buildViews(t, LiquidityViews{Flow: okFlow(), State: okState()}), "drain")
-	wantLabels := []any{"TGA", "\u7f8e\u8054\u50a8\u8d44\u4ea7", "\u5176\u4ed6/\u6b8b\u5dee"}
+	wantLabels := []any{"TGA", "\u7f8e\u8054\u50a8\u8d44\u4ea7", "\u6b8b\u5dee", "\u9694\u591c\u9006\u56de\u8d2d(\u56fd\u5185)"}
 	if got := rowTexts(drain, "label"); !reflect.DeepEqual(got, wantLabels) {
 		t.Fatalf("labels = %v, want %v", got, wantLabels)
 	}
-	if got := rowTexts(drain, "text"); !reflect.DeepEqual(got, []any{"-600\u4ebf\u7f8e\u5143", "+200\u4ebf\u7f8e\u5143", "-80\u4ebf\u7f8e\u5143"}) {
+	wantTexts := []any{"-600\u4ebf\u7f8e\u5143", "+200\u4ebf\u7f8e\u5143", "-120\u4ebf\u7f8e\u5143", "+40\u4ebf\u7f8e\u5143"}
+	if got := rowTexts(drain, "text"); !reflect.DeepEqual(got, wantTexts) {
 		t.Errorf("texts = %v", got)
 	}
-	if got := rowTexts(drain, "bar_pct"); !reflect.DeepEqual(got, []any{float64(100), float64(33), float64(13)}) {
+	if got := rowTexts(drain, "bar_pct"); !reflect.DeepEqual(got, []any{float64(100), float64(33), float64(20), float64(7)}) {
 		t.Errorf("bar_pct = %v", got)
 	}
 	if got := drain["detail"].([]any); len(got) == 0 || !strings.Contains(got[0].(string), fl.FormulaVersion) {

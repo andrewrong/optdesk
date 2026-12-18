@@ -58,7 +58,7 @@ func TestWordingFollowsGlossaryOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range pagestest.WordingProblems(pagestest.TermsOf(glossary_page.Terms()), map[string][]byte{"macro": b}, "placeholder", "FRED", "ICE", "BofA", "OECD", "USD", "JPY", "WRESBAL", "RRPONTSYD", "SOFR99", "GDP", "h41-flow-v1", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "bp", "bn", "tn", "pp") { //nolint:lll // escaped Chinese literal
+	for _, p := range pagestest.WordingProblems(pagestest.TermsOf(glossary_page.Terms()), map[string][]byte{"macro": b}, "placeholder", "FRED", "ICE", "BofA", "OECD", "USD", "JPY", "WRESBAL", "WRBWFRBL", "RRPONTSYD", "SOFR99", "GDP", "h41-flow-v1", "BAMLH0A0HYM2", "BAMLC0A0CM", "BAA10Y", "bp", "bn", "tn", "pp") { //nolint:lll // escaped Chinese literal
 		t.Error(p)
 	}
 }

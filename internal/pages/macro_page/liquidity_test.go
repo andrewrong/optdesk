@@ -114,8 +114,8 @@ func TestLiquidityLinesFromResult(t *testing.T) {
 	t.Parallel()
 	m := liqBuild(t, liqConfig(fullResult()))
 	want := []string{
-		"\u51c6\u5907\u91d1 2.95 \u4e07\u4ebf\u7f8e\u5143\uff08\u622a\u81f3 11-11 \u5f53\u5468\uff09\uff0c\u8fd1 4 \u5468\u589e\u52a0 480 \u4ebf\u7f8e\u5143\uff0c\u8fd1 13 \u5468\u51cf\u5c11 1120 \u4ebf\u7f8e\u5143\uff1b\u9694\u591c\u9006\u56de\u8d2d\u4f59\u989d 3.0 \u4ebf\u7f8e\u5143\uff0811-13\uff09\u3002", //nolint:lll // escaped Chinese literal
-		"SOFR 3.92%\uff0811-12\uff09\uff0c\u6bd4 IORB \u9ad8 2.0 \u4e2a\u57fa\u70b9\uff0cIORB 3.90%\uff0811-12\uff09\uff1bSOFR \u7b2c 99 \u767e\u5206\u4f4d 3.98%\uff0811-12\uff09\u3002",                                                                                                                             //nolint:lll // escaped Chinese literal
+		"\u51c6\u5907\u91d1\u5468\u5747(WRESBAL) 2.95 \u4e07\u4ebf\u7f8e\u5143\uff08\u622a\u81f3 11-11 \u5f53\u5468\uff09\uff0c\u8fd1 4 \u5468\u589e\u52a0 480 \u4ebf\u7f8e\u5143\uff0c\u8fd1 13 \u5468\u51cf\u5c11 1120 \u4ebf\u7f8e\u5143\uff1b\u9694\u591c\u9006\u56de\u8d2d\u4f59\u989d 3.0 \u4ebf\u7f8e\u5143\uff0811-13\uff09\u3002", //nolint:lll // escaped Chinese literal
+		"SOFR 3.92%\uff0811-12\uff09\uff0c\u6bd4 IORB \u9ad8 2.0 \u4e2a\u57fa\u70b9\uff0cIORB 3.90%\uff0811-12\uff09\uff1bSOFR \u7b2c 99 \u767e\u5206\u4f4d 3.98%\uff0811-12\uff09\u3002",                                                                                                                                                  //nolint:lll // escaped Chinese literal
 		"\u9ad8\u6536\u76ca\u503a\u5229\u5dee 3.12%\uff0811-12\uff09\uff0c\u5904\u4e8e\u5df2\u5b58\u5386\u53f2\uff08\u81ea 2023-11-14 \u8d77\uff0c780 \u5929\uff09\u7684\u7b2c 41 \u767e\u5206\u4f4d\uff1b" + //nolint:lll // escaped Chinese literal
 			"\u6295\u8d44\u7ea7\u503a\u5229\u5dee 0.89%\uff0811-12\uff09\uff1bBaa-10y \u5229\u5dee 1.62%\uff0811-12\uff09\u3002",
 		"\u829d\u52a0\u54e5\u8054\u50a8\u91d1\u878d\u72b6\u51b5\u6307\u6570 -0.46\uff08\u622a\u81f3 11-06 \u5f53\u5468\uff09\uff1b" + zeroLineNFCI + "\u3002",

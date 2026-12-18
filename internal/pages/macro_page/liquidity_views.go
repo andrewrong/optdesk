@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	fl "github.com/andrewrong/optdesk/internal/compute/liquidityflowapi"
 	ls "github.com/andrewrong/optdesk/internal/compute/liquiditystateapi"
@@ -57,8 +58,8 @@ func gapView(key, label, reason, text string) liquidityView {
 }
 
 // viewsOf turns the two results into the three rows; nothing is computed beyond rounding for display.
-func viewsOf(v LiquidityViews) []liquidityView {
-	return []liquidityView{levelView(v), drainView(v), tightnessView(v)}
+func viewsOf(v LiquidityViews, latest contracts.Day) []liquidityView {
+	return []liquidityView{levelView(v), drainView(v), tightnessView(v, latest)}
 }
 
 func viewRow(label string, text any, day contracts.Day) liquidityViewRow {
@@ -87,19 +88,31 @@ func levelView(v LiquidityViews) liquidityView {
 	}
 	f := v.Flow
 	l := f.Levels
-	if !f.Available || l.Reserves.Day == "" || !l.ONRRPOK || !l.BankAssetsOK || !l.ReservesOverAssetsOK {
+	if !f.Available || l.Reserves.Day == "" || !l.ONRRPOK {
 		return gapView(key, label, "missing_input", label+zhInputMissing)
 	}
 	rows := []liquidityViewRow{
 		viewRow(zhReserves, yiMoney(float64(l.Reserves.Value)), l.Reserves.Day),
 		viewRow(zhRRP, yiMoney(float64(l.ONRRP.Value)), l.ONRRP.Day),
-		viewRow(zhReservesRatio, fixed(l.ReservesOverAssets, 1)+"%", l.BankAssets.Day),
+		ratioRow(l),
 	}
 	parts := make([]string, len(rows))
 	for i, r := range rows {
-		parts[i] = r.Label + " " + r.Text.(string) + zhOpen + *r.DayText + zhClose
+		parts[i] = r.Label + " " + r.Text.(string)
+		if r.DayText != nil {
+			parts[i] += zhOpen + *r.DayText + zhClose
+		}
 	}
 	return liquidityView{Key: key, Label: label, Text: strings.Join(parts, zhSemi), Rows: rows, Detail: []string{}}
+}
+
+// ratioRow is reserves over bank assets; its inputs are the weekly H.8 series, which can lag the other two, so a
+// missing ratio is a row of its own that says so and does not blank the balances.
+func ratioRow(l fl.Levels) liquidityViewRow {
+	if !l.BankAssetsOK || !l.ReservesOverAssetsOK {
+		return viewRow(zhReservesRatio, zhNoRatio, "")
+	}
+	return viewRow(zhReservesRatio, fixed(l.ReservesOverAssets, 1)+"%", l.BankAssets.Day)
 }
 
 func drainView(v LiquidityViews) liquidityView {
@@ -119,38 +132,38 @@ func drainView(v LiquidityViews) liquidityView {
 	if !f.Reliable {
 		detail = append(detail, zhReliability+zhColon+zhUnreliable)
 	}
-	return liquidityView{Key: key, Label: label, Text: headline, Headline: &headline, Rows: drainRows(f.Terms), Detail: detail}
+	return liquidityView{Key: key, Label: label, Text: headline, Headline: &headline,
+		Rows: drainRows(f.Terms, f.Reliable), Detail: detail}
 }
 
-// drainRows lists the terms by absolute contribution, largest first; the other reverse repo and the residual are one
-// row. bar_pct is the share of the largest absolute contribution, rounded to a whole percent.
-func drainRows(terms []fl.Term) []liquidityViewRow {
+// drainRows lists the terms by absolute contribution, largest first; the domestic overnight reverse repo and the
+// residual are rows of their own, the residual marked when the split is unreliable. bar_pct is the share of the
+// largest absolute contribution, rounded to a whole percent.
+func drainRows(terms []fl.Term, reliable bool) []liquidityViewRow {
 	type item struct {
 		label string
 		value int64
 		day   contracts.Day
 	}
-	var items []item
-	other := item{label: zhOtherResidual}
-	merged := false
+	items := make([]item, 0, len(terms))
 	for _, t := range terms {
-		if t.Series == "residual" || t.Series == "WLRRAL-WLRRAFOIAL" {
-			other.value += t.Contribution
-			if t.Cur.Day != "" {
-				other.day = t.Cur.Day
-			}
-			merged = true
-			continue
+		switch t.Series {
+		case "WLRRAL-WLRRAFOIAL":
+			items = append(items, item{zhRRPDomestic, t.Contribution, t.Cur.Day})
+		case "residual":
+			items = append(items, item{zhResidual, t.Contribution, t.Cur.Day})
+		default:
+			items = append(items, item{t.Name, t.Contribution, t.Cur.Day})
 		}
-		items = append(items, item{t.Name, t.Contribution, t.Cur.Day})
-	}
-	if merged {
-		items = append(items, other)
 	}
 	slices.SortStableFunc(items, func(a, b item) int { return cmp.Compare(abs64(b.value), abs64(a.value)) })
 	rows := make([]liquidityViewRow, 0, len(items))
 	for _, it := range items {
-		r := viewRow(it.label, signedYi(it.value), it.day)
+		text := signedYi(it.value)
+		if it.label == zhResidual && !reliable {
+			text += zhComma + zhSplitUnreliable
+		}
+		r := viewRow(it.label, text, it.day)
 		bar := 0
 		if m := abs64(items[0].value); m > 0 {
 			bar = int((abs64(it.value)*100 + m/2) / m)
@@ -195,7 +208,7 @@ func signedYi(v int64) string {
 	return "+" + s
 }
 
-func tightnessView(v LiquidityViews) liquidityView {
+func tightnessView(v LiquidityViews, latest contracts.Day) liquidityView {
 	const key, label = "tightness", zhTight
 	if v.StateErr != nil {
 		return gapView(key, label, "missing_input", label+zhReadFailed)
@@ -212,7 +225,7 @@ func tightnessView(v LiquidityViews) liquidityView {
 	if len(detail) > 200 {
 		detail = detail[len(detail)-200:]
 	}
-	return liquidityView{Key: key, Label: label, Text: word, Summary: summaryOf(s.Evidence), StateWord: &word,
+	return liquidityView{Key: key, Label: label, Text: word, Summary: summaryOf(s.Evidence, latest), StateWord: &word,
 		RuleVersion: &rule, Rows: []liquidityViewRow{}, Detail: detail}
 }
 
@@ -234,9 +247,12 @@ func evidenceLine(e ls.Evidence) string {
 
 // summaryOf is the one sentence under the state word, made of the evidence the rules already evaluated: the latest
 // spread, the repo facility usage, the rules that fired and whether a rise is only calendar. Nil when there is none.
-func summaryOf(ev []ls.Evidence) *string {
+func summaryOf(ev []ls.Evidence, latest contracts.Day) *string {
 	var parts []string
 	if p := spreadPart(ev); p != "" {
+		parts = append(parts, p)
+	}
+	if p := evalDayPart(ev, latest); p != "" {
 		parts = append(parts, p)
 	}
 	if p := srfPart(ev); p != "" {
@@ -256,7 +272,7 @@ func summaryOf(ev []ls.Evidence) *string {
 	return &out
 }
 
-func spreadPart(ev []ls.Evidence) string {
+func latestSpread(ev []ls.Evidence) *ls.Evidence {
 	var best *ls.Evidence
 	for i := range ev {
 		if ev[i].Rule != "spread_above" {
@@ -266,6 +282,30 @@ func spreadPart(ev []ls.Evidence) string {
 			best = &ev[i]
 		}
 	}
+	return best
+}
+
+// evalDayPart says on which day the spread was judged and which calendar days after it were left out, when the
+// judging day is earlier than the latest day of the data; empty otherwise.
+func evalDayPart(ev []ls.Evidence, latest contracts.Day) string {
+	best := latestSpread(ev)
+	if best == nil || best.Day == "" || latest <= best.Day {
+		return ""
+	}
+	first, err := time.Parse(time.DateOnly, string(best.Day))
+	if err != nil {
+		return ""
+	}
+	from := contracts.Day(first.AddDate(0, 0, 1).Format(time.DateOnly))
+	span := mdText(from)
+	if from != latest {
+		span += zhTo + mdText(latest)
+	}
+	return zhJudgedOn + mdText(best.Day) + zhJudged + zhSemi + span + zhExcludedSeasonal
+}
+
+func spreadPart(ev []ls.Evidence) string {
+	best := latestSpread(ev)
 	if best == nil {
 		return ""
 	}
