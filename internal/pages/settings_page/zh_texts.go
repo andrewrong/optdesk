@@ -10,5 +10,5 @@ const (
 // RFC 3339 time twice.
 const (
 	pageTitle  = "设置 Settings"
-	asOfFormat = "设置截至 %s (Settings as of %s)"
+	asOfFormat = "设置截至 %s (Settings as of %s)；改动在下一次候选运行生效，当日已出的候选不重算"
 )

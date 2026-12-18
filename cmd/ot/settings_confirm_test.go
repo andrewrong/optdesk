@@ -85,15 +85,15 @@ func TestPostSettingsConfirmRoundTripFromPayload(t *testing.T) {
 		want  ownerset.Change
 		saved string
 	}{
-		{name: "integer param", first: url.Values{"param.min_dte": {"30"}},
-			want:  ownerset.Change{Params: []ownerset.ParamValue{{Key: "min_dte", Value: "30"}}},
+		{name: "integer param", first: url.Values{"param.short_put.us.min_dte": {"30"}},
+			want:  ownerset.Change{Params: []ownerset.ParamValue{{Key: "short_put.us.min_dte", Value: "30"}}},
 			saved: "1"},
-		{name: "decimal param", first: url.Values{"param.max_spread": {"0.2"}},
-			want:  ownerset.Change{Params: []ownerset.ParamValue{{Key: "max_spread", Value: "0.2"}}},
+		{name: "decimal param", first: url.Values{"param.short_put.us.max_spread": {"0.2"}},
+			want:  ownerset.Change{Params: []ownerset.ParamValue{{Key: "short_put.us.max_spread", Value: "0.2"}}},
 			saved: "1"},
-		{name: "emptied param", store: &storedOwner{params: []ownerset.Param{{Key: "min_dte", Value: "30"}}},
-			first: url.Values{"param.min_dte": {""}},
-			want:  ownerset.Change{Params: []ownerset.ParamValue{{Key: "min_dte", Value: ""}}}, saved: "1"},
+		{name: "emptied param", store: &storedOwner{params: []ownerset.Param{{Key: "short_put.us.min_dte", Value: "30"}}},
+			first: url.Values{"param.short_put.us.min_dte": {""}},
+			want:  ownerset.Change{Params: []ownerset.ParamValue{{Key: "short_put.us.min_dte", Value: ""}}}, saved: "1"},
 		{name: "row excluded", first: url.Values{"row": {a}, "excluded": {a}},
 			want:  ownerset.Change{Exclusions: []ownerset.ExclusionValue{{InstrumentID: demoOptionIDs[0], Excluded: true}}},
 			saved: "1"},
@@ -133,16 +133,16 @@ func TestPostSettingsConfirmRoundTripFromPayload(t *testing.T) {
 
 func TestPostSettingsPreviewShowsPostedValues(t *testing.T) {
 	t.Parallel()
-	st := &storedOwner{params: []ownerset.Param{{Key: "min_dte", Value: "21"}}}
+	st := &storedOwner{params: []ownerset.Param{{Key: "short_put.us.min_dte", Value: "21"}}}
 	h := storedSite(t, st)
-	rec := serve(h, postRequest(t, url.Values{"param.min_dte": {"30"}}))
+	rec := serve(h, postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}}))
 	value := func(rec interface{ Bytes() []byte }) string {
 		var p previewPayload
 		if err := json.Unmarshal(rec.Bytes(), &p); err != nil {
 			t.Fatal(err)
 		}
 		for _, q := range p.Params {
-			if q.Key == "min_dte" {
+			if q.Key == "short_put.us.min_dte" {
 				return q.Value
 			}
 		}

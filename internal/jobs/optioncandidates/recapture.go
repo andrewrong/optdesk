@@ -67,7 +67,7 @@ func (j *job) scoped(fresh []string, prev PreviousFunc, inner store.CandidateWri
 	mw.fresh = issuersOf(entries)
 	st := j.st
 	st.Candidates = mw
-	return &job{m: j.m, slot: j.slot, params: j.params, st: st, rule: j.rule, entries: entries, clk: j.clk}
+	return &job{m: j.m, slot: j.slot, params: j.params, scope: j.scope, st: st, rule: j.rule, entries: entries, clk: j.clk}
 }
 
 func issuersOf(entries []jobs.WatchEntry) map[string]bool {

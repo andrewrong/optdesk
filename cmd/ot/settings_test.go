@@ -203,7 +203,7 @@ func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 func TestPostPreviewWritesNothing(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
-	rec := serve(h, postRequest(t, url.Values{"param.min_dte": {"30"}}))
+	rec := serve(h, postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}}))
 	if rec.Code != 200 || st.calls() != 0 {
 		t.Fatalf("%d, %d applies, %.300q", rec.Code, st.calls(), rec.Body)
 	}
@@ -219,7 +219,7 @@ func TestPostPreviewWritesNothing(t *testing.T) {
 		t.Fatalf("row %+v", r)
 	}
 	// no difference: the page answers nothing_changed and writes nothing.
-	rec = serve(h, postRequest(t, url.Values{"param.min_dte": {"21"}}))
+	rec = serve(h, postRequest(t, url.Values{"param.short_put.us.min_dte": {"21"}}))
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "nothing_changed") || st.calls() != 0 {
 		t.Fatalf("%d %.300q", rec.Code, rec.Body)
 	}
@@ -228,11 +228,11 @@ func TestPostPreviewWritesNothing(t *testing.T) {
 func TestPostConfirmSavesAndRedirects(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
-	rec := serve(h, postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}}))
+	rec := serve(h, postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}}))
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/settings?saved=1" {
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
 	}
-	if st.calls() != 1 || len(st.applied[0].Params) != 1 || st.applied[0].Params[0] != (ownerset.ParamValue{Key: "min_dte", Value: "30"}) {
+	if st.calls() != 1 || len(st.applied[0].Params) != 1 || st.applied[0].Params[0] != (ownerset.ParamValue{Key: "short_put.us.min_dte", Value: "30"}) {
 		t.Fatalf("applied %+v", st.applied)
 	}
 	// an exclusion of a shown instrument is mapped too.
@@ -260,7 +260,7 @@ func TestPostStoreErrorIs500WithoutValue(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
 	st.err = errors.New("boom 30")
-	rec := serve(h, postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}}))
+	rec := serve(h, postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}}))
 	if rec.Code != 500 || strings.Contains(rec.Body.String(), "30") || strings.Contains(rec.Body.String(), "boom") {
 		t.Fatalf("%d %q", rec.Code, rec.Body)
 	}
@@ -269,7 +269,7 @@ func TestPostStoreErrorIs500WithoutValue(t *testing.T) {
 func TestPostBadCookieIs403AndWritesNothing(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
-	fields := url.Values{"param.min_dte": {"30"}, "confirm": {"1"}}
+	fields := url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}}
 	for name, mutate := range map[string]func(*http.Request){
 		"no cookie":     func(r *http.Request) { r.Header.Del("Cookie") },
 		"wrong cookie":  func(r *http.Request) { r.Header.Del("Cookie"); withOwnerCookie(r, postKey+"x") },
@@ -285,7 +285,7 @@ func TestPostBadCookieIs403AndWritesNothing(t *testing.T) {
 		}
 	}
 	// the token as a form field is not a proof.
-	f := url.Values{"param.min_dte": {"30"}, "confirm": {"1"}, "owner_token": {postKey}}
+	f := url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}, "owner_token": {postKey}}
 	r := postRequest(t, f)
 	r.Header.Del("Cookie")
 	if rec := serve(h, r); rec.Code != 403 || st.calls() != 0 {
@@ -297,7 +297,7 @@ func TestPostRefusedValueIs422(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
 	for _, f := range []url.Values{
-		{"param.min_dte": {"1"}, "confirm": {"1"}},
+		{"param.short_put.us.min_dte": {"1"}, "confirm": {"1"}},
 	} {
 		rec := serve(h, postRequest(t, f))
 		if rec.Code != 422 || !strings.Contains(rec.Body.String(), `"error"`) || st.calls() != 0 {
@@ -326,7 +326,7 @@ func TestPostUnknownKeyIs400(t *testing.T) {
 func TestPostRouteAbsentWithoutFlag(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, false)
-	rec := serve(h, postRequest(t, url.Values{"param.min_dte": {"30"}, "confirm": {"1"}}))
+	rec := serve(h, postRequest(t, url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}}))
 	if rec.Code != 404 || st.calls() != 0 {
 		t.Fatalf("%d", rec.Code)
 	}
@@ -352,7 +352,7 @@ func TestPostOtherMethodIs405(t *testing.T) {
 func TestPostAnyHostOriginAndPeerWithCookie(t *testing.T) {
 	t.Parallel()
 	h, st := postSite(t, true)
-	fields := func() url.Values { return url.Values{"param.min_dte": {"30"}, "confirm": {"1"}} }
+	fields := func() url.Values { return url.Values{"param.short_put.us.min_dte": {"30"}, "confirm": {"1"}} }
 	for name, mutate := range map[string]func(*http.Request){
 		"tailnet host":   func(r *http.Request) {},
 		"foreign host":   func(r *http.Request) { r.Host = "example.com:8080" },

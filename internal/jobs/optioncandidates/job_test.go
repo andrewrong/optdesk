@@ -223,7 +223,9 @@ func TestRunPassesOwnerPutDeltaMax(t *testing.T) {
 	f := newFakes()
 	st := f.stores()
 	owner := "0.25"
-	st.PutDeltaMax = func(context.Context, time.Time) (string, error) { return owner, nil }
+	st.Overrides = func(context.Context, time.Time, string) (map[string]string, error) {
+		return map[string]string{"put_delta_max": owner}, nil
+	}
 	j := build(t, st, f, usEntry())
 	j.Run(context.Background(), runDay, nil)
 	owner = "0.4" // the owner changed the setting: the next run uses it

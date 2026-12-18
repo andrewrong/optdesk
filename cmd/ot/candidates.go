@@ -77,15 +77,28 @@ func (f jobFactory) optionCandidates() (contracts.Job, error) {
 		OptionEod: f.compute.OptionEod, Catalog: f.compute.Catalog, Terms: f.compute.Terms, Names: f.compute.Names,
 		Series: f.compute.Series, Earnings: f.earnRd, Accounts: f.accounts, Aliases: f.candAliases, Candidates: f.candidates,
 		SessionDays: f.compute.SessionDays, Open: f.candOpen, Exclusions: f.candExcl,
-		Strategy: f.shadow.strategy, Results: f.shadow.results, PutDeltaMax: f.putDelta,
+		Strategy: f.shadow.strategy, Results: f.shadow.results, Overrides: f.overrides,
 	}
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		j, err := f.d.newOptionCandidates(st, f.d.newCandidateRule(), entries, f.clk)
 		if err != nil {
 			return nil, fmt.Errorf("build option_candidates job failed: %w", err)
 		}
-		return j, nil
+		return f.withSettingsVersion(j)
 	})
+}
+
+// withSettingsVersion stamps the settings version of the run on the rows of j; without an owner settings reader the
+// job is returned as it is.
+func (f jobFactory) withSettingsVersion(j contracts.Job) (contracts.Job, error) {
+	if f.settingsVer == nil {
+		return j, nil
+	}
+	stamped, err := optioncandidates.WithSettingsVersion(j, f.settingsVer)
+	if err != nil {
+		return nil, fmt.Errorf("wire settings version: %w", err)
+	}
+	return stamped, nil
 }
 
 // candidateJob opens the candidate store and the account reader, sets them on f and builds option_candidates.
@@ -236,29 +249,38 @@ func jpListed(ctx context.Context, a *app, dsn string) ([]string, error) {
 	return out, nil
 }
 
-// candidateDelta sets f.putDelta from the owner settings (the pages DSN line). No reader leaves it nil: the rule then
-// screens with its default put_delta_max.
+// candidateDelta sets f.overrides and f.settingsVer from the owner settings (the pages DSN line). No reader leaves
+// both nil: the jobs then run on their job.toml params and write no settings version. The values of a run come from
+// the same instant as its version (the job passes its pinned instant to both). A stored set that breaks a
+// combination rule of the registry is refused, so the job falls back to job.toml and logs degraded.
 func (a *app) candidateDelta(ctx context.Context, f *jobFactory, extra *closerSet) {
 	owner, _ := openMacroOwner(ctx, a)
 	if owner == nil {
 		return
 	}
 	extra.addCloser(owner)
-	f.putDelta = func(ctx context.Context, at time.Time) (string, error) {
+	f.settingsVer = owner.Version
+	f.overrides = func(ctx context.Context, at time.Time, scope string) (map[string]string, error) {
 		params, err := owner.Params(ctx, at)
 		if err != nil {
-			return "", fmt.Errorf("read owner settings: %w", err)
+			return nil, fmt.Errorf("read owner settings: %w", err)
 		}
 		stored := make(map[string]string, len(params))
 		for _, p := range params {
 			stored[p.Key] = p.Value
 		}
-		return ruleparam.New().Resolve(stored)[putDeltaMaxKey], nil
+		reg := ruleparam.New()
+		resolved := reg.Resolve(stored)
+		if err := reg.Validate(resolved); err != nil {
+			return nil, fmt.Errorf("owner settings: %w", err)
+		}
+		out := map[string]string{}
+		for _, name := range []string{"min_dte", "max_dte", "max_spread", "put_delta_max"} {
+			out[name] = resolved[scope+"."+name]
+		}
+		return out, nil
 	}
 }
-
-// putDeltaMaxKey is the rule parameter that bounds |delta| of a short put.
-const putDeltaMaxKey = "put_delta_max"
 
 // guardedCandidates puts the carry-over guard in front of the candidate writer, so the scheduled runs, the backfill
 // and the JP job, which all write through f.candidates, are compared with the effective run of the day. A store that

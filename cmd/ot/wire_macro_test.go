@@ -180,8 +180,8 @@ func TestMacroPageConfigGroups(t *testing.T) {
 		days  int
 		set   bool
 	}{
-		{"stored", fakeOwner{params: []ownerset.Param{{Key: "max_dte", Value: "30"}}}, 30, true},
-		{"other key only", fakeOwner{params: []ownerset.Param{{Key: "min_dte", Value: "10"}}}, 45, false},
+		{"stored", fakeOwner{params: []ownerset.Param{{Key: "short_put.us.max_dte", Value: "30"}}}, 30, true},
+		{"other key only", fakeOwner{params: []ownerset.Param{{Key: "short_put.us.min_dte", Value: "10"}}}, 45, false},
 		{"none stored", fakeOwner{}, 45, false},
 		{"read fails", fakeOwner{err: errors.New("down")}, 45, false},
 		{"nil reader", nil, 45, false},

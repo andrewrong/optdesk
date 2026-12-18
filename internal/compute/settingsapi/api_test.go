@@ -32,6 +32,8 @@ func (fakeParams) Resolve(stored map[string]string) map[string]string {
 	return out
 }
 
+func (fakeParams) Validate(map[string]string) error { return nil }
+
 type fakeForm struct{ p settingsapi.RuleParams }
 
 func (fakeForm) Token(now time.Time) settingsapi.FormToken {

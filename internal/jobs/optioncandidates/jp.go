@@ -81,7 +81,7 @@ func NewJP(st JPStores, rule optioncandapi.CurrencyRule, entries []jobs.WatchEnt
 		}
 		seen[e.Issuer] = true
 	}
-	base := &job{m: m, slot: sl, params: params, st: st.CandidateStores, entries: entries, clk: clk}
+	base := &job{m: m, slot: sl, params: params, scope: "short_put.jp", st: st.CandidateStores, entries: entries, clk: clk}
 	return &jpJob{job: base, rule: rule, rows: st.Rows, after: extra.Schedule.After}, nil
 }
 
@@ -162,7 +162,7 @@ func (s *sourceRun) countPuts(quotes []compute.OptionQuote) quoteCounts {
 		}
 		dte := int(exp.Sub(day).Hours() / 24)
 		switch {
-		case dte < s.j.params.MinDTE || dte > s.j.params.MaxDTE:
+		case dte < s.params.MinDTE || dte > s.params.MaxDTE:
 			c.outside++
 		case !q.QuoteOK:
 			c.unusable++
@@ -246,7 +246,8 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 	now := j.clk.Now().UTC()
 	currency := j.m.Source.Currency
 	var rows []store.Candidate
-	params := j.runParams(ctx)
+	params := j.runParams(ctx, now)
+	src.params = params
 	for _, ul := range ulist {
 		entry := entryOf(es, ul.issuer)
 		ch, err := src.chain(ctx, ul, entry, true)
@@ -289,7 +290,7 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 			OpenShortIDs: held,
 			Kinds:        []compute.CandidateKind{compute.KindShortPut, compute.KindCoveredCall, compute.KindHeldCallGuard}}
 		cands := j.rule.EvaluateIn(in, params)
-		spreadMin, spreadMed := spreadFigures(ch.quotes, day, j.params.MinDTE, j.params.MaxDTE)
+		spreadMin, spreadMed := spreadFigures(ch.quotes, day, params.MinDTE, params.MaxDTE)
 		j.logger().Info("option_candidates_jp name", "component", "jobs", "job", j.m.ID, "symbol", ul.symbol,
 			"rows", len(cands), "outside_window", counts.outside, "unusable_quote", counts.unusable,
 			"gates_blocked", gateCounts(cands), "spread_min", spreadMin, "spread_median", spreadMed,

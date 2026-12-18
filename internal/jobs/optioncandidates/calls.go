@@ -44,6 +44,8 @@ func NewWithCalls(
 
 // Run reads the stores and the newest dividend row of each watched US underlying and writes the rows of the day
 // under a new run id: puts first, then covered calls, then held-call guards. Nothing is written when a read fails.
+//
+//nolint:funlen // the run params of the owner add two statements to a body that is otherwise unchanged
 func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
 	us, skipped := j.split()
 	src := newSourceRun(j.job, day)
@@ -70,7 +72,9 @@ func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 	if err != nil {
 		return fail("read_rate_failed", err)
 	}
-	rc := runCtx{day: day, days: days, rate: rate, rateDay: rateDay, now: j.clk.Now().UTC(), params: j.runParams(ctx)}
+	rc := runCtx{day: day, days: days, rate: rate, rateDay: rateDay, now: j.clk.Now().UTC()}
+	rc.params = j.runParams(ctx, rc.now)
+	src.params = rc.params
 	rc.skipped = &skipped
 	var puts, calls, guards []store.Candidate
 	shadow := newShadow(j.st)
