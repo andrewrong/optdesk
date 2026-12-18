@@ -204,7 +204,7 @@ zh = "买卖价差"
 full = "bid-ask spread"
 category = "报价与流动性"
 meaning = "ask 减 bid，除以 mid 得到价差比例；越大越难按合理价成交。"
-usage = "价差大于 10%（max_spread 默认 0.1）标 wide_spread，候选页显示“价差过大”并进需挂单档。"
+usage = "三档：价差不超过 10%（max_spread 默认 0.10）正常；超过 10% 但不超过 30%（wide_spread_max 0.30）标 wide_spread，候选页进“价差宽·需挂单”档；超过 30% 标 wide_spread_limit，候选页显示“价差过大”。绝对价差不超过 $0.10（spread_abs_ok 0.10）的免于标记。"
 keep_english = false
 
 [[term]]
