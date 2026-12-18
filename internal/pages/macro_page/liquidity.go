@@ -101,18 +101,35 @@ func withLiquidity(ctx context.Context, r store.SeriesReader, c Config, d time.T
 	}
 	vm.SchemaVersion = 2
 	vm.LiquidityTitle = zhLiquidityTitle
-	vm.Liquidity = liquidityFrom(c.Liquidity(in))
+	res := withH8Lag(c.Liquidity, in)
+	vm.Liquidity = liquidityFrom(res)
 	if c.Views != nil {
 		vm.SchemaVersion = 4
 		vm.LiquidityTitle = zhLiquidityTitle
 		vm.Liquidity.BackgroundText = zhLiquidityBackground
-		vm.Liquidity.Views = viewsOf(c.Views(ctx, r, in.Day))
+		vm.Liquidity.Views = viewsOf(c.Views(ctx, r, in.Day), res.SOFR.Day)
 	}
 	vm.Sentence = sentenceLiq
 	if c.Events != nil {
 		vm.Sentence = sentenceLiqEv
 	}
 	return nil
+}
+
+// h8MaxAgeDays is how old the bank-asset series TLAACBW027SBOG may be: H.8 is weekly and published about two weeks
+// late, so a figure of the last three weeks is current.
+const h8MaxAgeDays = 21
+
+// withH8Lag computes the figures and, when the reserves-over-assets ratio is stale under the weekly age limit, takes
+// that one figure again under the H.8 limit. The compute function keeps one weekly limit for every figure.
+func withH8Lag(f liquidityapi.Func, in liquidityapi.Input) liquidityapi.Result {
+	res := f(in)
+	if res.ReservesOverAssets.Reason != compute.StaleInput || in.Params.WeeklyMaxAgeDays >= h8MaxAgeDays {
+		return res
+	}
+	in.Params.WeeklyMaxAgeDays = h8MaxAgeDays
+	res.ReservesOverAssets = f(in).ReservesOverAssets
+	return res
 }
 
 func liquidityInput(ctx context.Context, r store.SeriesReader, c Config, d time.Time) (liquidityapi.Input, error) {

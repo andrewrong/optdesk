@@ -125,7 +125,7 @@ func TestMacroPageWiresRealLiquidity(t *testing.T) {
 	if res.Reserves.Reason != "" {
 		t.Fatalf("reserves figure is a gap: %+v", res.Reserves)
 	}
-	if s, _ := m.Liquidity.Lines[0].Sentence.(string); !strings.Contains(s, "\u51c6\u5907\u91d1 "+tnText(t, res.Reserves.Value)) {
+	if s, _ := m.Liquidity.Lines[0].Sentence.(string); !strings.Contains(s, "\u51c6\u5907\u91d1\u5468\u5747(WRESBAL) "+tnText(t, res.Reserves.Value)) {
 		t.Errorf("reserves sentence %v lacks the figure %s", m.Liquidity.Lines[0].Sentence, res.Reserves.Value)
 	}
 	net := ease.NetLiquidity(in.WALCL, in.WDTGAL, in.RRPONTSYD, in.Day)

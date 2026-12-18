@@ -12,7 +12,7 @@ import (
 
 func firedSummary(t *testing.T, rule string) string {
 	t.Helper()
-	s := summaryOf([]ls.Evidence{{Rule: rule, Series: ls.RPONTTLD, Day: "2026-11-12", Value: "0", Threshold: "0", Fired: true}})
+	s := summaryOf([]ls.Evidence{{Rule: rule, Series: ls.RPONTTLD, Day: "2026-11-12", Value: "0", Threshold: "0", Fired: true}}, "")
 	if s == nil {
 		return ""
 	}
