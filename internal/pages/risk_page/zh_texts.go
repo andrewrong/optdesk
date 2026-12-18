@@ -3,37 +3,38 @@ package risk_page
 // Chinese texts of the page; this file is the one door for them (cmd/ot/english_test.go).
 const (
 	// pageTitle names the risk of one account; the family total is on the household page.
-	pageTitle = "账户风险 Account risk"
+	pageTitle = "账户风险"
 
 	// textNoQuoteStructures is a format: the count of structures left out for lack of a quote.
 	textNoQuoteStructures = "%d 个期权组合因缺报价未计入 Delta 和 Vega；Delta 和 Vega 为其余组合之和"
 
-	pageSentence = "Delta 和 Vega 来自最新采集；Beta 加权 Delta、波动率区间和标准风险指标尚未建成：没有任务存储 Beta、基准指数价格或风险指标。"
-	vegaTitle    = "按到期日的 Vega Vega by expiry"
+	pageSentence = "Delta 和 Vega 来自最新采集；贝塔加权 Delta、波动率区间和标准风险指标尚未建成：没有任务存储贝塔、基准指数价格或风险指标。"
+	vegaTitle    = "按到期日的 Vega"
 
 	titleDelta   = "按标的的美元 Delta（等值股票市值）"
-	titleBeta    = "Beta 加权 Delta Beta-weighted Delta"
-	titleSigma   = "波动率区间 Volatility range"
-	titleMetrics = "标准风险指标 Standard risk metrics"
+	titleBeta    = "贝塔加权 Delta"
+	titleSigma   = "波动率区间"
+	titleMetrics = "标准风险指标"
 
 	meaningDelta = "美元 Delta = 股数 Delta × 标的现价：标的涨 1% 约赚/亏 美元 Delta 的 1%；标的名后为股数 Delta。"
 	meaningVega  = "Vega：波动率变动 1 个点，期权盈亏变多少美元。"
-	meaningBeta  = "Beta 加权 Delta：把各标的的 Delta 按 Beta 折算为基准指数的 Delta。"
+	meaningBeta  = "贝塔加权 Delta：把各标的的 Delta 按 贝塔 折算为基准指数的 Delta。"
 	meaningSigma = "波动率区间：一个和两个标准差下的盈亏范围。"
 
-	headName     = "标的 Underlying"
+	headName     = "标的"
+	headBeta     = "贝塔"
 	headDelta    = "美元 Delta"
-	headExpiry   = "到期日 Expiry"
-	headWeighted = "加权 Delta Weighted Delta"
+	headExpiry   = "到期日"
+	headWeighted = "加权 Delta"
 
-	benchmarkText = "基准指数 Benchmark index：未存储价格"
-	sigmaAria     = "波动率区间 Volatility range：尚未建成"
+	benchmarkText = "基准指数：未存储价格"
+	sigmaAria     = "波动率区间：尚未建成"
 
-	textNotBuiltBeta    = "Beta 加权 Delta 尚未建成：没有任务存储各标的的 Beta 或基准指数价格"
+	textNotBuiltBeta    = "贝塔加权 Delta 尚未建成：没有任务存储各标的的贝塔或基准指数价格"
 	textNotBuiltSigma   = "波动率区间尚未建成：如何由已存储的隐含波动率 IV 定义，还没有设计"
 	textNotBuiltMetrics = "标准风险指标尚未建成：没有任务存储风险指标来源"
 	textMetricsMissing  = "尚未建成"
-	labelMetricsMissing = "标准风险指标 Standard risk metrics"
+	labelMetricsMissing = "标准风险指标"
 
 	textNoReader   = "没有读取器：暂无数据"
 	textNoCapture  = "该账户还没有采集"
@@ -48,7 +49,7 @@ const (
 	textNoVega     = "没有期权组合计入 Vega"
 
 	// unit text of a Vega cell and of the Vega total.
-	unitVega = " 美元/每波动率 1 点 USD/vol point"
+	unitVega = " 美元/每波动率 1 点"
 
 	// textPerPercent is a format: the gain or loss of 1% of the underlying's move, with the unit.
 	textPerPercent = "；每 1%% 约 %s"
@@ -64,17 +65,17 @@ const (
 
 // Texts of the stress block (FINRA 4210 ladder of the book_risk job).
 const (
-	titleStress = "压力情景 Stress"
+	titleStress = "压力情景"
 	// meaningStress explains the block; the range comes from book_risk.
 	meaningStress   = "按 FINRA 4210 阶梯压力：各账户与全家在最坏价格变动下的损失，以及该情形下被指派需要的现金；点开可见阶梯各点。"
 	textStressRange = "压力区间取自 book_risk 的类别区间（range_basis）：美股股票类按 FINRA 4210 区间，其他币种沿用同一区间。"
 
-	headStressName   = "账户 Account"
-	headStressLoss   = "最坏损失 Worst loss"
-	headStressMove   = "最坏情形价格变动 Move"
-	headStressAssign = "被指派需现金 Assignment cash"
-	headStressRatio  = "占超额流动性 vs Excess liquidity"
-	headStressDay    = "数据日 Data day"
+	headStressName   = "账户"
+	headStressLoss   = "最坏损失"
+	headStressMove   = "最坏情形价格变动"
+	headStressAssign = "被指派需现金"
+	headStressRatio  = "占超额流动性"
+	headStressDay    = "数据日"
 
 	classEquityZh     = "个股"
 	classBroadHighZh  = "高波动宽基指数"

@@ -112,7 +112,7 @@ func TestMissingEventDatesAllNamed(t *testing.T) {
 	if !ok {
 		t.Fatalf("no line in %v", gapTexts(m))
 	}
-	for _, name := range []string{"JOLTS", "CPI", "Employment situation"} {
+	for _, name := range []string{"JOLTS", "CPI", "\u975e\u519c\u5c31\u4e1a"} {
 		if !strings.Contains(line, name) {
 			t.Errorf("%q not named in %q", name, line)
 		}

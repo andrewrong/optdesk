@@ -132,10 +132,10 @@ func TestEventsConventionTexts(t *testing.T) {
 		"2026-11-11": {"JOLTS", "\u901a\u5e38 10:00 ET"},
 		"2026-11-12": {"H.4.1", "\u901a\u5e38 4:30 pm ET"},
 		"2026-11-13": {"PPI", "\u901a\u5e38 8:30 ET"},
-		"2026-12-09": {"FOMC decision", "\u901a\u5e38 2:00 pm ET\uff0c\u91cd\u8981\uff0c\u8bfb\u53d6\u4e8e 2026-10-01"},
-		"2026-12-19": {"BoJ decision", "\u901a\u5e38\u4e2d\u5348\u524d\u540e JST\uff0c\u65e5\u671f\u6309 JST\uff0c\u91cd\u8981\uff0c\u8bfb\u53d6\u4e8e 2026-10-02"},
-		"2026-12-31": {"Quarter-end", "\u4ec5\u65e5\u671f\uff0c\u8bfb\u53d6\u4e8e 2026-10-03"},
-		"2026-12-15": {"US corporate tax date", "\u4ec5\u65e5\u671f\uff0c\u8bfb\u53d6\u4e8e 2026-10-04"},
+		"2026-12-09": {"FOMC \u8bae\u606f", "\u901a\u5e38 2:00 pm ET\uff0c\u91cd\u8981\uff0c\u8bfb\u53d6\u4e8e 2026-10-01"},
+		"2026-12-19": {"\u65e5\u672c\u592e\u884c\u8bae\u606f", "\u901a\u5e38\u4e2d\u5348\u524d\u540e JST\uff0c\u65e5\u671f\u6309 JST\uff0c\u91cd\u8981\uff0c\u8bfb\u53d6\u4e8e 2026-10-02"}, //nolint:lll // escaped Chinese literal
+		"2026-12-31": {"\u5b63\u672b", "\u4ec5\u65e5\u671f\uff0c\u8bfb\u53d6\u4e8e 2026-10-03"},
+		"2026-12-15": {"\u7f8e\u56fd\u4f01\u4e1a\u7f34\u7a0e\u65e5", "\u4ec5\u65e5\u671f\uff0c\u8bfb\u53d6\u4e8e 2026-10-04"},
 	}
 	for d, w := range want {
 		if got[d] != w {
@@ -147,13 +147,13 @@ func TestEventsConventionTexts(t *testing.T) {
 func TestEventsNilReaderKeepsGap(t *testing.T) {
 	t.Parallel()
 	m := buildEvents(t, nil)
-	if m["events_title"] != "\u672c\u5468\u548c\u4e0b\u5468 This week and next" {
+	if m["events_title"] != "\u672c\u5468\u548c\u4e0b\u5468" {
 		t.Errorf("title %v", m["events_title"])
 	}
 	if m["sentence"] != sentenceNone {
 		t.Errorf("sentence %v", m["sentence"])
 	}
-	if _, ok := gapWithPrefix(m, "Event calendar: no data yet"); !ok {
+	if _, ok := gapWithPrefix(m, "\u4e8b\u4ef6\u65e5\u5386\uff1a\u6682\u65e0\u6570\u636e"); !ok {
 		t.Errorf("gaps %v", gapTexts(m))
 	}
 	if len(eventRows(m)) != 0 {
@@ -164,7 +164,7 @@ func TestEventsNilReaderKeepsGap(t *testing.T) {
 func TestEventsReaderDropsOldGap(t *testing.T) {
 	t.Parallel()
 	m := buildEvents(t, healthy())
-	if _, ok := gapWithPrefix(m, "Event calendar: no data yet"); ok {
+	if _, ok := gapWithPrefix(m, "\u4e8b\u4ef6\u65e5\u5386\uff1a\u6682\u65e0\u6570\u636e"); ok {
 		t.Errorf("old gap kept: %v", gapTexts(m))
 	}
 	if m["events_title"] != "\u8fd1 7 \u5929\u4e0e\u672a\u6765 60 \u5929" {
@@ -173,7 +173,7 @@ func TestEventsReaderDropsOldGap(t *testing.T) {
 	if m["sentence"] != sentenceNoEv {
 		t.Errorf("sentence %v", m["sentence"])
 	}
-	if got := gapTexts(m); len(got) != 1 || got[0] != "Ease: no data yet" {
+	if got := gapTexts(m); len(got) != 1 || got[0] != "\u5bbd\u677e\u5ea6\uff1a\u6682\u65e0\u6570\u636e" {
 		t.Errorf("gaps %v", got)
 	}
 }
@@ -185,7 +185,7 @@ func TestEventsStalePerKind(t *testing.T) {
 	f.kinds[1].LastRunDay = "2026-10-26" // exactly 10 days: not stale
 	m := buildEvents(t, f)
 	g, ok := gapWithPrefix(m, gapPrefixStale)
-	if !ok || g != gapPrefixStale+"CPI (fetched 2026-10-20)" {
+	if !ok || g != gapPrefixStale+"CPI\uff082026-10-20 \u53d6\u5f97\uff0c\u5df2\u8fc7\u671f\uff09" {
 		t.Errorf("stale gap %q %v", g, ok)
 	}
 }
@@ -197,7 +197,7 @@ func TestEventsNoDatesStored(t *testing.T) {
 	f.kinds[0].LastDate = "2026-11-05" // employment situation has none after the day
 	m := buildEvents(t, f)
 	g, ok := gapWithPrefix(m, gapPrefixNone)
-	if !ok || g != gapPrefixNone+"CPI, Employment situation" {
+	if !ok || g != gapPrefixNone+"CPI, \u975e\u519c\u5c31\u4e1a" {
 		t.Errorf("gap %q %v", g, ok)
 	}
 }
@@ -229,7 +229,7 @@ func TestEventsGapsMerged(t *testing.T) {
 			if utf8.RuneCountInString(g) > 200 {
 				t.Errorf("line of %d characters", utf8.RuneCountInString(g))
 			}
-			if !strings.Contains(g, "PPI (fetched 2026-10-01)") {
+			if !strings.Contains(g, "PPI\uff082026-10-01 \u53d6\u5f97\uff0c\u5df2\u8fc7\u671f\uff09") {
 				t.Errorf("line %q", g)
 			}
 		}
@@ -270,7 +270,7 @@ func TestEventsNotEnteredGap(t *testing.T) {
 	f.events = keep
 	m := buildEvents(t, f)
 	g, ok := gapWithPrefix(m, gapPrefixNotEntered)
-	if !ok || g != gapPrefixNotEntered+"FOMC 2026, BoJ 2027" {
+	if !ok || g != gapPrefixNotEntered+"FOMC 2026, \u65e5\u672c\u592e\u884c 2027" {
 		t.Errorf("gap %q %v", g, ok)
 	}
 }
@@ -340,15 +340,15 @@ func TestWindowSourceWords(t *testing.T) {
 		w    WindowFunc
 		want string
 	}{
-		{"stored", func(context.Context, time.Time) (int, bool) { return 30, true }, "the 30-day option window (your max_dte setting)"},
-		{"none stored", windowOf45(false), "the 45-day option window (default, none set)"},
-		{"failed read", func(context.Context, time.Time) (int, bool) { return 0, true }, "the 45-day option window (default, none set)"},
+		{"stored", func(context.Context, time.Time) (int, bool) { return 30, true }, "30 \u5929\u671f\u6743\u7a97\u53e3\uff08\u53d6\u81ea\u4f60\u8bbe\u7f6e\u7684 max_dte\uff09"}, //nolint:lll // escaped Chinese literal
+		{"none stored", windowOf45(false), "45 \u5929\u671f\u6743\u7a97\u53e3\uff08\u9ed8\u8ba4\u503c\uff0c\u6ca1\u6709\u8bbe\u7f6e\uff09"},
+		{"failed read", func(context.Context, time.Time) (int, bool) { return 0, true }, "45 \u5929\u671f\u6743\u7a97\u53e3\uff08\u9ed8\u8ba4\u503c\uff0c\u6ca1\u6709\u8bbe\u7f6e\uff09"}, //nolint:lll // escaped Chinese literal
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			text := leadRows(t, windowBuild(t, ev, tc.w))[2]["text"].(string)
-			if !strings.HasSuffix(text, tc.want) || !strings.HasPrefix(text, "FOMC decision, 2026-11-20, in 15 days, inside ") {
+			if !strings.HasSuffix(text, tc.want) || !strings.HasPrefix(text, "FOMC \u8bae\u606f\uff0c2026-11-20\uff0c15 \u5929\u540e\uff0c\u5728 ") {
 				t.Fatalf("text %q", text)
 			}
 		})
@@ -396,9 +396,9 @@ func TestMacroGapTextsAreChinese(t *testing.T) {
 		"not stored", "not readable", "earlier estimate", "not yet", "unit unknown"}
 	for _, s := range texts {
 		if !strings.ContainsFunc(s, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
-			// the "no data yet" family stays English by the issue; only the texts of items 1 to 5 are checked
+			// the no-data family is checked by its words; only the texts of items 1 to 5 are checked
 			kept := false
-			for _, e := range []string{"no data yet", "Data day", "no stored point", "latest stored"} {
+			for _, e := range []string{"\u6682\u65e0\u6570\u636e", "\u6570\u636e\u65e5", "\u6ca1\u6709\u5df2\u5b58\u7684\u70b9", "latest stored"} {
 				kept = kept || strings.Contains(s, e)
 			}
 			if !kept {

@@ -85,7 +85,7 @@ func tnText(t *testing.T, v string) string {
 	if err != nil || f < 1e12 {
 		t.Fatalf("figure %q is not a level of a trillion or more: %v", v, err)
 	}
-	return fmt.Sprintf("$%.2ftn", f/1e12)
+	return fmt.Sprintf("%.2f \u4e07\u4ebf\u7f8e\u5143", f/1e12)
 }
 
 func TestMacroPageWiresRealLiquidity(t *testing.T) {
@@ -125,7 +125,7 @@ func TestMacroPageWiresRealLiquidity(t *testing.T) {
 	if res.Reserves.Reason != "" {
 		t.Fatalf("reserves figure is a gap: %+v", res.Reserves)
 	}
-	if s, _ := m.Liquidity.Lines[0].Sentence.(string); !strings.Contains(s, "Bank reserves were "+tnText(t, res.Reserves.Value)) {
+	if s, _ := m.Liquidity.Lines[0].Sentence.(string); !strings.Contains(s, "\u51c6\u5907\u91d1 "+tnText(t, res.Reserves.Value)) {
 		t.Errorf("reserves sentence %v lacks the figure %s", m.Liquidity.Lines[0].Sentence, res.Reserves.Value)
 	}
 	net := ease.NetLiquidity(in.WALCL, in.WDTGAL, in.RRPONTSYD, in.Day)
@@ -136,7 +136,7 @@ func TestMacroPageWiresRealLiquidity(t *testing.T) {
 		if tp.Key != "net_liquidity" {
 			continue
 		}
-		if s, _ := tp.Rows[0].Text.(string); !strings.HasPrefix(s, tnText(t, net.Value)+" on Wednesday ") {
+		if s, _ := tp.Rows[0].Text.(string); !strings.HasPrefix(s, tnText(t, net.Value)+"\uff0c\u5468\u4e09 ") {
 			t.Errorf("net liquidity row %v, want the figure %s", tp.Rows[0].Text, net.Value)
 		}
 		return

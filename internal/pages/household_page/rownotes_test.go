@@ -54,7 +54,7 @@ func TestStressStepsAreInTheNoteNotTheGap(t *testing.T) {
 	if n := rowNote(rows[0]); n != household_page.NoteStressSteps {
 		t.Fatalf("note = %q", n)
 	}
-	if !hasGapLine(m, "Stress test") || m["run_status"] != "partial" {
+	if !hasGapLine(m, "压力测试") || m["run_status"] != "partial" {
 		t.Fatalf("gaps = %v", m["gaps"])
 	}
 	validate(t, b)

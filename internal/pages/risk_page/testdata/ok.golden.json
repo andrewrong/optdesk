@@ -16,14 +16,14 @@
     }
   ],
   "run_status": "partial",
-  "title": "账户风险 Account risk",
-  "sentence": "Delta 和 Vega 来自最新采集；Beta 加权 Delta、波动率区间和标准风险指标尚未建成：没有任务存储 Beta、基准指数价格或风险指标。",
-  "vega_title": "按到期日的 Vega Vega by expiry",
+  "title": "账户风险",
+  "sentence": "Delta 和 Vega 来自最新采集；贝塔加权 Delta、波动率区间和标准风险指标尚未建成：没有任务存储贝塔、基准指数价格或风险指标。",
+  "vega_title": "按到期日的 Vega",
   "delta": {
     "title": "按标的的美元 Delta（等值股票市值）",
     "meaning": "美元 Delta = 股数 Delta × 标的现价：标的涨 1% 约赚/亏 美元 Delta 的 1%；标的名后为股数 Delta。",
     "heads": [
-      "标的 Underlying",
+      "标的",
       "美元 Delta"
     ],
     "rows": [
@@ -57,7 +57,7 @@
   "vega": {
     "meaning": "Vega：波动率变动 1 个点，期权盈亏变多少美元。",
     "heads": [
-      "到期日 Expiry",
+      "到期日",
       "Vega"
     ],
     "rows": [
@@ -65,36 +65,36 @@
         "expiry_text": "2026-12-18",
         "vega": {
           "value": 15.75,
-          "text": "15.75 美元/每波动率 1 点 USD/vol point",
+          "text": "15.75 美元/每波动率 1 点",
           "unit": "usd_per_vol_point"
         }
       }
     ],
     "total": {
       "value": 15.75,
-      "text": "15.75 美元/每波动率 1 点 USD/vol point",
+      "text": "15.75 美元/每波动率 1 点",
       "unit": "usd_per_vol_point"
     },
     "gap": null
   },
   "beta_delta": {
-    "title": "Beta 加权 Delta Beta-weighted Delta",
-    "meaning": "Beta 加权 Delta：把各标的的 Delta 按 Beta 折算为基准指数的 Delta。",
-    "benchmark_text": "基准指数 Benchmark index：未存储价格",
+    "title": "贝塔加权 Delta",
+    "meaning": "贝塔加权 Delta：把各标的的 Delta 按 贝塔 折算为基准指数的 Delta。",
+    "benchmark_text": "基准指数：未存储价格",
     "heads": [
-      "标的 Underlying",
-      "Beta",
-      "加权 Delta Weighted Delta"
+      "标的",
+      "贝塔",
+      "加权 Delta"
     ],
     "rows": [],
     "total": null,
     "gap": {
       "reason": "not_built",
-      "text": "Beta 加权 Delta 尚未建成：没有任务存储各标的的 Beta 或基准指数价格"
+      "text": "贝塔加权 Delta 尚未建成：没有任务存储各标的的贝塔或基准指数价格"
     }
   },
   "sigma": {
-    "title": "波动率区间 Volatility range",
+    "title": "波动率区间",
     "meaning": "波动率区间：一个和两个标准差下的盈亏范围。",
     "columns": [
       "-2σ",
@@ -103,17 +103,17 @@
       "+2σ"
     ],
     "rows": [],
-    "aria_text": "波动率区间 Volatility range：尚未建成",
+    "aria_text": "波动率区间：尚未建成",
     "gap": {
       "reason": "not_built",
       "text": "波动率区间尚未建成：如何由已存储的隐含波动率 IV 定义，还没有设计"
     }
   },
   "standard_metrics": {
-    "title": "标准风险指标 Standard risk metrics",
+    "title": "标准风险指标",
     "metrics": [
       {
-        "label": "标准风险指标 Standard risk metrics",
+        "label": "标准风险指标",
         "value_text": "尚未建成",
         "explanation": "标准风险指标尚未建成：没有任务存储风险指标来源",
         "table": null
@@ -124,15 +124,15 @@
   "gaps": [
     {
       "reason": "not_built",
-      "text": "Beta 加权 Delta Beta-weighted Delta: Beta 加权 Delta 尚未建成：没有任务存储各标的的 Beta 或基准指数价格"
+      "text": "贝塔加权 Delta: 贝塔加权 Delta 尚未建成：没有任务存储各标的的贝塔或基准指数价格"
     },
     {
       "reason": "not_built",
-      "text": "波动率区间 Volatility range: 波动率区间尚未建成：如何由已存储的隐含波动率 IV 定义，还没有设计"
+      "text": "波动率区间: 波动率区间尚未建成：如何由已存储的隐含波动率 IV 定义，还没有设计"
     },
     {
       "reason": "not_built",
-      "text": "标准风险指标 Standard risk metrics: 标准风险指标尚未建成：没有任务存储风险指标来源"
+      "text": "标准风险指标: 标准风险指标尚未建成：没有任务存储风险指标来源"
     }
   ],
   "stale": {

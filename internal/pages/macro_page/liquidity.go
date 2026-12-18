@@ -20,8 +20,6 @@ import (
 // Result as four sentences and four taps. The only arithmetic is rounding for display.
 
 const (
-	liquidityTitle      = "Funding and credit background"
-	liquidityBackground = "Background only: nothing here changes a put decision."
 	// liquidityLookbackDays is how far before day the series are read; the high-yield series is read from
 	// highYieldFloor so its percentile window is whatever is stored.
 	liquidityLookbackDays = 400
@@ -54,9 +52,9 @@ func gapReason(r compute.Reason) string {
 }
 
 var gapWords = map[string]string{
-	"no_data":       "no data yet",
-	"missing_input": "an input is missing",
-	"stale_input":   "the stored data is too old",
+	"no_data":       textNoDataYet,
+	"missing_input": textInputMissing,
+	"stale_input":   textStoredOld,
 }
 
 func gapOf(what string, r compute.Reason) gap {
@@ -102,7 +100,7 @@ func withLiquidity(ctx context.Context, r store.SeriesReader, c Config, d time.T
 		return err
 	}
 	vm.SchemaVersion = 2
-	vm.LiquidityTitle = liquidityTitle
+	vm.LiquidityTitle = zhLiquidityTitle
 	vm.Liquidity = liquidityFrom(c.Liquidity(in))
 	if c.Views != nil {
 		vm.SchemaVersion = 4
@@ -179,21 +177,21 @@ func seriesOf(rows []contracts.SeriesPoint, d time.Time) compute.Series {
 
 func liquidityFrom(res liquidityapi.Result) *liquidityBlock {
 	return &liquidityBlock{
-		BackgroundText: liquidityBackground,
+		BackgroundText: zhLiquidityBackground,
 		Lines: []liquidityLine{
-			{"reserves", "Reserves", reservesLine(res), "FRED WRESBAL, RRPONTSYD"},
-			{"money_market", "Money market", moneyLine(res), "FRED SOFR, IORB, SOFR99"},
-			{"credit", "Credit", creditLine(res), "FRED BAMLH0A0HYM2, BAMLC0A0CM, BAA10Y"},
-			{"conditions", "Conditions", conditionsLine(res), "FRED NFCI"},
+			{"reserves", labelReserves, reservesLine(res), "FRED WRESBAL, RRPONTSYD"},
+			{"money_market", labelMoneyMarket, moneyLine(res), "FRED SOFR, IORB, SOFR99"},
+			{"credit", labelCredit, creditLine(res), "FRED BAMLH0A0HYM2, BAMLC0A0CM, BAA10Y"},
+			{"conditions", labelConditions, conditionsLine(res), "FRED NFCI"},
 		},
 		Taps: []liquidityTap{
-			tap("stlfsi", "St. Louis Fed Financial Stress Index", noteStlfsi,
-				tapRow("STLFSI4", res.STLFSI4, "St. Louis Fed Financial Stress Index 4", func(v float64) string { return fixed(v, 2) })),
-			tap("reserves_over_assets", "Reserves over bank assets", "",
-				tapRow("Reserves over all commercial banks' assets", res.ReservesOverAssets, "Reserves over bank assets", pct)),
-			tap("discount_window", "Discount window", "",
-				tapRow("Primary credit", res.DiscountWindow, "Primary credit", money)),
-			tap("net_liquidity", "Net liquidity", noteNetLiquidity, netRow(res.NetLiquidity)),
+			tap("stlfsi", labelSTLFSI, noteStlfsi,
+				tapRow("STLFSI4", res.STLFSI4, labelSTLFSI4, func(v float64) string { return fixed(v, 2) })),
+			tap("reserves_over_assets", labelResOverAssets, "",
+				tapRow(labelResOverAllAssets, res.ReservesOverAssets, labelResOverAssets, pct)),
+			tap("discount_window", labelDiscountWindow, "",
+				tapRow(labelPrimaryCredit, res.DiscountWindow, labelPrimaryCredit, money)),
+			tap("net_liquidity", labelNetLiquidity, noteNetLiquidity, netRow(res.NetLiquidity)),
 		},
 	}
 }
@@ -220,7 +218,7 @@ func tapRow(label string, n liquidityapi.Num, what string, f func(float64) strin
 
 // netRow names the Wednesday and the RRP day it was taken with.
 func netRow(n liquidityapi.Num) liquidityRow {
-	const label = "Net liquidity"
+	const label = labelNetLiquidity
 	if n.Reason != "" {
 		return liquidityRow{Label: label, Text: gapOf(label, n.Reason)}
 	}
@@ -228,9 +226,9 @@ func netRow(n liquidityapi.Num) liquidityRow {
 	if !ok {
 		return liquidityRow{Label: label, Text: gapOf(label, liquidityapi.MissingInput)}
 	}
-	text := money(v) + " on Wednesday " + dayText(n.Day)
+	text := money(v) + textWednesday + dayText(n.Day)
 	if n.Aux != "" {
-		text += ", RRP of " + dayText(n.Aux)
+		text += textRRPOf + dayText(n.Aux)
 	}
 	return liquidityRow{Label: label, Text: text, DataDay: dayPtr(n.Day)}
 }
@@ -270,55 +268,51 @@ func lineOf(what string, ns []named, vals []string, build func(v []float64) stri
 
 func reservesLine(r liquidityapi.Result) any {
 	ns := []named{
-		{"Reserves", r.Reserves.Reason}, {"Reserves 4-week change", r.Reserves4w.Reason},
-		{"Reserves 13-week change", r.Reserves13w.Reason}, {"ON RRP", r.RRP.Reason},
+		{labelReserves, r.Reserves.Reason}, {labelReserves4w, r.Reserves4w.Reason},
+		{labelReserves13w, r.Reserves13w.Reason}, {labelRRP, r.RRP.Reason},
 	}
 	vals := []string{r.Reserves.Value, r.Reserves4w.Value, r.Reserves13w.Value, r.RRP.Value}
-	return lineOf("Reserves", ns, vals, func(v []float64) string {
-		return "Bank reserves were " + money(v[0]) + " in the week to " + dayText(r.Reserves.Day) + ", " +
-			change(v[1], weeks(r.Reserves4w.Weeks, 4)) + " and " + change(v[2], weeks(r.Reserves13w.Weeks, 13)) +
-			"; ON RRP is " + money(v[3]) + " on " + dayText(r.RRP.Day) + "."
+	return lineOf(labelReserves, ns, vals, func(v []float64) string {
+		return fmt.Sprintf(textReservesFmt, money(v[0]), dayText(r.Reserves.Day),
+			change(v[1], weeks(r.Reserves4w.Weeks, 4)), change(v[2], weeks(r.Reserves13w.Weeks, 13)),
+			money(v[3]), dayText(r.RRP.Day))
 	})
 }
 
 func moneyLine(r liquidityapi.Result) any {
 	ns := []named{
-		{"SOFR", r.SOFR.Reason}, {"SOFR minus IORB", r.SofrIorbBP.Reason},
-		{"IORB", r.IORB.Reason}, {"SOFR 99th percentile", r.SOFR99.Reason},
+		{"SOFR", r.SOFR.Reason}, {labelSofrIorb, r.SofrIorbBP.Reason},
+		{"IORB", r.IORB.Reason}, {labelSofr99, r.SOFR99.Reason},
 	}
 	vals := []string{r.SOFR.Value, r.SofrIorbBP.Value, r.IORB.Value, r.SOFR99.Value}
-	return lineOf("Money market", ns, vals, func(v []float64) string {
-		tail := "; its 99th percentile was " + fixed(v[3], 2) + "% on " + dayText(r.SOFR99.Day) + "."
+	return lineOf(labelMoneyMarket, ns, vals, func(v []float64) string {
+		tail := fmt.Sprintf(textSofr99Fmt, fixed(v[3], 2), dayText(r.SOFR99.Day))
 		if r.SofrIorbBP.Day != r.SOFR.Day || r.SofrIorbBP.Day != r.IORB.Day {
 			// The spread is taken on one day on which both have a point; say so rather than pairing it with other days.
-			return "SOFR was " + fixed(v[0], 2) + "% on " + dayText(r.SOFR.Day) + " and IORB " + fixed(v[2], 2) +
-				"% on " + dayText(r.IORB.Day) + "; SOFR was " + basis(v[1]) + " IORB on " + dayText(r.SofrIorbBP.Day) + tail
+			return fmt.Sprintf(textSofrSplitFmt, fixed(v[0], 2), dayText(r.SOFR.Day), fixed(v[2], 2), dayText(r.IORB.Day),
+				basis(v[1]), dayText(r.SofrIorbBP.Day)) + tail
 		}
-		return "SOFR was " + fixed(v[0], 2) + "% on " + dayText(r.SOFR.Day) + ", " + basis(v[1]) +
-			" IORB " + fixed(v[2], 2) + "% on " + dayText(r.IORB.Day) + tail
+		return fmt.Sprintf(textSofrSameFmt, fixed(v[0], 2), dayText(r.SOFR.Day), basis(v[1]), fixed(v[2], 2), dayText(r.IORB.Day)) + tail
 	})
 }
 
 func creditLine(r liquidityapi.Result) any {
 	ns := []named{
-		{"High-yield spread", r.HighYield.Reason}, {"High-yield percentile", r.HighYieldRank.Reason},
-		{"Investment grade spread", r.InvestmentGrade.Reason}, {"Baa minus 10-year", r.Baa10Y.Reason},
+		{labelHYSpread, r.HighYield.Reason}, {labelHYPercentile, r.HighYieldRank.Reason},
+		{labelIGSpread, r.InvestmentGrade.Reason}, {labelBaa10y, r.Baa10Y.Reason},
 	}
 	vals := []string{r.HighYield.Value, r.HighYieldRank.Value, r.InvestmentGrade.Value, r.Baa10Y.Value}
-	return lineOf("Credit", ns, vals, func(v []float64) string {
-		return "High-yield spread is " + fixed(v[0], 2) + "% on " + dayText(r.HighYield.Day) +
-			", at the " + ordinal(int(math.Round(v[1]))) + " percentile of our stored history since " +
-			string(r.HighYieldRank.First) + " (" + strconv.Itoa(r.HighYieldRank.Days) + " days)" +
-			"; investment grade " + fixed(v[2], 2) + "% on " + dayText(r.InvestmentGrade.Day) +
-			"; Baa minus 10-year " + fixed(v[3], 2) + "% on " + dayText(r.Baa10Y.Day) + "."
+	return lineOf(labelCredit, ns, vals, func(v []float64) string {
+		return fmt.Sprintf(textCreditFmt, fixed(v[0], 2), dayText(r.HighYield.Day),
+			string(r.HighYieldRank.First), r.HighYieldRank.Days, int(math.Round(v[1])),
+			fixed(v[2], 2), dayText(r.InvestmentGrade.Day), fixed(v[3], 2), dayText(r.Baa10Y.Day))
 	})
 }
 
 func conditionsLine(r liquidityapi.Result) any {
-	return lineOf("Chicago Fed NFCI", []named{{"Chicago Fed NFCI", r.NFCI.Reason}}, []string{r.NFCI.Value},
+	return lineOf(labelNFCI, []named{{labelNFCI, r.NFCI.Reason}}, []string{r.NFCI.Value},
 		func(v []float64) string {
-			return "Chicago Fed NFCI is " + fixed(v[0], 2) + " for the week to " + dayText(r.NFCI.Day) +
-				"; " + zeroLineNFCI + "."
+			return fmt.Sprintf(textNFCIFmt, fixed(v[0], 2), dayText(r.NFCI.Day), zeroLineNFCI)
 		})
 }
 
@@ -329,32 +323,32 @@ func weeks(n, def int) int {
 	return def
 }
 
-// change is "up $48bn over 4 weeks", "down $112bn over 13 weeks" or "unchanged over 4 weeks".
+// change is the span with up, down or flat: four weeks up 480 yi USD, and so on.
 func change(v float64, weeks int) string {
-	span := " over " + strconv.Itoa(weeks) + " weeks"
-	bn := math.Round(v / 1e9)
+	span := fmt.Sprintf(textSpanFmt, weeks)
+	yi := math.Round(v / 1e8)
 	switch {
-	case bn > 0:
-		return "up $" + strconv.FormatFloat(bn, 'f', 0, 64) + "bn" + span
-	case bn < 0:
-		return "down $" + strconv.FormatFloat(-bn, 'f', 0, 64) + "bn" + span
+	case yi > 0:
+		return span + textUp + strconv.FormatFloat(yi, 'f', 0, 64) + textYiUSD
+	case yi < 0:
+		return span + textDown + strconv.FormatFloat(-yi, 'f', 0, 64) + textYiUSD
 	}
-	return "unchanged" + span
+	return span + textFlat
 }
 
-// basis is "2.0 bp above", "1.5 bp below" or "level with".
+// basis is the basis points above or below, or level.
 func basis(v float64) string {
 	s := fixed(math.Abs(v), 1)
 	switch {
 	case s == "0.0":
-		return "level with"
+		return textLevelWith
 	case v > 0:
-		return s + " bp above"
+		return textHigher + s + textBasisPoints
 	}
-	return s + " bp below"
+	return textLower + s + textBasisPoints
 }
 
-// money is whole USD as $x.xxtn from one trillion, else $x.xbn under ten billion and $xbn above.
+// money is whole USD in wan yi USD from one trillion, else in yi USD.
 func money(v float64) string {
 	sign := ""
 	if v < 0 {
@@ -362,11 +356,11 @@ func money(v float64) string {
 	}
 	switch {
 	case v >= 1e12:
-		return sign + "$" + fixed(v/1e12, 2) + "tn"
+		return sign + fixed(v/1e12, 2) + textWanYiUSD
 	case v >= 1e10:
-		return sign + "$" + fixed(v/1e9, 0) + "bn"
+		return sign + fixed(v/1e8, 0) + textYiUSD
 	}
-	return sign + "$" + fixed(v/1e9, 1) + "bn"
+	return sign + fixed(v/1e8, 1) + textYiUSD
 }
 
 func pct(v float64) string { return fixed(v, 2) + "%" }
@@ -378,28 +372,13 @@ func parse(s string) (float64, bool) {
 	return v, err == nil && !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
-func ordinal(n int) string {
-	suffix := "th"
-	if n%100 < 11 || n%100 > 13 {
-		switch n % 10 {
-		case 1:
-			suffix = "st"
-		case 2:
-			suffix = "nd"
-		case 3:
-			suffix = "rd"
-		}
-	}
-	return strconv.Itoa(n) + suffix
-}
-
-// dayText is "Nov 11" for a day text; a text that is not a day is printed as it is.
+// dayText is "MM-DD" for a day text; a text that is not a day is printed as it is.
 func dayText(d contracts.Day) string {
 	t, err := time.Parse(dayLayout, string(d))
 	if err != nil {
 		return string(d)
 	}
-	return t.Format("Jan 2")
+	return t.Format("01-02")
 }
 
 func dayPtr(d contracts.Day) *string {

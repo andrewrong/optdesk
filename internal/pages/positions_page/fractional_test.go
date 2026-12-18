@@ -70,7 +70,7 @@ func TestFractionalOptionQuantityIsSkipped(t *testing.T) {
 		t.Errorf("option rows = %d", n)
 	}
 	notes, _ := m["notes"].([]any)
-	if len(notes) != 1 || notes[0] != "Skipped: 2 rows whose quantity cannot be shown are not listed" {
+	if len(notes) != 1 || notes[0] != "已跳过：2 行数量无法显示，未列出" {
 		t.Errorf("notes = %v", notes)
 	}
 }
@@ -92,7 +92,7 @@ func TestFractionalStockFillIsShown(t *testing.T) {
 		e    store.Execution
 		text string
 	}{
-		{"stock", exec("s1", "AAA", "stock", "0.5"), "0.5 shares"},
+		{"stock", exec("s1", "AAA", "stock", "0.5"), "0.5 股"},
 		{"option", exec("o1", "XYZ", "option", "0.5"), ""},
 	} {
 		acc := account()

@@ -41,18 +41,18 @@ type eventConvention struct {
 // conventions is the table of Decision 2, in the order the gap lines list the kinds.
 var conventions = []eventConvention{
 	{kind: "cpi", source: "fred", name: "CPI", when: whenET830, high: true},
-	{kind: "employment_situation", source: "fred", name: "Employment situation", when: whenET830, high: true},
+	{kind: "employment_situation", source: "fred", name: nameEmployment, when: whenET830, high: true},
 	{kind: "pce", source: "fred", name: "PCE", when: whenET830, high: true},
 	{kind: "gdp", source: "fred", name: "GDP", when: whenET830, high: true},
 	{kind: "ppi", source: "fred", name: "PPI", when: whenET830},
-	{kind: "retail_sales", source: "fred", name: "Retail sales", when: whenET830},
+	{kind: "retail_sales", source: "fred", name: nameRetail, when: whenET830},
 	{kind: "jolts", source: "fred", name: "JOLTS", when: whenET1000},
 	{kind: "h41", source: "fred", name: "H.4.1", when: whenET1630},
-	{kind: "fomc", source: "file", name: "FOMC decision", when: whenET1400, high: true, entered: "FOMC"},
-	{kind: "fomc_minutes", source: "file", name: "FOMC minutes", when: whenET1400},
-	{kind: "boj", source: "file", name: "BoJ decision", when: whenJSTMidday, high: true, entered: "BoJ"},
-	{kind: "quarter_end", source: "file", name: "Quarter-end", when: whenDateOnly, entered: "Quarter-end"},
-	{kind: "us_tax", source: "file", name: "US corporate tax date", when: whenDateOnly, entered: "US tax"},
+	{kind: "fomc", source: "file", name: nameFOMC, when: whenET1400, high: true, entered: "FOMC"},
+	{kind: "fomc_minutes", source: "file", name: nameFOMCMinutes, when: whenET1400},
+	{kind: "boj", source: "file", name: nameBoJ, when: whenJSTMidday, high: true, entered: enteredBoJ},
+	{kind: "quarter_end", source: "file", name: nameQuarterEnd, when: whenDateOnly, entered: nameQuarterEnd},
+	{kind: "us_tax", source: "file", name: nameUSTax, when: whenDateOnly, entered: enteredUSTax},
 }
 
 var conventionOf = func() map[string]eventConvention {
@@ -189,7 +189,7 @@ func kindGaps(kinds []macroevent.Kind, day contracts.Day) (stale, none, held []s
 			continue
 		}
 		if c.source == "fred" && string(k.LastRunDay) < limit {
-			stale = append(stale, fmt.Sprintf("%s (fetched %s)", c.name, k.LastRunDay))
+			stale = append(stale, fmt.Sprintf(textFetchedFmt, c.name, k.LastRunDay))
 		}
 		if k.HeldDay != "" && k.LastDate > day {
 			held = append(held, fmt.Sprintf("%s (%s)", c.name, k.HeldDay))

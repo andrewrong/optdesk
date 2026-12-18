@@ -40,7 +40,6 @@ const (
 	bandHigh    = "66.5"
 	minus       = "−"
 
-	title       = "Macro"
 	eventWindow = 60 // days after the day that the event reader is asked for
 	maxEvents   = 8
 )
@@ -48,7 +47,7 @@ const (
 var (
 	idPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	decimalText = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
-	bandWords   = map[string]string{"tighter": "tighter", "steady": "neutral", "looser": "looser"}
+	bandWords   = map[string]string{"tighter": wordTighter, "steady": wordNeutral, "looser": wordLooser}
 )
 
 // Config carries the identity of the run, the owner's zone and the reading function. A nil
@@ -73,8 +72,8 @@ type Config struct {
 
 // eventNames maps the stored kinds the card lists to their names.
 var eventNames = map[string]string{
-	"cpi": "CPI", "employment_situation": "Employment situation", "gdp": "GDP",
-	"pce": "PCE", "fomc": "FOMC decision", "boj": "BoJ decision",
+	"cpi": "CPI", "employment_situation": nameEmployment, "gdp": "GDP",
+	"pce": "PCE", "fomc": nameFOMC, "boj": nameBoJ,
 }
 
 type event struct {
@@ -205,10 +204,10 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 			s.Card.Ease = block
 			s.Card.Say = fmt.Sprintf(sayEase, bandWords[cur.band], weekSay(block))
 			span := daySpan(cur.dataDay, cur.lastDay)
-			base, baseText = cur.dataDay, "Data day "+span
+			base, baseText = cur.dataDay, textDataDay+span
 			inputs = cur.inputs
 			s.DataTimes = append(s.DataTimes, sourceTime{Source: "macro_ease", DataTime: midnight(base, c.Zone)})
-			s.Card.DataTimesText = "Ease data day " + span + ". " + noteDates
+			s.Card.DataTimesText = textEaseDataDay + span + textStop + noteDates
 		}
 	}
 	if c.Events != nil {
@@ -249,7 +248,7 @@ func staleOf(base time.Time, text string, d time.Time, inputs map[string]time.Ti
 		limitDay, limitName, limitDays = day, name, days
 	}
 	if limitName != "" && int(d.Sub(limitDay).Hours()/24) > limitDays {
-		text += fmt.Sprintf(" · %s is past its %s limit (data day %s)", limitName, cadenceOf(limitName), limitDay.Format("01-02"))
+		text += fmt.Sprintf(textPastLimitFmt, limitName, cadenceOf(limitName), limitDay.Format("01-02"))
 	}
 	return stale{
 		DataTime:   midnight(base, zone),
@@ -264,9 +263,9 @@ var weeklyInputs = map[string]bool{"net_liquidity": true, "nfci": true}
 // cadenceOf is the cadence word of an input.
 func cadenceOf(input string) string {
 	if weeklyInputs[input] {
-		return "weekly"
+		return wordWeekly
 	}
-	return "daily"
+	return wordDaily
 }
 
 // limitOf is the days after its data day that an input stays fresh, by its own cadence.
@@ -294,7 +293,7 @@ func tightestInput(inputs map[string]time.Time) (name string, day time.Time, lim
 func daySpan(oldest, newest time.Time) string {
 	span := oldest.Format("01-02")
 	if newest.After(oldest) {
-		span += " to " + newest.Format("01-02")
+		span += textTo + newest.Format("01-02")
 	}
 	return span
 }
@@ -478,9 +477,8 @@ func easeFor(ctx context.Context, read compute.ReadingFunc, day time.Time) (*eas
 		b.WeekChange = figure{Value: json.Number(num), Text: text, Unit: "index_points", Tone: tone}
 		weekText = weekPrefix + text
 	}
-	b.ReadingText = "Now " + whole + ", " + word + "; fixed scale 0 to 100."
-	b.AriaText = "Ease " + whole + ", " + word + ", " + weekText +
-		"; fixed scale 0 to 100, neutral band " + bandLow + " to " + bandHigh + "."
+	b.ReadingText = fmt.Sprintf(textReadingFmt, whole, word)
+	b.AriaText = fmt.Sprintf(textAriaFmt, whole, word, weekText, bandLow, bandHigh)
 	return b, cur, nil
 }
 

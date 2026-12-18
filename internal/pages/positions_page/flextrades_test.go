@@ -113,8 +113,8 @@ func TestStatementAliasTradesFromFlex(t *testing.T) {
 		t.Fatalf("rows %+v, want the 3 Flex OPT/STK trades of the last 30 sessions and no gateway execution", got)
 	}
 	want := []flexTradeCells{
-		{action: "卖出开仓 Sell to open", instrument: "XYZ 2026-11-20 100 put", quantity: "2 contracts", price: "$2.45/share"},
-		{action: "买入开仓 Buy to open", instrument: "AAA", quantity: "50 shares", price: "$140.1/share"},
+		{action: "卖出开仓", instrument: "XYZ 2026-11-20 100 put", quantity: "2 张", price: "$2.45/股"},
+		{action: "买入开仓", instrument: "AAA", quantity: "50 股", price: "$140.1/股"},
 	}
 	for _, w := range want {
 		i, ok := by[w.instrument]
@@ -137,7 +137,7 @@ func TestStatementAliasTradesFromFlex(t *testing.T) {
 		t.Fatalf("no row of the trade with an unreadable time in %+v", got)
 	}
 	x, _ := raw[i].(map[string]any)
-	if flexCellReason(x["time"]) != "flex_time_unknown" || got[i].price != "$0.8/share" || got[i].quantity != "1 contracts" {
+	if flexCellReason(x["time"]) != "flex_time_unknown" || got[i].price != "$0.8/股" || got[i].quantity != "1 张" {
 		t.Errorf("row with an unreadable time %+v, time %v", got[i], x["time"])
 	}
 	for _, r := range got {
@@ -164,8 +164,8 @@ func TestStatementTradesUseNewestRevision(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("rows %+v, want only the newest revision of 8001", got)
 	}
-	if g := got[0]; g.instrument != "XYZ 2026-11-20 100 put" || g.price != "$1.15/share" || g.quantity != "1 contracts" ||
-		g.action != "卖出开仓 Sell to open" {
+	if g := got[0]; g.instrument != "XYZ 2026-11-20 100 put" || g.price != "$1.15/股" || g.quantity != "1 张" ||
+		g.action != "卖出开仓" {
 		t.Fatalf("row %+v, want revision 2 of 8001", g)
 	}
 }
@@ -181,11 +181,11 @@ func TestGatewayAliasTradesStillFromExecutions(t *testing.T) {
 	before, beforeRaw, _ := flexTradesOf(t, config(account()), "main")
 	gb, _ := json.Marshal(gwRaw)
 	bb, _ := json.Marshal(beforeRaw)
-	if string(gb) != string(bb) || len(gw) != 1 || gw[0].price != "$2.6/share" {
+	if string(gb) != string(bb) || len(gw) != 1 || gw[0].price != "$2.6/股" {
 		t.Fatalf("gateway rows %+v, want the execution table %+v", gw, before)
 	}
 	st, _, _ := flexTradesOf(t, c, "wife")
-	if len(st) != 1 || st[0].price != "$2.45/share" || st[0].quantity != "2 contracts" {
+	if len(st) != 1 || st[0].price != "$2.45/股" || st[0].quantity != "2 张" {
 		t.Fatalf("statement rows %+v next to the gateway alias, want its Flex trade", st)
 	}
 }

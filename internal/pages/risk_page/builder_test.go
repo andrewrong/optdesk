@@ -484,7 +484,7 @@ func TestEmptyVegaBlockNamesItsGap(t *testing.T) {
 			}
 			found := false
 			for _, pg := range m["gaps"].([]any) {
-				if pg.(map[string]any)["text"] == "按到期日的 Vega Vega by expiry: 没有期权组合计入 Vega" {
+				if pg.(map[string]any)["text"] == "按到期日的 Vega: 没有期权组合计入 Vega" {
 					found = true
 				}
 			}
@@ -620,7 +620,7 @@ func TestQuotesUseStockInstrumentID(t *testing.T) {
 
 func TestRiskTitleNewNamesAccount(t *testing.T) {
 	t.Parallel()
-	const want = "账户风险 Account risk"
+	const want = "账户风险"
 	ok, _ := build(t, defaultConfig(), "main")
 	if ok["title"] != want {
 		t.Fatalf("ok page title = %v, want %q", ok["title"], want)
@@ -640,7 +640,7 @@ func TestRiskTextsChinese(t *testing.T) {
 	if d := block(ok, "delta"); d["title"] != "按标的的美元 Delta（等值股票市值）" {
 		t.Errorf("delta title = %v", d["title"])
 	}
-	if ok["vega_title"] != "按到期日的 Vega Vega by expiry" {
+	if ok["vega_title"] != "按到期日的 Vega" {
 		t.Errorf("vega_title = %v", ok["vega_title"])
 	}
 	for _, name := range []string{"delta", "vega"} {

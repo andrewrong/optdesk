@@ -219,13 +219,13 @@ func Build(ctx context.Context, r store.SeriesReader, c Config, day contracts.Da
 		EventsTitle:     eventsTitle,
 		IndicatorsTitle: indicatorsTitle,
 		NotesTitle:      notesTitle,
-		Ease:            gap{Reason: "no_data", Text: "Ease: no data yet"},
+		Ease:            gap{Reason: "no_data", Text: textEaseNoData},
 		Events:          []eventRow{},
 		Indicators:      []indicatorRow{},
 		Notes:           notes,
 		Gaps: []gap{
-			{Reason: "no_data", Text: "Ease: no data yet"},
-			{Reason: "no_data", Text: "Event calendar: no data yet"},
+			{Reason: "no_data", Text: textEaseNoData},
+			{Reason: "no_data", Text: textCalendarNoData},
 		},
 	}
 	eventGaps, err := withEvents(ctx, r, c, d, &vm)
@@ -307,13 +307,13 @@ type staleSrc struct {
 // staleOf is the stale label: the oldest latest observation of the indicators, else the page day. The text says
 // "late" when and only when a series is stale by the gap definition (stale names them), the same answer as the rows.
 func staleOf(d time.Time, oldest *staleSrc, stale []string, zone *time.Location) staleLabel {
-	base, text := d, "No data day"
+	base, text := d, textNoDataDay
 	if oldest != nil {
 		base = oldest.day
-		text = fmt.Sprintf("Data day %s, %s (FRED publishes with a lag)", base.Format("01-02"), oldest.name)
+		text = fmt.Sprintf(textDataDayLagFmt, base.Format("01-02"), oldest.name)
 	}
 	if len(stale) > 0 {
-		text = fmt.Sprintf("Data day %s, late by the expected observations: %s", base.Format("01-02"), strings.Join(stale, ", "))
+		text = fmt.Sprintf(textDataDayLateFmt, base.Format("01-02"), strings.Join(stale, zhListSep))
 	}
 	return staleLabel{
 		DataTime:   midnight(base, zone),
@@ -360,7 +360,7 @@ func row(ind Indicator, latest *contracts.SeriesPoint, late bool) indicatorRow {
 	}
 	switch {
 	case latest == nil:
-		out.Latest = gap{Reason: "no_data", Text: "no data yet"}
+		out.Latest = gap{Reason: "no_data", Text: textNoDataYet}
 		out.Status, out.Label = "missing", "n/a"
 		return out
 	case string(latest.Unit) != "percent":

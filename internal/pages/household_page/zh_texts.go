@@ -3,7 +3,7 @@ package household_page
 // The Chinese words of the family page.
 const (
 	// linkRisk is the header link to /risk, the risk page of the main account.
-	linkRisk = "账户风险 Account risk"
+	linkRisk = "账户风险"
 
 	familyTitle    = "家庭合计"
 	familySentence = "全家净值和现金是各账户最近一次采集的美元合计；没有计入的账户在表里留一行并写明原因，股票和期权请到单个账户页查看。"
@@ -49,7 +49,7 @@ const textEarlierMark = "有 %d 个持仓用的是 %s 的收盘标记，采集�
 
 // The Chinese words of the held family page.
 const (
-	heldTitle        = "Held companies 持仓公司"
+	heldTitle        = "持仓公司"
 	heldIntro        = "把全家持有的股票按公司合并：哪些账户持有、值多少钱、占全家总资产几成、下次财报几号。"
 	heldHintCompany  = "公司"
 	heldHintAccounts = "持有账户"
@@ -78,12 +78,12 @@ const (
 // The Chinese words of the family risk blocks (design docs/design/household-risk.md). A term is explained
 // next to it: 指派, 行权价, 缺口, 现金结算.
 const (
-	riskTitleObligations   = "家庭风险 · 最坏损失 Worst loss"
-	riskTitleCashAfter     = "家庭风险 · 指派后现金 Cash after assignment"
-	riskTitleStress        = "家庭风险 · 压力测试 Stress test"
-	riskTitleConcentration = "家庭风险 · 集中度 Concentration"
+	riskTitleObligations   = "家庭风险 · 最坏损失"
+	riskTitleCashAfter     = "家庭风险 · 指派后现金"
+	riskTitleStress        = "家庭风险 · 压力测试"
+	riskTitleConcentration = "家庭风险 · 集中度"
 
-	riskMeaningObligations     = "每张未平仓卖出看跌（short put）最坏会亏多少：无保护按行权价 x 每张股数 x 张数；有同标的同到期买入看跌保护的价差，只按两个行权价之差 x 每张股数 x 配对张数。按公司合并，美元。"
+	riskMeaningObligations     = "每张未平仓卖出看跌最坏会亏多少：无保护按行权价 x 每张股数 x 张数；有同标的同到期买入看跌保护的价差，只按两个行权价之差 x 每张股数 x 配对张数。按公司合并，美元。"
 	riskMeaningCashAfter       = "各账户现金减去本账户全部卖出看跌被指派所需现金，负数是缺口（现金不够的部分）。现金分放在各账户，不能互相担保。"
 	riskMeaningCashAfterMargin = "现金账户：现金减去本账户全部卖出看跌被指派所需现金，负数是缺口（现金不够的部分），现金不能互相担保。保证金账户：不按现金判断，金额列写保证金占用和行权后占用，超限看提示；合计仅含现金账户。"
 	marginClauseEnds           = "（；"
@@ -122,7 +122,7 @@ const (
 const (
 	pageSentence = "净值、现金和期权义务取自最近一次采集；持仓市值需要价格，没有价格的持仓显示暂无数据。"
 
-	meaningOverview      = "账户的净值（Net liquidation），取自最近一次采集。"
+	meaningOverview      = "账户的净值，取自最近一次采集。"
 	meaningComposition   = "持有股票按采集日价格计的市值，及其占净值的比例。"
 	meaningMovers        = "今天哪些持仓带动了变化；需要持仓价格。"
 	meaningTrend         = "最近几个交易日的净值，每个交易日一个点。"
@@ -180,47 +180,70 @@ const (
 // The Chinese words of the account page: title, link, card titles, table heads and row names, each
 // written as the Chinese word with the English beside it.
 const (
-	pageTitle = "家庭 Household"
+	pageTitle = "家庭"
 
 	// The words of the two header links, to /risk and /positions; the page draws them as given.
-	linkPositions = "持仓 Positions"
+	linkPositions = "持仓"
 
-	titleOverview      = "总览 Overview"
-	titleComposition   = "持仓构成 Holdings composition"
-	titleMovers        = "今日变动 What moved today"
-	titleTrend         = "净值走势 Net value trend"
-	titleStress        = "压力测试 Stress test"
-	titleIncome        = "每月收入 Monthly income"
-	titleMonthChange   = "每月变化 Monthly change"
-	titleCashAfter     = "被行权后的现金 Cash after assignment"
-	titleObligations   = "期权义务 Option obligations"
-	titleConcentration = "集中度 Concentration"
-	titleAllocation    = "资产配置 Asset allocation"
-	titleAccounts      = "账户 Account"
+	titleOverview      = "总览"
+	titleComposition   = "持仓构成"
+	titleMovers        = "今日变动"
+	titleTrend         = "净值走势"
+	titleStress        = "压力测试"
+	titleIncome        = "每月收入"
+	titleMonthChange   = "每月变化"
+	titleCashAfter     = "被行权后的现金"
+	titleObligations   = "期权义务"
+	titleConcentration = "集中度"
+	titleAllocation    = "资产配置"
+	titleAccounts      = "账户"
 
-	nameMoversTotal = "净值变动 Change in net liquidation"
-	nameMoversOther = "其他 Other"
-	headName        = "名称 Name"
-	headPrevious    = "前收 Previous (%s)"
-	headLast        = "最新 Last (%s)"
-	headMoved       = "涨跌（美元） Moved (USD)"
-	nameStock       = "股票 Stock"
+	nameMoversTotal = "净值变动"
+	nameMoversOther = "其他"
+	headName        = "名称"
+	headPrevious    = "前收（%s）"
+	headLast        = "最新（%s）"
+	headMoved       = "涨跌（美元）"
+	nameStock       = "股票"
 
-	nameMonthStart = "月初 Month start"
-	nameMonthEnd   = "月末 Month end"
-	whoseMain      = "本人 Me"
-	whoseOther     = "其他账户 Other account"
+	nameMonthStart = "月初"
+	nameMonthEnd   = "月末"
+	whoseMain      = "本人"
+	whoseOther     = "其他账户"
 
-	headPosition       = "持仓 Position"
-	headAmount         = "金额 Amount"
-	headShare          = "占比 Share"
-	headCompany        = "公司 Company"
-	headHouseholdShare = "占家庭净值比例 Share of household net value"
-	headMarketValue    = "市值 Market value"
-	headAccount        = "账户 Account"
-	headNet            = "净值 Net liquidation"
-	headCash           = "现金 Cash"
-	headStocks         = "股票 Stocks"
-	headOptions        = "期权 Options"
-	headDataDay        = "数据日 Data day"
+	headPosition       = "持仓"
+	headAmount         = "金额"
+	headShare          = "占比"
+	headCompany        = "公司"
+	headHouseholdShare = "占家庭净值比例"
+	headMarketValue    = "市值"
+	headAccount        = "账户"
+	headNet            = "净值"
+	headCash           = "现金"
+	headStocks         = "股票"
+	headOptions        = "期权"
+	headDataDay        = "数据日"
+)
+
+// The words of the held page that were English.
+const (
+	textHeldNoMark  = "缺口：没有价格"
+	textHeldNoValue = "缺口：没有市值"
+	textHeldGap     = "缺口"
+
+	textEarnNoRow        = "没有日期：财报任务里没有这家公司的记录"
+	textEarnUnsupported  = "没有日期：财报任务不支持这家公司"
+	textEarnRowError     = "没有日期：财报记录出错"
+	textEarnNoReader     = "没有日期：没有财报读取器"
+	textEarnNoUnderlying = "没有日期：这个代码在标的表里没有记录"
+	textEarnNoIssuer     = "没有日期：标的记录没有发行人"
+	textEarnPast         = "没有日期：存储的日期已经过去"
+
+	headHeldIn         = "持有账户"
+	headMarketValueUSD = "市值（美元）"
+	headShareTotal     = "占总额比例"
+	headNextEarnings   = "下次财报"
+	textInDaysFmt      = "%s（%d 天后）"
+	textToday          = "（今天）"
+	textInOneDay       = "（1 天后）"
 )

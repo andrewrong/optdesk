@@ -120,9 +120,9 @@ func TestEventValuesPerKind(t *testing.T) {
 		evAt("fomc_minutes", "2026-11-20"), evAt("boj", "2026-12-19"), evAt("quarter_end", "2026-12-31"), evAt("us_tax", "2026-12-15"))
 	want := map[string]string{
 		"CPI 2026-11-12": "3.0%", "PCE 2026-11-13": "3.0%", "PPI 2026-11-14": "3.0%",
-		"Employment situation 2026-11-06": "+200K", "Retail sales 2026-11-17": "+0.4%",
+		"\u975e\u519c\u5c31\u4e1a 2026-11-06": "+200K", "\u96f6\u552e\u9500\u552e 2026-11-17": "+0.4%",
 		"JOLTS 2026-11-10": "7.52M", "H.4.1 2026-11-12": "$6.74T", "GDP 2026-11-26": "2.8%",
-		"FOMC decision 2026-12-09": "4.00-4.25%",
+		"FOMC \u8bae\u606f 2026-12-09": "4.00-4.25%",
 	}
 	for k, w := range want {
 		row := rows[k]
@@ -137,13 +137,13 @@ func TestEventValuesPerKind(t *testing.T) {
 			t.Errorf("%s: future actual %s %s", k, reason, text)
 		}
 	}
-	if m := rows["FOMC decision 2026-12-09"]["previous_figure"].(map[string]any); m["unit"] != "percent_range" || m["value"] != 4.25 {
+	if m := rows["FOMC \u8bae\u606f 2026-12-09"]["previous_figure"].(map[string]any); m["unit"] != "percent_range" || m["value"] != 4.25 {
 		t.Errorf("fomc figure %v", m)
 	}
-	if m := rows["Employment situation 2026-11-06"]["previous_figure"].(map[string]any); m["unit"] != "thousands" || m["value"] != float64(200) {
+	if m := rows["\u975e\u519c\u5c31\u4e1a 2026-11-06"]["previous_figure"].(map[string]any); m["unit"] != "thousands" || m["value"] != float64(200) {
 		t.Errorf("nfp figure %v", m)
 	}
-	for _, k := range []string{"FOMC minutes 2026-11-20", "BoJ decision 2026-12-19", "Quarter-end 2026-12-31", "US corporate tax date 2026-12-15"} {
+	for _, k := range []string{"FOMC \u7eaa\u8981 2026-11-20", "\u65e5\u672c\u592e\u884c\u8bae\u606f 2026-12-19", "\u5b63\u672b 2026-12-31", "\u7f8e\u56fd\u4f01\u4e1a\u7f34\u7a0e\u65e5 2026-12-15"} { //nolint:lll // escaped Chinese literal
 		row := rows[k]
 		if row["previous"] != "-" || row["actual"] != nil || row["previous_figure"] != nil {
 			t.Errorf("%s: %v", k, row)
@@ -175,9 +175,9 @@ func TestEventValuesActualOfPastEvent(t *testing.T) {
 	})
 	rows := valuesBuild(t, r, evAt("cpi", "2026-11-02"), evAt("employment_situation", "2026-11-02"), evAt("fomc", "2026-11-01"))
 	for k, w := range map[string][2]string{
-		"CPI 2026-11-02":                  {"3.0%", "4.0%"},
-		"Employment situation 2026-11-02": {"+200K", "+227K"},
-		"FOMC decision 2026-11-01":        {"4.25-4.50%", "4.00-4.25%"},
+		"CPI 2026-11-02":                      {"3.0%", "4.0%"},
+		"\u975e\u519c\u5c31\u4e1a 2026-11-02": {"+200K", "+227K"},
+		"FOMC \u8bae\u606f 2026-11-01":        {"4.25-4.50%", "4.00-4.25%"},
 	} {
 		row := rows[k]
 		if row["previous"] != w[0] || figText(t, row["actual"]) != w[1] {
@@ -200,15 +200,15 @@ func TestEventValuesYoYHole(t *testing.T) {
 	rows := valuesBuild(t, fakeReader{points: map[string][]contracts.SeriesPoint{"CPIAUCNS": cpi}}, evAt("cpi", "2026-11-02"))
 	row := rows["CPI 2026-11-02"]
 	reason, text := cellGap(t, row["actual"])
-	if reason != "no_data" || !strings.Contains(text, "Oct 2025") || !strings.Contains(text, "CPIAUCNS") {
+	if reason != "no_data" || !strings.Contains(text, "2025-10") || !strings.Contains(text, "CPIAUCNS") {
 		t.Errorf("actual gap %s %q", reason, text)
 	}
 	if row["previous"] != "3.0%" {
-		t.Errorf("previous %v: a hole in Oct 2025 must not touch Sep", row["previous"])
+		t.Errorf("previous %v: a hole in 2025-10 must not touch Sep", row["previous"])
 	}
 	// the point is absent altogether: still a gap that names the month
 	rows = valuesBuild(t, fakeReader{points: map[string][]contracts.SeriesPoint{"CPIAUCNS": append(cpi[:9:9], cpi[10:]...)}}, evAt("cpi", "2026-11-02"))
-	if reason, text := cellGap(t, rows["CPI 2026-11-02"]["actual"]); reason != "no_data" || !strings.Contains(text, "Oct 2025") {
+	if reason, text := cellGap(t, rows["CPI 2026-11-02"]["actual"]); reason != "no_data" || !strings.Contains(text, "2025-10") {
 		t.Errorf("absent point: %s %q", reason, text)
 	}
 }
@@ -242,7 +242,7 @@ func TestEventValuesFomcLag(t *testing.T) {
 		"DFEDTARL": daily2(t, "DFEDTARL", "2026-10-20", 15, func(int) float64 { return 4.0 }),
 	}}
 	// points run to 2026-11-03; the meeting is 2026-11-04, so D-1 is stored and D+1 is not
-	row := valuesBuild(t, r, evAt("fomc", "2026-11-04"))["FOMC decision 2026-11-04"]
+	row := valuesBuild(t, r, evAt("fomc", "2026-11-04"))["FOMC \u8bae\u606f 2026-11-04"]
 	if row["previous"] != "4.00-4.25%" {
 		t.Errorf("previous %v", row["previous"])
 	}
@@ -307,7 +307,7 @@ func TestPastEventsNotLead(t *testing.T) {
 		t.Fatalf("past row %v", past)
 	}
 	for _, r := range leadRows(t, m) {
-		if r["key"] == "next_event" && !strings.Contains(r["text"].(string), fmt.Sprintf("GDP, %s", "2026-12-01")) {
+		if r["key"] == "next_event" && !strings.Contains(r["text"].(string), fmt.Sprintf("GDP\uff0c%s", "2026-12-01")) {
 			t.Errorf("next_event %q", r["text"])
 		}
 	}

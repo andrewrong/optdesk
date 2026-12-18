@@ -219,7 +219,7 @@ func TestTightnessSummaryAndDetail(t *testing.T) {
 	if tight["text"] != "\u6b63\u5e38" || tight["state_word"] != "\u6b63\u5e38" {
 		t.Errorf("state word = %v / %v", tight["text"], tight["state_word"])
 	}
-	const wantSummary = "SOFR \u6bd4 IORB \u4f4e 1bp\uff1bSRF \u7528\u91cf\u22480\uff1b" +
+	const wantSummary = "SOFR \u6bd4 IORB \u4f4e 1bp\uff1b\u5e38\u5907\u56de\u8d2d\u4fbf\u5229\u7528\u91cf\u22480\uff1b" +
 		"\u8fd1\u671f\u53ea\u6709\u6708\u672b\u3001\u7ed3\u7b97\u65e5\u7684\u5b63\u8282\u6027\u62ac\u5347\u3002"
 	if tight["summary"] != wantSummary {
 		t.Errorf("summary = %v", tight["summary"])
@@ -239,7 +239,7 @@ func TestTightnessSummaryAndDetail(t *testing.T) {
 	s.Evidence[1] = ls.Evidence{Rule: "srf_used", Series: ls.RPONTTLD, Day: "2026-11-12", Value: "5000000000", Threshold: "0", Fired: true}
 	s.Evidence = s.Evidence[:2]
 	got := viewOf(buildViews(t, LiquidityViews{Flow: okFlow(), State: s}), "tightness")["summary"]
-	if got != "SOFR \u6bd4 IORB \u4f4e 1bp\uff1bSRF \u6709\u7528\u91cf 50\u4ebf\u7f8e\u5143\u3002" {
+	if got != "SOFR \u6bd4 IORB \u4f4e 1bp\uff1b\u5e38\u5907\u56de\u8d2d\u4fbf\u5229\u6709\u7528\u91cf 50\u4ebf\u7f8e\u5143\u3002" {
 		t.Errorf("fired summary = %v", got)
 	}
 }

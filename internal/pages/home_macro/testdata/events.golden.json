@@ -13,12 +13,12 @@
   ],
   "run_status": "partial",
   "card": {
-    "title": "Macro",
-    "say": "Ease neutral，较上周 −0.2。",
+    "title": "宏观",
+    "say": "宽松度 中性，较上周 −0.2。",
     "stale": {
       "data_time": "2026-11-05T00:00:00+08:00",
       "stale_after": "2026-11-09T09:30:00+08:00",
-      "text": "Data day 11-05"
+      "text": "数据日 11-05"
     },
     "ease": {
       "figure": {
@@ -56,8 +56,8 @@
         "75",
         "100"
       ],
-      "reading_text": "Now 56, neutral; fixed scale 0 to 100.",
-      "aria_text": "Ease 56, neutral, 较上周 −0.2; fixed scale 0 to 100, neutral band 33.5 to 66.5."
+      "reading_text": "现为 56，中性；固定刻度 0 至 100。",
+      "aria_text": "宽松度 56，中性，较上周 −0.2；固定刻度 0 至 100，中性区间 33.5 至 66.5。"
     },
     "events": [
       {
@@ -72,7 +72,7 @@
       {
         "date": "2026-12-09",
         "when_text": "仅日期",
-        "name_text": "FOMC decision",
+        "name_text": "FOMC 议息",
         "previous": {
           "reason": "not_built",
           "text": "前值：尚未建成"
@@ -81,7 +81,7 @@
       {
         "date": "2026-12-19",
         "when_text": "仅日期",
-        "name_text": "BoJ decision",
+        "name_text": "日本央行议息",
         "previous": {
           "reason": "not_built",
           "text": "前值：尚未建成"
@@ -92,6 +92,6 @@
       "事件日期按发布日历排列，不含发布时间。"
     ],
     "gaps": [],
-    "data_times_text": "Ease data day 11-05. 事件日期按发布日历排列，不含发布时间。"
+    "data_times_text": "宽松度数据日 11-05。事件日期按发布日历排列，不含发布时间。"
   }
 }

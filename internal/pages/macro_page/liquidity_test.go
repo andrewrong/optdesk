@@ -114,11 +114,11 @@ func TestLiquidityLinesFromResult(t *testing.T) {
 	t.Parallel()
 	m := liqBuild(t, liqConfig(fullResult()))
 	want := []string{
-		"Bank reserves were $2.95tn in the week to Nov 11, up $48bn over 4 weeks and down $112bn over 13 weeks; ON RRP is $0.3bn on Nov 13.",
-		"SOFR was 3.92% on Nov 12, 2.0 bp above IORB 3.90% on Nov 12; its 99th percentile was 3.98% on Nov 12.",
-		"High-yield spread is 3.12% on Nov 12, at the 41st percentile of our stored history since 2023-11-14 (780 days); " +
-			"investment grade 0.89% on Nov 12; Baa minus 10-year 1.62% on Nov 12.",
-		"Chicago Fed NFCI is -0.46 for the week to Nov 6; " + zeroLineNFCI + ".",
+		"\u51c6\u5907\u91d1 2.95 \u4e07\u4ebf\u7f8e\u5143\uff08\u622a\u81f3 11-11 \u5f53\u5468\uff09\uff0c\u8fd1 4 \u5468\u589e\u52a0 480 \u4ebf\u7f8e\u5143\uff0c\u8fd1 13 \u5468\u51cf\u5c11 1120 \u4ebf\u7f8e\u5143\uff1b\u9694\u591c\u9006\u56de\u8d2d\u4f59\u989d 3.0 \u4ebf\u7f8e\u5143\uff0811-13\uff09\u3002", //nolint:lll // escaped Chinese literal
+		"SOFR 3.92%\uff0811-12\uff09\uff0c\u6bd4 IORB \u9ad8 2.0 \u4e2a\u57fa\u70b9\uff0cIORB 3.90%\uff0811-12\uff09\uff1bSOFR \u7b2c 99 \u767e\u5206\u4f4d 3.98%\uff0811-12\uff09\u3002",                                                                                                                             //nolint:lll // escaped Chinese literal
+		"\u9ad8\u6536\u76ca\u503a\u5229\u5dee 3.12%\uff0811-12\uff09\uff0c\u5904\u4e8e\u5df2\u5b58\u5386\u53f2\uff08\u81ea 2023-11-14 \u8d77\uff0c780 \u5929\uff09\u7684\u7b2c 41 \u767e\u5206\u4f4d\uff1b" + //nolint:lll // escaped Chinese literal
+			"\u6295\u8d44\u7ea7\u503a\u5229\u5dee 0.89%\uff0811-12\uff09\uff1bBaa-10y \u5229\u5dee 1.62%\uff0811-12\uff09\u3002",
+		"\u829d\u52a0\u54e5\u8054\u50a8\u91d1\u878d\u72b6\u51b5\u6307\u6570 -0.46\uff08\u622a\u81f3 11-06 \u5f53\u5468\uff09\uff1b" + zeroLineNFCI + "\u3002",
 	}
 	keys := []string{"reserves", "money_market", "credit", "conditions"}
 	for i, w := range want {
@@ -127,7 +127,7 @@ func TestLiquidityLinesFromResult(t *testing.T) {
 			t.Errorf("line %d = %v, want %q", i, l, w)
 		}
 	}
-	if m["liquidity_title"] != "Funding and credit background" {
+	if m["liquidity_title"] != "\u8d44\u91d1\u4e0e\u4fe1\u7528\u80cc\u666f" {
 		t.Errorf("title %v", m["liquidity_title"])
 	}
 	if got := liqTap(m, "stlfsi")["note"]; got != noteStlfsi {
@@ -145,7 +145,7 @@ func TestLiquidityLinesFromResult(t *testing.T) {
 	if r := liqTap(m, "reserves_over_assets")["rows"].([]any)[0].(map[string]any); r["text"] != "12.34%" {
 		t.Errorf("ratio row %v", r)
 	}
-	if r := liqTap(m, "discount_window")["rows"].([]any)[0].(map[string]any); r["text"] != "$5.0bn" {
+	if r := liqTap(m, "discount_window")["rows"].([]any)[0].(map[string]any); r["text"] != "50.0 \u4ebf\u7f8e\u5143" {
 		t.Errorf("discount row %v", r)
 	}
 }
@@ -159,7 +159,7 @@ func TestLiquidityNetLine(t *testing.T) {
 		t.Fatalf("rows = %d", len(rows))
 	}
 	r := rows[0].(map[string]any)
-	if r["text"] != "$5.82tn on Wednesday Nov 5, RRP of Nov 3" || r["data_day"] != "2026-11-05" {
+	if r["text"] != "5.82 \u4e07\u4ebf\u7f8e\u5143\uff0c\u5468\u4e09 11-05\uff0c\u9694\u591c\u9006\u56de\u8d2d\u53d6 11-03" || r["data_day"] != "2026-11-05" {
 		t.Errorf("row %v", r)
 	}
 	if tp["note"] != noteNetLiquidity {
@@ -360,7 +360,7 @@ func TestLiquidityFuncMakesV2(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m["schema_version"] != float64(2) || m["liquidity_title"] != "Funding and credit background" || m["liquidity"] == nil {
+	if m["schema_version"] != float64(2) || m["liquidity_title"] != "\u8d44\u91d1\u4e0e\u4fe1\u7528\u80cc\u666f" || m["liquidity"] == nil {
 		t.Errorf("v2 fields missing: %v", m["schema_version"])
 	}
 	if m["sentence"] != sentenceLiq {
@@ -504,7 +504,7 @@ func TestSofrIorbSameDayText(t *testing.T) {
 	r := fullResult()
 	r.IORB = num("3.9", "2026-11-10")
 	m := liqBuild(t, liqConfig(r))
-	want := "SOFR was 3.92% on Nov 12 and IORB 3.90% on Nov 10; SOFR was 2.0 bp above IORB on Nov 12; its 99th percentile was 3.98% on Nov 12."
+	want := "SOFR 3.92%\uff0811-12\uff09\uff0cIORB 3.90%\uff0811-10\uff09\uff1bSOFR \u6bd4 IORB \u9ad8 2.0 \u4e2a\u57fa\u70b9\uff0811-12\uff09\uff1bSOFR \u7b2c 99 \u767e\u5206\u4f4d 3.98%\uff0811-12\uff09\u3002" //nolint:lll // escaped Chinese literal
 	if got := liqLine(m, 1)["sentence"]; got != want {
 		t.Errorf("got %v", got)
 	}
