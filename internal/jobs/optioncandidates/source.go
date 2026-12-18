@@ -96,6 +96,8 @@ type sourceRun struct {
 	openErr error // the error of the open read, kept for a job that has no fallback to run on
 	quiet   bool  // the read succeeded and the day has no open row: the job of today, no mark and no line
 	open    map[int][]openRow
+	ends    map[string]time.Time // end of each capture (day and slot): the latest received_at of its rows
+	latest  string               // key of the capture that ended last
 	windows map[contracts.Day]sessionWindow
 	excl    exclusionSet
 	exclErr error // the read of the exclusions failed: no chain is read, so no wrong capture slips in
@@ -122,6 +124,24 @@ func (j *job) logger() *slog.Logger {
 	return slog.Default()
 }
 
+// captureKey names the capture a row came from: a capture is one slot of one session day.
+func captureKey(r openRow) string { return r.SessionDay.String() + "/" + r.Slot }
+
+// noteCaptures records when each capture finished and which one finished last. A capture arrives in batches, so its
+// end is the latest received_at of any row of it.
+func (s *sourceRun) noteCaptures(rows []openRow) {
+	s.ends, s.latest = map[string]time.Time{}, ""
+	for _, r := range rows {
+		k := captureKey(r)
+		if r.ReceivedAt.After(s.ends[k]) {
+			s.ends[k] = r.ReceivedAt
+		}
+		if s.latest == "" || s.ends[k].After(s.ends[s.latest]) {
+			s.latest = k
+		}
+	}
+}
+
 // begin reads the open rows of the day once. A nil reader reads nothing; a read error is one warning and leaves
 // every underlying on the eod path.
 func (s *sourceRun) begin(ctx context.Context, days []contracts.Day, windows map[contracts.Day]sessionWindow) {
@@ -139,6 +159,7 @@ func (s *sourceRun) begin(ctx context.Context, days []contracts.Day, windows map
 	}
 	s.quiet = len(rows) == 0
 	s.open = map[int][]openRow{}
+	s.noteCaptures(rows)
 	for _, r := range rows {
 		if s.excl.has(r.InstrumentID, openDay(r, s.day)) {
 			continue
@@ -355,6 +376,8 @@ func (s *sourceRun) fromOpen(
 		}
 		r := byID[int(t.InstrumentID)]
 		q := openQuote(t, r)
+		k := captureKey(r)
+		q.CaptureEndAt, q.NotLatestCapture = s.ends[k], k != s.latest
 		res.quotes = append(res.quotes, q)
 		if t.Right == "P" && s.inWindow(today, dayOK, t.ExpirationDate) {
 			expected++
