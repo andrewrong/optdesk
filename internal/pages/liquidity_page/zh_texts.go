@@ -119,3 +119,13 @@ const (
 	zhPageTitle7    = "接下来 4 周有哪些日子要留意？"
 	zhPageTitle8    = "暂无数据"
 )
+
+const (
+	zhEventEmployment = "非农就业"
+	zhEventRetail     = "零售销售"
+	zhEventFOMC       = "FOMC 议息"
+	zhEventMinutes    = "FOMC 纪要"
+	zhEventBoJ        = "日本央行议息"
+	zhEventQuarterEnd = "季末"
+	zhEventUSTax      = "美国企业缴税日"
+)
