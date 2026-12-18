@@ -33,6 +33,9 @@ type quote struct {
 	Source      string  `json:"source"`
 	Skew        bool    `json:"skew"`
 	OutsideBand bool    `json:"outside_band"`
+
+	at     time.Time // the received_at of an open or refresh row; zero for a close archive quote
+	eodDay string    // the day of the close row of the contract: where its open interest comes from
 }
 
 // refreshObject is the refresh object of the two schemas, a copy of RefreshState.
@@ -95,6 +98,7 @@ func (q quoteSource) of(instrumentID int) quote {
 	if !ok {
 		return q.archive(instrumentID)
 	}
+	eodDay := q.archive(instrumentID).eodDay
 	at := o.ReceivedAt
 	if o.EventTs != nil {
 		at = *o.EventTs
@@ -103,7 +107,8 @@ func (q quoteSource) of(instrumentID int) quote {
 	if o.Slot == openquote.SlotRefresh {
 		source = sourceRefresh
 	}
-	return quote{AsOf: at.In(q.zone).Format(time.TimeOnly), DataType: dataTypeOf(o.MarketDataType), Source: source, Skew: o.Skew, OutsideBand: o.OutsideBand}
+	return quote{AsOf: at.In(q.zone).Format(time.TimeOnly), DataType: dataTypeOf(o.MarketDataType), Source: source, Skew: o.Skew, OutsideBand: o.OutsideBand,
+		at: o.ReceivedAt, eodDay: eodDay}
 }
 
 // archive is the close archive quote of a contract, dated by its end-of-day row, else by the data day.
@@ -112,7 +117,7 @@ func (q quoteSource) archive(instrumentID int) quote {
 	if e, ok := q.eod[instrumentID]; ok {
 		day = eodDay(e, q.day)
 	}
-	return quote{AsOf: archiveText(day), Source: sourceArchive}
+	return quote{AsOf: archiveText(day), Source: sourceArchive, eodDay: day}
 }
 
 // archiveText is the gap word of a day text; a text that is not a day is shown as it is.
@@ -145,6 +150,8 @@ func dataTypeOf(t int) *string {
 // A field the row does not hold is the gap word; it is never filled from the close archive, whose label it would not carry.
 type livePrices struct {
 	Bid, Ask, Delta, IV, Theta, Gamma, Vega, Volume string
+	// Under is the underlying price captured with the row.
+	Under string
 }
 
 // live is the prices of the open or refresh row of an instrument, nil when the quote is a close archive value.
@@ -156,7 +163,7 @@ func (q quoteSource) live(instrumentID int) *livePrices {
 	p := &livePrices{
 		Bid: floatText(o.Bid), Ask: floatText(o.Ask), Delta: floatText(o.Delta),
 		IV: gapText, Theta: greekText(o.ThetaPerCalendarDay), Gamma: greekText(o.Gamma),
-		Vega: greekText(o.VegaPerVolPoint), Volume: floatText(o.Volume),
+		Vega: greekText(o.VegaPerVolPoint), Volume: floatText(o.Volume), Under: floatText(o.UnderlyingPrice),
 	}
 	if iv := floatText(o.IvDecimal); iv != gapText {
 		if s, err := percentOne(iv); err == nil {

@@ -27,6 +27,7 @@ type stockRow struct {
 	Eod   eodText
 	Quote quote
 	Live  *livePrices // the prices of the open or refresh row, nil for a close archive quote
+	Zone  *time.Location
 }
 
 func (r stockRow) ok() bool { return r.C.Status == "ok" }
@@ -132,7 +133,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 		}
 		p.DataTimes = append(p.DataTimes, sourceTime{Source: src, DataTime: zoneTime(spot.At, c.Zone)})
 	}
-	if err := fillTop(&p.Top, rows, spot, live, c.Zone); err != nil {
+	if err := fillTop(&p.Top, rows, spot, live, snapshotOfSpot(rows, spot, live), c.Zone); err != nil {
 		return nil, "", err
 	}
 	if ld.Stale {
@@ -154,7 +155,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 	if err != nil {
 		return nil, "", err
 	}
-	if p.Cards, err = buildCards(rows, chosen, matrix.Cells, yen); err != nil {
+	if p.Cards, err = buildCards(rows, day, chosen, matrix.Cells, yen); err != nil {
 		return nil, "", err
 	}
 	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot, live, yen); err != nil {
@@ -207,7 +208,7 @@ func prepareRows(ctx context.Context, c StockConfig, mine []store.Candidate, day
 		if err != nil {
 			return nil, "", fmt.Errorf("option_boards: gates of instrument %d: %w", r.InstrumentID, err)
 		}
-		rows[i] = stockRow{C: r, Gates: gates, Eod: eodTextFor(eod, r.InstrumentID), Quote: qs.of(r.InstrumentID), Live: qs.live(r.InstrumentID)}
+		rows[i] = stockRow{C: r, Gates: gates, Eod: eodTextFor(eod, r.InstrumentID), Quote: qs.of(r.InstrumentID), Live: qs.live(r.InstrumentID), Zone: c.Zone}
 	}
 	dayNote := ""
 	if n := chainDayNote(eod, dataDay); n != "" {

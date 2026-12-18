@@ -23,8 +23,10 @@ const (
 
 // fillTop writes the stored parts of the top bar; the day change, quote and refresh fields have no source and
 // stay null.
-func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, live bool, zone *time.Location) error {
-	if spot != nil && live {
+func fillTop(t *topBar, rows []stockRow, spot *shared.CurrentPrice, live bool, snap *quote, zone *time.Location) error {
+	if spot != nil && live && snap != nil {
+		t.Spot = new(ZhSpotLabel + spot.Price + " · " + openWhen(*snap, zone))
+	} else if spot != nil && live {
 		t.Spot = new(ZhSpotLabel + spot.Price + " · " + spot.At.In(zone).Format(liveTimeLayout) + ZhLiveMark)
 	} else if spot != nil {
 		t.Spot = new(zhX26 + spot.Price + " · " + spot.At.In(zone).Format(spotTimeLayout) + staleIf(spot.Stale))

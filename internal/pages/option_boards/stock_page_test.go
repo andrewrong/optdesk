@@ -186,7 +186,7 @@ func checkFlagTexts(t *testing.T, p stockPayload, byKey map[string]matrixCell) {
 	if byKey["c103"].Volume != "成交量 无" {
 		t.Errorf("c103 volume = %q", byKey["c103"].Volume)
 	}
-	if len(p.Cards) != 2 || !p.Cards[1].Chosen || p.Cards[0].Chosen || p.Cards[0].Title != "put 62 11-20" {
+	if len(p.Cards) != 3 || !p.Cards[1].Chosen || p.Cards[0].Chosen || p.Cards[0].Title != "put 62 11-20" {
 		t.Errorf("cards = %+v", p.Cards)
 	}
 }
