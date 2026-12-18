@@ -42,7 +42,7 @@ var pageDayKeys = map[string]string{
 // blocks of the table. Any other top-level key of such a page is an unknown block.
 var pageMetaKeys = map[string][]string{
 	"macro_page": {"build_id", "data_times", "ease", "ease_title", "events", "events_title", "gaps", "generated_at", "indicators_title",
-		"lead", "liquidity", "liquidity_title", "notes", "notes_title", "run_id", "run_status", "schema", "schema_version", "scope",
+		"lead", "liquidity", "liquidity_card", "liquidity_title", "notes", "notes_title", "run_id", "run_status", "schema", "schema_version", "scope",
 		"sentence", "stale", "title"},
 	"option_candidates_page": {"build_id", "chain_day", "computed_at", "data_times", "estimate_note", "gaps", "generated_at", "notes",
 		"rule_version", "run_id", "run_status", "schema", "schema_version", "scope", "short_put_list", "short_put_tiers", "stale", "stale_after", "title"},

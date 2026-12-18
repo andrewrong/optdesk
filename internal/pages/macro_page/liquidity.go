@@ -108,6 +108,7 @@ func withLiquidity(ctx context.Context, r store.SeriesReader, c Config, d time.T
 		vm.LiquidityTitle = zhLiquidityTitle
 		vm.Liquidity.BackgroundText = zhLiquidityBackground
 		vm.Liquidity.Views = viewsOf(c.Views(ctx, r, in.Day), res.SOFR.Day)
+		vm.LiquidityCard = cardFor(ctx, r, c, in.Day)
 	}
 	vm.Sentence = sentenceLiq
 	if c.Events != nil {

@@ -48,6 +48,7 @@ func macroGapsConfig(zone *time.Location, buildID string, read compute.ReadingFu
 	cfg := macroPageConfig(zone, buildID, read)
 	cfg.Views = macroViews(sessions, log)
 	cfg.Events = events
+	cfg.Card = liquidityCard(events, sessions)
 	cfg.Window = ownerWindow(owner)
 	cfg.Gaps = gaps
 	if vr != nil {
