@@ -4,7 +4,8 @@
 import { useState } from 'react'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/liquidity_page'
-import { LiquidityChart, type Window } from './LiquidityChart'
+import { colorOf, LiquidityChart, type Window } from './LiquidityChart'
+import { fmt } from './chartLayout'
 import { Spark } from './Spark'
 
 type Question = Payload['questions'][number]
@@ -73,8 +74,13 @@ function Chart({ chart }: { chart: ChartSet }) {
       </div>
             <LiquidityChart shape={chart.shape} w={w} />
       <ul className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" data-legend>
-        {w.series.map((s) => (
-          <li key={s.key} data-series-key={s.key}>
+        {w.series.map((s, i) => (
+          <li key={s.key} data-series-key={s.key} className="flex items-center gap-1">
+            <span
+              data-legend-swatch
+              className="inline-block h-2 w-2 rounded-sm"
+              style={{ backgroundColor: colorOf(i) }}
+            />
             {s.label}
           </li>
         ))}
@@ -82,7 +88,7 @@ function Chart({ chart }: { chart: ChartSet }) {
       <p className="mt-2 text-sm">{w.summary}</p>
       <p className="mt-1 text-xs text-muted-foreground" data-evidence>
         数据：
-        {w.evidence.map((e) => `${e.series} ${e.day} ${e.value}`).join('；')}
+        {w.evidence.map((e) => `${e.series} ${e.day} ${fmt(e.value, 2)}`).join('；')}
       </p>
     </div>
   )
