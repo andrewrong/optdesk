@@ -9,6 +9,7 @@ import { fmt } from './chartLayout'
 import { Spark } from './Spark'
 
 type Question = Payload['questions'][number]
+type Indicator = NonNullable<Payload['indicators']>[number]
 type ChartSet = Question['charts'][number]
 type WindowKey = keyof ChartSet['windows']
 
@@ -149,6 +150,35 @@ function QuestionBlock({ q, index }: { q: Question; index: number }) {
   )
 }
 
+function Indicators({ rows }: { rows: readonly Indicator[] }) {
+  return (
+    <details className={BLOCK} data-indicators>
+      <summary className="cursor-pointer text-sm font-semibold">全部指标 · 查具体数时再打开</summary>
+      <ul className="mt-3 divide-y">
+        {rows.map((r) => (
+          <li key={r.code} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between" data-indicator-row={r.code}>
+            <div className="min-w-0">
+              <div className="text-sm font-medium">{r.name}</div>
+              <div className="text-xs text-muted-foreground">{r.code}</div>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <div className="text-sm">
+                <span className="font-semibold">{r.value}</span>
+                {r.day !== null && <span className="ml-2 text-xs text-muted-foreground">{r.day}</span>}
+                {r.change !== undefined && <span className="ml-2 text-xs text-muted-foreground">{r.change}</span>}
+              </div>
+              <div className="max-w-full overflow-hidden">
+                <Spark points={r.spark} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-muted-foreground">NFCI、STLFSI4 每周会被发布方重估，只供查看。</p>
+    </details>
+  )
+}
+
 export function LiquidityPage({ payload }: { payload: Payload }) {
   return (
     <div className="mx-auto min-w-0 max-w-6xl space-y-4" data-page="liquidity-page">
@@ -160,6 +190,7 @@ export function LiquidityPage({ payload }: { payload: Payload }) {
       {payload.questions.map((q, i) => (
         <QuestionBlock key={q.id} q={q} index={i} />
       ))}
+      {payload.indicators !== undefined && <Indicators rows={payload.indicators} />}
     </div>
   )
 }
