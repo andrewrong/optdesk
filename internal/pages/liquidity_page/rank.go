@@ -80,11 +80,11 @@ func (r Rank) Sentence() string {
 
 // signed writes an amount in yi with a sign, rounded to a whole yi.
 func signed(v float64) string {
-	n := int64(math.Round(v))
-	if n > 0 {
-		return fmt.Sprintf("+%d", n)
+	g := groupInt(v)
+	if math.Round(v) > 0 {
+		return "+" + g
 	}
-	return fmt.Sprintf("%d", n)
+	return g
 }
 
 func percent0(share float64) string { return fmt.Sprintf("%d%%", int(math.Round(share*100))) }
