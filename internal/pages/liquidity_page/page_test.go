@@ -56,6 +56,7 @@ type markerDoc struct {
 	Day   string  `json:"day"`
 	Value float64 `json:"value"`
 	Kind  string  `json:"kind"`
+	Text  string  `json:"text"`
 }
 
 type shadeDoc struct {

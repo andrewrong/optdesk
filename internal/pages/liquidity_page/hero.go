@@ -43,7 +43,7 @@ func (b *build) quantityCard(res compute.Series) cardJSON {
 	}
 	note := zhQuantityCard2 + noData
 	if r, ok := lastPoint(b.ratioSeries()); ok {
-		note = fmt.Sprintf(zhQuantityCard3, pct1(r.Value), monthDay(r.Day))
+		note = fmt.Sprintf(zhQuantityCard3, pct1(r.Value), b.dayText(r.Day))
 	}
 	return card("quantity", title, yi(p.Value), note, &p, b.spark(res))
 }
