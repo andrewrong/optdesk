@@ -181,17 +181,11 @@ it('renders a version 1 payload without the liquidity block', async () => {
   expect(host.querySelector('[data-liquidity]')).toBeNull()
 })
 
-it('renders the liquidity block of the v2 golden after the events', async () => {
+it('renders the ease of the v2 golden without a liquidity block', async () => {
   const payload = v2('golden')
   expect(validateMacroPage(payload).ok).toBe(true)
   await show(payload)
-  const block = host.querySelector('[data-liquidity]')!
-  expect(block.textContent).toContain(payload.liquidity_title)
-  for (const line of payload.liquidity.lines) expect(block.textContent).toContain(line.sentence)
-  expect(
-    host.querySelector('[data-events]')!.compareDocumentPosition(block) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
+  expect(host.querySelector('[data-liquidity]')).toBeNull()
   expect(host.querySelector('[data-ease-figure]')).toBeNull()
   await openEase()
   expect(host.querySelector('[data-ease-figure]')?.textContent).toBe(payload.ease.figure.text)
@@ -201,9 +195,9 @@ it('renders the v2 gap fixture and shows its gap text', async () => {
   const payload = v2('gap')
   expect(validateMacroPage(payload).ok).toBe(true)
   await show(payload)
-  const text = 'reason' in payload.liquidity ? payload.liquidity.text : payload.ease.text
-  if (!('reason' in payload.liquidity)) await openEase()
-  expect(host.textContent).toContain(text)
+  await openEase()
+  expect(host.textContent).toContain('reading_text' in payload.ease ? payload.ease.reading_text : '')
+  expect(host.querySelector('[data-liquidity]')).toBeNull()
 })
 
 it('shows the stale label of the v2 stale fixture', async () => {
@@ -255,11 +249,11 @@ function withV2Fields() {
 }
 const position = (a: Element, b: Element) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
 
-it('TestMacroPageOrder: lead, events, indicators, ease, liquidity, notes; no lead renders without it', async () => {
+it('TestMacroPageOrder: lead, events, indicators, ease, notes; no lead renders without it', async () => {
   const payload = withV2Fields()
   expect(validateMacroPage(payload).ok).toBe(true)
   await show(payload)
-  const order = ['[data-lead]', '[data-events]', '[data-indicators]', '[data-ease-fold]', '[data-liquidity]', '[data-notes]']
+  const order = ['[data-lead]', '[data-events]', '[data-indicators]', '[data-ease-fold]', '[data-notes]']
   const nodes = order.map((sel) => host.querySelector(sel)!)
   nodes.forEach((n, i) => expect(n, order[i]).not.toBeNull())
   for (let i = 1; i < nodes.length; i++) expect(position(nodes[i - 1]!, nodes[i]!), order[i]).toBeTruthy()
@@ -383,7 +377,8 @@ it('validates and renders a schema_version 4 page', async () => {
   // covers: A1
   expect(validateMacroPage(v4()).ok).toBe(true)
   await show(v4())
-  expect(host.querySelector('[data-liquidity]')).not.toBeNull()
+  expect(host.querySelector('[data-events]')).not.toBeNull()
+  expect(host.querySelector('[data-liquidity]')).toBeNull()
 })
 
 it('supports version 4', async () => {
