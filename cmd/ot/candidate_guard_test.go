@@ -372,3 +372,46 @@ func TestGuardAllowsSettingsChange(t *testing.T) {
 		t.Fatalf("alert sent: %v", r.sender.Texts())
 	}
 }
+
+// covers: A1
+func TestCandidateGuardNewUnderlying(t *testing.T) {
+	t.Parallel()
+	for _, cur := range []string{"USD", "JPY"} {
+		t.Run(cur, func(t *testing.T) {
+			t.Parallel()
+			r := newGuardRig()
+			ctx := context.Background()
+			put := func(rows ...store.Candidate) {
+				in := make([]candidatecur.Row, len(rows))
+				for i, c := range rows {
+					in[i] = candidatecur.Row{Candidate: c, Currency: cur}
+				}
+				if _, err := r.g.InsertCandidatesIn(ctx, in); err != nil {
+					t.Fatal(err)
+				}
+			}
+			put(crow(1, 11, "", "run1", guardAt(0)))
+			put(crow(1, 11, "", "run2", guardAt(6)), crow(2, 21, "", "run2", guardAt(6)), crow(2, 22, "", "run2", guardAt(6)))
+			rows, _ := r.mem.CandidatesIn(ctx, guardDay, "short_put", cur)
+			if len(rows) != 3 {
+				t.Fatalf("effective rows %d, want 3 (old underlying plus 2 new rows)", len(rows))
+			}
+		})
+	}
+}
+
+// covers: A2
+func TestCandidateGuardNewAndWorseTogether(t *testing.T) {
+	t.Parallel()
+	r := newGuardRig()
+	r.write(t, crow(1, 11, "", "run1", guardAt(0)), crow(1, 12, "", "run1", guardAt(0)))
+	r.write(t, crow(1, 11, "stale_quote", "run2", guardAt(6)), crow(1, 12, "stale_quote", "run2", guardAt(6)),
+		crow(2, 21, "", "run2", guardAt(6)))
+	eff := r.effective(t)
+	if len(eff) != 3 || okCount(eff) != 3 {
+		t.Fatalf("effective rows %d, ok %d; want 3 ok", len(eff), okCount(eff))
+	}
+	if eff[11].Status != "ok" || eff[21].RunID != "run2" {
+		t.Fatalf("old kept %+v, new %+v", eff[11], eff[21])
+	}
+}

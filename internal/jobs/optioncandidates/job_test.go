@@ -189,10 +189,11 @@ func build(t *testing.T, st CandidateStores, f *fakes, entries ...jobs.WatchEntr
 func TestRerunSameInputsStoresNothing(t *testing.T) {
 	t.Parallel()
 	f := newFakes()
-	j := build(t, f.stores(), f, usEntry())
+	// each Run is a fresh process: the once-per-slot guard lives in one job value
+	newJob := func() contracts.Job { return build(t, f.stores(), f, usEntry()) }
 	var first contracts.JobResult
 	for i := range 2 {
-		res := j.Run(context.Background(), runDay, nil)
+		res := newJob().Run(context.Background(), runDay, nil)
 		if res.Err != nil || res.Returned != 1 || res.Usable != 1 {
 			t.Fatalf("result %+v", res)
 		}
@@ -226,10 +227,11 @@ func TestRunPassesOwnerPutDeltaMax(t *testing.T) {
 	st.Overrides = func(context.Context, time.Time, string) (map[string]string, error) {
 		return map[string]string{"put_delta_max": owner}, nil
 	}
-	j := build(t, st, f, usEntry())
-	j.Run(context.Background(), runDay, nil)
+	// each Run is a fresh process: the once-per-slot guard lives in one job value
+	newJob := func() contracts.Job { return build(t, st, f, usEntry()) }
+	newJob().Run(context.Background(), runDay, nil)
 	owner = "0.4" // the owner changed the setting: the next run uses it
-	j.Run(context.Background(), runDay, nil)
+	newJob().Run(context.Background(), runDay, nil)
 	if len(f.deltaMax) != 2 || f.deltaMax[0] != "0.25" || f.deltaMax[1] != "0.4" {
 		t.Fatalf("put_delta_max per run %v", f.deltaMax)
 	}
@@ -238,10 +240,11 @@ func TestRunPassesOwnerPutDeltaMax(t *testing.T) {
 func TestRerunChangedInputIsNewRun(t *testing.T) {
 	t.Parallel()
 	f := newFakes()
-	j := build(t, f.stores(), f, usEntry())
-	j.Run(context.Background(), runDay, nil)
+	// each Run is a fresh process: the once-per-slot guard lives in one job value
+	newJob := func() contracts.Job { return build(t, f.stores(), f, usEntry()) }
+	newJob().Run(context.Background(), runDay, nil)
 	f.eodRows[0].Bid = new(2.5) // the chain changed between the runs
-	if res := j.Run(context.Background(), runDay, nil); res.Err != nil || res.Returned != 1 {
+	if res := newJob().Run(context.Background(), runDay, nil); res.Err != nil || res.Returned != 1 {
 		t.Fatalf("result %+v", res)
 	}
 	if a, b := f.written[0][0].RunID, f.written[1][0].RunID; a == b {

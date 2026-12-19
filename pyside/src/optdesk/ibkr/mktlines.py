@@ -16,10 +16,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 from collections.abc import Awaitable, Callable, Hashable, Sequence
 from itertools import islice
 from typing import Any
+
+from ib_async import Ticker
 
 _log = logging.getLogger(__name__)
 
@@ -136,6 +139,7 @@ class ReqBook:
         leaves one to cancel.
         """
         self._take(ib, None)
+        _clear_stale_ticker(ib, contract)
         try:
             return ib.reqMktData(contract, ticks, False, False)
         finally:
@@ -206,3 +210,20 @@ class ReqBook:
             ib.cancelMktData(ticker.contract)  # ib_async drops it from its book too
         else:
             ib.client.cancelMktData(req_id)
+
+
+def _clear_stale_ticker(ib: Any, contract: Any) -> None:
+    """Empty the ticker an earlier subscription of this contract left behind.
+
+    ib_async keeps a Ticker after cancelMktData and hands the same object to
+    the next reqMktData with its fields; a new request must start from none.
+    The object stays (cancels and handlers find it), only its values go.
+    """
+    books = getattr(getattr(ib, "wrapper", None), "tickers", None)
+    old = books.get(hash(contract)) if isinstance(books, dict) else None
+    if not isinstance(old, Ticker):
+        return
+    fresh = Ticker(contract=old.contract)
+    for field in dataclasses.fields(old):
+        if field.name != "contract":
+            setattr(old, field.name, getattr(fresh, field.name))

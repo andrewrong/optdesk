@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
@@ -51,10 +53,32 @@ type candidateGuard struct {
 	read  candidatecur.Reader
 	th    guardThresholds
 	alert rejectNotifier
+
+	mu   sync.Mutex
+	kept map[string]map[int]bool // run id -> underlyings of USD short_put whose previous rows were kept
 }
 
 func newCandidateGuard(inner store.CandidateWriter, read candidatecur.Reader, th guardThresholds, alert rejectNotifier) *candidateGuard {
-	return &candidateGuard{inner: inner, read: read, th: th, alert: alert}
+	return &candidateGuard{inner: inner, read: read, th: th, alert: alert, kept: map[string]map[int]bool{}}
+}
+
+// markKept records the underlyings of a run whose previous rows were kept; strategy_result follows this conclusion.
+func (g *candidateGuard) markKept(runID string, rej []candidateRejection) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.kept[runID] == nil {
+		g.kept[runID] = map[int]bool{}
+	}
+	for _, r := range rej {
+		g.kept[runID][r.UnderlyingID] = true
+	}
+}
+
+// keptUnderlyings is the set of underlyings of the run whose previous candidate rows were kept.
+func (g *candidateGuard) keptUnderlyings(runID string) map[int]bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return maps.Clone(g.kept[runID])
 }
 
 func (g *candidateGuard) InsertCandidates(ctx context.Context, rows []store.Candidate) (int, error) {
@@ -148,6 +172,11 @@ func (g *candidateGuard) compare(k runKey, prev, now []candidatecur.Row) ([]cand
 		rej = append(rej, candidateRejection{Currency: k.cur, Symbol: old[0].Issuer, UnderlyingID: ul, Day: string(k.day),
 			OkBefore: okBefore, OkNow: okNow, Reason: reason})
 	}
+	defer func() {
+		if k.kind == "short_put" && k.cur == "USD" {
+			g.markKept(runID, rej)
+		}
+	}()
 	for _, ul := range underlyingOrder(prev) {
 		if _, ok := newBy[ul]; ok {
 			continue
@@ -202,6 +231,9 @@ type contractKey struct {
 
 // judge tells whether the new rows of one underlying are clearly worse than the old ones because of the input.
 func (g *candidateGuard) judge(old, now []candidatecur.Row) (okBefore, okNow int, reason string, worse bool) {
+	if len(old) == 0 {
+		return 0, countOk(now), "", false
+	}
 	if len(now) > 0 && versionsDiffer(old, now) {
 		return 0, 0, "", false
 	}
@@ -240,7 +272,20 @@ func (g *candidateGuard) judge(old, now []candidatecur.Row) (okBefore, okNow int
 	return okBefore, okNow, mainReason(counts), true
 }
 
+func countOk(rows []candidatecur.Row) int {
+	n := 0
+	for _, r := range rows {
+		if r.Status == "ok" {
+			n++
+		}
+	}
+	return n
+}
+
 func versionsDiffer(old, now []candidatecur.Row) bool {
+	if len(old) == 0 || len(now) == 0 {
+		return false
+	}
 	a, b := old[0], now[0]
 	if a.RuleVersion != b.RuleVersion {
 		return true

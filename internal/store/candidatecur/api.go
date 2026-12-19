@@ -15,6 +15,10 @@ import (
 type Row struct {
 	store.Candidate
 	Currency string // three upper-case letters, such as USD or JPY
+	// Slot names the run slot of the rows, such as the job id and scope. When set, InsertCandidatesIn claims
+	// (session day, Slot) of the first row in the same transaction as the rows: a slot already claimed, by any
+	// process, writes nothing and the call returns 0, nil. Empty claims nothing.
+	Slot string
 }
 
 // Reader reads the candidate rows of one currency.

@@ -139,3 +139,44 @@ def test_dividend_waits_for_quote_of_same_conid() -> None:
         assert [(r.key, r.status) for r in readings] == [(key, "ok")]
 
     asyncio.run(run())
+
+
+def test_second_request_waits_for_new_quote() -> None:
+    # covers: A1
+    async def run() -> None:
+        clock = FakeClock()
+        gateway, fake = await opened(clock, lines=2)
+        first, task_a = await collect(gateway, "snapshot", [71])
+        await spin(50)
+        _emit(fake, 71, bid=1.0, ask=1.1)
+        await task_a
+        assert first[0].status == "ok"
+        second, task_b = await collect(gateway, "snapshot", [71])
+        await spin(50)
+        assert fake.subscribed == [71, 71]
+        assert not second  # the old ticker's fields are not an answer
+        _emit(fake, 71, bid=2.0, ask=2.1)
+        await task_b
+        assert dict(second[0].fields)["bid"] == 2.0
+        assert second[0].status == "ok"
+
+    asyncio.run(run())
+
+
+def test_second_request_without_new_tick_is_no_data() -> None:
+    # covers: A2
+    async def run() -> None:
+        clock = FakeClock()
+        gateway, fake = await opened(clock, lines=2)
+        _, task_a = await collect(gateway, "snapshot", [71])
+        await spin(50)
+        _emit(fake, 71, bid=1.0, ask=1.1)
+        await task_a
+        second, task_b = await collect(gateway, "snapshot", [71])
+        await spin(50)
+        await clock.advance(60)
+        await task_b
+        assert second[0].fields == ()
+        assert second[0].status != "ok"
+
+    asyncio.run(run())

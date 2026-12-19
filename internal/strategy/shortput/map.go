@@ -12,7 +12,7 @@ import (
 // inputOf is the rule's input for the snapshot: the put kind only.
 func inputOf(s strategy.Snapshot) compute.CandidateInput {
 	return compute.CandidateInput{
-		RunDay: s.RunDay, ChainDay: s.ChainDay, SessionDays: s.SessionDays, Underlying: s.Underlying,
+		RunDay: s.RunDay, ChainDay: s.ChainDay, RunAt: s.RunAt, SessionDays: s.SessionDays, Underlying: s.Underlying,
 		Spot: s.Spot, Quotes: s.Quotes, BuyPrice: s.BuyPrice, SalePrice: s.SalePrice,
 		Earnings: s.Earnings, Dividend: s.Dividend, Rate: s.Rate, RateDay: s.RateDay, Accounts: s.Accounts,
 		Kinds: []compute.CandidateKind{compute.KindShortPut},

@@ -255,10 +255,10 @@ func checkGuardRow(t *testing.T, r store.Candidate, status, gate, marks, exAmoun
 func TestCallsRerunSameInputsStoresNothing(t *testing.T) {
 	t.Parallel()
 	f, st := heldFakes(1.5)
-	cj := buildCalls(t, st, &fakeDividends{}, f)
+	newJob := func() contracts.Job { return buildCalls(t, st, &fakeDividends{}, f) } // a fresh process per Run
 	var returned []int
 	for range 2 {
-		res := cj.Run(context.Background(), runDay, nil)
+		res := newJob().Run(context.Background(), runDay, nil)
 		if res.Err != nil {
 			t.Fatal(res.Err)
 		}
@@ -280,10 +280,10 @@ func TestCallsRerunSameInputsStoresNothing(t *testing.T) {
 func TestCallsRerunChangedInputIsNewRun(t *testing.T) {
 	t.Parallel()
 	f, st := heldFakes(1.5)
-	cj := buildCalls(t, st, &fakeDividends{}, f)
-	cj.Run(context.Background(), runDay, nil)
+	newJob := func() contracts.Job { return buildCalls(t, st, &fakeDividends{}, f) } // a fresh process per Run
+	newJob().Run(context.Background(), runDay, nil)
 	f.eodRows[1].Bid = new(2.5)
-	if res := cj.Run(context.Background(), runDay, nil); res.Err != nil {
+	if res := newJob().Run(context.Background(), runDay, nil); res.Err != nil {
 		t.Fatal(res.Err)
 	}
 	if a, b := f.written[0][0].RunID, f.written[1][0].RunID; a == b {

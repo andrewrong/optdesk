@@ -1,6 +1,8 @@
 package strategy
 
 import (
+	"time"
+
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
@@ -28,6 +30,7 @@ type Params struct {
 // Snapshot is everything one Evaluate or Manage reads. Days are YYYY-MM-DD, money and rates decimal text.
 type Snapshot struct {
 	RunDay, ChainDay    contracts.Day
+	RunAt               time.Time // instant of the run; the age of a quote is counted against it; zero: no age check
 	SessionDays         []contracts.Day
 	Issuer              string
 	Underlying          string

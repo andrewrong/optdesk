@@ -73,7 +73,7 @@ func newDatabase(t *testing.T) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = c.Close(ctx) }()
-	for _, file := range []string{"0018_candidates.sql", "0027_candidate_settings_version.sql", "0061_candidate_currency.sql"} {
+	for _, file := range []string{"0018_candidates.sql", "0027_candidate_settings_version.sql", "0061_candidate_currency.sql", "0108_candidate_run_slot.sql"} {
 		raw, err := os.ReadFile("../../../migrations/" + file)
 		if err != nil {
 			t.Fatal(err)
@@ -438,4 +438,45 @@ func grantUp(t *testing.T) string {
 	}
 	up, _, _ := strings.Cut(string(raw), "-- +goose Down")
 	return strings.Replace(up, "-- +goose Up", "", 1)
+}
+
+// covers: A2
+func TestOneRunPerSlotInDatabase(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	// two independent stores: the old and the new scheduler process of a deploy
+	a, b := openWriter(t, name), openWriter(t, name)
+	t0 := time.Date(2026, 12, 18, 15, 10, 46, 0, time.UTC)
+	row := func(run string, at time.Time) []candidatecur.Row {
+		c := pgSample(run, at, 42, ptr(1))
+		c.SessionDay = "2026-12-18"
+		return []candidatecur.Row{{Candidate: c, Currency: "USD", Slot: "option_candidates/short_put.us"}}
+	}
+	var wg sync.WaitGroup
+	for i, s := range []*Store{a, b} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.InsertCandidatesIn(ctx, row("run-"+string(rune('a'+i)), t0.Add(time.Duration(i)*7*time.Second))); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	var runs, rows int
+	err := a.db.(pgDB).pool.QueryRow(ctx,
+		`SELECT count(DISTINCT run_id), count(*) FROM candidates.option_candidate WHERE session_day = '2026-12-18'`).Scan(&runs, &rows)
+	if err != nil || runs != 1 || rows != 1 {
+		t.Fatalf("runs %d rows %d err %v, want one run of one row", runs, rows, err)
+	}
+	// a later trigger of the same slot is refused too, and another slot is not
+	if n, err := b.InsertCandidatesIn(ctx, row("run-c", t0.Add(time.Hour))); err != nil || n != 0 {
+		t.Fatalf("later trigger = %d, %v; want 0, nil", n, err)
+	}
+	other := row("run-d", t0.Add(time.Hour))
+	other[0].Slot = "option_candidates/short_put.jp"
+	if n, err := b.InsertCandidatesIn(ctx, other); err != nil || n != 1 {
+		t.Fatalf("other slot = %d, %v; want 1, nil", n, err)
+	}
 }
