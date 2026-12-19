@@ -25,7 +25,7 @@ afterEach(async () => {
 const links = () => [...host.querySelectorAll('a')]
 
 const GROUPS: readonly (readonly [string, readonly (readonly [string, string])[]])[] = [
-  ['市场', [['宏观', '/macro'], ['市场状态', '/market-state']]],
+  ['市场', [['宏观', '/macro'], ['市场状态', '/market-state'], ['流动性', '/liquidity']]],
   ['持仓', [['家庭账户', '/household'], ['持仓明细', '/positions'], ['持有公司', '/held-family'], ['风险', '/risk']]],
   [
     '期权',
@@ -161,7 +161,7 @@ describe('TopNav', () => {
     const flat = rows.map((li) => li.querySelector('a')?.textContent ?? li.textContent)
     expect(flat).toEqual([
       '首页',
-      '市场', '宏观', '市场状态',
+      '市场', '宏观', '市场状态', '流动性',
       '持仓', '家庭账户', '持仓明细', '持有公司', '风险',
       '期权', '候选', '持有期权', '组合结构', '价差腿', '结果', '通知', '跟踪', '盈亏拆分', '策略回放',
       '公司', '自选清单', '价位线', '估值', '导入估值', '数据',
