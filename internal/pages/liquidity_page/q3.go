@@ -17,11 +17,12 @@ func (b *build) spreadSeries() compute.Series {
 
 func (b *build) q3() questionJSON {
 	cs := windowed("c", zhQ31, "line", b.chartC)
-	return questionJSON{ID: "q3", Title: titleQ3, Summary: cs.Windows[defaultWindow].Summary, Charts: []chartSetJSON{cs}}
+	return questionJSON{ID: "q3", Title: titleQ3, Summary: b.q3Summary(), Charts: []chartSetJSON{cs}}
 }
 
 func (b *build) chartC(w window) chartJSON {
 	c := newChart("bp")
+	c.Summary = zhNoteC
 	s := clip(b.spreadSeries(), w.from(b.in.Day))
 	srf := clip(b.data["RPONTTLD"], spreadFrom)
 	srf = clip(srf, w.from(b.in.Day))
@@ -29,7 +30,6 @@ func (b *build) chartC(w window) chartJSON {
 	now, ok := lastPoint(s)
 	if !ok {
 		c.Series = []seriesJSON{seriesOf("spread", zhChartC2, s), seriesOf("srf", zhChartC3, srf)}
-		c.Summary = zhChartC4 + noData + zhHero4
 		return c
 	}
 	c.Markers = extremes(zhChartC5, s, bp)
@@ -46,13 +46,9 @@ func (b *build) chartC(w window) chartJSON {
 			c.ShadeDays = append(c.ShadeDays, shadeJSON(cd))
 		}
 	}
-	hi, lo := c.Markers[0], c.Markers[1]
 	c.Evidence = []evidenceJSON{{"SOFR-IORB", now.Day, now.Value}}
-	c.Summary = fmt.Sprintf(zhChartC6,
-		bp(now.Value), now.Day, w.words(), bp(hi.Value), hi.Day, b.dayKind(hi.Day), bp(lo.Value), lo.Day, b.dayKind(lo.Day))
 	if v, ok := lastPoint(srf); ok {
 		c.Evidence = append(c.Evidence, evidenceJSON{"RPONTTLD", v.Day, v.Value})
-		c.Summary += fmt.Sprintf(zhChartC7, v.Day, yi(v.Value))
 	}
 	return c
 }
@@ -63,4 +59,25 @@ func (b *build) dayKind(day contracts.Day) string {
 		return zhDayKind1 + kindWords(k)
 	}
 	return zhDayKind2
+}
+
+// q3Summary states the latest SOFR minus IORB, its extremes in the default window and the standing repo use.
+func (b *build) q3Summary() string {
+	w := windowByKey(defaultWindow)
+	s := clip(b.spreadSeries(), w.from(b.in.Day))
+	now, ok := lastPoint(s)
+	if !ok {
+		return fmt.Sprintf(zhNoData, zhQ31)
+	}
+	hi, lo := windowHigh(s), windowLow(s)
+	out := fmt.Sprintf(zhSumQ3, bp(now.Value), w.words(), bp(hi.Value), b.dayKindAt(hi.Day), bp(lo.Value), b.dayKindAt(lo.Day))
+	if v, ok := lastPoint(clip(b.data["RPONTTLD"], spreadFrom)); ok {
+		out += fmt.Sprintf(zhSumQ3Repo, yi(v.Value))
+	}
+	return out
+}
+
+// dayKindAt names a day for a reader: its month and day, and whether it is a calendar day.
+func (b *build) dayKindAt(day contracts.Day) string {
+	return monthDay(day) + zhHeroJoin + b.dayKind(day)
 }

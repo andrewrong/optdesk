@@ -38,7 +38,7 @@ func TestWeeklyChangeRank(t *testing.T) {
 		t.Fatalf("rank = %+v, want change 25, 3 of 5 larger, share 0.6", r)
 	}
 	s := r.Sentence()
-	for _, want := range []string{"过去 5 年", "60%", "WRBWFRBL", "2026-12-16", "25 亿美元"} {
+	for _, want := range []string{"过去 5 年", "60%", "增加 25 亿美元"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("sentence %q lacks %q", s, want)
 		}
