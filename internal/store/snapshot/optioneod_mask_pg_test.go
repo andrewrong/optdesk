@@ -25,7 +25,7 @@ func eodInsert(t *testing.T, name string, capture string, inst int, received, ev
  underlying_id, generation, market_data_type, received_at, event_ts, status, currency, snapshot_kind, bid, ask, bid_size,
  ask_size, last, volume, open_interest, underlying_price, underlying_ccy, iv_bid_decimal, iv_mid_decimal, iv_ask_decimal,
  iv_decimal, delta, gamma, theta_per_calendar_day, vega_per_vol_point)
- VALUES ('2026-11-06', $1::uuid, $2, 8, 1, 1, $3::timestamptz, $4::timestamptz, 1, 'USD', 'session', 23.1, 23.8, 404, 162,
+ VALUES ('2026-11-06', $1::uuid, $2, 8, 1, 1, $3::timestamptz, NULLIF($4, '')::timestamptz, 1, 'USD', 'session', 23.1, 23.8, 404, 162,
  23.5, 81, 4006, 714.22, 'USD', 0.2, 0.21, 0.22, 0.21, 0.4, 0.03, -0.08, 0.11)`, capture, inst, received, event)
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestFreshEodQuotePassesThrough(t *testing.T) {
 	name := newMaskDatabase(t)
 	eodInsert(t, name, capA, 9, "2026-11-06 22:10:00+00", "2026-11-06 22:00:00+00")  // exactly 10 minutes
 	eodInsert(t, name, capA, 10, "2026-11-06 22:00:00+00", "2026-11-06 22:05:00+00") // event after receipt
-	eodInsert(t, name, capA, 11, "2026-11-07 02:36:00+00", "null")                   // no event_ts
+	eodInsert(t, name, capA, 11, "2026-11-07 02:36:00+00", "")                       // no event_ts
 	for _, inst := range []int{9, 10, 11} {
 		wantUntouched(t, readView(t, name, "option_eod_r1", inst))
 	}
