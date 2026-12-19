@@ -115,7 +115,7 @@ func TestStockFamilyHasNoName(t *testing.T) {
 func TestStockRouteCarriesTheRefreshState(t *testing.T) {
 	t.Parallel()
 	a, _ := testApp(t, "")
-	for live, want := range map[bool]string{false: "live quotes are off", true: "no symbols on this page"} {
+	for live, want := range map[bool]string{false: "实时报价未开启", true: "本页没有标的"} {
 		rd := siteReaders{cands: demoCandidates{}, names: demoOption{}}
 		if live {
 			rd.live = newLiveRig(t, true, nil, liveNoon).l
