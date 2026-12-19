@@ -24,7 +24,7 @@ import {
 } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import type { LiquidityPage } from '@/generated/liquidity_page.v1'
-import { floorOf, fmt, niceStep, hiOf, hi2, labelBox, lo2, loOf, placeLabels, signed, spanDomain, barsTicks, type Box } from './chartLayout'
+import { floorOf, fmt, niceStep, hiOf, hi2, labelBox, lo2, loOf, placeLabels, lineBoxes, signed, spanDomain, barsTicks, type Box, type LabelOut } from './chartLayout'
 import { pts } from './points'
 
 type ChartSet = LiquidityPage['questions'][number]['charts'][number]
@@ -79,11 +79,24 @@ function clampEnds(rows: Row[], floor: number): Row[] {
   return rows.map((r) => (r.ends === 1 ? { ...r, range: [floor, Number(r.value)] } : r))
 }
 
-function Notes({ markers }: { markers: Window['markers'] }) {
+// The waterfall at a narrow width: every step under the chart, its name and its change.
+function StepList({ rows }: { rows: Row[] }) {
+  return (
+    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-step-list>
+      {rows.map((r) => (
+        <li key={String(r.key)}>
+          {String(r.day)} {r.ends === 1 ? fmt(Number(r.value), 2) : signed(Number(r.value))}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Notes({ texts }: { texts: readonly string[] }) {
   return (
     <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-chart-notes>
-      {markers.map((m, i) => (
-        <li key={`m${i}`}>{m.text}</li>
+      {texts.map((t, i) => (
+        <li key={`m${i}`}>{t}</li>
       ))}
     </ul>
   )
@@ -97,27 +110,62 @@ function WidthProbe({ onNarrow }: { onNarrow: (narrow: boolean) => void }) {
   return null
 }
 
-// Marker texts, placed together so that no text covers another or a reference-line label (placeLabels).
-function MarkerLayer({ w, narrow }: { w: Window; narrow: boolean }) {
+// Boxes the series take on the plot, in pixels: lines (a stacked area: its layer tops) as small boxes along them, bars
+// as the column from zero to the value.
+function dataBoxes(w: Window, shape: ChartSet['shape'], xAt: (day: string) => number, yAt: (v: number) => number, band: number): Box[] {
+  const series = w.series.filter((s) => s.key !== 'srf')
+  if (shape === 'bars') {
+    return series.flatMap((s) =>
+      pts(s.points).map(([day, v]) => ({ x: xAt(day) - band / 2, y: lo2(yAt(v), yAt(0)), w: band, h: hi2(yAt(v), yAt(0)) - lo2(yAt(v), yAt(0)) })),
+    )
+  }
+  const sum = new Map<string, number>()
+  return series.flatMap((s) =>
+    lineBoxes(
+      pts(s.points).map(([day, v]) => {
+        const top = shape === 'stack_area' ? (sum.get(day) ?? 0) + v : v
+        if (shape === 'stack_area') sum.set(day, top)
+        return { x: xAt(day), y: yAt(top) }
+      }),
+    ),
+  )
+}
+
+// Marker texts, placed together so that no text covers another, a reference-line label or a series (placeLabels). A text
+// with no free place near its dot is not drawn: it is reported to the parent, which lists it under the chart.
+function MarkerLayer(props: { w: Window; narrow: boolean; shape: ChartSet['shape']; onUnplaced: (texts: string[]) => void }) {
+  const { w, narrow, shape, onUnplaced } = props
   const area = usePlotArea()
   const xs = useXAxisScale()
   const ys = useYAxisScale()
-  if (!area || !xs || !ys) return null
   const shown = narrow ? w.markers.filter((m) => m.kind === 'now') : w.markers
-  const band = (xs as unknown as { bandwidth?: () => number }).bandwidth?.() ?? 0
-  const items = shown.map((m) => ({ text: m.text, x: Number(xs(m.day)) + band / 2, y: Number(ys(m.value)) }))
-  const taken: Box[] = w.ref_lines.map((r) =>
-    labelBox(r.label, { x: area.x + 4, y: Number(ys(r.value)) + (r.value < 0 ? 13 : -4), anchor: 'start' }),
-  )
-  const spots = placeLabels(items, taken, { x: area.x, y: area.y, w: area.width, h: area.height })
+  const band = (xs as unknown as { bandwidth?: () => number } | undefined)?.bandwidth?.() ?? 0
+  let spots: (LabelOut | null)[] = []
+  if (area && xs && ys) {
+    const xAt = (day: string) => Number(xs(day)) + band / 2
+    const yAt = (v: number) => Number(ys(v))
+    const items = shown.map((m) => ({ text: m.text, x: xAt(m.day), y: yAt(m.value) }))
+    const taken: Box[] = [
+      ...w.ref_lines.map((r) => labelBox(r.label, { x: area.x + 4, y: yAt(r.value) + (r.value < 0 ? 13 : -4), anchor: 'start' as const })),
+      ...dataBoxes(w, shape, xAt, yAt, band),
+    ]
+    spots = placeLabels(items, taken, { x: area.x, y: area.y, w: area.width, h: area.height })
+  }
+  const unplaced = shown.filter((_, i) => area && xs && ys && !spots[i]).map((m) => m.text)
+  const key = unplaced.join('\n')
+  useEffect(() => onUnplaced(key === '' ? [] : key.split('\n')), [key, onUnplaced])
+  if (!area || !xs || !ys) return null
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.label}>
     <g data-marker-labels>
-      {shown.map((m, i) => (
-        <text key={i} x={spots[i]!.x} y={spots[i]!.y} textAnchor={spots[i]!.anchor} fill="var(--foreground)" {...OUTLINE}>
-          {m.text}
-        </text>
-      ))}
+      {shown.map((m, i) => {
+        const spot = spots[i]
+        return spot ? (
+          <text key={i} x={spot.x} y={spot.y} textAnchor={spot.anchor} fill="var(--foreground)" {...OUTLINE}>
+            {m.text}
+          </text>
+        ) : null
+      })}
     </g>
     </ZIndexLayer>
   )
@@ -203,8 +251,10 @@ function seriesNode(shape: ChartSet['shape'], s: Series, color: string, rows: Ro
       </Bar>
     )
   }
-  return <Line {...common} type="monotone" stroke={color} strokeWidth={1.5} dot={false} />
+  return <Line {...common} type="monotone" stroke={color} strokeWidth={1.5} dot={false} connectNulls />
 }
+
+const noop = () => {}
 
 type PanelProps = {
   data: Row[]
@@ -220,6 +270,7 @@ type PanelProps = {
   waterfall?: boolean
   narrow?: boolean
   onNarrow?: (narrow: boolean) => void
+  onUnplaced?: (texts: string[]) => void
   unit?: string
 }
 
@@ -229,6 +280,11 @@ function Panel(p: PanelProps) {
   const config = Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: p.colors[i] }]))
   return (
     <div data-panel={panel}>
+      {panel === 'srf' && (
+        <div className="text-xs text-muted-foreground" data-panel-title>
+          {series.map((s) => s.label).join('、')}
+        </div>
+      )}
       <ChartContainer config={config} className={`${p.height} w-full justify-start`}>
         <ComposedChart data={data} margin={margin}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -246,19 +302,19 @@ function Panel(p: PanelProps) {
           <ChartTooltip content={<ChartTooltipContent />} />
           {waterfall ? (
             <Bar dataKey="range" name={w.unit} className="series-waterfall" isAnimationActive={false}>
-              <LabelList
+              {!p.narrow && <LabelList
                 dataKey="value"
                 content={(props: { x?: unknown; y?: unknown; width?: unknown; index?: number }) => {
                   const r = data[props.index ?? 0]
                   if (!r) return null
-                  const text = r.ends === 1 ? fmt(Number(r.value), 2) : signed(Number(r.value))
+                  const text = r.ends === 1 ? fmt(Number(r.value), 0) : signed(Number(r.value), 0)
                   return (
-                    <text x={Number(props.x) + Number(props.width) / 2} y={Number(props.y) - 4} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
+                    <text data-step-value x={Number(props.x) + Number(props.width) / 2} y={Number(props.y) - 4} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
                       {text}
                     </text>
                   )
                 }}
-              />
+              />}
               {data.map((r, i) => (
                 <Cell
                   key={String(r.key)}
@@ -272,7 +328,7 @@ function Panel(p: PanelProps) {
             series.map((s, i) => seriesNode(shape, s, p.colors[i]!, data))
           )}
           {panel === 'main' && <Overlays w={w} marked={!waterfall} />}
-          {panel === 'main' && !waterfall && <MarkerLayer w={w} narrow={p.narrow ?? false} />}
+          {panel === 'main' && !waterfall && <MarkerLayer w={w} narrow={p.narrow ?? false} shape={shape} onUnplaced={p.onUnplaced ?? noop} />}
           {p.onNarrow && <WidthProbe onNarrow={p.onNarrow} />}
         </ComposedChart>
       </ChartContainer>
@@ -282,6 +338,7 @@ function Panel(p: PanelProps) {
 
 export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Window }) {
   const [narrow, setNarrow] = useState(false)
+  const [unplaced, setUnplaced] = useState<string[]>([])
   const waterfall = shape === 'waterfall'
   const steps = waterfall ? stepRows(w.series) : []
   const domain = waterfall ? stepDomain(steps) : undefined
@@ -293,7 +350,7 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
   const colorFor = (list: readonly Series[]) => list.map((s) => colors[w.series.indexOf(s)]!)
   const mainVals = main.flatMap((s) => pts(s.points).map(([, v]) => Number(v)))
   const barTicks = shape === 'bars' && mainVals.length > 0 ? barsTicks(w, [loOf(mainVals), hiOf(mainVals)]) : undefined
-  const notes = waterfall ? w.markers : narrow ? w.markers.filter((m) => m.kind !== 'now') : []
+  const notes = waterfall ? w.markers.map((m) => m.text) : [...(narrow ? w.markers.filter((m) => m.kind !== 'now').map((m) => m.text) : []), ...unplaced]
   return (
     <div data-chart-body>
       <Panel
@@ -310,12 +367,14 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
         waterfall={waterfall}
         narrow={narrow}
         onNarrow={setNarrow}
+        onUnplaced={setUnplaced}
         unit={w.unit}
       />
       {srf.length > 0 && (
         <Panel panel="srf" data={data} w={w} series={srf} shape={shape} colors={colorFor(srf)} height="h-20" showX unit="" />
       )}
-      <Notes markers={notes} />
+      {waterfall && narrow && <StepList rows={steps} />}
+      <Notes texts={notes} />
     </div>
   )
 }

@@ -78,7 +78,7 @@ export function fmt(v: number, digits: number): string {
   return `${neg && (+int > 0 || frac) ? '-' : ''}${grouped}${frac ? '.' + frac : ''}`
 }
 
-export const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(v < 0 ? -v : v, 2)}`
+export const signed = (v: number, digits = 2) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(v < 0 ? -v : v, digits)}`
 
 export type Box = { x: number; y: number; w: number; h: number }
 export type LabelIn = { text: string; x: number; y: number }
@@ -88,10 +88,10 @@ const hit = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y 
 const inside = (b: Box, area: Box) => b.x >= area.x && b.x + b.w <= area.x + area.w && b.y >= area.y && b.y + b.h <= area.y + area.h
 
 // Where each label's text goes (x, baseline y, anchor), given the dot it names, the boxes already taken by reference
-// labels and the plot area. Each label tries, in turn, above the dot, below it, then further up and down and to either
-// side of the dot, and takes the first place that is inside the plot and clear of every box taken so far; when none is
-// free it keeps the one with the least overlap.
-export function placeLabels(items: readonly LabelIn[], taken: readonly Box[], area: Box): LabelOut[] {
+// labels and data, and the plot area. Each label tries, in turn, above the dot, below it, then further up and down and
+// to either side of the dot, and takes the first place that is inside the plot and clear of every box taken so far;
+// when none is free it gets null: the caller lists that text under the chart instead of drawing it.
+export function placeLabels(items: readonly LabelIn[], taken: readonly Box[], area: Box): (LabelOut | null)[] {
   const placed: Box[] = [...taken]
   return items.map((it) => {
     const tries: LabelOut[] = []
@@ -107,10 +107,24 @@ export function placeLabels(items: readonly LabelIn[], taken: readonly Box[], ar
       const dx = clamp(box.x, area.x, area.x + area.w - box.w) - box.x
       return { ...t, x: t.x + dx, y: clamp(t.y, area.y + 11, area.y + area.h - 3) }
     }
-    const pick = tries.map(shifted).find(fits) ?? shifted(tries[0]!)
-    placed.push(labelBox(it.text, pick))
-    return pick
+    const pick = tries.map(shifted).find(fits)
+    if (pick) placed.push(labelBox(it.text, pick))
+    return pick ?? null
   })
+}
+
+// Small boxes along a polyline of pixel points, close enough that a label box cannot slip between two of them.
+export function lineBoxes(pts: readonly { x: number; y: number }[]): Box[] {
+  const out: Box[] = []
+  const gap = 4
+  pts.forEach((p, i) => {
+    const q = pts[i + 1]
+    const dx = q ? q.x - p.x : 0
+    const dy = q ? q.y - p.y : 0
+    const n = floorOf((dx < 0 ? -dx : dx) / gap + (dy < 0 ? -dy : dy) / gap) + 1
+    for (let k = 0; k < (q ? n : 1); k++) out.push({ x: p.x + (dx * k) / n - 2, y: p.y + (dy * k) / n - 2, w: 4, h: 4 })
+  })
+  return out
 }
 
 // The box a label's text takes: 11px per character wide (the widest, CJK), 14px high, around its anchor.

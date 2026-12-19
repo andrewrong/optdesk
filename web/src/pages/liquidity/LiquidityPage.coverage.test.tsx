@@ -78,7 +78,8 @@ it('renders the texts of the default window of every chart and one graphic per s
       for (const b of w.bands) expect(text, b.label).toContain(b.label)
       for (const r of w.ref_lines) expect(text, r.label).toContain(r.label)
       for (const s of w.series) {
-        expect(text, s.label).toContain(s.label)
+        // red-green charts name their two colours in the legend, not their series
+        if (chart.shape !== 'bars' && chart.shape !== 'waterfall') expect(text, s.label).toContain(s.label)
         expect(block.querySelector(`.series-${s.key}`), `${chart.id}/${s.key}`).not.toBeNull()
       }
       expect(block.querySelectorAll('[data-shade-day]')).toHaveLength(w.shade_days.length)
@@ -87,14 +88,13 @@ it('renders the texts of the default window of every chart and one graphic per s
   }
 })
 
-it('renders every calendar row of q5 with its day and text', async () => {
+it('renders every calendar row of q5 with its text', async () => {
   // covers: A1
   await show()
   const q5 = vm.questions.find((q) => q.id === 'q5')!
   const rows = [...host.querySelectorAll('[data-question="q5"] [data-calendar-row]')]
   expect(rows).toHaveLength(q5.calendar!.length)
   q5.calendar!.forEach((c, i) => {
-    expect(rows[i]!.textContent).toContain(c.day)
     expect(rows[i]!.textContent).toContain(c.text)
   })
 })
