@@ -202,6 +202,9 @@ type contractKey struct {
 
 // judge tells whether the new rows of one underlying are clearly worse than the old ones because of the input.
 func (g *candidateGuard) judge(old, now []candidatecur.Row) (okBefore, okNow int, reason string, worse bool) {
+	if len(old) == 0 {
+		return 0, countOk(now), "", false
+	}
 	if len(now) > 0 && versionsDiffer(old, now) {
 		return 0, 0, "", false
 	}
@@ -240,7 +243,20 @@ func (g *candidateGuard) judge(old, now []candidatecur.Row) (okBefore, okNow int
 	return okBefore, okNow, mainReason(counts), true
 }
 
+func countOk(rows []candidatecur.Row) int {
+	n := 0
+	for _, r := range rows {
+		if r.Status == "ok" {
+			n++
+		}
+	}
+	return n
+}
+
 func versionsDiffer(old, now []candidatecur.Row) bool {
+	if len(old) == 0 || len(now) == 0 {
+		return false
+	}
 	a, b := old[0], now[0]
 	if a.RuleVersion != b.RuleVersion {
 		return true
