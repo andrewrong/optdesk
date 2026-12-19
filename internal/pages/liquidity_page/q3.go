@@ -32,7 +32,7 @@ func (b *build) chartC(w window) chartJSON {
 		c.Series = []seriesJSON{seriesOf("spread", zhChartC2, s), seriesOf("srf", zhChartC3, srf)}
 		return c
 	}
-	c.Markers = extremes(zhChartC5, s, bp)
+	c.Markers = extremes("", s, bp)
 	keep := map[contracts.Day]bool{}
 	for _, m := range c.Markers {
 		keep[m.Day] = true
@@ -79,5 +79,5 @@ func (b *build) q3Summary() string {
 
 // dayKindAt names a day for a reader: its month and day, and whether it is a calendar day.
 func (b *build) dayKindAt(day contracts.Day) string {
-	return monthDay(day) + zhHeroJoin + b.dayKind(day)
+	return b.dayText(day) + zhHeroJoin + b.dayKind(day)
 }

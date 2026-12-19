@@ -61,7 +61,7 @@ func (b *build) chartA2(w window) chartJSON {
 	if !ok {
 		return c
 	}
-	c.Markers = extremes(zhChartA22, s, pct1)
+	c.Markers = extremes("", s, pct1)
 	hi, lo := c.Markers[0], c.Markers[1]
 	c.Bands = []bandJSON{{From: lo.Value, To: hi.Value, Label: zhChartA23 + w.words() + zhChartA24}}
 	c.Evidence = []evidenceJSON{{"WRBWFRBL/TLAACBW027SBOG", now.Day, now.Value}}
