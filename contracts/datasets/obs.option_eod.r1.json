@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://optdesk.invalid/datasets/obs.option_eod.r1.json",
   "title": "OptionEod",
-  "description": "obs.option_eod r1: in-session daily chain snapshot of one option contract on one session day.",
+  "description": "obs.option_eod r1: in-session daily chain snapshot of one option contract on one session day. A row whose received_at is more than 10 minutes after its event_ts is an old quote stored again: the stored row is unchanged, but rd.option_eod_r1 reads its bid, ask, bid_size, ask_size, last, volume, iv_* and greeks as null and status as 2, and open_interest as stored; a row with event_ts null or a difference of 10 minutes or less is read as stored. rd.option_day_r1 applies the same rule to a row of source option_eod whose (session_day, instrument_id, received_at) matches such a row.",
   "type": "object",
   "additionalProperties": false,
   "required": ["session_day", "capture_id", "instrument_id", "underlying_id", "generation", "market_data_type", "received_at", "event_ts", "status", "error_code", "currency", "snapshot_kind", "terms_version_id", "bid", "ask", "bid_size", "ask_size", "last", "volume", "open_interest", "oi_asof_date", "underlying_price", "underlying_ccy", "underlying_event_ts", "iv_bid_decimal", "iv_mid_decimal", "iv_ask_decimal", "iv_decimal", "delta", "gamma", "theta_per_calendar_day", "vega_per_vol_point"],

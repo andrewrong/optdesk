@@ -2,7 +2,7 @@
 
 # obs.option_eod r1
 
-obs.option_eod r1: in-session daily chain snapshot of one option contract on one session day.
+obs.option_eod r1: in-session daily chain snapshot of one option contract on one session day. A row whose received_at is more than 10 minutes after its event_ts is an old quote stored again: the stored row is unchanged, but rd.option_eod_r1 reads its bid, ask, bid_size, ask_size, last, volume, iv_* and greeks as null and status as 2, and open_interest as stored; a row with event_ts null or a difference of 10 minutes or less is read as stored. rd.option_day_r1 applies the same rule to a row of source option_eod whose (session_day, instrument_id, received_at) matches such a row.
 
 | column | type | nullable | meaning |
 |---|---|---|---|
