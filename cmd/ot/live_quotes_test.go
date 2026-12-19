@@ -192,7 +192,7 @@ func TestLiveRefreshOverlaysRowsWithTheRefreshSlot(t *testing.T) {
 	stored2 := contracts.OptionOpen{InstrumentID: 999, Slot: "0945", ReceivedAt: liveNoon.Add(-time.Hour)}
 	r.l.d.Stored = storedRows{stored, stored2}
 	a := r.l.refresh(t.Context(), []string{"aapl"})
-	if !strings.HasPrefix(a.Notice, "3 of 3 quotes fresh") || a.Fresh != 3 || a.Total != 3 {
+	if !strings.HasPrefix(a.Notice, "3/3 条报价为最新") || a.Fresh != 3 || a.Total != 3 {
 		t.Fatalf("answer %+v", a)
 	}
 	rows, err := r.l.OptionOpen(t.Context(), liveDay)
@@ -219,7 +219,7 @@ func TestLiveRefreshReusesUnderSixtySeconds(t *testing.T) {
 	r.l.refresh(t.Context(), []string{"AAPL"})
 	r.clk.add(41 * time.Second)
 	a := r.l.refresh(t.Context(), []string{"AAPL"})
-	if !strings.HasPrefix(a.Notice, "reused, 41 s old") || r.brk.calls.Load() != 1 {
+	if !strings.HasPrefix(a.Notice, "沿用 41 秒前的报价") || r.brk.calls.Load() != 1 {
 		t.Fatalf("%+v calls %d", a, r.brk.calls.Load())
 	}
 	r.clk.add(20 * time.Second)
@@ -234,12 +234,12 @@ func TestLiveRefreshMarketClosedAsksNothing(t *testing.T) {
 	r := newLiveRig(t, false, liveItems(1, 3), liveNoon)
 	r.l.d.Stored = storedRows{{InstrumentID: 100, Slot: "0945", ReceivedAt: time.Date(2026, 11, 11, 14, 45, 0, 0, time.UTC)}}
 	a := r.l.refresh(t.Context(), []string{"AAPL"})
-	if a.Notice != "market closed; stored quotes of 09:45" || r.brk.calls.Load() != 0 {
+	if a.Notice != "休市中；已存报价时间 09:45" || r.brk.calls.Load() != 0 {
 		t.Fatalf("%+v calls %d", a, r.brk.calls.Load())
 	}
 	// after the close of an early-close day the same: the calendar's close is the end of the session
 	r = newLiveRig(t, true, liveItems(1, 3), time.Date(2026, 11, 11, 21, 0, 0, 0, time.UTC))
-	if a := r.l.refresh(t.Context(), []string{"AAPL"}); !strings.HasPrefix(a.Notice, "market closed") || r.brk.calls.Load() != 0 {
+	if a := r.l.refresh(t.Context(), []string{"AAPL"}); !strings.HasPrefix(a.Notice, "休市中") || r.brk.calls.Load() != 0 {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -248,7 +248,7 @@ func TestLiveRefreshNoPlanAsksNothing(t *testing.T) {
 	t.Parallel()
 	r := newLiveRig(t, true, nil, liveNoon)
 	a := r.l.refresh(t.Context(), []string{"AAPL"})
-	if a.Notice != "no plan today" || r.brk.calls.Load() != 0 {
+	if a.Notice != "今日没有计划" || r.brk.calls.Load() != 0 {
 		t.Fatalf("%+v calls %d", a, r.brk.calls.Load())
 	}
 }
@@ -330,7 +330,7 @@ func TestLiveRefreshAtMostThirtyCallsAnHour(t *testing.T) {
 	// 30 calls in 31 minutes: the 31st is refused until the first leaves the hour
 	r.clk.add(61 * time.Second)
 	a := r.l.refresh(t.Context(), []string{"AAPL"})
-	if !strings.Contains(a.Notice, "at most 30") || r.brk.calls.Load() != 30 {
+	if !strings.Contains(a.Notice, "每小时最多刷新 30 次") || r.brk.calls.Load() != 30 {
 		t.Fatalf("%+v calls %d", a, r.brk.calls.Load())
 	}
 }
@@ -343,7 +343,7 @@ func TestLiveRefreshWaitsForARunningCall(t *testing.T) {
 	go func() { done <- r.l.refresh(t.Context(), []string{"AAPL"}) }()
 	<-r.brk.entered
 	// other symbols: the wait ends at 3 s (the fake After fires at once) with the busy notice, nothing asked
-	if a := r.l.refresh(t.Context(), []string{"MSFT"}); a.Notice != "another refresh is running, try again" {
+	if a := r.l.refresh(t.Context(), []string{"MSFT"}); a.Notice != "另一次刷新正在进行，请稍后再试" {
 		t.Fatalf("other symbols: %+v", a)
 	}
 	// same symbols: wait for the first call, then reuse its rows
@@ -357,7 +357,7 @@ func TestLiveRefreshWaitsForARunningCall(t *testing.T) {
 	<-waiting // the second call found the slot taken and is waiting for it
 	close(r.brk.block)
 	first, second := <-done, <-same
-	if first.Total != 3 || !strings.HasPrefix(second.Notice, "reused, ") || r.brk.calls.Load() != 1 {
+	if first.Total != 3 || !strings.HasPrefix(second.Notice, "沿用 ") || r.brk.calls.Load() != 1 {
 		t.Fatalf("first %+v second %+v calls %d", first, second, r.brk.calls.Load())
 	}
 }
@@ -370,7 +370,7 @@ func TestLiveRefreshDeadGatewayFallsBackWith200(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/options/refresh", strings.NewReader(`{"symbols":["AAPL"]}`)))
 	var got liveAnswer
-	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Notice != "pyside is not reachable; stored quotes shown" {
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Notice != "行情服务连不上，显示已存报价" {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 	// a gateway that answers every item with an error: the rows are dropped, the stored ones stay
@@ -378,7 +378,7 @@ func TestLiveRefreshDeadGatewayFallsBackWith200(t *testing.T) {
 	r.brk.err = errors.New("boom")
 	a := r.l.refresh(t.Context(), []string{"AAPL"})
 	rows, _ := r.l.OptionOpen(t.Context(), liveDay)
-	if a.Fresh != 0 || a.Total != 3 || !strings.HasPrefix(a.Notice, "0 of 3 quotes fresh, 3 from ") || len(rows) != 0 {
+	if a.Fresh != 0 || a.Total != 3 || !strings.HasPrefix(a.Notice, "0/3 条报价为最新，3 条来自") || len(rows) != 0 {
 		t.Fatalf("%+v rows %d", a, len(rows))
 	}
 }
@@ -415,11 +415,11 @@ func TestLiveStateEnabledFollowsTheSession(t *testing.T) {
 		t.Errorf("open: %+v", s)
 	}
 	r.l.refresh(t.Context(), []string{"AAPL"})
-	if s := r.l.state(t.Context(), []string{"AAPL"}); !strings.HasPrefix(s.Notice, "3 of 3 quotes fresh") || s.Fresh != 3 || s.Total != 3 {
+	if s := r.l.state(t.Context(), []string{"AAPL"}); !strings.HasPrefix(s.Notice, "3/3 条报价为最新") || s.Fresh != 3 || s.Total != 3 {
 		t.Errorf("after a call: %+v", s)
 	}
 	closed := newLiveRig(t, false, nil, liveNoon)
-	if s := closed.l.state(t.Context(), []string{"AAPL"}); s.Enabled || s.Reason != "market closed" {
+	if s := closed.l.state(t.Context(), []string{"AAPL"}); s.Enabled || s.Reason != "休市中" {
 		t.Errorf("closed: %+v", s)
 	}
 	var off *liveQuotes
@@ -483,7 +483,7 @@ func TestLiveRefreshFormRedirectsToTheStockPage(t *testing.T) {
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	s := r.l.state(t.Context(), []string{"AAPL"})
-	if !strings.HasPrefix(s.Notice, "3 of 3 quotes fresh") || s.Fresh != 3 || s.Total != 3 {
+	if !strings.HasPrefix(s.Notice, "3/3 条报价为最新") || s.Fresh != 3 || s.Total != 3 {
 		t.Errorf("state after the form call: %+v", s)
 	}
 }

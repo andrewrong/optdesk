@@ -35,7 +35,7 @@ func TestLiveTargetsErrorLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := l.refresh(t.Context(), []string{"AAPL"})
-	if a.Notice != "stored quotes shown: the plan could not be read" {
+	if a.Notice != "读取计划失败，显示已存报价" {
 		t.Fatalf("notice %q", a.Notice)
 	}
 	out := buf.String()

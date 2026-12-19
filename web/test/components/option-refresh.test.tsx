@@ -26,7 +26,7 @@ afterEach(async () => {
 const refresh = (enabled: boolean) => ({
   enabled,
   fresh_count: 0,
-  notice: 'market closed; stored quotes of 09:45',
+  notice: '休市中；已存报价时间 09:45',
   symbols: ['AAPL'] as ['AAPL'],
   total_count: 3,
 })
@@ -34,7 +34,7 @@ const refresh = (enabled: boolean) => ({
 it('disables the button when refresh.enabled is false and shows the notice', async () => {
   await show(<OptionRefresh refresh={refresh(false)} />)
   expect(host.querySelector<HTMLButtonElement>('[data-refresh-button]')?.disabled).toBe(true)
-  expect(host.querySelector('[data-refresh-notice]')?.textContent).toContain('market closed')
+  expect(host.querySelector('[data-refresh-notice]')?.textContent).toContain('休市中')
 })
 
 it('posts the symbols of the payload to the refresh route and disables itself while the call runs', async () => {
