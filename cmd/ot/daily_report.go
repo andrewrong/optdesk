@@ -151,14 +151,14 @@ type pgQuality struct{ r *findingpg.QualityReader }
 func (p pgQuality) Close() error { return p.r.Close() }
 
 func (p pgQuality) Quality(ctx context.Context, q datacheck.QualityQuery) ([]datacheck.DatasetQuality, error) {
-	rows, err := p.r.Quality(ctx, q.Day, q.Currency, q.ExpectedDataType)
+	rows, err := p.r.Quality(ctx, q.Day, q.Currency, q.ExpectedDataType, q.OldQuoteMinutes)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]datacheck.DatasetQuality, 0, len(rows))
 	for _, r := range rows {
 		d := datacheck.DatasetQuality{Dataset: r.Dataset, Rows: r.Rows, BidAskMissing: r.BidAskMissing, PriceMissing: r.PriceMissing,
-			Instruments: r.Instruments, IdenticalInstruments: r.IdenticalInstruments, LateRows: r.LateRows}
+			Instruments: r.Instruments, IdenticalInstruments: r.IdenticalInstruments, LateRows: r.LateRows, OldRows: r.OldRows}
 		for _, b := range r.Batches {
 			d.Batches = append(d.Batches, datacheck.BatchQuality{Batch: b.Batch, Rows: b.Rows, Stale: b.Stale})
 		}

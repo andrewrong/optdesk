@@ -139,7 +139,9 @@ func (j *job) reportText(ctx context.Context, day contracts.Day) (string, error)
 		return "", fmt.Errorf("read cells: %w", err)
 	}
 	rs := j.st.Report
-	q, err := rs.Quality.Quality(ctx, QualityQuery{Day: day, Currency: rs.Currency, ExpectedDataType: rs.ExpectedDataType})
+	q, err := rs.Quality.Quality(ctx, QualityQuery{
+		Day: day, Currency: rs.Currency, ExpectedDataType: rs.ExpectedDataType, OldQuoteMinutes: j.m.Report.OldQuoteMinutes,
+	})
 	if err != nil {
 		return "", fmt.Errorf("read quality: %w", err)
 	}
@@ -196,6 +198,9 @@ func (j *job) anomalies(q []DatasetQuality) []string {
 		}
 		if batches > 0 {
 			out = append(out, fmt.Sprintf("%s 整批退回旧数据 %d 批（%d/%d）", d.Dataset, batches, stale, rows))
+		}
+		if d.Rows > 0 && d.OldRows > 0 && d.OldRows*100 >= th.OldQuotePct*d.Rows {
+			out = append(out, fmt.Sprintf("%s 旧报价 %d/%d（event_ts 早于接收 %d 分钟以上）", d.Dataset, d.OldRows, d.Rows, th.OldQuoteMinutes))
 		}
 		if d.LateRows > 0 {
 			out = append(out, fmt.Sprintf("%s 补跑超出窗口 %d 行", d.Dataset, d.LateRows))

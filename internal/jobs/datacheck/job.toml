@@ -18,3 +18,5 @@ bid_ask_missing_pct = 10
 identical_pct = 50
 identical_min_instruments = 5
 stale_batch_pct = 50
+old_quote_minutes = 10
+old_quote_pct = 1
