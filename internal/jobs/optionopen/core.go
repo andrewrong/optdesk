@@ -274,6 +274,7 @@ func (c *Core) stock(ctx context.Context, st *runState, all []Target) {
 		return
 	}
 	st.holes = append(st.holes, lb.holes...)
+	spot, spotTs = c.refreshSpot(ctx, st, ts[0].Under, spot, spotTs)
 	groups, exps := c.sort(st, lb, ts, spot, spotTs)
 	c.askGroups(ctx, st, groups, exps, spot, spotTs)
 }
@@ -483,8 +484,12 @@ func (c *Core) group(ctx context.Context, st *runState, g []Target, start float6
 	end, endTs := c.endSpot(ctx, st, g, start, startTs, retry)
 	skew := start > 0 && end > 0 && math.Abs(end/start-1) >= skewMove
 	n := len(st.rows)
-	c.addGroup(ctx, st, g, as, requested, groupEnd{skew, end, endTs})
-	clearSpot(st.rows[n:], end)
+	price, priceTs := end, endTs
+	if start > 0 {
+		price, priceTs = start, startTs // the rows carry the price taken as the batch started
+	}
+	c.addGroup(ctx, st, g, as, requested, groupEnd{skew, price, priceTs})
+	clearSpot(st.rows[n:], price)
 	c.flush(ctx, st, false)
 	return end, endTs
 }
