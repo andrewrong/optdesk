@@ -4,10 +4,30 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import type { RecaptureState } from '@/generated/option_candidates_page.v2'
-import { postRecapture } from '@/shell/recapture'
+import { RecaptureError, postRecapture } from '@/shell/recapture'
 import { requestRefetch } from '@/shell/refetch'
 
 export type { RecaptureState }
+
+const REASONS: Record<number, string> = {
+  409: '已有一个重抓请求在进行，请等它结束后再试',
+  422: '请求的标的或市场无法识别，未提交',
+  503: '重抓服务暂时不可用，请稍后再试',
+}
+const NETWORK_REASON = '网络连接失败，请检查网络后再试'
+
+function FailReason({ error }: { error: unknown }) {
+  const status = error instanceof RecaptureError ? error.status : 0
+  if (status === 403) {
+    return (
+      <>
+        需要先登录 owner：<a href="/owner-login" className="underline">去登录</a>
+      </>
+    )
+  }
+  if (status === 0) return <>{NETWORK_REASON}</>
+  return <>{REASONS[status] ?? '提交失败，请稍后再试'}</>
+}
 
 const POLL_MS = 5000
 const keyOf = (market: string, symbol: string) => `${market}:${symbol}`
@@ -55,15 +75,15 @@ export function RecaptureProvider({
 export function RecaptureButton({ market, symbol }: { market: string; symbol: string }) {
   const { states, post } = useContext(RecaptureContext)
   const [posting, setPosting] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null)
   const key = keyOf(market, symbol)
   const state = states.get(key)
   const busy = posting || (state !== undefined && isOpen(state))
   const click = () => {
     setPosting(true)
-    setFailed(false)
+    setFailed(null)
     post(market, symbol)
-      .catch(() => setFailed(true))
+      .catch((error: unknown) => setFailed({ error }))
       .finally(() => setPosting(false))
   }
   return (
@@ -81,7 +101,11 @@ export function RecaptureButton({ market, symbol }: { market: string; symbol: st
           {state.reason_text}
         </span>
       ) : null}
-      {failed ? <span data-recapture-reason={key}>提交失败，请稍后再试</span> : null}
+      {failed ? (
+        <span data-recapture-reason={key}>
+          <FailReason error={failed.error} />
+        </span>
+      ) : null}
     </span>
   )
 }
