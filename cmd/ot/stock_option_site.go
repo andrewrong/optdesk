@@ -43,7 +43,7 @@ func stockBuild(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 		syms = stockSymbols(ctx, jp, rd, day, key)
 	}
 	cfg := stockConfig(a, rd, key, sitePrice(a, rd, clk.Now))
-	cfg.Candidates = cands
+	cfg.Candidates = rd.live.candidates(cands)
 	if market == "JP" {
 		cfg.Currency = instrumentclass.CurrencyJPY
 	}
