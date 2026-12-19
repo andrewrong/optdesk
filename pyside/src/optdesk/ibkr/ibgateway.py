@@ -22,8 +22,8 @@ from typing import Any
 
 from ib_async import IB, Contract, RequestError
 
+from optdesk.ibkr import freshness, resolve_check, spec
 from optdesk.ibkr import quote_recovery as qr
-from optdesk.ibkr import resolve_check, spec
 from optdesk.ibkr.accounts import drop_resubscribe, read_account, read_executions
 from optdesk.ibkr.api import DividendKey, DividendReading, HistoryBar, HistoryRequest
 from optdesk.ibkr.dividends import Release, TickError, TickText, read_dividend
@@ -576,7 +576,7 @@ class IbGateway:
                 if ticker is not None and watch is not None:
                     ticker.updateEvent -= watch
                 self._pacer.cancel(lambda: self._book.cancel(ib, contract, held))
-            got = ticker_fields(ticker)
+            got = freshness.drop_stale(con_id, ticker_fields(ticker), sent)
             missing = missing_fields(
                 row_spec, ticker, got, job.error[0] if job.error else 0, grace_ended
             )
