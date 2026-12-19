@@ -54,7 +54,7 @@ func (s *Store) InsertCandidatesIn(ctx context.Context, rows []candidatecur.Row)
 		}
 		args = append(args, append(a, r.Currency))
 	}
-	n, err := s.db.InsertAll(ctx, insertInSQL, args)
+	n, err := s.insertAll(ctx, insertInSQL, args, rows[0].Slot)
 	if err != nil {
 		err = fmt.Errorf("candidate: insert: %w", err)
 		if isConstraintViolation(err) {

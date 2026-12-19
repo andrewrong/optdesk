@@ -45,8 +45,13 @@ func NewWithCalls(
 // Run reads the stores and the newest dividend row of each watched US underlying and writes the rows of the day
 // under a new run id: puts first, then covered calls, then held-call guards. Nothing is written when a read fails.
 //
-//nolint:funlen // the run params of the owner add two statements to a body that is otherwise unchanged
-func (j *callsJob) Run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
+
+func (j *callsJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	return j.once(ctx, day, func() contracts.JobResult { return j.run(ctx, day, keys) })
+}
+
+//nolint:funlen // the body of Run, unchanged
+func (j *callsJob) run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
 	us, skipped := j.split()
 	src := newSourceRun(j.job, day)
 	defer func() {

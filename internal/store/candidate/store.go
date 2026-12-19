@@ -83,6 +83,27 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	return &Store{db: pgDB{pool: pool}}, nil
 }
 
+// claimingDB is a database that can claim a run slot and insert the rows in one transaction.
+type claimingDB interface {
+	// InsertClaimed runs claimSQL with claim; when it inserts no row (the slot is taken) nothing else is written
+	// and the result is 0, nil. Otherwise it runs as InsertAll in the same transaction.
+	InsertClaimed(ctx context.Context, claimSQL string, claim []any, sql string, rows [][]any) (int, error)
+}
+
+const claimSQL = `INSERT INTO candidates.run_slot (session_day, slot, run_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`
+
+// insertAll writes the rows; with a slot it first claims (session day, slot) in the same transaction.
+func (s *Store) insertAll(ctx context.Context, sql string, args [][]any, slot string) (int, error) {
+	if slot == "" {
+		return s.db.InsertAll(ctx, sql, args)
+	}
+	cd, ok := s.db.(claimingDB)
+	if !ok {
+		return 0, errors.New("the database cannot claim a run slot")
+	}
+	return cd.InsertClaimed(ctx, claimSQL, []any{args[0][0], slot, args[0][1]}, sql, args)
+}
+
 // Close releases the connections.
 func (s *Store) Close() error { return s.db.Close() }
 
@@ -236,4 +257,31 @@ func (d pgDB) Select(ctx context.Context, sql string, args []any, scan func(scan
 func (d pgDB) Close() error {
 	d.pool.Close()
 	return nil
+}
+
+func (d pgDB) InsertClaimed(ctx context.Context, claimSQL string, claim []any, sql string, rows [][]any) (int, error) {
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx, claimSQL, claim...)
+	if err != nil {
+		return 0, err
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, nil
+	}
+	inserted := 0
+	for _, r := range rows {
+		t, err := tx.Exec(ctx, sql, r...)
+		if err != nil {
+			return 0, err
+		}
+		inserted += int(t.RowsAffected())
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return inserted, nil
 }
