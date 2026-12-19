@@ -55,6 +55,8 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             range="$BASE_SHA..$HEAD_SHA"
             "$RUNNER_TEMP/gl/gitleaks" git --redact --no-banner --exit-code 1 --log-opts "$range" .
+          elif [ "$EVENT" = push ]; then
+            "$RUNNER_TEMP/gl/gitleaks" git --redact --no-banner --exit-code 1 --log-opts "--full-history $GITHUB_SHA" .
           else
             "$RUNNER_TEMP/gl/gitleaks" git --redact --no-banner --exit-code 1 .
           fi
