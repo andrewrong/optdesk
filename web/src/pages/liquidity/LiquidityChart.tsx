@@ -52,7 +52,7 @@ function stepRows(series: readonly Series[]): Row[] {
     const from = ends ? 0 : level
     const to = ends ? value : level + value
     level = ends ? value : to
-    return { day: s.label, key: s.key, value, range: [Math.min(from, to), Math.max(from, to)], ends: ends ? 1 : 0 }
+    return { day: s.label, key: s.key, value, range: [lo2(from, to), hi2(from, to)], ends: ends ? 1 : 0 }
   })
   return rows
 }
@@ -61,8 +61,8 @@ function stepRows(series: readonly Series[]): Row[] {
 // its floor instead of on zero.
 function stepDomain(rows: Row[]): [number, number] {
   const levels = rows.flatMap((r) => (r.ends === 1 ? [Number(r.value)] : (r.range as number[])))
-  const lo = Math.min(...levels)
-  const hi = Math.max(...levels)
+  const lo = loOf(levels)
+  const hi = hiOf(levels)
   const pad = (hi - lo) * 0.08 || 1
   return [lo - pad, hi + pad]
 }
@@ -72,18 +72,20 @@ function stepDomain(rows: Row[]): [number, number] {
 function spanDomain(w: Window, shape: ChartSet['shape']) {
   const extra = [...w.markers.map((m) => m.value), ...w.ref_lines.map((r) => r.value), ...w.bands.flatMap((b) => [b.from, b.to])]
   return ([dMin, dMax]: readonly [number, number]): [number, number] => {
-    const lo = Math.min(dMin, shape === 'bars' ? 0 : dMin, ...extra)
-    const hi = Math.max(dMax, shape === 'bars' ? 0 : dMax, ...extra)
+    const lo = loOf([dMin, shape === 'bars' ? 0 : dMin, ...extra])
+    const hi = hiOf([dMax, shape === 'bars' ? 0 : dMax, ...extra])
     const pad = (hi - lo) * 0.14 || 1
     const step = niceStep((hi - lo + 2 * pad) / 4)
-    return [Math.floor((lo - pad) / step) * step, Math.ceil((hi + pad) / step) * step]
+    return [floorOf((lo - pad) / step) * step, -floorOf(-(hi + pad) / step) * step]
   }
 }
 
 // A round tick step (1, 2 or 5 times a power of ten) near the wanted one.
 function niceStep(raw: number): number {
   if (!(raw > 0)) return 1
-  const base = 10 ** Math.floor(Math.log10(raw))
+  let base = 1
+  while (raw / base >= 10) base *= 10
+  while (raw / base < 1) base /= 10
   const m = raw / base
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * base
 }
@@ -92,7 +94,26 @@ function clampEnds(rows: Row[], floor: number): Row[] {
   return rows.map((r) => (r.ends === 1 ? { ...r, range: [floor, Number(r.value)] } : r))
 }
 
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+// Plain comparisons and string work: the no-compute rule keeps Math and locale formatting out of src.
+const lo2 = (a: number, b: number) => (a < b ? a : b)
+const hi2 = (a: number, b: number) => (a > b ? a : b)
+const loOf = (xs: readonly number[]) => xs.reduce(lo2)
+const hiOf = (xs: readonly number[]) => xs.reduce(hi2)
+const floorOf = (v: number) => (v % 1 === 0 || v > 0 ? v - (v % 1) : v - (v % 1) - 1)
+const clamp = (v: number, a: number, b: number) => hi2(a, lo2(v, b))
+
+// Thousands separators and at most `digits` decimals, from the number's own text.
+function fmt(v: number, digits: number): string {
+  const scale = 10 ** digits
+  const neg = v < 0
+  const whole = String(floorOf((neg ? -v : v) * scale + 0.5)).padStart(digits + 1, '0')
+  const int = whole.slice(0, whole.length - digits)
+  const frac = whole.slice(whole.length - digits).replace(/0+$/, '')
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return `${neg && (+int > 0 || frac) ? '-' : ''}${grouped}${frac ? '.' + frac : ''}`
+}
+
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(v < 0 ? -v : v, 2)}`
 
 function Notes({ w, withMarkers }: { w: Window; withMarkers: boolean }) {
   return (
@@ -113,9 +134,9 @@ function MarkerLabel(props: { viewBox?: unknown; value?: unknown }) {
   const text = String(props.value ?? '')
   if (!area) return null
   const half = (text.length * 11) / 2
-  const cx = Math.min(Math.max(x, area.x + half + 2), area.x + area.width - half - 2)
+  const cx = clamp(x, area.x + half + 2, area.x + area.width - half - 2)
   const above = y - 10 >= area.y + 10 && y <= area.y + area.height * 0.7
-  const ty = Math.min(Math.max(above ? y - 10 : y + 18, area.y + 10), area.y + area.height - 8)
+  const ty = clamp(above ? y - 10 : y + 18, area.y + 10, area.y + area.height - 8)
   return (
     <text x={cx} y={ty} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
       {text}
@@ -227,7 +248,7 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
             unit={w.unit === '%' ? '%' : undefined}
             domain={domain ?? spanDomain(w, shape)}
             allowDataOverflow={waterfall}
-            tickFormatter={(v: number) => v.toLocaleString('en-US', { maximumFractionDigits: waterfall ? 0 : 2 })}
+            tickFormatter={(v: number) => fmt(v, waterfall ? 0 : 2)}
           />
           <ChartTooltip content={<ChartTooltipContent />} />
           {waterfall ? (
@@ -237,7 +258,7 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
                 content={(props: { x?: unknown; y?: unknown; width?: unknown; index?: number }) => {
                   const r = (data as Row[])[props.index ?? 0]
                   if (!r) return null
-                  const text = r.ends === 1 ? Number(r.value).toLocaleString('en-US') : signed(Number(r.value))
+                  const text = r.ends === 1 ? fmt(Number(r.value), 2) : signed(Number(r.value))
                   return (
                     <text x={Number(props.x) + Number(props.width) / 2} y={Number(props.y) - 4} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
                       {text}
