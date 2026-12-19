@@ -81,7 +81,7 @@ func NewJP(st JPStores, rule optioncandapi.CurrencyRule, entries []jobs.WatchEnt
 		}
 		seen[e.Issuer] = true
 	}
-	base := &job{m: m, slot: sl, params: params, scope: "short_put.jp", st: st.CandidateStores, entries: entries, clk: clk}
+	base := &job{m: m, slot: sl, params: params, scope: "short_put.jp", st: st.CandidateStores, entries: entries, clk: clk, guard: newOnceGuard()}
 	return &jpJob{job: base, rule: rule, rows: st.Rows, after: extra.Schedule.After}, nil
 }
 
@@ -216,8 +216,13 @@ func multipliers(quotes []compute.OptionQuote) string {
 // with currency JPY. A name with no open row or no usable open quote gets no row and is named in Skipped(); a failed
 // key of the pull leaves its name with no row and fails nothing.
 //
-//nolint:funlen // one straight pass over the names
-func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
+
+func (j *jpJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	return j.once(ctx, day, func() contracts.JobResult { return j.run(ctx, day, keys) })
+}
+
+//nolint:funlen // the body of Run, unchanged
+func (j *jpJob) run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
 	es := j.jpEntries()
 	src := newSourceRun(j.job, day)
 	var skipped []string
@@ -317,10 +322,15 @@ func (j *jpJob) Run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 func (j *jpJob) write(ctx context.Context, rows []store.Candidate, currency string) contracts.JobResult {
 	out := make([]candidatecur.Row, len(rows))
 	for i, r := range rows {
-		out[i] = candidatecur.Row{Candidate: r, Currency: currency}
+		out[i] = candidatecur.Row{Candidate: r, Currency: currency, Slot: j.slotKey()}
 	}
-	if _, err := j.rows.InsertCandidatesIn(ctx, out); err != nil {
+	n, err := j.rows.InsertCandidatesIn(ctx, out)
+	if err != nil {
 		return fail("write_candidates_failed", err)
+	}
+	if n == 0 && len(out) > 0 {
+		j.logSkipped(ctx, rows[0].SessionDay)
+		return contracts.JobResult{}
 	}
 	res := contracts.JobResult{Returned: len(rows)}
 	for _, r := range rows {

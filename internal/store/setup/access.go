@@ -123,7 +123,7 @@ var accessRegistry = map[string]roleAccess{
 		Reads:  []string{"rd.earnings_date_r1", "rd.dividend_expectation_r1"},
 	},
 	roleCandidate: {
-		Writes: w("INSERT", "candidates.option_candidate", "strategy.result"),
+		Writes: w("INSERT", "candidates.option_candidate", "candidates.run_slot", "strategy.result"),
 		Reads:  []string{"rd.option_candidate_r1", "rd.strategy_result_r1", "rd.instrument_r1"},
 	},
 	roleAccount: {

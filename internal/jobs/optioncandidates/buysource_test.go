@@ -101,11 +101,11 @@ func TestBuySourceStoredOnPutRun(t *testing.T) {
 		{"", "", nil},
 	} {
 		f := newFakes()
-		j, err := New(f.stores(), optioncand.New(), []jobs.WatchEntry{entryWith(c.price, c.src)}, fixedClock{})
-		if err != nil {
-			t.Fatal(err)
-		}
 		for range 2 {
+			j, err := New(f.stores(), optioncand.New(), []jobs.WatchEntry{entryWith(c.price, c.src)}, fixedClock{})
+			if err != nil {
+				t.Fatal(err)
+			}
 			if res := j.Run(context.Background(), runDay, nil); res.Err != nil {
 				t.Fatal(res.Err)
 			}

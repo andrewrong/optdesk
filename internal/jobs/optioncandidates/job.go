@@ -43,6 +43,7 @@ type job struct {
 	rule    compute.OptionCandidates
 	entries []jobs.WatchEntry
 	clk     clock.Clock
+	guard   *onceGuard // nil: no once-per-day guard (recompute copies)
 
 	mu      sync.Mutex
 	skipped []string
@@ -108,7 +109,7 @@ func New(st CandidateStores, rule compute.OptionCandidates, entries []jobs.Watch
 			return nil, err
 		}
 	}
-	return &job{m: m, slot: sl, params: params, scope: "short_put.us", st: st, rule: rule, entries: entries, clk: clk}, nil
+	return &job{m: m, slot: sl, params: params, scope: "short_put.us", st: st, rule: rule, entries: entries, clk: clk, guard: newOnceGuard()}, nil
 }
 
 // runParams is the manifest params with the owner's overrides of the job's scope. A missing reader or a read error
@@ -212,8 +213,13 @@ func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKe
 // (one UUID text per Run). Nothing is written when a read fails. With the shadow set it then also writes the
 // strategy results of the put rows (shadow.go); that never fails the run.
 //
-//nolint:funlen // the shadow adds three statements to a body that is otherwise unchanged
-func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
+
+func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	return j.once(ctx, day, func() contracts.JobResult { return j.run(ctx, day, keys) })
+}
+
+//nolint:funlen // the body of Run, unchanged
+func (j *job) run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
 	us, skipped := j.split()
 	src := newSourceRun(j, day)
 	defer func() {
@@ -287,8 +293,13 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 		return fail("rank_candidates_failed", err)
 	}
 	setRunID(day, rows)
-	if _, err := j.insertRows(ctx, rows); err != nil {
+	n, err := j.insertRows(ctx, rows)
+	if err != nil {
 		return fail("write_candidates_failed", err)
+	}
+	if n == 0 && j.slotWriter() && len(rows) > 0 {
+		j.logSkipped(ctx, day)
+		return contracts.JobResult{}
 	}
 	shadow.write(ctx, rows)
 	res := contracts.JobResult{Returned: len(rows)}
@@ -404,7 +415,7 @@ func (j *job) insertRows(ctx context.Context, rows []store.Candidate) (int, erro
 	}
 	out := make([]candidatecur.Row, len(rows))
 	for i, r := range rows {
-		out[i] = candidatecur.Row{Candidate: r, Currency: j.m.Source.Currency}
+		out[i] = candidatecur.Row{Candidate: r, Currency: j.m.Source.Currency, Slot: j.slotKey()}
 	}
 	return w.InsertCandidatesIn(ctx, out)
 }
@@ -465,4 +476,14 @@ func (w settingsJPRows) InsertCandidatesIn(ctx context.Context, rows []candidate
 		stamped[i].SettingsVersion = v
 	}
 	return w.inner.InsertCandidatesIn(ctx, stamped)
+}
+
+// slotKey names the run slot of the job in the database claim: the job id and its scope.
+func (j *job) slotKey() string { return j.m.ID + "/" + j.scope }
+
+// slotWriter reports whether the candidate store claims the slot with the rows, so that a write of no rows
+// means another process already holds the slot.
+func (j *job) slotWriter() bool {
+	_, ok := j.st.Candidates.(candidatecur.Writer)
+	return ok
 }
