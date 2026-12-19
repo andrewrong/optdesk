@@ -32,7 +32,7 @@ func TestDeferredItemsCarryTheirCodeInTheSummary(t *testing.T) {
 	b := newFake(100)
 	b.step = 5 * time.Minute
 	c := newCore(b)
-	c.Budget = 8 * time.Minute
+	c.Budget = 13 * time.Minute
 	c.Chunk = 2
 	var ts []Target
 	for i := range 10 {

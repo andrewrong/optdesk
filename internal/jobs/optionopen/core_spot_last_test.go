@@ -12,7 +12,7 @@ func TestOpenSpotUsesLastWithoutRetry(t *testing.T) { // covers: A4
 	if p := rowOf(t, r, 11).UnderlyingPrice; p == nil || *p != 100 {
 		t.Errorf("underlying price %v, want 100", p)
 	}
-	if b.underCalls != 2 {
-		t.Errorf("underlying snapshots %d, want 2 (start and group end, no extra retry)", b.underCalls)
+	if b.underCalls != 3 {
+		t.Errorf("underlying snapshots %d, want 3 (open, refresh and group end, no extra retry)", b.underCalls)
 	}
 }

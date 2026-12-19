@@ -31,8 +31,8 @@ func TestKeyEndLogsTheTimeSplit(t *testing.T) {
 	if line == "" {
 		t.Fatalf("no timing line in %q", buf.String())
 	}
-	// spot, one option call and the spot at the group end: three calls of 2 s; no other time passes.
-	for _, want := range []string{"key=batch-001", "wait_ms=0", "quote_ms=6000", "write_ms=0", "total_ms=6000"} {
+	// spot, its refresh, one option call and the spot at the group end: four calls of 2 s; no other time passes.
+	for _, want := range []string{"key=batch-001", "wait_ms=0", "quote_ms=8000", "write_ms=0", "total_ms=8000"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("line %q lacks %q", line, want)
 		}

@@ -306,8 +306,8 @@ func TestWholeSnapshotUnavailableEndsEveryItemDisconnected(t *testing.T) {
 			t.Errorf("%d: status %d code %q, want disconnected UNAVAILABLE", row.InstrumentID, row.Status, code(row))
 		}
 	}
-	if b.underCalls != 1 || len(b.optCalls) != 1 {
-		t.Errorf("after UNAVAILABLE nothing more is asked: %d underlying, %d option calls", b.underCalls, len(b.optCalls))
+	if b.underCalls != 2 || len(b.optCalls) != 1 {
+		t.Errorf("after UNAVAILABLE nothing more is asked (open spot and refresh only): %d underlying, %d option calls", b.underCalls, len(b.optCalls))
 	}
 }
 
@@ -407,13 +407,13 @@ func TestSkewFlagFromTheMoveOfTheSpotWithinAGroup(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
-		spots []float64 // the open spot, then the spot at the end of the group
+		spots []float64 // the open spot, the refresh at the batch start, then the spot at the end of the group
 		skew  bool
-		price float64
+		price float64 // the rows carry the price of the batch start
 	}{
-		{"moved 2 percent", []float64{100, 102}, true, 102},
-		{"moved 1 percent", []float64{100, 101}, true, 101},
-		{"moved half a percent", []float64{100, 100.5}, false, 100.5},
+		{"moved 2 percent", []float64{100, 100, 102}, true, 100},
+		{"moved 1 percent", []float64{100, 100, 101}, true, 100},
+		{"moved half a percent", []float64{100, 100, 100.5}, false, 100},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -455,9 +455,9 @@ func TestGroupsAreByExpiryAndChunked(t *testing.T) {
 	if b.optCalls[3][0].ConID != 20 {
 		t.Error("the later expiry is asked after the nearer one")
 	}
-	// Three samples of the underlying: the open spot and the end of each of the two groups.
-	if b.underCalls != 3 {
-		t.Errorf("underlying snapshots %d, want 3", b.underCalls)
+	// Four samples of the underlying: the open spot, the refresh as the batch starts and the end of each of the two groups.
+	if b.underCalls != 4 {
+		t.Errorf("underlying snapshots %d, want 4", b.underCalls)
 	}
 }
 
@@ -466,7 +466,7 @@ func TestBudgetSpentDefersWhatIsLeft(t *testing.T) {
 	b := newFake(100)
 	b.step = 5 * time.Minute
 	c := newCore(b)
-	c.Budget = 8 * time.Minute
+	c.Budget = 13 * time.Minute
 	c.Chunk = 1
 	r := c.Pull(context.Background(), []Target{target(1, 11, ClassAroundSpot, 95, Put), target(1, 12, ClassPuts, 90, Put), target(1, 13, ClassPuts, 91, Put)})
 	if len(r.Rows) != 3 {
