@@ -45,7 +45,7 @@ func (b *build) q5(day time.Time) questionJSON {
 	for _, c := range b.cal {
 		if c.Day >= from && c.Day <= to {
 			items = append(items, calendarItemJSON{c.Day, c.Kind, calendarText(c.Kind)})
-			words = append(words, fmt.Sprintf(zhCalDayText, monthDay(c.Day), kindWords(c.Kind)))
+			words = append(words, fmt.Sprintf(zhCalDayText, b.dayText(c.Day), kindWords(c.Kind)))
 		}
 	}
 	ruleDays := map[string]bool{}
@@ -59,9 +59,9 @@ func (b *build) q5(day time.Time) questionJSON {
 		}
 	}
 	items = mergeByDay(append(items, events...))
-	sum := fmt.Sprintf(zhQ5None, monthDay(from), monthDay(to))
+	sum := fmt.Sprintf(zhQ5None, b.dayText(from), b.dayText(to))
 	if len(words) > 0 {
-		sum = fmt.Sprintf(zhQ5Some, monthDay(from), monthDay(to), len(words), strings.Join(words, zhQ53))
+		sum = fmt.Sprintf(zhQ5Some, b.dayText(from), b.dayText(to), len(words), strings.Join(words, zhQ53))
 	}
 	sum += fmt.Sprintf(zhQ5Events, len(events))
 	return questionJSON{ID: "q5", Title: titleQ5, Summary: sum, Charts: []chartSetJSON{}, Calendar: items}

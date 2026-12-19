@@ -39,7 +39,7 @@ func (b *build) chartD1(w window) chartJSON {
 	baaAll := b.data["BAA10Y"]
 	baa := clip(baaAll, w.from(b.in.Day))
 	hy := clip(clipTo(b.data["BAMLH0A0HYM2"], b.in.Day, hyYears), w.from(b.in.Day))
-	c.Markers = append(extremes(zhChartD11, baa, pct2), extremes(zhSpreadCard1, hy, pct2)...)
+	c.Markers = append(extremes(zhChartD11, baa, pct2), extremes(zhChartD1HY, hy, pct2)...)
 	c.Markers = append(c.Markers, eventMarkers(baaAll, w, b.in.Day)...)
 	keep := map[contracts.Day]bool{}
 	for _, m := range c.Markers {
@@ -84,7 +84,7 @@ func (b *build) chartD2(w window) chartJSON {
 	all := b.data["VIXCLS"]
 	s := clip(all, w.from(b.in.Day))
 	f := func(v float64) string { return fmt.Sprintf("%.1f", v) }
-	c.Markers = append(extremes(zhQ42, s, f), eventMarkers(all, w, b.in.Day)...)
+	c.Markers = append(extremes("", s, f), eventMarkers(all, w, b.in.Day)...)
 	keep := map[contracts.Day]bool{}
 	for _, m := range c.Markers {
 		keep[m.Day] = true
