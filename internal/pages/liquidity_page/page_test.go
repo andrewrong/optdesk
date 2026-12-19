@@ -196,7 +196,7 @@ func checkHero(t *testing.T, d pageDoc) {
 			t.Fatalf("card %d = %+v (spark %d), want %+v", i, c, len(c.Spark), w)
 		}
 	}
-	if !strings.Contains(h.Cards[0].Note, fxRatioDay) {
+	if !strings.Contains(h.Cards[0].Note, "12月2日") {
 		t.Fatalf("the ratio card must name the day of the bank assets, %s: %q", fxRatioDay, h.Cards[0].Note)
 	}
 }
@@ -283,7 +283,7 @@ func TestLiquidityPageQ2(t *testing.T) {
 			q2 = q.Summary
 		}
 	}
-	if !strings.Contains(q2, "过去 5 年") || !strings.Contains(q2, "WRBWFRBL") {
+	if !strings.Contains(q2, "过去 5 年") || !strings.Contains(q2, "财政部账户增加") {
 		t.Fatalf("q2 summary = %q", q2)
 	}
 }
@@ -374,7 +374,7 @@ func TestPlainLanguageBannedWords(t *testing.T) {
 			t.Errorf("bannedWord missed %q", s)
 		}
 	}
-	if _, bad := bannedWord("准备金（WRBWFRBL，2026-12-16）本周变化 -1234 亿美元"); bad {
+	if _, bad := bannedWord("本周准备金减少 1,234 亿美元"); bad {
 		t.Error("a plain sentence was flagged")
 	}
 }

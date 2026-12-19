@@ -89,6 +89,16 @@ var windows = []window{{"1y", 1}, {"2y", 2}, {"5y", 5}, {"all", 0}}
 
 const defaultWindow = "2y"
 
+// windowByKey is the window of a key; an unknown key is the whole history.
+func windowByKey(key string) window {
+	for _, w := range windows {
+		if w.Key == key {
+			return w
+		}
+	}
+	return window{Key: "all"}
+}
+
 // from is the first day of the window ending on day; empty for all.
 func (w window) from(day contracts.Day) contracts.Day {
 	if w.Years == 0 {
