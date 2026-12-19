@@ -17,6 +17,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
+	"github.com/andrewrong/optdesk/internal/store/ownerset"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -263,7 +264,13 @@ func (a *app) candidateDelta(ctx context.Context, f *jobFactory, extra *closerSe
 	}
 	extra.addCloser(owner)
 	f.settingsVer = owner.Version
-	f.overrides = func(ctx context.Context, at time.Time, scope string) (map[string]string, error) {
+	f.overrides = ownerOverrides(owner)
+}
+
+// ownerOverrides answers the owner's values of one scope (min_dte, max_dte, max_spread, put_delta_max) in force at an
+// instant, resolved against the registry the way the job runs them.
+func ownerOverrides(owner ownerset.Reader) optioncandidates.ParamOverridesFunc {
+	return func(ctx context.Context, at time.Time, scope string) (map[string]string, error) {
 		params, err := owner.Params(ctx, at)
 		if err != nil {
 			return nil, fmt.Errorf("read owner settings: %w", err)

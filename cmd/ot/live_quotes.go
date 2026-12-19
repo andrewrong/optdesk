@@ -93,6 +93,8 @@ type liveDeps struct {
 	Stored    openquote.OptionOpenReader // the stored rows the overlay sits over; nil: none
 	Cands     store.CandidateReader      // the card contract of each symbol; nil: none
 	Names     store.InstrumentNameReader // the ticker of a card; nil: none
+	CandsJP   store.CandidateReader      // the yen cards of the Tokyo market; nil: none
+	Rescore   liveRescoreFunc            // recomputes the candidate rows of a refreshed symbol; nil: the stored rows stay
 	Dial      func(ctx context.Context) (broker.Broker, error)
 	Zone      *time.Location                       // the zone of the pull times in the notice; nil: UTC
 	After     func(time.Duration) <-chan time.Time // nil: time.After
@@ -114,6 +116,14 @@ type liveEntry struct {
 	rows   map[int]contracts.OptionOpen // by instrument id
 	spot   string                       // the price of the underlying pulled with the rows; "" none
 	spotAt time.Time
+
+	// The recompute of the candidate rows of the symbol (live_candidates.go).
+	under    int           // the underlying id the rows below belong to
+	day      contracts.Day // the session day of the rows
+	rescored bool          // cands are the recomputed rows
+	cands    []store.Candidate
+	missing  map[int]bool // contracts asked and not answered: no live price
+	failed   string       // the refresh failed as a whole; the stored rows show this and give no advice
 }
 
 // liveQuotes holds the in-memory rows of the refresh calls and the limits of Decisions 15 and 17.
@@ -166,6 +176,7 @@ func newLiveQuotes(ctx context.Context, a *app, clk clock.Clock, rd siteReaders)
 	if rd.sessions != nil && a.deps.newCalendar != nil {
 		d.Calendar = a.deps.newCalendar(rd.sessions)
 	}
+	d.Rescore, d.CandsJP = liveRescoreOf(a, rd), liveJPCands(rd)
 	l, err := newLive(d)
 	if err != nil {
 		_ = insts.Close()
@@ -430,15 +441,20 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 		targets = targets[:limit]
 	}
 	if !l.countCall(now) {
+		l.markFailed(targets, ask, now)
 		return liveAnswer{Notice: fmt.Sprintf("at most %d refreshes an hour; stored quotes shown", liveMaxPerHour)}
 	}
 	b, err := l.broker(ctx)
 	if err != nil {
+		l.markFailed(targets, ask, now)
 		return liveAnswer{Notice: "pyside is not reachable; stored quotes shown"}
 	}
 	res := optionopen.Refresh(ctx, b, l.d.Clock, targets, chunk)
-	l.keep(targets, res.Rows, ask, l.d.Clock.Now())
+	done := l.d.Clock.Now()
+	l.keep(targets, res.Rows, ask, done)
 	l.keepSpots(ctx, b, targets, ask)
+	l.stampSpots(targets, res.Rows)
+	l.rescore(ctx, targets, ask, res.Rows, done)
 	total, fresh := len(targets)+reusedRows, len(res.Rows)+reusedRows
 	notice := fmt.Sprintf("%d of %d quotes fresh", fresh, total)
 	if n := total - fresh; n > 0 {
@@ -561,13 +577,15 @@ func (l *liveQuotes) closedNotice(ctx context.Context, now time.Time) string {
 	return "market closed; no stored quotes"
 }
 
-// cardIDs are the instrument ids of the card contracts (the ok rank 1 short put of each underlying) of the day.
-func (l *liveQuotes) cardIDs(ctx context.Context, day contracts.Day) map[int]bool {
+// cardIDs are the instrument ids of the card contracts of the market on the day: the ok rank 1 short put of each
+// underlying, as the page shows it (the refreshed rows over the stored ones).
+func (l *liveQuotes) cardIDs(ctx context.Context, m liveMarket, day contracts.Day) map[int]bool {
 	out := map[int]bool{}
-	if l.d.Cands == nil {
+	rd := l.storedCands(m)
+	if rd == nil {
 		return out
 	}
-	rows, err := l.d.Cands.Candidates(ctx, day, liveCardKind)
+	rows, err := l.candidates(rd).Candidates(ctx, day, liveCardKind)
 	if err != nil {
 		return out
 	}
@@ -597,7 +615,7 @@ func (l *liveQuotes) targets(ctx context.Context, open []liveMarket, now time.Ti
 			l.log().Error("live quotes: reading the plan or contracts failed", "market", m.name, "symbols", syms, "day", day, "err", err)
 			return nil, err
 		}
-		cards := l.cardIDs(ctx, day)
+		cards := l.cardIDs(ctx, m, day)
 		rank := func(t optionopen.Target) int {
 			switch {
 			case string(t.Item.Class) == liveHeldClass:

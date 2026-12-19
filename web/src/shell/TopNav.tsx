@@ -23,6 +23,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { label: '宏观', path: '/macro' },
       { label: '市场状态', path: '/market-state' },
+      { label: '流动性', path: '/liquidity' },
     ],
   },
   {
