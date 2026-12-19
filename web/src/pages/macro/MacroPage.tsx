@@ -24,7 +24,7 @@ import { validate, type MacroPageV2, type Payload } from '@/types/macro_page'
 import { CardNotes } from '@/pages/home/CardNotes'
 import { StaleAlert } from '@/pages/home/StaleAlert'
 import { Hinted, LeadBlock } from './LeadBlock'
-import { LiquidityBlock } from './LiquidityBlock'
+import { LiquidityCard } from './LiquidityCard'
 export { validate as validateMacroPage } from '@/types/macro_page'
 export type { Payload as MacroPagePayload } from '@/types/macro_page'
 
@@ -188,8 +188,8 @@ export function MacroPage({ payload }: { payload: Payload }) {
           </Accordion>
         </CardContent>
       </Card>
-      {'liquidity' in payload && (
-        <LiquidityBlock title={payload.liquidity_title} liquidity={payload.liquidity} />
+      {'liquidity_card' in payload && payload.liquidity_card && (
+        <LiquidityCard card={payload.liquidity_card} />
       )}
       <Card data-notes>
         <CardHeader>

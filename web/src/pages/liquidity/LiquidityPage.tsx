@@ -1,0 +1,146 @@
+// The liquidity page (page.liquidity_page.v1): a first screen (state word, verdict, three evidence cards) and five
+// question blocks, in the order of the design. Every word, point, band, marker and shaded day is the vm's; the only
+// state here is which window of a chart is shown.
+import { useState } from 'react'
+import { page } from '@/shell/page'
+import { validate, type Payload } from '@/types/liquidity_page'
+import { LiquidityChart, type Window } from './LiquidityChart'
+import { Spark } from './Spark'
+
+type Question = Payload['questions'][number]
+type ChartSet = Question['charts'][number]
+type WindowKey = keyof ChartSet['windows']
+
+const BLOCK = 'rounded-lg border bg-card p-4 text-card-foreground'
+const WINDOW_LABEL: Record<WindowKey, string> = { '1y': '1年', '2y': '2年', '5y': '5年', all: '全部' }
+const WINDOW_ORDER: readonly WindowKey[] = ['1y', '2y', '5y', 'all']
+const CARD_KIND = { quantity: '数量', price: '价格', spread: '扩散' } as const
+const KIND_LABEL = { month_end: '月末', quarter_end: '季末', tax_day: '缴税日', event: '事件' } as const
+
+function Hero({ hero }: { hero: Payload['hero'] }) {
+  return (
+    <section className={BLOCK} data-hero>
+      <p>
+        <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-sm font-medium text-emerald-800">
+          资金面 · {hero.state}
+        </span>
+      </p>
+      <h2 className="mt-3 text-xl font-semibold">{hero.headline}</h2>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {hero.cards.map((card) => (
+          <div key={card.title} className="rounded-lg bg-muted p-3" data-hero-card={card.kind}>
+            <div className="text-xs text-muted-foreground">
+              {CARD_KIND[card.kind]} · {card.title}
+            </div>
+            <div className="text-2xl font-semibold">{card.value}</div>
+            {card.note !== undefined && <div className="text-xs text-muted-foreground">{card.note}</div>}
+            {card.day !== null && <div className="text-xs text-muted-foreground">{card.day}</div>}
+            <Spark points={card.spark} />
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">{hero.footer}</p>
+    </section>
+  )
+}
+
+function Chart({ chart }: { chart: ChartSet }) {
+  const [chosen, setChosen] = useState<WindowKey>(chart.default_window)
+  const keys = WINDOW_ORDER.filter((k) => chart.windows[k] !== undefined)
+  const w = chart.windows[chosen] as Window
+  return (
+    <div className="mt-3" data-chart={chart.id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">
+          {chart.title} <span className="text-xs font-normal text-muted-foreground">{w.unit}</span>
+        </h3>
+        {keys.length > 1 && (
+          <div className="flex gap-1" role="group" aria-label="时间窗口">
+            {keys.map((k) => (
+              <button
+                key={k}
+                type="button"
+                data-window={k}
+                aria-pressed={k === chosen}
+                onClick={() => setChosen(k)}
+                className="rounded-md border px-2 py-0.5 text-xs aria-pressed:bg-secondary aria-pressed:font-medium"
+              >
+                {WINDOW_LABEL[k]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+            <LiquidityChart shape={chart.shape} w={w} />
+      <ul className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" data-legend>
+        {w.series.map((s) => (
+          <li key={s.key} data-series-key={s.key}>
+            {s.label}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm">{w.summary}</p>
+      <p className="mt-1 text-xs text-muted-foreground" data-evidence>
+        数据：
+        {w.evidence.map((e) => `${e.series} ${e.day} ${e.value}`).join('；')}
+      </p>
+    </div>
+  )
+}
+
+function Calendar({ rows }: { rows: NonNullable<Question['calendar']> }) {
+  return (
+    <table className="mt-4 w-full text-sm" data-calendar>
+      <thead>
+        <tr className="border-b text-left text-xs text-muted-foreground">
+          <th className="py-1 font-normal">日期</th>
+          <th className="py-1 font-normal">类别</th>
+          <th className="py-1 font-normal">事件</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i} className="border-b" data-calendar-row={r.kind}>
+            <td className="py-1.5">{r.day}</td>
+            <td className="py-1.5">{KIND_LABEL[r.kind]}</td>
+            <td className="py-1.5 font-medium">{r.text}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function QuestionBlock({ q, index }: { q: Question; index: number }) {
+  return (
+    <section className={BLOCK} data-question={q.id}>
+      <div className="text-xs text-muted-foreground">问题 {index + 1}</div>
+      <h2 className="text-lg font-semibold">{q.title}</h2>
+      <p className="mt-1">{q.summary}</p>
+      {q.charts.map((c) => (
+        <Chart key={c.id} chart={c} />
+      ))}
+      {q.calendar && <Calendar rows={q.calendar} />}
+    </section>
+  )
+}
+
+export function LiquidityPage({ payload }: { payload: Payload }) {
+  return (
+    <div className="mx-auto min-w-0 max-w-6xl space-y-4" data-page="liquidity-page">
+      <header>
+        <div className="text-xs text-muted-foreground">optdesk · 市场</div>
+        <h1 className="text-2xl font-semibold">{payload.title}</h1>
+      </header>
+      <Hero hero={payload.hero} />
+      {payload.questions.map((q, i) => (
+        <QuestionBlock key={q.id} q={q} index={i} />
+      ))}
+    </div>
+  )
+}
+
+export const registration = {
+  schema: 'liquidity_page',
+  page: page<Payload>(validate, LiquidityPage),
+}
