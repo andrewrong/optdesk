@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
@@ -51,10 +53,32 @@ type candidateGuard struct {
 	read  candidatecur.Reader
 	th    guardThresholds
 	alert rejectNotifier
+
+	mu   sync.Mutex
+	kept map[string]map[int]bool // run id -> underlyings of USD short_put whose previous rows were kept
 }
 
 func newCandidateGuard(inner store.CandidateWriter, read candidatecur.Reader, th guardThresholds, alert rejectNotifier) *candidateGuard {
-	return &candidateGuard{inner: inner, read: read, th: th, alert: alert}
+	return &candidateGuard{inner: inner, read: read, th: th, alert: alert, kept: map[string]map[int]bool{}}
+}
+
+// markKept records the underlyings of a run whose previous rows were kept; strategy_result follows this conclusion.
+func (g *candidateGuard) markKept(runID string, rej []candidateRejection) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.kept[runID] == nil {
+		g.kept[runID] = map[int]bool{}
+	}
+	for _, r := range rej {
+		g.kept[runID][r.UnderlyingID] = true
+	}
+}
+
+// keptUnderlyings is the set of underlyings of the run whose previous candidate rows were kept.
+func (g *candidateGuard) keptUnderlyings(runID string) map[int]bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return maps.Clone(g.kept[runID])
 }
 
 func (g *candidateGuard) InsertCandidates(ctx context.Context, rows []store.Candidate) (int, error) {
@@ -148,6 +172,11 @@ func (g *candidateGuard) compare(k runKey, prev, now []candidatecur.Row) ([]cand
 		rej = append(rej, candidateRejection{Currency: k.cur, Symbol: old[0].Issuer, UnderlyingID: ul, Day: string(k.day),
 			OkBefore: okBefore, OkNow: okNow, Reason: reason})
 	}
+	defer func() {
+		if k.kind == "short_put" && k.cur == "USD" {
+			g.markKept(runID, rej)
+		}
+	}()
 	for _, ul := range underlyingOrder(prev) {
 		if _, ok := newBy[ul]; ok {
 			continue

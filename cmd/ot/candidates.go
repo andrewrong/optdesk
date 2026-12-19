@@ -123,6 +123,9 @@ func (a *app) candidateJob(ctx context.Context, cfg runOnceConfig, f *jobFactory
 		if err != nil {
 			return nil, err
 		}
+		if g, ok := f.candidates.(*candidateGuard); ok && sh.results != nil {
+			sh.results = newGuardedResults(sh.results, g)
+		}
 		f.shadow = sh
 		if cfg.accountDSN != "" && f.d.openAccount != nil {
 			acct, err := f.d.openAccount(ctx, cfg.accountDSN)
