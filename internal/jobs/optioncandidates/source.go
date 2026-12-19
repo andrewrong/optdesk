@@ -377,7 +377,7 @@ func (s *sourceRun) fromOpen(
 		r := byID[int(t.InstrumentID)]
 		q := openQuote(t, r)
 		k := captureKey(r)
-		q.CaptureEndAt, q.NotLatestCapture = s.ends[k], k != s.latest
+		q.CaptureEndAt, q.NotLatestCapture = s.ends[k], k != s.latest && r.Slot != openquote.SlotRefresh
 		res.quotes = append(res.quotes, q)
 		if t.Right == "P" && s.inWindow(today, dayOK, t.ExpirationDate) {
 			expected++
