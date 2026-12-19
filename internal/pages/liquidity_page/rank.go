@@ -66,10 +66,16 @@ func oneWeekApart(a, b contracts.Day) bool {
 	return err1 == nil && err2 == nil && tb.Sub(ta) == 7*24*time.Hour
 }
 
-// Sentence says the rank in plain words; it names the series, the day and the window.
+// Clause says the rank in plain words, to follow the sentence about the week's change: "; over the last 5 years
+// ..." with its closing full stop.
+func (r Rank) Clause() string {
+	return fmt.Sprintf(zhSumQ2Rank, r.Years, percent0(r.Share))
+}
+
+// Sentence says the change of the week and its rank in plain words.
 func (r Rank) Sentence() string {
-	return fmt.Sprintf(zhSentence1,
-		r.Day, signed(r.Change), r.Years, r.Weeks, percent0(r.Share))
+	return fmt.Sprintf(zhRankHead, direction(r.Change), groupInt(math.Abs(r.Change))) +
+		fmt.Sprintf(zhRankClause, r.Years, r.Weeks, percent0(r.Share)) + zhHeroEnd
 }
 
 // signed writes an amount in yi with a sign, rounded to a whole yi.

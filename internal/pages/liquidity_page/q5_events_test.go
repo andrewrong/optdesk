@@ -3,6 +3,7 @@ package liquidity_page
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -37,21 +38,21 @@ func TestQ5EventNames(t *testing.T) {
 	for _, k := range kinds {
 		evs = append(evs, CalendarEvent{Day: contracts.Day("2026-12-23"), Text: k})
 	}
-	want := map[string]bool{"GDP": true, "PCE": true, "H.4.1": true, "FOMC 纪要": true, "CPI": true, "FOMC 议息": true}
-	got := map[string]bool{}
+	want := []string{"美国 GDP", "PCE 物价", "美联储资产负债表（H.4.1）", "FOMC 纪要", "CPI", "FOMC 议息"}
+	var text string
 	for _, it := range q5Calendar(t, evs) {
 		if it.Kind == "event" {
-			got[it.Text] = true
+			text += it.Text
 		}
 	}
-	for w := range want {
-		if !got[w] {
-			t.Errorf("missing %q in %v", w, got)
+	for _, w := range want {
+		if !strings.Contains(text, w) {
+			t.Errorf("missing %q in %q", w, text)
 		}
 	}
-	for _, k := range kinds[:4] {
-		if got[k] {
-			t.Errorf("internal code %q shown", k)
+	for _, k := range []string{"gdp", "pce", "h41", "fomc_minutes"} {
+		if strings.Contains(text, k) {
+			t.Errorf("internal code %q shown in %q", k, text)
 		}
 	}
 }
@@ -64,12 +65,7 @@ func TestQ5NoDuplicateCalendarDay(t *testing.T) {
 		{Day: "2026-12-31", Text: "h41"},
 	}
 	cal := q5Calendar(t, evs)
-	if len(cal) != 2 {
-		t.Fatalf("calendar = %v", cal)
-	}
-	for _, it := range cal {
-		if it.Day == "2026-12-31" && it.Kind == "event" && it.Text != "H.4.1" {
-			t.Fatalf("duplicate row %v", it)
-		}
+	if len(cal) != 1 || cal[0].Kind != "quarter_end" || !strings.Contains(cal[0].Text, "美联储资产负债表（H.4.1）") {
+		t.Fatalf("calendar = %v, want one merged row", cal)
 	}
 }

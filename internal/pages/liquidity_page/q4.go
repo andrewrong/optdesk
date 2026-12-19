@@ -13,7 +13,7 @@ const hyYears = 3
 func (b *build) q4() questionJSON {
 	d1 := windowed("d1", zhQ41, "line", b.chartD1)
 	d2 := windowed("d2", zhQ42, "line", b.chartD2)
-	return questionJSON{ID: "q4", Title: titleQ4, Summary: d1.Windows[defaultWindow].Summary + d2.Windows[defaultWindow].Summary,
+	return questionJSON{ID: "q4", Title: titleQ4, Summary: b.q4Summary(),
 		Charts: []chartSetJSON{d1, d2}}
 }
 
@@ -35,6 +35,7 @@ func eventMarkers(s compute.Series, w window, day contracts.Day) []markerJSON {
 
 func (b *build) chartD1(w window) chartJSON {
 	c := newChart("%")
+	c.Summary = zhNoteD1
 	baaAll := b.data["BAA10Y"]
 	baa := clip(baaAll, w.from(b.in.Day))
 	hy := clip(clipTo(b.data["BAMLH0A0HYM2"], b.in.Day, hyYears), w.from(b.in.Day))
@@ -48,37 +49,38 @@ func (b *build) chartD1(w window) chartJSON {
 		baa, hy = thin(baa, keep), thin(hy, keep)
 	}
 	c.Series = []seriesJSON{seriesOf("hy", zhChartD12, hy), seriesOf("baa10y", zhChartD13, baa)}
-	c.Summary = zhChartD14 + noData + zhHero4
 	if p, ok := lastPoint(hy); ok {
-		c.Summary = fmt.Sprintf(zhChartD15, p.Day, pct2(p.Value))
 		c.Evidence = append(c.Evidence, evidenceJSON{"BAMLH0A0HYM2", p.Day, p.Value})
-		if hi, ok := windowHigh(hy); ok {
-			c.Summary += fmt.Sprintf(zhChartD16, w.words(), pct2(hi.Value), hi.Day)
-		}
-		c.Summary += zhHero4
 	}
 	if p, ok := lastPoint(baa); ok {
 		c.Evidence = append(c.Evidence, evidenceJSON{"BAA10Y", p.Day, p.Value})
-		c.Summary = c.Summary + fmt.Sprintf(zhChartD17, p.Day, pct2(p.Value))
 	}
 	return c
 }
 
-func windowHigh(s compute.Series) (compute.Point, bool) {
-	if len(s) == 0 {
-		return compute.Point{}, false
-	}
+func windowHigh(s compute.Series) compute.Point {
 	hi := s[0]
 	for _, p := range s {
 		if p.Value > hi.Value {
 			hi = p
 		}
 	}
-	return hi, true
+	return hi
+}
+
+func windowLow(s compute.Series) compute.Point {
+	lo := s[0]
+	for _, p := range s {
+		if p.Value < lo.Value {
+			lo = p
+		}
+	}
+	return lo
 }
 
 func (b *build) chartD2(w window) chartJSON {
 	c := newChart(zhChartD21)
+	c.Summary = zhNoteD2
 	all := b.data["VIXCLS"]
 	s := clip(all, w.from(b.in.Day))
 	f := func(v float64) string { return fmt.Sprintf("%.1f", v) }
@@ -91,10 +93,29 @@ func (b *build) chartD2(w window) chartJSON {
 		s = thin(s, keep)
 	}
 	c.Series = []seriesJSON{seriesOf("vix", zhChartD22, s)}
-	c.Summary = zhQ42 + noData + zhHero4
 	if p, ok := lastPoint(s); ok {
 		c.Evidence = []evidenceJSON{{"VIXCLS", p.Day, p.Value}}
-		c.Summary = fmt.Sprintf(zhChartD23, p.Day, f(p.Value))
 	}
 	return c
+}
+
+// q4Summary states the latest high-yield spread, its high in the window, the Baa spread and VIX.
+func (b *build) q4Summary() string {
+	w := windowByKey(defaultWindow)
+	var out string
+	hy := clip(clipTo(b.data["BAMLH0A0HYM2"], b.in.Day, hyYears), w.from(b.in.Day))
+	if p, ok := lastPoint(hy); ok {
+		out = fmt.Sprintf(zhSumQ4HY, pct2(p.Value))
+		out += fmt.Sprintf(zhSumQ4HYHigh, w.words(), pct2(windowHigh(hy).Value)) + zhHeroEnd
+	}
+	if p, ok := lastPoint(clip(b.data["BAA10Y"], w.from(b.in.Day))); ok {
+		out += fmt.Sprintf(zhSumQ4Baa, pct2(p.Value))
+	}
+	if p, ok := lastPoint(clip(b.data["VIXCLS"], w.from(b.in.Day))); ok {
+		out += fmt.Sprintf(zhSumQ4VIX, fmt.Sprintf("%.1f", p.Value))
+	}
+	if out == "" {
+		return fmt.Sprintf(zhNoData, zhQ41)
+	}
+	return out
 }
