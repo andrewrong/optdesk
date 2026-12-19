@@ -154,7 +154,7 @@ const (
 	zhIndName3       = "财政部账户（TGA）"
 	zhIndName4       = "逆回购余额（周三值）"
 	zhIndName5       = "逆回购：外国官方机构"
-	zhIndName6       = "美联储联邦基金净负债"
+	zhIndName6       = "流通现金（联邦储备券）"
 	zhIndName7       = "银行总资产"
 	zhIndName8       = "隔夜逆回购"
 	zhIndName9       = "SOFR 隔夜融资利率"
