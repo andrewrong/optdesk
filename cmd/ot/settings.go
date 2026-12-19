@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
@@ -41,6 +42,7 @@ type ownerEdit struct {
 	form   settingsapi.SettingsForm
 	writer ownerset.Writer
 	token  string
+	log    *slog.Logger // nil: slog.Default(); where refused owner posts are logged
 }
 
 // newOwnerEdit builds the write side from the env file. It is nil, with one log line naming the reason, when the
