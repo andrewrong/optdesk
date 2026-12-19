@@ -290,14 +290,14 @@ func (l *liveQuotes) state(ctx context.Context, symbols []string) option_boards.
 // market is inside its session. An empty market is any market.
 func (l *liveQuotes) stateIn(ctx context.Context, symbols []string, market string) option_boards.RefreshState {
 	if l == nil {
-		return option_boards.RefreshState{Reason: "live quotes are off (ot serve --live-quotes)"}
+		return option_boards.RefreshState{Reason: option_boards.ZhLiveOff}
 	}
 	s := option_boards.RefreshState{Symbols: symbols}
 	switch {
 	case len(symbols) == 0:
-		s.Reason = "no symbols on this page"
+		s.Reason = option_boards.ZhLiveNoSymbolsPg
 	case !l.marketOpen(ctx, l.d.Clock.Now(), market):
-		s.Reason = "market closed"
+		s.Reason = option_boards.ZhLiveClosedReason
 	default:
 		s.Enabled = true
 	}
@@ -396,7 +396,7 @@ func (l *liveQuotes) release() {
 func (l *liveQuotes) refresh(ctx context.Context, symbols []string) liveAnswer {
 	syms := cleanSymbols(symbols)
 	if len(syms) == 0 {
-		return liveAnswer{Notice: "no symbols"}
+		return liveAnswer{Notice: option_boards.ZhLiveNoSymbols}
 	}
 	key := symbolKey(syms)
 	ans := l.run(ctx, syms, key)
@@ -408,7 +408,7 @@ func (l *liveQuotes) refresh(ctx context.Context, symbols []string) liveAnswer {
 
 func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAnswer {
 	if !l.acquire(ctx, key) {
-		return liveAnswer{Notice: "another refresh is running, try again"}
+		return liveAnswer{Notice: option_boards.ZhLiveBusy}
 	}
 	defer l.release()
 	now := l.d.Clock.Now()
@@ -423,15 +423,15 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 	}
 	reused, reusedRows, oldest, ask := l.reuse(syms, now)
 	if len(ask) == 0 {
-		a := liveAnswer{Notice: fmt.Sprintf("reused, %d s old", int(oldest.Seconds())), Fresh: reusedRows, Total: reusedRows}
+		a := liveAnswer{Notice: fmt.Sprintf(option_boards.ZhLiveReused, int(oldest.Seconds())), Fresh: reusedRows, Total: reusedRows}
 		return l.withPullTimes(a, syms)
 	}
 	targets, err := l.targets(ctx, open, now, ask)
 	if err != nil {
-		return liveAnswer{Notice: "stored quotes shown: the plan could not be read"}
+		return liveAnswer{Notice: option_boards.ZhLivePlanFailed}
 	}
 	if len(targets) == 0 {
-		return liveAnswer{Notice: "no plan today"}
+		return liveAnswer{Notice: option_boards.ZhLiveNoPlan}
 	}
 	limit, chunk := liveMaxContracts, liveChunk
 	if l.inPullWindow(now) {
@@ -442,12 +442,12 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 	}
 	if !l.countCall(now) {
 		l.markFailed(targets, ask, now)
-		return liveAnswer{Notice: fmt.Sprintf("at most %d refreshes an hour; stored quotes shown", liveMaxPerHour)}
+		return liveAnswer{Notice: fmt.Sprintf(option_boards.ZhLiveRateLimit, liveMaxPerHour)}
 	}
 	b, err := l.broker(ctx)
 	if err != nil {
 		l.markFailed(targets, ask, now)
-		return liveAnswer{Notice: "pyside is not reachable; stored quotes shown"}
+		return liveAnswer{Notice: option_boards.ZhLiveNoGateway}
 	}
 	res := optionopen.Refresh(ctx, b, l.d.Clock, targets, chunk)
 	done := l.d.Clock.Now()
@@ -456,12 +456,12 @@ func (l *liveQuotes) run(ctx context.Context, syms []string, key string) liveAns
 	l.stampSpots(targets, res.Rows)
 	l.rescore(ctx, targets, ask, res.Rows, done)
 	total, fresh := len(targets)+reusedRows, len(res.Rows)+reusedRows
-	notice := fmt.Sprintf("%d of %d quotes fresh", fresh, total)
+	notice := fmt.Sprintf(option_boards.ZhLiveFresh, fresh, total)
 	if n := total - fresh; n > 0 {
-		notice += fmt.Sprintf(", %d from %s", n, l.storedLabel(ctx, open[0], now))
+		notice += fmt.Sprintf(option_boards.ZhLiveFromStored, n, l.storedLabel(ctx, open[0], now))
 	}
 	if len(reused) > 0 {
-		notice += fmt.Sprintf("; reused, %d s old", int(oldest.Seconds()))
+		notice += fmt.Sprintf(option_boards.ZhLiveReusedTail, int(oldest.Seconds()))
 	}
 	return l.withPullTimes(liveAnswer{Notice: notice, Fresh: fresh, Total: total}, syms)
 }
@@ -550,7 +550,7 @@ func (l *liveQuotes) storedLabel(ctx context.Context, m liveMarket, now time.Tim
 	if t, ok := l.newestStored(ctx, m, now); ok {
 		return t.In(m.zone).Format("15:04")
 	}
-	return "the close archive"
+	return option_boards.ZhLiveArchive
 }
 
 func (l *liveQuotes) newestStored(ctx context.Context, m liveMarket, now time.Time) (time.Time, bool) {
@@ -567,14 +567,14 @@ func (l *liveQuotes) newestStored(ctx context.Context, m liveMarket, now time.Ti
 	return newest, !newest.IsZero()
 }
 
-// closedNotice is "market closed; stored quotes of <time>" with the newest stored row of any market.
+// closedNotice is the "market closed; stored quotes of <time>" notice (Chinese text in option_boards) with the newest stored row of any market.
 func (l *liveQuotes) closedNotice(ctx context.Context, now time.Time) string {
 	for _, m := range l.markets {
 		if t, ok := l.newestStored(ctx, m, now); ok {
-			return "market closed; stored quotes of " + t.In(m.zone).Format("15:04")
+			return fmt.Sprintf(option_boards.ZhLiveClosedStored, t.In(m.zone).Format("15:04"))
 		}
 	}
-	return "market closed; no stored quotes"
+	return option_boards.ZhLiveClosedNone
 }
 
 // maxShownCards is the number of cards a stock page shows (option_boards maxStockCards).

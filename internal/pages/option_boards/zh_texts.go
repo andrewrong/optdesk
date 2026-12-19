@@ -126,3 +126,24 @@ const (
 	zhQRNoLiveSpot  = "没有取到正股实时价"
 	zhQRRefreshFail = "本次刷新失败"
 )
+
+// The Chinese notices and reasons of the live refresh that cmd/ot/live_quotes.go returns to the page (R-optdesk-318).
+// The %d / %s verbs are filled by the caller.
+const (
+	ZhLiveOff          = "实时报价未开启，需用实时报价模式启动服务"
+	ZhLiveNoSymbolsPg  = "本页没有标的"
+	ZhLiveClosedReason = "休市中"
+	ZhLiveNoSymbols    = "没有标的"
+	ZhLiveBusy         = "另一次刷新正在进行，请稍后再试"
+	ZhLiveReused       = "沿用 %d 秒前的报价"
+	ZhLiveReusedTail   = "；沿用 %d 秒前的报价"
+	ZhLivePlanFailed   = "读取计划失败，显示已存报价"
+	ZhLiveNoPlan       = "今日没有计划"
+	ZhLiveRateLimit    = "每小时最多刷新 %d 次，显示已存报价"
+	ZhLiveNoGateway    = "行情服务连不上，显示已存报价"
+	ZhLiveFresh        = "%d/%d 条报价为最新"
+	ZhLiveFromStored   = "，%d 条来自%s"
+	ZhLiveArchive      = "收盘存档"
+	ZhLiveClosedStored = "休市中；已存报价时间 %s"
+	ZhLiveClosedNone   = "休市中；没有已存报价"
+)
