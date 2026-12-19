@@ -41,7 +41,7 @@ it('bars domain: ticks are multiples of one step and include 0', () => {
   expect(ticks.length).toBeGreaterThanOrEqual(3)
   expect(ticks.length).toBeLessThanOrEqual(7)
   const step = ticks[1]! - ticks[0]!
-  expect(ticks.every((t, i) => i === 0 || Math.abs(t - ticks[i - 1]! - step) < 1e-9)).toBe(true)
+  expect(ticks.every((t, i) => i === 0 || ticks[i - 1]! + step === t)).toBe(true)
   expect(ticks.every((t) => t >= lo && t <= hi)).toBe(true)
-  expect(ticks.every((t) => Math.abs(t / step - Math.round(t / step)) < 1e-9)).toBe(true)
+  expect(ticks.every((t) => t % step === 0)).toBe(true)
 })
