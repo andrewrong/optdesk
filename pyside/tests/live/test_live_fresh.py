@@ -14,6 +14,7 @@ from optdesk.contracts import api
 Record = Callable[[str, object], None]
 
 AFTER_HOURS = timedelta(hours=4)
+STALE_AFTER = timedelta(seconds=5)
 BAR_DAYS = 10
 MIN_DAYS_OUT = 14
 CALENDAR_YEARS = 2
@@ -96,6 +97,13 @@ def test_live_quote_in_session(
     opened = calendar.session_open(session).to_pydatetime()
     closed = calendar.session_close(session).to_pydatetime()
     record_property("as_of", session.date().isoformat())
+    if calendar.is_trading_minute(now):
+        assert quote.HasField("event_ts"), "SPY quote in session has no event_ts"
+        behind = (now - moment).total_seconds()
+        assert behind <= STALE_AFTER.total_seconds(), (
+            f"SPY event_ts {moment.isoformat()} is {behind:.0f}s before the request"
+        )
+        return
     assert opened <= moment <= closed + AFTER_HOURS, (
         f"SPY quote at {moment.isoformat()} is outside the session "
         f"{opened.isoformat()}..{closed.isoformat()} and its after-hours window"
