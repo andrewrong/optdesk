@@ -577,8 +577,12 @@ func (l *liveQuotes) closedNotice(ctx context.Context, now time.Time) string {
 	return "market closed; no stored quotes"
 }
 
-// cardIDs are the instrument ids of the card contracts of the market on the day: the ok rank 1 short put of each
-// underlying, as the page shows it (the refreshed rows over the stored ones).
+// maxShownCards is the number of cards a stock page shows (option_boards maxStockCards).
+const maxShownCards = 10
+
+// cardIDs are the instrument ids of the card contracts of the market on the day: the ok or blocked rows each
+// underlying's page shows as cards, in the order of the page and at most maxShownCards per underlying (the refreshed
+// rows over the stored ones).
 func (l *liveQuotes) cardIDs(ctx context.Context, m liveMarket, day contracts.Day) map[int]bool {
 	out := map[int]bool{}
 	rd := l.storedCands(m)
@@ -589,10 +593,13 @@ func (l *liveQuotes) cardIDs(ctx context.Context, m liveMarket, day contracts.Da
 	if err != nil {
 		return out
 	}
+	shown := map[int]int{}
 	for _, r := range rows {
-		if isCardRow(r) {
-			out[r.InstrumentID] = true
+		if r.Status != "ok" && r.Status != "blocked" || shown[r.UnderlyingID] == maxShownCards {
+			continue
 		}
+		shown[r.UnderlyingID]++
+		out[r.InstrumentID] = true
 	}
 	return out
 }

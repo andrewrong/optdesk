@@ -262,6 +262,12 @@ func (l *liveQuotes) rescoreSymbol(ctx context.Context, sym string, g *symbolTar
 			mine = append(mine, r)
 		}
 	}
+	// a stored contract the call did not ask (the cap) has no new quote either
+	for _, r := range append(slices.Clone(stored), mine...) {
+		if r.UnderlyingID == g.under && r.Kind == liveCardKind && !gotIDs[r.InstrumentID] {
+			missing[r.InstrumentID] = true
+		}
+	}
 	l.update(sym, func(e *liveEntry) {
 		e.under, e.day, e.failed, e.rescored, e.cands, e.missing = g.under, day, "", true, mine, missing
 	})
