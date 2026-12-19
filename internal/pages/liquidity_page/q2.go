@@ -29,8 +29,8 @@ var termKeys = map[string]string{
 
 func (b *build) q2() questionJSON {
 	b1, s1 := b.chartB1()
-	b2, s2 := b.chartB2()
-	return questionJSON{ID: "q2", Title: titleQ2, Summary: s1 + s2,
+	b2, rank := b.chartB2()
+	return questionJSON{ID: "q2", Title: titleQ2, Summary: b.q2Summary(s1, rank),
 		Charts: []chartSetJSON{single("b1", zhQ21, "waterfall", b1), single("b2", zhQ22, "bars", b2)}}
 }
 
@@ -51,18 +51,25 @@ func (b *build) latestWednesday() (contracts.Day, bool) {
 	return p.Day, ok
 }
 
-func (b *build) chartB1() (chartJSON, string) {
+// splitWords is what the weekly split says of the biggest term, the same sentence part for the page summary.
+type splitWords struct {
+	change float64 // change of reserves in yi
+	big    string  // the biggest term in words; empty when the split is not available
+}
+
+func (b *build) chartB1() (chartJSON, splitWords) {
 	c := newChart(zhChartA11)
+	c.Summary = zhNoteB1
 	cur, ok := b.latestWednesday()
 	t, err := time.Parse(dayLayout, string(cur))
 	if !ok || err != nil || b.in.Flow == nil {
-		return c, zhChartB11 + noData + zhHero4
+		return c, splitWords{}
 	}
 	prev := dayOf(t.AddDate(0, 0, -7))
 	res := b.in.Flow(liquidityflowapi.Input{Prev: prev, Cur: cur,
 		PrevWeek: b.wednesdayObs(prev, liquidityflowapi.FlowSeries), CurWeek: b.wednesdayObs(cur, liquidityflowapi.FlowSeries)})
 	if !res.Available {
-		return c, fmt.Sprintf(zhChartB12, prev, cur)
+		return c, splitWords{}
 	}
 	startLevel := float64(b.wednesdayObs(prev, []string{"WRBWFRBL"})["WRBWFRBL"].Value) / usdPerYi
 	endLevel := float64(b.wednesdayObs(cur, []string{"WRBWFRBL"})["WRBWFRBL"].Value) / usdPerYi
@@ -78,12 +85,39 @@ func (b *build) chartB1() (chartJSON, string) {
 	}
 	c.Series = append(c.Series, seriesJSON{Key: "end", Label: zhChartB14, Points: []dayPoint{{cur, endLevel}}})
 	c.Markers = []markerJSON{{Day: cur, Value: endLevel, Kind: "now", Text: zhChartB15 + yi(endLevel)}}
-	c.Summary = fmt.Sprintf(zhChartB16,
-		prev, yi(startLevel), cur, yi(endLevel), signed(float64(res.ReserveChange)/usdPerYi), big.Name, signed(float64(big.Contribution)/usdPerYi))
-	if !res.Reliable {
-		c.Summary += zhChartB17
+	return c, splitWords{change: float64(res.ReserveChange) / usdPerYi, big: termWords(big)}
+}
+
+// termWords says the effect of one term of the split on reserves. The Treasury account is worded as the account:
+// its contribution to reserves is negative when the account grew.
+func termWords(tm liquidityflowapi.Term) string {
+	v := float64(tm.Contribution) / usdPerYi
+	if tm.Series == liquidityflowapi.WDTGAL {
+		if tm.Contribution <= 0 {
+			return fmt.Sprintf(zhSumQ2TGAUp, groupInt(math.Abs(v)))
+		}
+		return fmt.Sprintf(zhSumQ2TGADown, groupInt(math.Abs(v)))
 	}
-	return c, c.Summary
+	return fmt.Sprintf(zhSumQ2Other, tm.Name, direction(v), groupInt(math.Abs(v)))
+}
+
+func direction(v float64) string {
+	if v < 0 {
+		return zhDecrease
+	}
+	return zhIncrease
+}
+
+// q2Summary joins the weekly change, its biggest term and the rank of the change among the earlier weeks.
+func (b *build) q2Summary(split splitWords, rank string) string {
+	if split.big == "" {
+		if rank == "" {
+			return fmt.Sprintf(zhNoData, zhQ21)
+		}
+		return rank
+	}
+	return fmt.Sprintf(zhSumQ2Head, direction(split.change), groupInt(math.Abs(split.change))) +
+		fmt.Sprintf(zhSumQ2Big, split.big) + zhSumQ2Sep + rank
 }
 
 // weeklyChanges are the changes between Wednesdays one week apart, dated by the later one.
@@ -109,6 +143,7 @@ func quantile(s compute.Series, q float64) float64 {
 
 func (b *build) chartB2() (chartJSON, string) {
 	c := newChart(zhChartA11)
+	c.Summary = zhNoteB2
 	all := weeklyChanges(b.data["WRBWFRBL"])
 	if len(all) == 0 {
 		return c, ""
@@ -128,12 +163,11 @@ func (b *build) chartB2() (chartJSON, string) {
 			c.ShadeDays = append(c.ShadeDays, shadeJSON{p.Day, k})
 		}
 	}
-	if r, ok := weeklyRank(b.data["WRBWFRBL"], cur.Day, rankYears); ok {
-		c.Summary = r.Sentence()
-	} else {
-		c.Summary = fmt.Sprintf(zhChartB26, rankYears)
+	r, ok := weeklyRank(b.data["WRBWFRBL"], cur.Day, rankYears)
+	if !ok {
+		return c, fmt.Sprintf(zhSumQ2NoRank, rankYears)
 	}
-	return c, c.Summary
+	return c, r.Clause()
 }
 
 // clipTo keeps the points of the `years` years up to day.

@@ -4,7 +4,8 @@
 import { useState } from 'react'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/liquidity_page'
-import { LiquidityChart, type Window } from './LiquidityChart'
+import { colorOf, LiquidityChart, type Window } from './LiquidityChart'
+import { fmt } from './chartLayout'
 import { Spark } from './Spark'
 
 type Question = Payload['questions'][number]
@@ -16,6 +17,12 @@ const WINDOW_LABEL: Record<WindowKey, string> = { '1y': '1年', '2y': '2年', '5
 const WINDOW_ORDER: readonly WindowKey[] = ['1y', '2y', '5y', 'all']
 const CARD_KIND = { quantity: '数量', price: '价格', spread: '扩散' } as const
 const KIND_LABEL = { month_end: '月末', quarter_end: '季末', tax_day: '缴税日', event: '事件' } as const
+
+// Red-green bars: the legend names the two colours, not the series.
+const SIGNED_LEGEND = [
+  { color: 'var(--success)', text: '绿：增加' },
+  { color: 'var(--down)', text: '红：减少' },
+] as const
 
 function Hero({ hero }: { hero: Payload['hero'] }) {
   return (
@@ -48,6 +55,7 @@ function Chart({ chart }: { chart: ChartSet }) {
   const [chosen, setChosen] = useState<WindowKey>(chart.default_window)
   const keys = WINDOW_ORDER.filter((k) => chart.windows[k] !== undefined)
   const w = chart.windows[chosen] as Window
+  const signed = chart.shape === 'waterfall' || chart.shape === 'bars'
   return (
     <div className="mt-3" data-chart={chart.id}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -72,17 +80,33 @@ function Chart({ chart }: { chart: ChartSet }) {
         )}
       </div>
             <LiquidityChart shape={chart.shape} w={w} />
-      <ul className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" data-legend>
-        {w.series.map((s) => (
-          <li key={s.key} data-series-key={s.key}>
-            {s.label}
-          </li>
-        ))}
-      </ul>
+      {signed ? (
+        <ul className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" data-legend data-signed-legend>
+          {SIGNED_LEGEND.map((l) => (
+            <li key={l.color} className="flex items-center gap-1">
+              <span data-legend-swatch className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: l.color }} />
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" data-legend>
+          {w.series.map((s, i) => (
+            <li key={s.key} data-series-key={s.key} className="flex items-center gap-1">
+              <span
+                data-legend-swatch
+                className="inline-block h-2 w-2 rounded-sm"
+                style={{ backgroundColor: colorOf(i) }}
+              />
+              {s.label}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="mt-2 text-sm">{w.summary}</p>
       <p className="mt-1 text-xs text-muted-foreground" data-evidence>
         数据：
-        {w.evidence.map((e) => `${e.series} ${e.day} ${e.value}`).join('；')}
+        {w.evidence.map((e) => `${e.series} ${e.day} ${fmt(e.value, 2)}`).join('；')}
       </p>
     </div>
   )
@@ -93,7 +117,7 @@ function Calendar({ rows }: { rows: NonNullable<Question['calendar']> }) {
     <table className="mt-4 w-full text-sm" data-calendar>
       <thead>
         <tr className="border-b text-left text-xs text-muted-foreground">
-          <th className="py-1 font-normal">日期</th>
+          <th className="py-1 pr-3 font-normal">日期</th>
           <th className="py-1 font-normal">类别</th>
           <th className="py-1 font-normal">事件</th>
         </tr>
@@ -101,7 +125,7 @@ function Calendar({ rows }: { rows: NonNullable<Question['calendar']> }) {
       <tbody>
         {rows.map((r, i) => (
           <tr key={i} className="border-b" data-calendar-row={r.kind}>
-            <td className="py-1.5">{r.day}</td>
+            <td className="py-1.5 pr-3">{r.day}</td>
             <td className="py-1.5">{KIND_LABEL[r.kind]}</td>
             <td className="py-1.5 font-medium">{r.text}</td>
           </tr>

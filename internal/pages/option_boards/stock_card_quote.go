@@ -109,6 +109,12 @@ func reasonText(reason string) string {
 	switch reason {
 	case "stale_quote", "delayed_data", "stale_chain":
 		return zhQRStale
+	case "no_live_quote":
+		return zhQRNoLiveQuote
+	case "no_live_spot":
+		return zhQRNoLiveSpot
+	case "refresh_failed":
+		return zhQRRefreshFail
 	case "no_open_interest":
 		return zhQRNoOI
 	case "low_open_interest":

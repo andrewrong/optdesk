@@ -1,6 +1,7 @@
 // One chart of the liquidity page, drawn from one window of the vm (ChartSet.windows[w]). Every number and text is
 // the vm's; this file only lays the points out as rows for recharts: a category per day, a stack of floating bars
 // for the waterfall. Labels sit on a card-coloured outline so they do not disappear into the lines.
+import { useEffect, useState } from 'react'
 import {
   Area,
   Bar,
@@ -12,12 +13,18 @@ import {
   ReferenceArea,
   ReferenceDot,
   ReferenceLine,
+  useChartWidth,
   usePlotArea,
+  useXAxisScale,
+  ZIndexLayer,
+  DefaultZIndexes,
+  useYAxisScale,
   XAxis,
   YAxis,
 } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import type { LiquidityPage } from '@/generated/liquidity_page.v1'
+import { floorOf, fmt, niceStep, hiOf, hi2, labelBox, lo2, loOf, placeLabels, lineBoxes, signed, spanDomain, barsTicks, type Box, type LabelOut } from './chartLayout'
 import { pts } from './points'
 
 type ChartSet = LiquidityPage['questions'][number]['charts'][number]
@@ -26,7 +33,7 @@ type Series = Window['series'][number]
 type Row = Record<string, string | number | number[]>
 
 const COLORS = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-4)']
-const colorOf = (index: number) => COLORS[index % COLORS.length]!
+export const colorOf = (index: number) => COLORS[index % COLORS.length]!
 const OUTLINE = { stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke', fontSize: 11 } as const
 
 // One row per day that any series, marker or shaded day names, in day order.
@@ -64,83 +71,103 @@ function stepDomain(rows: Row[]): [number, number] {
   const lo = loOf(levels)
   const hi = hiOf(levels)
   const pad = (hi - lo) * 0.08 || 1
-  return [lo - pad, hi + pad]
-}
-
-// Axis window of a day chart: the data's own range widened to hold every marker, reference line and band, with room
-// above and below so a marker's point and its text both stay inside the plot area.
-function spanDomain(w: Window, shape: ChartSet['shape']) {
-  const extra = [...w.markers.map((m) => m.value), ...w.ref_lines.map((r) => r.value), ...w.bands.flatMap((b) => [b.from, b.to])]
-  return ([dMin, dMax]: readonly [number, number]): [number, number] => {
-    const lo = loOf([dMin, shape === 'bars' ? 0 : dMin, ...extra])
-    const hi = hiOf([dMax, shape === 'bars' ? 0 : dMax, ...extra])
-    const pad = (hi - lo) * 0.14 || 1
-    const step = niceStep((hi - lo + 2 * pad) / 4)
-    return [floorOf((lo - pad) / step) * step, -floorOf(-(hi + pad) / step) * step]
-  }
-}
-
-// A round tick step (1, 2 or 5 times a power of ten) near the wanted one.
-function niceStep(raw: number): number {
-  if (!(raw > 0)) return 1
-  let base = 1
-  while (raw / base >= 10) base *= 10
-  while (raw / base < 1) base /= 10
-  const m = raw / base
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * base
+  const step = niceStep((hi - lo + 2 * pad) / 4)
+  return [floorOf((lo - pad) / step) * step, -floorOf(-(hi + pad) / step) * step]
 }
 
 function clampEnds(rows: Row[], floor: number): Row[] {
   return rows.map((r) => (r.ends === 1 ? { ...r, range: [floor, Number(r.value)] } : r))
 }
 
-// Plain comparisons and string work: the no-compute rule keeps Math and locale formatting out of src.
-const lo2 = (a: number, b: number) => (a < b ? a : b)
-const hi2 = (a: number, b: number) => (a > b ? a : b)
-const loOf = (xs: readonly number[]) => xs.reduce(lo2)
-const hiOf = (xs: readonly number[]) => xs.reduce(hi2)
-const floorOf = (v: number) => (v % 1 === 0 || v > 0 ? v - (v % 1) : v - (v % 1) - 1)
-const clamp = (v: number, a: number, b: number) => hi2(a, lo2(v, b))
-
-// Thousands separators and at most `digits` decimals, from the number's own text.
-function fmt(v: number, digits: number): string {
-  const scale = 10 ** digits
-  const neg = v < 0
-  const whole = String(floorOf((neg ? -v : v) * scale + 0.5)).padStart(digits + 1, '0')
-  const int = whole.slice(0, whole.length - digits)
-  const frac = whole.slice(whole.length - digits).replace(/0+$/, '')
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${neg && (+int > 0 || frac) ? '-' : ''}${grouped}${frac ? '.' + frac : ''}`
-}
-
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(v < 0 ? -v : v, 2)}`
-
-function Notes({ w, withMarkers }: { w: Window; withMarkers: boolean }) {
+// The waterfall at a narrow width: every step under the chart, its name and its change.
+function StepList({ rows }: { rows: Row[] }) {
   return (
-    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-chart-notes>
-      {withMarkers && w.markers.map((m, i) => <li key={`m${i}`}>{m.text}</li>)}
+    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-step-list>
+      {rows.map((r) => (
+        <li key={String(r.key)}>
+          {String(r.day)} {r.ends === 1 ? fmt(Number(r.value), 2) : signed(Number(r.value))}
+        </li>
+      ))}
     </ul>
   )
 }
 
-// Marker text stays inside the plot area: above its point unless that would leave the top edge, then below; the text is
-// kept clear of the left and right edges. Reference-line labels sit on the left, so the right end (where the latest
-// marker usually is) is free for marker text.
-function MarkerLabel(props: { viewBox?: unknown; value?: unknown }) {
-  const area = usePlotArea()
-  const box = (props.viewBox ?? {}) as { x?: number; y?: number }
-  const x = box.x ?? 0
-  const y = box.y ?? 0
-  const text = String(props.value ?? '')
-  if (!area) return null
-  const half = (text.length * 11) / 2
-  const cx = clamp(x, area.x + half + 2, area.x + area.width - half - 2)
-  const above = y - 10 >= area.y + 10 && y <= area.y + area.height * 0.7
-  const ty = clamp(above ? y - 10 : y + 18, area.y + 10, area.y + area.height - 8)
+function Notes({ texts }: { texts: readonly string[] }) {
   return (
-    <text x={cx} y={ty} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
-      {text}
-    </text>
+    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-chart-notes>
+      {texts.map((t, i) => (
+        <li key={`m${i}`}>{t}</li>
+      ))}
+    </ul>
+  )
+}
+
+// Width of the chart the probe sits in, told to the parent: a narrow chart keeps only its latest marker's text.
+const NARROW = 420
+function WidthProbe({ onNarrow }: { onNarrow: (narrow: boolean) => void }) {
+  const width = useChartWidth()
+  useEffect(() => onNarrow((width ?? NARROW + 1) <= NARROW), [width, onNarrow])
+  return null
+}
+
+// Boxes the series take on the plot, in pixels: lines (a stacked area: its layer tops) as small boxes along them, bars
+// as the column from zero to the value.
+function dataBoxes(w: Window, shape: ChartSet['shape'], xAt: (day: string) => number, yAt: (v: number) => number, band: number): Box[] {
+  const series = w.series.filter((s) => s.key !== 'srf')
+  if (shape === 'bars') {
+    return series.flatMap((s) =>
+      pts(s.points).map(([day, v]) => ({ x: xAt(day) - band / 2, y: lo2(yAt(v), yAt(0)), w: band, h: hi2(yAt(v), yAt(0)) - lo2(yAt(v), yAt(0)) })),
+    )
+  }
+  const sum = new Map<string, number>()
+  return series.flatMap((s) =>
+    lineBoxes(
+      pts(s.points).map(([day, v]) => {
+        const top = shape === 'stack_area' ? (sum.get(day) ?? 0) + v : v
+        if (shape === 'stack_area') sum.set(day, top)
+        return { x: xAt(day), y: yAt(top) }
+      }),
+    ),
+  )
+}
+
+// Marker texts, placed together so that no text covers another, a reference-line label or a series (placeLabels). A text
+// with no free place near its dot is not drawn: it is reported to the parent, which lists it under the chart.
+function MarkerLayer(props: { w: Window; narrow: boolean; shape: ChartSet['shape']; onUnplaced: (texts: string[]) => void }) {
+  const { w, narrow, shape, onUnplaced } = props
+  const area = usePlotArea()
+  const xs = useXAxisScale()
+  const ys = useYAxisScale()
+  const shown = narrow ? w.markers.filter((m) => m.kind === 'now') : w.markers
+  const band = (xs as unknown as { bandwidth?: () => number } | undefined)?.bandwidth?.() ?? 0
+  let spots: (LabelOut | null)[] = []
+  if (area && xs && ys) {
+    const xAt = (day: string) => Number(xs(day)) + band / 2
+    const yAt = (v: number) => Number(ys(v))
+    const items = shown.map((m) => ({ text: m.text, x: xAt(m.day), y: yAt(m.value) }))
+    const taken: Box[] = [
+      ...w.ref_lines.map((r) => labelBox(r.label, { x: area.x + 4, y: yAt(r.value) + (r.value < 0 ? 13 : -4), anchor: 'start' as const })),
+      ...dataBoxes(w, shape, xAt, yAt, band),
+    ]
+    spots = placeLabels(items, taken, { x: area.x, y: area.y, w: area.width, h: area.height })
+  }
+  const unplaced = shown.filter((_, i) => area && xs && ys && !spots[i]).map((m) => m.text)
+  const key = unplaced.join('\n')
+  useEffect(() => onUnplaced(key === '' ? [] : key.split('\n')), [key, onUnplaced])
+  if (!area || !xs || !ys) return null
+  return (
+    <ZIndexLayer zIndex={DefaultZIndexes.label}>
+    <g data-marker-labels>
+      {shown.map((m, i) => {
+        const spot = spots[i]
+        return spot ? (
+          <text key={i} x={spot.x} y={spot.y} textAnchor={spot.anchor} fill="var(--foreground)" {...OUTLINE}>
+            {m.text}
+          </text>
+        ) : null
+      })}
+    </g>
+    </ZIndexLayer>
   )
 }
 
@@ -188,6 +215,7 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
           strokeWidth={6}
           className="shade-day"
           data-shade-day={d.kind}
+          zIndex={-90}
           ifOverflow="visible"
         />
       ))}
@@ -203,7 +231,6 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
             stroke="var(--foreground)"
             strokeWidth={1.5}
             ifOverflow="visible"
-            label={{ value: m.text, content: MarkerLabel }}
           />
           )
         })}
@@ -211,8 +238,7 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
   )
 }
 
-function seriesNode(shape: ChartSet['shape'], s: Series, index: number, rows: Row[]) {
-  const color = colorOf(index)
+function seriesNode(shape: ChartSet['shape'], s: Series, color: string, rows: Row[]) {
   const className = `series-${s.key}`
   const common = { key: s.key, dataKey: s.key, name: s.label, className, isAnimationActive: false }
   if (shape === 'stack_area') {
@@ -225,48 +251,71 @@ function seriesNode(shape: ChartSet['shape'], s: Series, index: number, rows: Ro
       </Bar>
     )
   }
-  return <Line {...common} type="monotone" stroke={color} strokeWidth={1.5} dot={false} />
+  return <Line {...common} type="monotone" stroke={color} strokeWidth={1.5} dot={false} connectNulls />
 }
 
-export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Window }) {
-  const waterfall = shape === 'waterfall'
-  const steps = waterfall ? stepRows(w.series) : []
-  const domain: [number, number] | undefined = waterfall ? stepDomain(steps) : undefined
-  const data = waterfall && domain ? clampEnds(steps, domain[0]) : dayRows(w)
-  const margin = { top: 28, right: 12, bottom: 0, left: 0 }
-  const config = Object.fromEntries(w.series.map((s, i) => [s.key, { label: s.label, color: colorOf(i) }]))
+const noop = () => {}
+
+type PanelProps = {
+  data: Row[]
+  w: Window
+  series: readonly Series[]
+  shape: ChartSet['shape']
+  colors: readonly string[]
+  ticks?: number[]
+  domain?: [number, number] | ((d: readonly [number, number]) => [number, number])
+  height: string
+  panel: string
+  showX: boolean
+  waterfall?: boolean
+  narrow?: boolean
+  onNarrow?: (narrow: boolean) => void
+  onUnplaced?: (texts: string[]) => void
+  unit?: string
+}
+
+function Panel(p: PanelProps) {
+  const { data, w, series, shape, panel, waterfall } = p
+  const margin = { top: p.panel === 'main' ? 28 : 6, right: 12, bottom: 0, left: 0 }
+  const config = Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: p.colors[i] }]))
   return (
-    <div data-chart-body>
-      <ChartContainer config={config} className="h-48 w-full justify-start">
+    <div data-panel={panel}>
+      {panel === 'srf' && (
+        <div className="text-xs text-muted-foreground" data-panel-title>
+          {series.map((s) => s.label).join('、')}
+        </div>
+      )}
+      <ChartContainer config={config} className={`${p.height} w-full justify-start`}>
         <ComposedChart data={data} margin={margin}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis dataKey="day" tickLine={false} interval="preserveStartEnd" minTickGap={48} />
+          <XAxis dataKey="day" hide={!p.showX} tickLine={false} interval="preserveStartEnd" minTickGap={48} />
           <YAxis
             tickLine={false}
             axisLine={false}
             width={56}
-            unit={w.unit === '%' ? '%' : undefined}
-            domain={domain ?? spanDomain(w, shape)}
+            unit={p.unit === '%' ? '%' : undefined}
+            domain={p.domain}
+            ticks={p.ticks}
             allowDataOverflow={waterfall}
             tickFormatter={(v: number) => fmt(v, waterfall ? 0 : 2)}
           />
           <ChartTooltip content={<ChartTooltipContent />} />
           {waterfall ? (
             <Bar dataKey="range" name={w.unit} className="series-waterfall" isAnimationActive={false}>
-              <LabelList
+              {!p.narrow && <LabelList
                 dataKey="value"
                 content={(props: { x?: unknown; y?: unknown; width?: unknown; index?: number }) => {
-                  const r = (data as Row[])[props.index ?? 0]
+                  const r = data[props.index ?? 0]
                   if (!r) return null
-                  const text = r.ends === 1 ? fmt(Number(r.value), 2) : signed(Number(r.value))
+                  const text = r.ends === 1 ? fmt(Number(r.value), 0) : signed(Number(r.value), 0)
                   return (
-                    <text x={Number(props.x) + Number(props.width) / 2} y={Number(props.y) - 4} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
+                    <text data-step-value x={Number(props.x) + Number(props.width) / 2} y={Number(props.y) - 4} textAnchor="middle" fill="var(--foreground)" {...OUTLINE}>
                       {text}
                     </text>
                   )
                 }}
-              />
-              {(data as Row[]).map((r, i) => (
+              />}
+              {data.map((r, i) => (
                 <Cell
                   key={String(r.key)}
                   className={`series-${String(r.key)}`}
@@ -276,12 +325,56 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
               ))}
             </Bar>
           ) : (
-            w.series.map((s, i) => seriesNode(shape, s, i, data))
+            series.map((s, i) => seriesNode(shape, s, p.colors[i]!, data))
           )}
-          <Overlays w={w} marked={!waterfall} />
+          {panel === 'main' && <Overlays w={w} marked={!waterfall} />}
+          {panel === 'main' && !waterfall && <MarkerLayer w={w} narrow={p.narrow ?? false} shape={shape} onUnplaced={p.onUnplaced ?? noop} />}
+          {p.onNarrow && <WidthProbe onNarrow={p.onNarrow} />}
         </ComposedChart>
       </ChartContainer>
-      <Notes w={w} withMarkers={waterfall} />
+    </div>
+  )
+}
+
+export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Window }) {
+  const [narrow, setNarrow] = useState(false)
+  const [unplaced, setUnplaced] = useState<string[]>([])
+  const waterfall = shape === 'waterfall'
+  const steps = waterfall ? stepRows(w.series) : []
+  const domain = waterfall ? stepDomain(steps) : undefined
+  const data = waterfall && domain ? clampEnds(steps, domain[0]) : dayRows(w)
+  // A series of another unit (srf) goes to a small chart under the main one, with its own axis and the same days.
+  const srf = shape === 'line' ? w.series.filter((s) => s.key === 'srf') : []
+  const main = w.series.filter((s) => !srf.includes(s))
+  const colors = w.series.map((_, i) => colorOf(i))
+  const colorFor = (list: readonly Series[]) => list.map((s) => colors[w.series.indexOf(s)]!)
+  const mainVals = main.flatMap((s) => pts(s.points).map(([, v]) => Number(v)))
+  const barTicks = shape === 'bars' && mainVals.length > 0 ? barsTicks(w, [loOf(mainVals), hiOf(mainVals)]) : undefined
+  const notes = waterfall ? w.markers.map((m) => m.text) : [...(narrow ? w.markers.filter((m) => m.kind !== 'now').map((m) => m.text) : []), ...unplaced]
+  return (
+    <div data-chart-body>
+      <Panel
+        panel="main"
+        data={data}
+        w={w}
+        series={main}
+        shape={shape}
+        colors={colorFor(main)}
+        domain={domain ?? spanDomain(w, shape)}
+        ticks={barTicks}
+        height={srf.length > 0 ? 'h-40' : 'h-48'}
+        showX={srf.length === 0}
+        waterfall={waterfall}
+        narrow={narrow}
+        onNarrow={setNarrow}
+        onUnplaced={setUnplaced}
+        unit={w.unit}
+      />
+      {srf.length > 0 && (
+        <Panel panel="srf" data={data} w={w} series={srf} shape={shape} colors={colorFor(srf)} height="h-20" showX unit="" />
+      )}
+      {waterfall && narrow && <StepList rows={steps} />}
+      <Notes texts={notes} />
     </div>
   )
 }

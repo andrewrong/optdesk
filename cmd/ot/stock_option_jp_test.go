@@ -113,7 +113,7 @@ func TestStockRefreshJPSymbols(t *testing.T) {
 	rd = siteReaders{cands: usCands{}, candCur: jpCands{"2026-11-11"}, names: jpNames{}, live: r.l}
 	h = siteHandler(a, r.clk, "", rd, echoHandler, http.NotFoundHandler())
 	body = candidatesGet(t, h, http.MethodGet, "/options/stock/AAPL").Body.String()
-	if !strings.Contains(body, `"refresh":{"enabled":false`) || !strings.Contains(body, "market closed") {
+	if !strings.Contains(body, `"refresh":{"enabled":false`) || !strings.Contains(body, "休市中") {
 		t.Fatalf("US page: %s", body)
 	}
 }
