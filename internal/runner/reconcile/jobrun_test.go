@@ -312,3 +312,24 @@ func TestSkippedDependentWritesNoRow(t *testing.T) {
 		t.Fatalf("dependent ran for %v", d.calls)
 	}
 }
+
+// A run that panics closes its ledger row as failed (the close is deferred; the panic goes on to the
+// spawner, which recovers it).
+func TestRunRowClosedFailedOnPanic(t *testing.T) {
+	t.Parallel()
+	rl := &fakeRunLedger{}
+	rec := detRec(newLedger(), detClock(), &fakeJob{})
+	WithJobRunLedger(rec, rl)
+
+	func() {
+		defer func() { _ = recover() }()
+		rec.recordRun(context.Background(), "job1", sourceScheduler, 1, func(*reconciler, context.Context) string {
+			panic("boom")
+		})
+	}()
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	if len(rl.calls) != 2 || rl.calls[1].op != "close" || rl.calls[1].outcome != "failed" {
+		t.Fatalf("calls = %+v, want start then close failed", rl.calls)
+	}
+}

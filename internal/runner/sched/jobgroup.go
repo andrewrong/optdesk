@@ -3,6 +3,9 @@ package sched
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -18,11 +21,12 @@ type jobGroup struct {
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 	wg     sync.WaitGroup
+	log    *slog.Logger
 }
 
 func newJobGroup(clk clockwork.Clock) *jobGroup {
 	ctx, cancel := context.WithCancelCause(context.Background())
-	return &jobGroup{clk: clk, ctx: ctx, cancel: cancel}
+	return &jobGroup{clk: clk, ctx: ctx, cancel: cancel, log: slog.Default()}
 }
 
 // runContext is the context of one spawned run: a cancelable child of the group context whose
@@ -50,7 +54,7 @@ func (c runContext) Err() error {
 // context.DeadlineExceeded as its Err and its cause, ends cut and leaves its keys for the next pass).
 // The bound is the turn's old one moved to the run; it is the only time limit, and it is not a refusal.
 // spawn is called only from the worker, which Run waits for before done, so no Add races the Wait.
-func (g *jobGroup) spawn(_ string, run func(ctx context.Context)) {
+func (g *jobGroup) spawn(jobID string, run func(ctx context.Context)) {
 	child, cancel := context.WithCancelCause(g.ctx)
 	ctx := runContext{Context: child, deadline: g.clk.Now().Add(reconcileTimeout)}
 	tm := g.clk.NewTimer(reconcileTimeout)
@@ -67,8 +71,21 @@ func (g *jobGroup) spawn(_ string, run func(ctx context.Context)) {
 			case <-child.Done():
 			}
 		}()
+		defer g.recoverRun(jobID)
 		run(ctx) //nolint:contextcheck // runContext wraps a child of the group context
 	})
+}
+
+// recoverRun ends a run that panicked: the panic is logged with the job and the stack and goes no
+// further, so the other jobs and the process go on. The run's own defers (its ledger close as failed,
+// its job lock) have run by then. Fatal errors of the runtime are not panics and are not caught.
+func (g *jobGroup) recoverRun(jobID string) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	g.log.Error("job panicked", slog.String("job", jobID), slog.String("panic", fmt.Sprint(r)),
+		slog.String("stack", string(debug.Stack())))
 }
 
 var _ runner.Spawn = (*jobGroup)(nil).spawn
