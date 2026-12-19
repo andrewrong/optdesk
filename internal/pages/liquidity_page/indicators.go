@@ -2,6 +2,7 @@ package liquidity_page
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -27,12 +28,17 @@ type indicatorSpec struct {
 
 func idx2(v float64) string { return fmt.Sprintf("%.2f", v) }
 
-// signed shows a change with its sign by the format of the value.
+// withSign shows a change with its sign by the format of the value. The sign is decided after rounding to
+// the display precision: a change that shows as zero carries no sign.
 func withSign(show func(float64) string, d float64) string {
-	if d > 0 {
-		return "+" + show(d)
+	shown := show(d)
+	if !strings.ContainsAny(shown, "123456789") {
+		return show(0)
 	}
-	return show(d)
+	if d > 0 {
+		return "+" + shown
+	}
+	return shown
 }
 
 // indicatorSpecs lists the rows of the table in their fixed order: the series of the page, then the two

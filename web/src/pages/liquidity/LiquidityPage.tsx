@@ -118,16 +118,14 @@ function Calendar({ rows }: { rows: NonNullable<Question['calendar']> }) {
     <table className="mt-4 w-full text-sm" data-calendar>
       <thead>
         <tr className="border-b text-left text-xs text-muted-foreground">
-          <th className="py-1 pr-3 font-normal">日期</th>
-          <th className="py-1 font-normal">类别</th>
+          <th className="py-1 pr-3 font-normal">类别</th>
           <th className="py-1 font-normal">事件</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((r, i) => (
           <tr key={i} className="border-b" data-calendar-row={r.kind}>
-            <td className="py-1.5 pr-3">{r.day}</td>
-            <td className="py-1.5">{KIND_LABEL[r.kind]}</td>
+            <td className="py-1.5 pr-3">{KIND_LABEL[r.kind]}</td>
             <td className="py-1.5 font-medium">{r.text}</td>
           </tr>
         ))}

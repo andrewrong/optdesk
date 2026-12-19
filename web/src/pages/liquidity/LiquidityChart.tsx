@@ -24,7 +24,7 @@ import {
 } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import type { LiquidityPage } from '@/generated/liquidity_page.v1'
-import { floorOf, fmt, niceStep, hiOf, hi2, labelBox, lo2, loOf, placeLabels, lineBoxes, signed, spanDomain, barsTicks, type Box, type LabelOut } from './chartLayout'
+import { floorOf, fmt, niceStep, hiOf, hi2, lo2, loOf, placeLabels, lineBoxes, signed, spanDomain, barsTicks, type Box, type LabelOut } from './chartLayout'
 import { pts } from './points'
 
 type ChartSet = LiquidityPage['questions'][number]['charts'][number]
@@ -102,6 +102,18 @@ function Notes({ texts }: { texts: readonly string[] }) {
   )
 }
 
+// The texts of the reference lines and bands, under the chart: the chart itself keeps only the lines and the grey.
+function RefNotes({ texts }: { texts: readonly string[] }) {
+  if (texts.length === 0) return null
+  return (
+    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-ref-notes>
+      {texts.map((t, i) => (
+        <li key={`r${i}`}>{t}</li>
+      ))}
+    </ul>
+  )
+}
+
 // Width of the chart the probe sits in, told to the parent: a narrow chart keeps only its latest marker's text.
 const NARROW = 420
 function WidthProbe({ onNarrow }: { onNarrow: (narrow: boolean) => void }) {
@@ -146,7 +158,6 @@ function MarkerLayer(props: { w: Window; narrow: boolean; shape: ChartSet['shape
     const yAt = (v: number) => Number(ys(v))
     const items = shown.map((m) => ({ text: m.text, x: xAt(m.day), y: yAt(m.value) }))
     const taken: Box[] = [
-      ...w.ref_lines.map((r) => labelBox(r.label, { x: area.x + 4, y: yAt(r.value) + (r.value < 0 ? 13 : -4), anchor: 'start' as const })),
       ...dataBoxes(w, shape, xAt, yAt, band),
     ]
     spots = placeLabels(items, taken, { x: area.x, y: area.y, w: area.width, h: area.height })
@@ -171,19 +182,18 @@ function MarkerLayer(props: { w: Window; narrow: boolean; shape: ChartSet['shape
   )
 }
 
-// Reference-line label at the left end: above a line at or over the zero line, below a line under it, so a pair of
-// lines symmetric about zero keeps its two labels apart.
-function RefLabel(props: { viewBox?: unknown; value?: unknown; below?: boolean }) {
-  const box = (props.viewBox ?? {}) as { x?: number; y?: number }
-  const y = (box.y ?? 0) + (props.below ? 13 : -4)
-  return (
-    <text x={(box.x ?? 0) + 4} y={y} textAnchor="start" fill="var(--muted-foreground)" {...OUTLINE}>
-      {String(props.value ?? '')}
-    </text>
-  )
+// A grey bar is as wide as one day of the chart, at least 1 and at most 6 pixels.
+const SHADE_MIN = 1
+const SHADE_MAX = 6
+function shadeWidth(day: number): number {
+  if (!(day > SHADE_MIN)) return SHADE_MIN
+  return day < SHADE_MAX ? day : SHADE_MAX
 }
 
 function Overlays({ w, marked }: { w: Window; marked: boolean }) {
+  const area = usePlotArea()
+  const count = dayRows(w).length
+  const day = area && count > 0 ? area.width / count : SHADE_MAX
   return (
     <>
       {w.bands.map((b, i) => (
@@ -194,7 +204,6 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
           fill="var(--muted)"
           fillOpacity={0.6}
           ifOverflow="visible"
-          label={{ value: b.label, position: 'insideTopLeft', fill: 'var(--muted-foreground)', ...OUTLINE }}
         />
       ))}
       {w.ref_lines.map((r, i) => (
@@ -204,7 +213,6 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
           stroke="var(--muted-foreground)"
           strokeDasharray="4 3"
           ifOverflow="visible"
-          label={{ value: r.label, content: (p: object) => <RefLabel {...p} below={r.value < 0} /> }}
         />
       ))}
       {w.shade_days.map((d, i) => (
@@ -212,7 +220,7 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
           key={`s${i}`}
           x={d.day}
           stroke="var(--muted)"
-          strokeWidth={6}
+          strokeWidth={shadeWidth(day)}
           className="shade-day"
           data-shade-day={d.kind}
           zIndex={-90}
@@ -374,6 +382,7 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
         <Panel panel="srf" data={data} w={w} series={srf} shape={shape} colors={colorFor(srf)} height="h-20" showX unit="" />
       )}
       {waterfall && narrow && <StepList rows={steps} />}
+      <RefNotes texts={[...w.bands.map((b) => b.label), ...w.ref_lines.map((r) => r.label)]} />
       <Notes texts={notes} />
     </div>
   )

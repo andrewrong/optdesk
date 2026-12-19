@@ -37,15 +37,18 @@ async function show(payload: Vm, width = 800) {
   return host
 }
 
-it('calendar date once: every real calendar row shows its day exactly once', async () => {
-  // covers: A6
+it('calendar has no day column: two columns, category and event, and no YYYY-MM-DD in a row', async () => {
+  // covers: A1
   const el = await show(vm)
   const q5 = vm.questions.find((q) => q.id === 'q5')!
+  const heads = [...el.querySelectorAll('[data-question="q5"] [data-calendar] thead th')].map((th) => th.textContent)
+  expect(heads).toEqual(['类别', '事件'])
   const rows = [...el.querySelectorAll('[data-question="q5"] [data-calendar-row]')]
   expect(rows).toHaveLength(q5.calendar!.length)
-  q5.calendar!.forEach((c, i) => {
-    expect((rows[i]!.textContent ?? '').split(c.day).length - 1, c.text).toBe(1)
-  })
+  for (const r of rows) {
+    expect(r.querySelectorAll('td')).toHaveLength(2)
+    expect(r.textContent ?? '').not.toMatch(/\d{4}-\d{2}-\d{2}/)
+  }
 })
 
 it('signed legend: red-green bars get 绿：增加 / 红：减少 in the bar colours, the waterfall no per-step legend', async () => {
@@ -118,4 +121,43 @@ it('marker avoids data: a marker inside a dense line is not drawn in the chart a
   const block = el.querySelector('[data-chart="a2"]')!
   expect(block.querySelector('[data-marker-labels]')!.textContent).not.toContain('中间一点 50')
   expect(block.querySelector('[data-chart-notes]')!.textContent).toContain('中间一点 50')
+})
+
+it('reference texts below: ref line and band texts are listed under the chart, none drawn inside the svg', async () => {
+  // covers: A2
+  const el = await show(vm)
+  for (const id of ['a2', 'b2', 'c']) {
+    const chart = vm.questions.flatMap((q) => q.charts).find((c) => c.id === id)!
+    const w = chart.windows[chart.default_window]!
+    const texts = [...w.bands.map((b) => b.label), ...w.ref_lines.map((r) => r.label)]
+    expect(texts.length, id).toBeGreaterThan(0)
+    const block = el.querySelector(`[data-chart="${id}"]`)!
+    const notes = block.querySelector('[data-ref-notes]')!.textContent ?? ''
+    const drawn = [...block.querySelectorAll('svg')].map((s) => s.textContent ?? '').join('')
+    for (const t of texts) {
+      expect(notes, t).toContain(t)
+      expect(drawn, t).not.toContain(t)
+    }
+  }
+})
+
+it('shade width narrow: at 390 with two years of days the grey bars are at least 1 and under 6 pixels wide', async () => {
+  // covers: A3
+  const payload = structuredClone(vm)
+  const chart = payload.questions.flatMap((q) => q.charts).find((c) => c.id === 'c')!
+  const w = chart.windows['2y']!
+  const start = Date.UTC(2024, 11, 19)
+  const days = Array.from({ length: 730 }, (_, i) => new Date(start + i * 86400000).toISOString().slice(0, 10))
+  w.series = w.series.map((s) => ({ ...s, points: days.map((d, i) => [d, i % 7]) }) as typeof s)
+  w.markers = []
+  w.shade_days = [days[100]!, days[400]!].map((day) => ({ day, kind: 'month_end' })) as typeof w.shade_days
+  chart.default_window = '2y'
+  const el = await show(payload, 390)
+  const bars = [...el.querySelectorAll('[data-chart="c"] [data-shade-day]')]
+  expect(bars).toHaveLength(2)
+  for (const b of bars) {
+    const width = Number(b.getAttribute('stroke-width'))
+    expect(width).toBeGreaterThanOrEqual(1)
+    expect(width).toBeLessThan(6)
+  }
 })
