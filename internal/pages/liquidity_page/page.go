@@ -39,6 +39,9 @@ var seriesIDs = []string{
 	"SOFR", "IORB", "RPONTTLD", "BAMLH0A0HYM2", "BAA10Y", "VIXCLS",
 }
 
+// tableOnlyIDs are re-estimated by their publishers every week: they are read for the indicator table only.
+var tableOnlyIDs = []string{"NFCI", "STLFSI4"}
+
 type heroJSON struct {
 	State    string     `json:"state"`
 	Headline string     `json:"headline"`
@@ -70,14 +73,15 @@ type questionJSON struct {
 }
 
 type pageJSON struct {
-	Schema        string         `json:"schema"`
-	SchemaVersion int            `json:"schema_version"`
-	RunID         string         `json:"run_id"`
-	BuiltAt       string         `json:"built_at"`
-	Day           contracts.Day  `json:"day"`
-	Title         string         `json:"title"`
-	Hero          heroJSON       `json:"hero"`
-	Questions     []questionJSON `json:"questions"`
+	Schema        string          `json:"schema"`
+	SchemaVersion int             `json:"schema_version"`
+	RunID         string          `json:"run_id"`
+	BuiltAt       string          `json:"built_at"`
+	Day           contracts.Day   `json:"day"`
+	Title         string          `json:"title"`
+	Hero          heroJSON        `json:"hero"`
+	Questions     []questionJSON  `json:"questions"`
+	Indicators    []indicatorJSON `json:"indicators"`
 }
 
 // build holds what the blocks share: the series read once, the as-of day and the input.
@@ -100,6 +104,13 @@ func Build(ctx context.Context, in Input) ([]byte, error) {
 		}
 		b.data[id] = s
 	}
+	for _, id := range tableOnlyIDs {
+		s, err := loadSeries(ctx, in.Reader, id, seriesFrom, in.Day)
+		if err != nil {
+			return nil, err
+		}
+		b.data[id] = s
+	}
 	day, err := time.Parse(dayLayout, string(in.Day))
 	if err != nil {
 		return nil, fmt.Errorf("liquidity page day %q: %w", in.Day, err)
@@ -107,7 +118,17 @@ func Build(ctx context.Context, in Input) ([]byte, error) {
 	b.cal = calendarDays(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), day.AddDate(0, 0, 28))
 	q1, q2, q3, q4, q5 := b.q1(), b.q2(), b.q3(), b.q4(), b.q5(day)
 	p := pageJSON{Schema: "liquidity_page", SchemaVersion: 1, RunID: in.RunID, BuiltAt: in.Now.UTC().Format(time.RFC3339),
-		Day: in.Day, Title: pageTitle, Hero: b.hero(), Questions: []questionJSON{q1, q2, q3, q4, q5}}
+		Day: in.Day, Title: pageTitle, Hero: b.hero(), Questions: []questionJSON{q1, q2, q3, q4, q5}, Indicators: b.indicators()}
+	for _, q := range p.Questions {
+		for _, cs := range q.Charts {
+			for k, c := range cs.Windows {
+				if c.Markers == nil {
+					c.Markers = []markerJSON{}
+					cs.Windows[k] = c
+				}
+			}
+		}
+	}
 	if err := checkWords(p); err != nil {
 		return nil, err
 	}

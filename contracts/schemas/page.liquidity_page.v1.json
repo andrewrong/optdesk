@@ -14,12 +14,26 @@
     "day": {"$ref": "#/$defs/Day"},
     "title": {"$ref": "#/$defs/Text"},
     "hero": {"$ref": "#/$defs/Hero"},
-    "questions": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/Question"}}
+    "questions": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"$ref": "#/$defs/Question"}},
+    "indicators": {"type": "array", "items": {"$ref": "#/$defs/Indicator"}}
   },
   "$defs": {
     "Text": {"type": "string", "minLength": 1, "maxLength": 600},
     "Day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
     "Point": {"type": "array", "prefixItems": [{"$ref": "#/$defs/Day"}, {"type": "number"}], "items": false, "minItems": 2},
+    "Indicator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "code", "value", "day", "spark"],
+      "properties": {
+        "name": {"$ref": "#/$defs/Text"},
+        "code": {"$ref": "#/$defs/Text"},
+        "value": {"$ref": "#/$defs/Text"},
+        "day": {"anyOf": [{"$ref": "#/$defs/Day"}, {"type": "null"}]},
+        "change": {"$ref": "#/$defs/Text"},
+        "spark": {"type": "array", "items": {"$ref": "#/$defs/Point"}}
+      }
+    },
     "Hero": {
       "type": "object",
       "additionalProperties": false,

@@ -29,6 +29,7 @@ export interface LiquidityPage {
    * @maxItems 5
    */
   questions: [Question, Question, Question, Question, Question];
+  indicators?: Indicator[];
 }
 export interface Hero {
   state: Text;
@@ -111,4 +112,12 @@ export interface CalendarItem {
   day: Day;
   kind: "month_end" | "quarter_end" | "tax_day" | "event";
   text: Text;
+}
+export interface Indicator {
+  name: Text;
+  code: Text;
+  value: Text;
+  day: Day | null;
+  change?: Text;
+  spark: Point[];
 }
