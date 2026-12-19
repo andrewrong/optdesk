@@ -452,11 +452,11 @@ func deriveTree(table []component, dirs []string, listed map[string][]string, im
 func renderYAML(cs []component, exclude []string) []byte {
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "# %s\nversion: 3\nworkdir: .\nallow:\n  depOnAnyVendor: true\nexcludeFiles:\n  - \"^.*_test\\\\.go$\"\n", header)
-	if len(exclude) > 0 {
-		b.WriteString("exclude:\n")
-		for _, e := range exclude {
-			fmt.Fprintf(&b, "  - %s\n", e)
-		}
+	// node_modules and web are skipped by goDirs; list them always so a tree with installed
+	// front end dependencies is checked like a clean checkout.
+	b.WriteString("exclude:\n")
+	for _, e := range append(slices.Clone(exclude), "node_modules", "web") {
+		fmt.Fprintf(&b, "  - %s\n", e)
 	}
 	b.WriteString("components:\n")
 	for _, c := range cs {
