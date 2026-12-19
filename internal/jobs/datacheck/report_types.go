@@ -40,6 +40,8 @@ type DatasetQuality struct {
 	Instruments, IdenticalInstruments int
 	Batches                           []BatchQuality
 	LateRows                          int
+	// OldRows are the rows whose event_ts is more than the manifest's old_quote_minutes before received_at.
+	OldRows int
 }
 
 // QualityQuery asks for the quality of the quote datasets of one market and day.
@@ -48,6 +50,8 @@ type QualityQuery struct {
 	Currency string
 	// ExpectedDataType is the market_data_type the market's batches should carry.
 	ExpectedDataType int
+	// OldQuoteMinutes is how long before received_at an event_ts makes a row an old quote.
+	OldQuoteMinutes int
 }
 
 // QualityReader reads the quote quality from stored data; it never asks the broker.
