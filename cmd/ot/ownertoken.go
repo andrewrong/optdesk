@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"crypto/subtle"
+	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
@@ -55,22 +56,43 @@ func refuseOwner(w http.ResponseWriter, e *ownerEdit) {
 	http.Error(w, "forbidden", http.StatusForbidden)
 }
 
+// refuseOwnerLogged logs one WARN with the path and the reason (never a token value), then answers like refuseOwner.
+func refuseOwnerLogged(w http.ResponseWriter, r *http.Request, e *ownerEdit, reason string) {
+	lg := slog.Default()
+	if e != nil && e.log != nil {
+		lg = e.log
+	}
+	lg.Warn("owner post refused", "component", "ot", "path", r.URL.Path, "reason", reason)
+	refuseOwner(w, e)
+}
+
+// ownerRefusalReason names why the cookie check failed.
+func ownerRefusalReason(r *http.Request, e *ownerEdit) string {
+	if !ownerTokenReady(e) {
+		return "token not configured"
+	}
+	if _, err := r.Cookie(ownerCookie); err != nil {
+		return "no cookie"
+	}
+	return "token mismatch"
+}
+
 // guardOwnerPost applies the body limits (media type application/x-www-form-urlencoded, declared length within 64
-// KiB, read under that cap), the cookie check and ParseForm. False means the 403 is written and nothing is to be
-// written to the store.
+// KiB, read under that cap), the cookie check and ParseForm. False means the 403 is written (and one WARN logged)
+// and nothing is to be written to the store.
 func guardOwnerPost(w http.ResponseWriter, r *http.Request, e *ownerEdit) bool {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mt != "application/x-www-form-urlencoded" || r.ContentLength < 0 || r.ContentLength > ownerBodyMax {
-		refuseOwner(w, e)
+		refuseOwnerLogged(w, r, e, "content-type")
 		return false
 	}
 	if !ownerCookieOK(r, e) {
-		refuseOwner(w, e)
+		refuseOwnerLogged(w, r, e, ownerRefusalReason(r, e))
 		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, ownerBodyMax)
 	if err := r.ParseForm(); err != nil {
-		refuseOwner(w, e)
+		refuseOwnerLogged(w, r, e, "bad body")
 		return false
 	}
 	return true
