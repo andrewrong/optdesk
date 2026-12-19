@@ -29,6 +29,8 @@ type Report struct {
 	IdenticalPct           int
 	IdenticalMinInstrument int
 	StaleBatchPct          int
+	OldQuoteMinutes        int
+	OldQuotePct            int
 }
 
 // Manifest is the job.toml of data_check.
@@ -56,6 +58,8 @@ type rawManifest struct {
 		IdenticalPct           int `toml:"identical_pct"`
 		IdenticalMinInstrument int `toml:"identical_min_instruments"`
 		StaleBatchPct          int `toml:"stale_batch_pct"`
+		OldQuoteMinutes        int `toml:"old_quote_minutes"`
+		OldQuotePct            int `toml:"old_quote_pct"`
 	} `toml:"report"`
 }
 
