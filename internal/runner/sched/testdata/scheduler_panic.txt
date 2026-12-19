@@ -1,0 +1,12 @@
+foreman prod optdesk log optdesk-scheduler，2026-12-18 14:30:45 与 14:30:48（+08）之间：
+panic: runtime error: index out of range [0] with length 0 [recovered, repanicked]
+goroutine 61701897 [running]:
+cmd/ot/candidate_guard.go:244 versionsDiffer
+cmd/ot/candidate_guard.go:205 judge
+cmd/ot/candidate_guard.go:142 compare
+cmd/ot/candidate_guard.go:127 decide
+cmd/ot/candidate_guard.go:83 InsertCandidatesIn
+internal/jobs/optioncandidates/job.go:467 <- jp.go:322 <- jp.go:313 <- cmd/ot/listedjob.go:190 Run
+created by sync.(*WaitGroup).Go
+time=2026-12-18T14:30:48.559+08:00 level=INFO msg="closed running runs left by the previous process" component=ot status=crashed rows=1
+同一次运行的日志：symbol=7974 rows=8；当天 08:09 那次 JP 运行写入 short_put 34 行，14:30 这次没有任何行写入
