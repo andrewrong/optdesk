@@ -85,6 +85,8 @@ func fixtureReader() fakeReader {
 			return last(d, fxWed, 3.12, 3.0+0.001*float64(i%50))
 		}},
 		{"BAA10Y", pct, biz2000, func(i int, _ string) float64 { return 2 + float64(i%100)/100 }},
+		{"NFCI", idx, fxDays("2020-01-01", fxWed, isWed), func(_ int, d string) float64 { return last(d, fxWed, -0.5, -0.48) }},
+		{"STLFSI4", idx, fxDays("2020-01-01", fxWed, isWed), func(int, string) float64 { return 0.25 }},
 		{"VIXCLS", idx, biz2000, func(i int, _ string) float64 { return 15 + float64(i%30) }},
 	}
 	r := fakeReader{}

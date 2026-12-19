@@ -147,6 +147,29 @@ const (
 	zhPageTitle8    = "暂无数据"
 )
 
+// The indicator table: names, the change basis and the shown change.
+const (
+	zhIndName1       = "银行准备金"
+	zhIndName2       = "美联储总资产"
+	zhIndName3       = "财政部账户（TGA）"
+	zhIndName4       = "逆回购余额（周三值）"
+	zhIndName5       = "逆回购：外国官方机构"
+	zhIndName6       = "美联储联邦基金净负债"
+	zhIndName7       = "银行总资产"
+	zhIndName8       = "隔夜逆回购"
+	zhIndName9       = "SOFR 隔夜融资利率"
+	zhIndName10      = "IORB 准备金利率"
+	zhIndName11      = "常备回购使用量"
+	zhIndName12      = "高收益债利差"
+	zhIndName13      = "Baa 公司债利差"
+	zhIndName14      = "波动率指数 VIX"
+	zhIndName15      = "芝加哥联储金融状况指数（NFCI）"
+	zhIndName16      = "圣路易斯联储金融压力指数（STLFSI4）"
+	zhIndBasisDaily  = "较 5 个观测日前"
+	zhIndBasisWeekly = "较上一个观测值"
+	zhIndChange      = "%s（%s）"
+)
+
 const (
 	zhEventEmployment = "非农就业"
 	zhEventRetail     = "零售销售"
