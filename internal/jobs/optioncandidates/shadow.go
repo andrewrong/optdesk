@@ -45,7 +45,7 @@ func (s *shadowRun) add(in compute.CandidateInput, ul underlyingRef, ev chainEar
 		ctx["next_earnings"] = string(ev.next)
 	}
 	s.snaps = append(s.snaps, strategy.Snapshot{
-		RunDay: in.RunDay, ChainDay: in.ChainDay, SessionDays: in.SessionDays, Issuer: ul.issuer,
+		RunDay: in.RunDay, ChainDay: in.ChainDay, RunAt: in.RunAt, SessionDays: in.SessionDays, Issuer: ul.issuer,
 		Underlying: in.Underlying, UnderlyingID: ul.id, Spot: in.Spot, Quotes: in.Quotes, BuyPrice: in.BuyPrice,
 		SalePrice: in.SalePrice, Earnings: in.Earnings, Dividend: in.Dividend, Rate: in.Rate, RateDay: in.RateDay,
 		Accounts: in.Accounts, Context: ctx,
