@@ -10,7 +10,7 @@ import { requestRefetch } from '@/shell/refetch'
 export type { RecaptureState }
 
 const REASONS: Record<number, string> = {
-  409: '已有一个重抓请求在进行，请等它结束后再试',
+  409: '上一个重抓请求正在撤回，请稍后再试',
   422: '请求的标的或市场无法识别，未提交',
   503: '重抓服务暂时不可用，请稍后再试',
 }

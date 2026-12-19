@@ -43,6 +43,12 @@ describe('recapture failure reasons', () => {
     expect(el.querySelector('a')?.getAttribute('href')).toBe('/owner-login')
   })
 
+  it('409 withdrawing', async () => {
+    // covers: A1
+    const el = await clickWith(status(409))
+    expect(el.textContent).toBe('上一个重抓请求正在撤回，请稍后再试')
+  })
+
   it.each([409, 422, 503])('%i has its own reason', async (code) => {
     const el = await clickWith(status(code))
     expect(el.textContent).not.toBe('提交失败，请稍后再试')
