@@ -49,12 +49,12 @@ func seedOptionEod(ctx context.Context, t *testing.T, c *pgx.Conn) {
 INSERT INTO master.instrument (instrument_id, instrument_type, name, currency, mic, calendar_id, status, price_increment, lot_size, recorded_at)
 OVERRIDING SYSTEM VALUE
 SELECT id, 'stock', 'i' || id, 'USD', 'XNAS', 'XNAS', 'active', 0.01, 1, now()
-FROM (SELECT u AS id FROM generate_series(1, 20) u
-      UNION ALL SELECT u * 1000 + i FROM generate_series(1, 20) u CROSS JOIN generate_series(1, 40) i) x`)
+FROM (SELECT 100000 + u AS id FROM generate_series(1, 20) u
+      UNION ALL SELECT 200000 + u * 1000 + i FROM generate_series(1, 20) u CROSS JOIN generate_series(1, 40) i) x`)
 	mustExec(ctx, t, c, `
 INSERT INTO obs.option_eod (session_day, capture_id, instrument_id, underlying_id, generation, market_data_type,
   received_at, status, currency, snapshot_kind, underlying_ccy)
-SELECT d::date, gen_random_uuid(), u * 1000 + i, u, 1, 1, d, 1, 'USD', 'eod', 'USD'
+SELECT d::date, gen_random_uuid(), 200000 + u * 1000 + i, 100000 + u, 1, 1, d, 1, 'USD', 'eod', 'USD'
 FROM generate_series(1, 20) u
 CROSS JOIN generate_series(1, 40) i
 CROSS JOIN generate_series(timestamptz '2026-12-01', timestamptz '2026-12-10', interval '1 day') d`)
@@ -90,7 +90,7 @@ func TestOptionEodReadUsesUnderlyingIndexPG(t *testing.T) {
 	ctx, c := readIndexesDB(t)
 	seedOptionEod(ctx, t, c)
 	mustExec(ctx, t, c, `ANALYZE obs.option_eod`)
-	rows, err := c.Query(ctx, `EXPLAIN SELECT * FROM rd.option_eod_r1 WHERE underlying_id = 7 AND session_day BETWEEN '2026-12-02' AND '2026-12-09'`)
+	rows, err := c.Query(ctx, `EXPLAIN SELECT * FROM rd.option_eod_r1 WHERE underlying_id = 100007 AND session_day BETWEEN '2026-12-02' AND '2026-12-09'`)
 	if err != nil {
 		t.Fatal(err)
 	}
