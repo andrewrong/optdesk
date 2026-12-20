@@ -63,6 +63,16 @@ func (k *keyRunner) inputVerdict(ctx context.Context, job contracts.Job, day con
 	if len(inputs) == 0 {
 		return "", false, nil
 	}
+	if snaps := daySnapsOf(ctx); snaps != nil {
+		v, err := snaps.view(ctx, day)
+		if err != nil {
+			return "", false, err
+		}
+		why, wait = inputsState(inputs, v.expected, v.rawPresent, func(in contracts.ExpectedKey) string {
+			return newestOf(v.byKey[in])
+		})
+		return why, wait, nil
+	}
 	planned, _, err := k.ops.Expected(ctx, day)
 	if err != nil {
 		return "", false, err
@@ -75,6 +85,15 @@ func (k *keyRunner) inputVerdict(ctx context.Context, job contracts.Job, day con
 	if err != nil {
 		return "", false, err
 	}
+	why, wait = inputsState(inputs, planned, present, func(in contracts.ExpectedKey) string { return newestReason(runs, in) })
+	return why, wait, nil
+}
+
+// inputsState judges the input keys: why is input_unfillable:<dataset> when one can never be filled, wait when one
+// is not marked yet. newest gives the reason of the newest run row of a key.
+func inputsState(
+	inputs, planned []contracts.ExpectedKey, present map[contracts.ExpectedKey]store.PresentStatus, newest func(contracts.ExpectedKey) string,
+) (why string, wait bool) {
 	for _, in := range inputs {
 		if !containsKey(planned, in) {
 			continue
@@ -82,11 +101,11 @@ func (k *keyRunner) inputVerdict(ctx context.Context, job contracts.Job, day con
 		switch status, marked := present[in]; {
 		case !marked:
 			wait = true
-		case status == store.StatusNoValue && unfillableReason(newestReason(runs, in)):
-			return reasonInputUnfillable + in.DatasetID, false, nil
+		case status == store.StatusNoValue && unfillableReason(newest(in)):
+			return reasonInputUnfillable + in.DatasetID, false
 		}
 	}
-	return "", wait, nil
+	return "", wait
 }
 
 func containsKey(keys []contracts.ExpectedKey, k contracts.ExpectedKey) bool {
@@ -95,11 +114,21 @@ func containsKey(keys []contracts.ExpectedKey, k contracts.ExpectedKey) bool {
 
 // newestReason is the reason of the newest run row of k, "" when it has none.
 func newestReason(runs []store.Run, k contracts.ExpectedKey) string {
-	var newest store.Run
-	found := false
+	var own []store.Run
 	for _, r := range runs {
-		if r.Key == k && (!found || !r.FinishedAt.Before(newest.FinishedAt)) {
-			newest, found = r, true
+		if r.Key == k {
+			own = append(own, r)
+		}
+	}
+	return newestOf(own)
+}
+
+// newestOf is the reason of the newest of the run rows of one key, "" when it has none; of equal ends the later row wins.
+func newestOf(runs []store.Run) string {
+	var newest store.Run
+	for i, r := range runs {
+		if i == 0 || !r.FinishedAt.Before(newest.FinishedAt) {
+			newest = r
 		}
 	}
 	return newest.ReasonCode

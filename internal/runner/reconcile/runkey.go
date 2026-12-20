@@ -320,6 +320,8 @@ type dayCtx struct {
 	sess daySessions
 	// console is set for a call of BackfillWith: a triggered run is bounded by the job's own run bound.
 	console bool
+	// snaps is the day snapshots of a call of BackfillWith while its keys run, else nil (every read goes to the ledger).
+	snaps *daySnaps
 
 	wg sync.WaitGroup // the goroutines of the dependents started by a trigger
 
@@ -493,7 +495,7 @@ func (r *reconciler) upstreamState(ctx context.Context, dc *dayCtx, id string, e
 	if len(keys) == 0 {
 		return upMissing, nil
 	}
-	present, byKey, err := r.dayState(ctx, d)
+	present, byKey, err := r.upstreamDayState(ctx, dc, d)
 	if err != nil {
 		return upMissing, err
 	}

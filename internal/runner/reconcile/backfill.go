@@ -304,6 +304,15 @@ func (r *reconciler) closeOf(ctx context.Context, datasetID string, day contract
 	return w.CloseAt, nil
 }
 
+// presentAfterRun reads the marks of day after a key ran: inside a call with snapshots it also puts the new row
+// into the snapshot, so the next key sees it without reading the runs of the day.
+func (r *reconciler) presentAfterRun(ctx context.Context, day contracts.Day, rec store.Run) (map[contracts.ExpectedKey]store.PresentStatus, error) {
+	if s := daySnapsOf(ctx); s != nil {
+		return s.presentAfterWrite(ctx, day, rec)
+	}
+	return r.presentOn(ctx, day)
+}
+
 // backfillKey runs k once through RunKey, which must end by deadline, and reports the new run row and the
 // mark afterwards: StatusPresent (filled), StatusNoValue (absent) or "" (missing: no usable answer, a job
 // error leaves the key unmarked, or no_value as it was, told apart by the ErrorCode of the new run row).
@@ -314,7 +323,7 @@ func (r *reconciler) backfillKey(
 	if err != nil {
 		return rec, "", err
 	}
-	present, err := r.presentOn(ctx, day)
+	present, err := r.presentAfterRun(ctx, day, rec)
 	if err != nil {
 		return rec, "", err
 	}
