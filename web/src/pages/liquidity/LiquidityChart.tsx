@@ -1,7 +1,7 @@
 // One chart of the liquidity page, drawn from one window of the vm (ChartSet.windows[w]). Every number and text is
 // the vm's; this file only lays the points out as rows for recharts: a category per day, a stack of floating bars
 // for the waterfall. Labels sit on a card-coloured outline so they do not disappear into the lines.
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   Area,
   Bar,
@@ -33,7 +33,16 @@ type Series = Window['series'][number]
 type Row = Record<string, string | number | number[]>
 
 const COLORS = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-4)']
-export const colorOf = (index: number) => COLORS[index % COLORS.length]!
+// Two series pairs are always the same two colours, a blue and an orange that stay apart in both themes and are not grey:
+// reserves and the high-yield spread are blue, the overnight reverse repo and the Baa spread are orange.
+const KEYED = {
+  reserves: 'var(--chart-1)',
+  hy: 'var(--chart-1)',
+  rrp: 'var(--chart-warm)',
+  baa10y: 'var(--chart-warm)',
+} as const
+export const colorOf = (index: number, key?: string) =>
+  (key !== undefined && key in KEYED ? KEYED[key as keyof typeof KEYED] : undefined) ?? COLORS[index % COLORS.length]!
 const OUTLINE = { stroke: 'var(--card)', strokeWidth: 3, paintOrder: 'stroke', fontSize: 11 } as const
 
 // One row per day that any series, marker or shaded day names, in day order.
@@ -47,6 +56,10 @@ function dayRows(w: Window): Row[] {
   for (const s of w.series) for (const [day, value] of pts(s.points)) row(day)[s.key] = value
   for (const m of w.markers) row(m.day)
   for (const d of w.shade_days) row(d.day)
+  for (const g of w.gaps ?? []) {
+    row(g.from)
+    row(g.to)
+  }
   return [...rows.values()].sort((a, b) => (String(a.day) < String(b.day) ? -1 : 1))
 }
 
@@ -59,7 +72,7 @@ function stepRows(series: readonly Series[]): Row[] {
     const from = ends ? 0 : level
     const to = ends ? value : level + value
     level = ends ? value : to
-    return { day: s.label, key: s.key, value, range: [lo2(from, to), hi2(from, to)], ends: ends ? 1 : 0 }
+    return { day: s.label, key: s.key, value, range: [lo2(from, to), hi2(from, to)], ends: ends ? 1 : 0, before: from, after: to, note: s.note ?? '' }
   })
   return rows
 }
@@ -190,20 +203,45 @@ function shadeWidth(day: number): number {
   return day < SHADE_MAX ? day : SHADE_MAX
 }
 
-function Overlays({ w, marked }: { w: Window; marked: boolean }) {
+// Fill of each reference range, by kind: five different colours of the page theme, light enough to read the lines on.
+const BAND_FILL = {
+  scarce: ['var(--down)', 0.22],
+  tight: ['var(--warn)', 0.2],
+  ample: ['var(--success)', 0.16],
+  transition: ['var(--chart-1)', 0.12],
+  abundant: ['var(--muted-foreground)', 0.1],
+} as const
+const LABEL = { fontSize: 11, fill: 'var(--foreground)' } as const
+
+function Overlays({ w, marked, count }: { w: Window; marked: boolean; count: number }) {
   const area = usePlotArea()
-  const count = dayRows(w).length
   const day = area && count > 0 ? area.width / count : SHADE_MAX
   return (
     <>
-      {w.bands.map((b, i) => (
+      {w.bands.map((b, i) => {
+        const [fill, opacity] = b.kind ? BAND_FILL[b.kind] : (['var(--muted)', 0.6] as const)
+        return (
+          <ReferenceArea
+            key={`b${i}`}
+            y1={b.from}
+            y2={b.to}
+            fill={fill}
+            fillOpacity={opacity}
+            ifOverflow="visible"
+            label={b.kind ? { value: b.label, position: 'insideTopLeft', ...LABEL } : undefined}
+          />
+        )
+      })}
+      {(w.gaps ?? []).map((g, i) => (
         <ReferenceArea
-          key={`b${i}`}
-          y1={b.from}
-          y2={b.to}
+          key={`g${i}`}
+          x1={g.from}
+          x2={g.to}
           fill="var(--muted)"
-          fillOpacity={0.6}
+          fillOpacity={0.9}
           ifOverflow="visible"
+          data-gap
+          label={{ value: g.label, position: 'insideTop', ...LABEL }}
         />
       ))}
       {w.ref_lines.map((r, i) => (
@@ -228,8 +266,7 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
         />
       ))}
       {marked &&
-        w.markers.map((m, i) => {
-          return (
+        w.markers.map((m, i) => (
           <ReferenceDot
             key={`d${i}`}
             x={m.day}
@@ -240,8 +277,7 @@ function Overlays({ w, marked }: { w: Window; marked: boolean }) {
             strokeWidth={1.5}
             ifOverflow="visible"
           />
-          )
-        })}
+        ))}
     </>
   )
 }
@@ -263,6 +299,63 @@ function seriesNode(shape: ChartSet['shape'], s: Series, color: string, rows: Ro
 }
 
 const noop = () => {}
+// The axis of a small panel stands on zero.
+const fromZero = ([, hi]: readonly [number, number]): [number, number] => [0, hi]
+
+// The tooltip of a waterfall bar: the name, the change as a signed whole number, the reserves before and after, and
+// the term's note. The two ends show the name and the whole-number balance. No decimals.
+function WaterfallTip({ active, payload }: { active?: boolean; payload?: readonly { payload?: Row }[] }) {
+  const r = payload?.[0]?.payload
+  if (!active || !r) return null
+  const ends = r.ends === 1
+  return (
+    <div data-waterfall-tip className="max-w-64 rounded-md border bg-popover p-2 text-xs text-popover-foreground shadow-md">
+      <div className="font-medium">{String(r.day)}</div>
+      {ends ? (
+        <div>{fmt(Number(r.value), 0)} 亿美元</div>
+      ) : (
+        <>
+          <div className="font-medium">{signed(Number(r.value), 0)} 亿美元</div>
+          <div>
+            准备金从 {fmt(Number(r.before), 0)} 变到 {fmt(Number(r.after), 0)}
+          </div>
+          {r.note !== '' && <div className="mt-1 text-muted-foreground">{String(r.note)}</div>}
+        </>
+      )}
+    </div>
+  )
+}
+
+// Under the waterfall, what each term means; open by default so it reads the same on a phone.
+function TermHelp({ series }: { series: readonly Series[] }) {
+  const terms = series.filter((s) => s.note)
+  if (terms.length === 0) return null
+  return (
+    <details open data-term-help className="mt-2 text-xs">
+      <summary className="cursor-pointer font-medium">每一项是什么意思</summary>
+      <dl className="mt-1 space-y-1 text-muted-foreground">
+        {terms.map((s) => (
+          <div key={s.key} data-term>
+            <dt className="inline font-medium text-foreground">{s.label}</dt>
+            <dd className="ml-2 inline">{s.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
+type Unplaced = Record<string, string[]>
+// Reports the marker texts one panel could not place; the state only changes when the texts do.
+function useReport(set: Dispatch<SetStateAction<Unplaced>>, key: string) {
+  return useCallback(
+    (texts: string[]) => set((p) => ((p[key] ?? []).join('\n') === texts.join('\n') ? p : { ...p, [key]: texts })),
+    [set, key],
+  )
+}
+
+// Series drawn in a small chart under the main one: another unit or another size, with an own axis and the same days.
+const SIDE_KEYS = ['srf', 'rrp'] as const
 
 type PanelProps = {
   data: Row[]
@@ -280,6 +373,7 @@ type PanelProps = {
   onNarrow?: (narrow: boolean) => void
   onUnplaced?: (texts: string[]) => void
   unit?: string
+  days: number
 }
 
 function Panel(p: PanelProps) {
@@ -288,7 +382,7 @@ function Panel(p: PanelProps) {
   const config = Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: p.colors[i] }]))
   return (
     <div data-panel={panel}>
-      {panel === 'srf' && (
+      {panel !== 'main' && (
         <div className="text-xs text-muted-foreground" data-panel-title>
           {series.map((s) => s.label).join('、')}
         </div>
@@ -307,7 +401,7 @@ function Panel(p: PanelProps) {
             allowDataOverflow={waterfall}
             tickFormatter={(v: number) => fmt(v, waterfall ? 0 : 2)}
           />
-          <ChartTooltip content={<ChartTooltipContent />} />
+          <ChartTooltip content={waterfall ? <WaterfallTip /> : <ChartTooltipContent />} />
           {waterfall ? (
             <Bar dataKey="range" name={w.unit} className="series-waterfall" isAnimationActive={false}>
               {!p.narrow && <LabelList
@@ -335,8 +429,8 @@ function Panel(p: PanelProps) {
           ) : (
             series.map((s, i) => seriesNode(shape, s, p.colors[i]!, data))
           )}
-          {panel === 'main' && <Overlays w={w} marked={!waterfall} />}
-          {panel === 'main' && !waterfall && <MarkerLayer w={w} narrow={p.narrow ?? false} shape={shape} onUnplaced={p.onUnplaced ?? noop} />}
+          <Overlays w={w} marked={!waterfall} count={p.days} />
+          {!waterfall && <MarkerLayer w={w} narrow={p.narrow ?? false} shape={shape} onUnplaced={p.onUnplaced ?? noop} />}
           {p.onNarrow && <WidthProbe onNarrow={p.onNarrow} />}
         </ComposedChart>
       </ChartContainer>
@@ -346,43 +440,65 @@ function Panel(p: PanelProps) {
 
 export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Window }) {
   const [narrow, setNarrow] = useState(false)
-  const [unplaced, setUnplaced] = useState<string[]>([])
+  const [unplaced, setUnplaced] = useState<Unplaced>({})
+  const reports = { main: useReport(setUnplaced, 'main'), srf: useReport(setUnplaced, 'srf'), rrp: useReport(setUnplaced, 'rrp') }
   const waterfall = shape === 'waterfall'
   const steps = waterfall ? stepRows(w.series) : []
   const domain = waterfall ? stepDomain(steps) : undefined
   const data = waterfall && domain ? clampEnds(steps, domain[0]) : dayRows(w)
-  // A series of another unit (srf) goes to a small chart under the main one, with its own axis and the same days.
-  const srf = shape === 'line' ? w.series.filter((s) => s.key === 'srf') : []
-  const main = w.series.filter((s) => !srf.includes(s))
-  const colors = w.series.map((_, i) => colorOf(i))
-  const colorFor = (list: readonly Series[]) => list.map((s) => colors[w.series.indexOf(s)]!)
+  const side = shape === 'line' ? w.series.filter((s) => (SIDE_KEYS as readonly string[]).includes(s.key)) : []
+  const main = w.series.filter((s) => !side.includes(s))
+  const sideKeys = side.map((s) => s.key)
+  // Each panel draws its own series and the markers that name it; the shared days keep the panels aligned.
+  const mainW: Window = { ...w, series: main, markers: w.markers.filter((m) => m.series === undefined || !sideKeys.includes(m.series)) }
+  const sideW = (s: Series): Window => ({ ...w, series: [s], bands: [], ref_lines: [], shade_days: [], gaps: [], markers: w.markers.filter((m) => m.series === s.key) })
+  const colorFor = (s: Series) => colorOf(w.series.indexOf(s), s.key)
   const mainVals = main.flatMap((s) => pts(s.points).map(([, v]) => Number(v)))
   const barTicks = shape === 'bars' && mainVals.length > 0 ? barsTicks(w, [loOf(mainVals), hiOf(mainVals)]) : undefined
-  const notes = waterfall ? w.markers.map((m) => m.text) : [...(narrow ? w.markers.filter((m) => m.kind !== 'now').map((m) => m.text) : []), ...unplaced]
+  const left = Object.values(unplaced).flat()
+  const notes = waterfall ? w.markers.map((m) => m.text) : [...(narrow ? w.markers.filter((m) => m.kind !== 'now').map((m) => m.text) : []), ...left]
+  const drawn = w.bands.filter((b) => b.kind !== undefined && !narrow)
   return (
     <div data-chart-body>
       <Panel
         panel="main"
         data={data}
-        w={w}
+        w={mainW}
         series={main}
         shape={shape}
-        colors={colorFor(main)}
-        domain={domain ?? spanDomain(w, shape)}
+        colors={main.map(colorFor)}
+        domain={domain ?? spanDomain(mainW, shape)}
         ticks={barTicks}
-        height={srf.length > 0 ? 'h-40' : 'h-48'}
-        showX={srf.length === 0}
+        height={side.length > 0 ? 'h-40' : 'h-48'}
+        showX={side.length === 0}
         waterfall={waterfall}
         narrow={narrow}
         onNarrow={setNarrow}
-        onUnplaced={setUnplaced}
+        onUnplaced={reports.main}
         unit={w.unit}
+        days={data.length}
       />
-      {srf.length > 0 && (
-        <Panel panel="srf" data={data} w={w} series={srf} shape={shape} colors={colorFor(srf)} height="h-20" showX unit="" />
-      )}
+      {side.map((s, i) => (
+        <Panel
+          key={s.key}
+          panel={s.key}
+          data={data}
+          w={sideW(s)}
+          series={[s]}
+          shape={shape}
+          colors={[colorFor(s)]}
+          domain={s.key === 'rrp' ? fromZero : undefined}
+          height={s.key === 'rrp' ? 'h-24' : 'h-20'}
+          showX={i === side.length - 1}
+          narrow={narrow}
+          onUnplaced={reports[s.key as (typeof SIDE_KEYS)[number]]}
+          unit=""
+          days={data.length}
+        />
+      ))}
       {waterfall && narrow && <StepList rows={steps} />}
-      <RefNotes texts={[...w.bands.map((b) => b.label), ...w.ref_lines.map((r) => r.label)]} />
+      {waterfall && <TermHelp series={w.series} />}
+      <RefNotes texts={[...w.bands.filter((b) => !drawn.includes(b)).map((b) => b.label), ...w.ref_lines.map((r) => r.label)]} />
       <Notes texts={notes} />
     </div>
   )

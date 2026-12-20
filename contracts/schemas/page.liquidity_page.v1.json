@@ -114,7 +114,18 @@
         "markers": {"type": "array", "items": {"$ref": "#/$defs/Marker"}},
         "shade_days": {"type": "array", "items": {"$ref": "#/$defs/Shade"}},
         "summary": {"type": "string", "maxLength": 600},
-        "evidence": {"type": "array", "items": {"$ref": "#/$defs/Evidence"}}
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/Evidence"}},
+        "gaps": {"type": "array", "items": {"$ref": "#/$defs/Gap"}}
+      }
+    },
+    "Gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "label"],
+      "properties": {
+        "from": {"$ref": "#/$defs/Day"},
+        "to": {"$ref": "#/$defs/Day"},
+        "label": {"$ref": "#/$defs/Text"}
       }
     },
     "Series": {
@@ -124,7 +135,8 @@
       "properties": {
         "key": {"type": "string", "minLength": 1},
         "label": {"$ref": "#/$defs/Text"},
-        "points": {"type": "array", "items": {"$ref": "#/$defs/Point"}}
+        "points": {"type": "array", "items": {"$ref": "#/$defs/Point"}},
+        "note": {"$ref": "#/$defs/Text"}
       }
     },
     "Band": {
@@ -134,7 +146,8 @@
       "properties": {
         "from": {"type": "number"},
         "to": {"type": "number"},
-        "label": {"$ref": "#/$defs/Text"}
+        "label": {"$ref": "#/$defs/Text"},
+        "kind": {"enum": ["abundant", "transition", "ample", "tight", "scarce"]}
       }
     },
     "RefLine": {
@@ -155,7 +168,8 @@
         "day": {"$ref": "#/$defs/Day"},
         "value": {"type": "number"},
         "text": {"$ref": "#/$defs/Text"},
-        "kind": {"enum": ["high", "low", "now", "event"]}
+        "kind": {"enum": ["high", "low", "now", "event"]},
+        "series": {"type": "string", "minLength": 1}
       }
     },
     "Shade": {

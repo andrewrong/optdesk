@@ -146,6 +146,7 @@ func checkWords(p pageJSON) error {
 		for _, cs := range q.Charts {
 			for _, c := range cs.Windows {
 				texts = append(texts, c.Summary)
+				texts = append(texts, chartTexts(c)...)
 			}
 		}
 	}
@@ -155,6 +156,22 @@ func checkWords(p pageJSON) error {
 		}
 	}
 	return nil
+}
+
+// chartTexts are the generated sentences of a chart besides its note: the notes of the terms, the labels of the
+// reference ranges and of the gaps.
+func chartTexts(c chartJSON) []string {
+	var out []string
+	for _, s := range c.Series {
+		out = append(out, s.Note)
+	}
+	for _, b := range c.Bands {
+		out = append(out, b.Label)
+	}
+	for _, g := range c.Gaps {
+		out = append(out, g.Label)
+	}
+	return out
 }
 
 // windowed builds a chart set whose windows all come from one function of the window.

@@ -240,7 +240,7 @@ func TestLiquidityPageQ1(t *testing.T) {
 		t.Fatal("a1 has no rrp series")
 	}
 	a2 := d.chart(t, "q1", "a2", "1y")
-	if len(a2.Bands) != 1 || a2.Bands[0].From > a2.Bands[0].To {
+	if len(a2.Bands) != 5 || a2.Bands[0].From > a2.Bands[0].To {
 		t.Fatalf("a2 bands = %+v", a2.Bands)
 	}
 	kinds := []string{}
@@ -272,8 +272,8 @@ func TestLiquidityPageQ2(t *testing.T) {
 	if len(b2.RefLines) != 2 || b2.RefLines[0].Value <= 0 || b2.RefLines[1].Value != -b2.RefLines[0].Value {
 		t.Fatalf("b2 ref lines = %+v", b2.RefLines)
 	}
-	if n := len(b2.points("change")); n != 104 {
-		t.Fatalf("b2 weeks = %d, want 104", n)
+	if n := len(b2.points("change")); n != 105 { // the Wednesdays 2024-12-18 to 2026-12-16 of the 2y window
+		t.Fatalf("b2 weeks = %d, want 105", n)
 	}
 	if !slices.Contains(b2.Shade, shadeDoc{Day: fxWed, Kind: "tax_day"}) {
 		t.Fatalf("b2 shade = %+v, want the week of %s marked as holding the tax day 12-15", b2.Shade, fxWed)

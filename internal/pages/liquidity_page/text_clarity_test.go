@@ -30,8 +30,8 @@ func TestChartNotesNameTheShapes(t *testing.T) {
 	t.Parallel()
 	_, d := buildFixture(t)
 	a1 := d.chart(t, "q1", "a1", "1y").Summary
-	if !strings.Contains(a1, "灰色区域是隔夜逆回购") {
-		t.Errorf("a1 note does not call the overnight reverse repo the grey area: %q", a1)
+	if !strings.Contains(a1, "下格是隔夜逆回购") {
+		t.Errorf("a1 note does not call the overnight reverse repo the lower panel: %q", a1)
 	}
 	c := d.chart(t, "q3", "c", "1y").Summary
 	if !strings.Contains(c, "下方柱子是常备回购") {

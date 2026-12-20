@@ -47,17 +47,19 @@ it('starts on default_window and switches to the vm data of the chosen window on
   const block = () => host.querySelector('[data-chart="a2"]')!
   const def = chartA2.windows[chartA2.default_window]!
   expect(block().textContent).toContain(def.summary)
+  const defMarkers = def.markers.map((m) => m.text)
   expect(block().querySelector('[data-window][aria-pressed=true]')!.getAttribute('data-window')).toBe('2y')
 
   const target = chartA2.windows['5y']!
-  expect(target.summary).not.toBe(def.summary)
+  const only = defMarkers.filter((t) => !target.markers.some((m) => m.text === t))
+  expect(only.length).toBeGreaterThan(0)
   await act(async () => {
     block().querySelector<HTMLElement>('[data-window="5y"]')!.click()
   })
   const text = block().textContent ?? ''
   expect(text).toContain(target.summary)
   for (const m of target.markers) expect(text).toContain(m.text)
-  expect(text).not.toContain(def.summary)
+  for (const t of only) expect(text).not.toContain(t)
   expect(block().querySelector('[data-window][aria-pressed=true]')!.getAttribute('data-window')).toBe('5y')
 })
 

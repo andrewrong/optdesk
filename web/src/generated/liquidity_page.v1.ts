@@ -77,16 +77,19 @@ export interface Chart {
   shade_days: Shade[];
   summary: string;
   evidence: Evidence[];
+  gaps?: Gap[];
 }
 export interface Series {
   key: string;
   label: Text;
   points: Point[];
+  note?: Text;
 }
 export interface Band {
   from: number;
   to: number;
   label: Text;
+  kind?: "abundant" | "transition" | "ample" | "tight" | "scarce";
 }
 export interface RefLine {
   value: number;
@@ -98,6 +101,7 @@ export interface Marker {
   value: number;
   text: Text;
   kind: "high" | "low" | "now" | "event";
+  series?: string;
 }
 export interface Shade {
   day: Day;
@@ -107,6 +111,11 @@ export interface Evidence {
   series: string;
   day: Day;
   value: number;
+}
+export interface Gap {
+  from: Day;
+  to: Day;
+  label: Text;
 }
 export interface CalendarItem {
   day: Day;
