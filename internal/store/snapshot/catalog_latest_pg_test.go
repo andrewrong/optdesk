@@ -46,6 +46,15 @@ func seedSpread(t *testing.T, name string, unders []int, days, perDay int) {
 	}
 }
 
+// createEodIndex adds the index of migrations/0111_read_indexes.sql that the test database lacks.
+func createEodIndex(t *testing.T, name string) {
+	t.Helper()
+	admin := connectAs(t, name, "")
+	if _, err := admin.Exec(context.Background(), `CREATE INDEX option_eod_underlying_day ON obs.option_eod (underlying_id, session_day)`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func openLatest(t *testing.T, name string) (*catalogStore, *recordingDB) {
 	t.Helper()
 	db, err := openDB(context.Background(), "option_eod_catalog", pgtest.ConnURL(t, name, "ot_ro_pages"))
@@ -60,6 +69,7 @@ func openLatest(t *testing.T, name string) (*catalogStore, *recordingDB) {
 // covers: A2
 func TestOptionEodLatestMatchesGroupByPG(t *testing.T) {
 	name := newDatabase(t)
+	createEodIndex(t, name)
 	seedSpread(t, name, []int{3, 5, 8, 13, 21, 34}, 40, 1)
 	c, _ := openLatest(t, name)
 	admin := connectAs(t, name, "")
@@ -144,6 +154,7 @@ func TestOptionEodLatestReadsPerUnderlyingPG(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	name := newDatabase(t)
+	createEodIndex(t, name)
 	unders := []int{3, 5, 8, 13, 21, 34}
 	seedSpread(t, name, unders, 10, 1)
 	few := latestReads(ctx, t, name)
