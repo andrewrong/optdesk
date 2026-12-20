@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	changeWeeks = 104  // weeks of the bar chart
 	rankYears   = 5    // window of the share and of the reference line
 	refQuantile = 0.85 // the dashed line
 )
@@ -27,11 +26,21 @@ var termKeys = map[string]string{
 	"residual":                  "residual",
 }
 
+// termNotes say in plain words what each term of the split is, by the key of the series.
+var termNotes = map[string]string{
+	"assets":       zhTermAssets,
+	"tga":          zhTermTGA,
+	"foreign_repo": zhTermForeignRepo,
+	"other_repo":   zhTermOtherRepo,
+	"currency":     zhTermCurrency,
+	"residual":     zhTermResidual,
+}
+
 func (b *build) q2() questionJSON {
 	b1, s1 := b.chartB1()
-	b2, rank := b.chartB2()
-	return questionJSON{ID: "q2", Title: titleQ2, Summary: b.q2Summary(s1, rank),
-		Charts: []chartSetJSON{single("b1", zhQ21, "waterfall", b1), single("b2", zhQ22, "bars", b2)}}
+	b2 := windowed("b2", zhQ22, "bars", b.chartB2)
+	return questionJSON{ID: "q2", Title: titleQ2, Summary: b.q2Summary(s1, b.b2Rank()),
+		Charts: []chartSetJSON{single("b1", zhQ21, "waterfall", b1), b2}}
 }
 
 // wednesdayObs is the observations of a Wednesday for the weekly split, from the series stored in yi of dollars.
@@ -77,7 +86,12 @@ func (b *build) chartB1() (chartJSON, splitWords) {
 	big := res.Terms[0]
 	for _, tm := range res.Terms {
 		v := float64(tm.Contribution) / usdPerYi
-		c.Series = append(c.Series, seriesJSON{Key: termKeys[tm.Series], Label: tm.Name, Points: []dayPoint{{cur, v}}})
+		key := termKeys[tm.Series]
+		label := tm.Name
+		if key == "residual" {
+			label = zhTermResidualName
+		}
+		c.Series = append(c.Series, seriesJSON{Key: key, Label: label, Points: []dayPoint{{cur, v}}, Note: termNotes[key]})
 		if math.Abs(float64(tm.Contribution)) > math.Abs(float64(big.Contribution)) {
 			big = tm
 		}
@@ -141,14 +155,16 @@ func quantile(s compute.Series, q float64) float64 {
 	return abs[int(math.Ceil(q*float64(len(abs))))-1]
 }
 
-func (b *build) chartB2() (chartJSON, string) {
+// chartB2 is the weekly change of reserves in the window. The dashed line is the 85th percentile of the last
+// rankYears years in every window, so the windows can be compared; the grey bars are drawn in short windows only.
+func (b *build) chartB2(w window) chartJSON {
 	c := newChart(zhChartA11)
 	c.Summary = zhNoteB2
 	all := weeklyChanges(b.data["WRBWFRBL"])
 	if len(all) == 0 {
-		return c, ""
+		return c
 	}
-	recent := all[max(0, len(all)-changeWeeks):]
+	recent := clip(all, w.from(b.in.Day))
 	c.Series = []seriesJSON{seriesOf("change", zhChartB21, recent)}
 	cur := all[len(all)-1]
 	c.Evidence = []evidenceJSON{{"WRBWFRBL", cur.Day, cur.Value}}
@@ -156,18 +172,31 @@ func (b *build) chartB2() (chartJSON, string) {
 	if hist := clipTo(all, b.in.Day, rankYears); len(hist) > 0 {
 		v := quantile(hist, refQuantile)
 		src := fmt.Sprintf(zhChartB23, rankYears)
-		c.RefLines = []refLineJSON{{v, zhChartB24 + groupInt(v) + zhYi1, src}, {-v, zhChartB25 + groupInt(v) + zhYi1, src}}
+		label := fmt.Sprintf(zhChartB24, rankYears, yi(v))
+		c.RefLines = []refLineJSON{{v, label, src}, {-v, label, src}}
+	}
+	if w.Years == 0 || w.Years > 2 {
+		return c
 	}
 	for _, p := range recent {
 		if k, ok := weekCalendarKind(b.cal, p.Day); ok {
 			c.ShadeDays = append(c.ShadeDays, shadeJSON{p.Day, k})
 		}
 	}
-	r, ok := weeklyRank(b.data["WRBWFRBL"], cur.Day, rankYears)
-	if !ok {
-		return c, fmt.Sprintf(zhSumQ2NoRank, rankYears)
+	return c
+}
+
+// b2Rank says where the latest weekly change stands among the weeks of the last rankYears years.
+func (b *build) b2Rank() string {
+	all := weeklyChanges(b.data["WRBWFRBL"])
+	if len(all) == 0 {
+		return ""
 	}
-	return c, r.Clause()
+	r, ok := weeklyRank(b.data["WRBWFRBL"], all[len(all)-1].Day, rankYears)
+	if !ok {
+		return fmt.Sprintf(zhSumQ2NoRank, rankYears)
+	}
+	return r.Clause()
 }
 
 // clipTo keeps the points of the `years` years up to day.

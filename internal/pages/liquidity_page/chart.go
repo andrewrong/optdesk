@@ -22,12 +22,20 @@ type seriesJSON struct {
 	Key    string     `json:"key"`
 	Label  string     `json:"label"`
 	Points []dayPoint `json:"points"`
+	Note   string     `json:"note,omitempty"`
 }
 
 type bandJSON struct {
 	From  float64 `json:"from"`
 	To    float64 `json:"to"`
 	Label string  `json:"label"`
+	Kind  string  `json:"kind,omitempty"`
+}
+
+type gapJSON struct {
+	From  contracts.Day `json:"from"`
+	To    contracts.Day `json:"to"`
+	Label string        `json:"label"`
 }
 
 type refLineJSON struct {
@@ -41,6 +49,8 @@ type markerJSON struct {
 	Value float64       `json:"value"`
 	Text  string        `json:"text"`
 	Kind  string        `json:"kind"`
+	// Series names the series a marker belongs to; empty is the main panel.
+	Series string `json:"series,omitempty"`
 }
 
 type shadeJSON struct {
@@ -64,6 +74,7 @@ type chartJSON struct {
 	ShadeDays []shadeJSON    `json:"shade_days"`
 	Summary   string         `json:"summary"`
 	Evidence  []evidenceJSON `json:"evidence"`
+	Gaps      []gapJSON      `json:"gaps,omitempty"`
 }
 
 func newChart(unit string) chartJSON {

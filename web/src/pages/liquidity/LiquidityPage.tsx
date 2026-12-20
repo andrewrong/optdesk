@@ -97,7 +97,7 @@ function Chart({ chart }: { chart: ChartSet }) {
               <span
                 data-legend-swatch
                 className="inline-block h-2 w-2 rounded-sm"
-                style={{ backgroundColor: colorOf(i) }}
+                style={{ backgroundColor: colorOf(i, s.key) }}
               />
               {s.label}
             </li>

@@ -7,9 +7,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// hyYears is how far back the high-yield spread is drawn; it is stored from 2023-12 only.
-const hyYears = 3
-
 func (b *build) q4() questionJSON {
 	d1 := windowed("d1", zhQ41, "line", b.chartD1)
 	d2 := windowed("d2", zhQ42, "line", b.chartD2)
@@ -38,7 +35,7 @@ func (b *build) chartD1(w window) chartJSON {
 	c.Summary = zhNoteD1
 	baaAll := b.data["BAA10Y"]
 	baa := clip(baaAll, w.from(b.in.Day))
-	hy := clip(clipTo(b.data["BAMLH0A0HYM2"], b.in.Day, hyYears), w.from(b.in.Day))
+	hy := clip(b.data["BAMLH0A0HYM2"], w.from(b.in.Day))
 	c.Markers = append(extremes(zhChartD11, baa, pct2), extremes(zhChartD1HY, hy, pct2)...)
 	c.Markers = append(c.Markers, eventMarkers(baaAll, w, b.in.Day)...)
 	keep := map[contracts.Day]bool{}
@@ -49,6 +46,7 @@ func (b *build) chartD1(w window) chartJSON {
 		baa, hy = thin(baa, keep), thin(hy, keep)
 	}
 	c.Series = []seriesJSON{seriesOf("hy", zhChartD12, hy), seriesOf("baa10y", zhChartD13, baa)}
+	c.Gaps = hyGaps(w.from(b.in.Day), baaAll, b.data["BAMLH0A0HYM2"])
 	if p, ok := lastPoint(hy); ok {
 		c.Evidence = append(c.Evidence, evidenceJSON{"BAMLH0A0HYM2", p.Day, p.Value})
 	}
@@ -56,6 +54,22 @@ func (b *build) chartD1(w window) chartJSON {
 		c.Evidence = append(c.Evidence, evidenceJSON{"BAA10Y", p.Day, p.Value})
 	}
 	return c
+}
+
+// hyGaps is the stretch of the window before the first high-yield day, when the window starts earlier (from is
+// empty for the whole history, which starts with the Baa series). The source only gives the later days.
+func hyGaps(from contracts.Day, baa, hy compute.Series) []gapJSON {
+	if len(hy) == 0 {
+		return nil
+	}
+	first := hy[0].Day
+	if from == "" && len(baa) > 0 {
+		from = baa[0].Day
+	}
+	if from == "" || from >= first {
+		return nil
+	}
+	return []gapJSON{{From: from, To: first, Label: fmt.Sprintf(zhGapHY, first)}}
 }
 
 func windowHigh(s compute.Series) compute.Point {
@@ -103,7 +117,7 @@ func (b *build) chartD2(w window) chartJSON {
 func (b *build) q4Summary() string {
 	w := windowByKey(defaultWindow)
 	var out string
-	hy := clip(clipTo(b.data["BAMLH0A0HYM2"], b.in.Day, hyYears), w.from(b.in.Day))
+	hy := clip(b.data["BAMLH0A0HYM2"], w.from(b.in.Day))
 	if p, ok := lastPoint(hy); ok {
 		out = fmt.Sprintf(zhSumQ4HY, pct2(p.Value))
 		out += fmt.Sprintf(zhSumQ4HYHigh, w.words(), pct2(windowHigh(hy).Value)) + zhHeroEnd

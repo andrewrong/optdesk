@@ -33,7 +33,7 @@ func TestWeeklyChangeMarkerGroupsThousands(t *testing.T) {
 	b := &build{in: Input{Day: "2026-12-16"}, data: map[string]compute.Series{
 		"WRBWFRBL": weekly("2026-12-02", 1234),
 	}}
-	c, _ := b.chartB2()
+	c := b.chartB2(window{Key: "2y", Years: 2})
 	if len(c.Markers) != 1 || !strings.Contains(c.Markers[0].Text, "+1,234") {
 		t.Fatalf("markers = %+v, want text with +1,234", c.Markers)
 	}

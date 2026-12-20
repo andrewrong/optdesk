@@ -35,7 +35,7 @@ it('legend and evidence: each legend item has its series colour, each value at m
   })
   const a1 = host.querySelector('[data-chart="a1"]')!
   const swatches = [...a1.querySelectorAll('[data-legend] [data-legend-swatch]')]
-  expect(swatches.map((s) => (s as HTMLElement).style.backgroundColor)).toEqual(['var(--chart-1)', 'var(--chart-3)'])
+  expect(swatches.map((s) => (s as HTMLElement).style.backgroundColor)).toEqual(['var(--chart-1)', 'var(--chart-warm)'])
 
   const a2 = host.querySelector('[data-chart="a2"] [data-evidence]')!.textContent ?? ''
   expect(a2).toContain('11.08')

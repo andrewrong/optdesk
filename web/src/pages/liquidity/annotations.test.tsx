@@ -94,7 +94,7 @@ it('waterfall narrow list: at 390 the steps are listed under the chart with name
     '外国回购池 +0.09',
     '其余逆回购 −95.9',
     '流通现金 −59.69',
-    '残差 −130.85',
+    '其他（残差） −130.85',
     '本周三准备金 29,194.73',
   ])
   expect(values(el)).toEqual([])
@@ -123,10 +123,10 @@ it('marker avoids data: a marker inside a dense line is not drawn in the chart a
   expect(block.querySelector('[data-chart-notes]')!.textContent).toContain('中间一点 50')
 })
 
-it('reference texts below: ref line and band texts are listed under the chart, none drawn inside the svg', async () => {
+it('reference texts below: ref line texts (and the texts of bands without a kind) are listed under the chart, none drawn inside the svg', async () => {
   // covers: A2
   const el = await show(vm)
-  for (const id of ['a2', 'b2', 'c']) {
+  for (const id of ['b2', 'c']) {
     const chart = vm.questions.flatMap((q) => q.charts).find((c) => c.id === id)!
     const w = chart.windows[chart.default_window]!
     const texts = [...w.bands.map((b) => b.label), ...w.ref_lines.map((r) => r.label)]
