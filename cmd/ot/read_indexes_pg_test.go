@@ -46,6 +46,12 @@ SELECT count(*) FROM (
 func seedOptionEod(ctx context.Context, t *testing.T, c *pgx.Conn) {
 	t.Helper()
 	mustExec(ctx, t, c, `
+INSERT INTO master.instrument (instrument_id, instrument_type, name, currency, mic, calendar_id, status, price_increment, lot_size, recorded_at)
+OVERRIDING SYSTEM VALUE
+SELECT id, 'stock', 'i' || id, 'USD', 'XNAS', 'XNAS', 'active', 0.01, 1, now()
+FROM (SELECT u AS id FROM generate_series(1, 20) u
+      UNION ALL SELECT u * 1000 + i FROM generate_series(1, 20) u CROSS JOIN generate_series(1, 40) i) x`)
+	mustExec(ctx, t, c, `
 INSERT INTO obs.option_eod (session_day, capture_id, instrument_id, underlying_id, generation, market_data_type,
   received_at, status, currency, snapshot_kind, underlying_ccy)
 SELECT d::date, gen_random_uuid(), u * 1000 + i, u, 1, 1, d, 1, 'USD', 'eod', 'USD'
