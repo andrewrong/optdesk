@@ -1,12 +1,12 @@
 # Toolchain versions for local and agent sessions (foreman reads this file).
 # Go matches go.mod; Node matches package.json engines; pnpm matches packageManager.
-# Python 3.12 and uv match ci-pyside (setup-uv, python 3.12).
+# Python and uv match pyside/.python-version and pyside/uv.toml (read by ci-pyside).
 [tools]
 go = "1.27.5"
-node = "24.22.2"
-pnpm = "10.18.0"
-python = "3.12"
-uv = "latest"
+node = "26.15.1"
+pnpm = "12.30.1"
+python = "3.15.3"
+uv = "0.14.0"
 golangci-lint = "2.16.0"
 "aqua:fe3dback/go-arch-lint" = "1.19.1"
 "aqua:omissis/go-jsonschema" = "0.16.0"
