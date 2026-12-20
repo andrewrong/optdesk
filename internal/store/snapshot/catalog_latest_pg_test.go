@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -27,22 +26,22 @@ func (r *recordingDB) Select(ctx context.Context, sql string, args []any, scan f
 	return r.database.Select(ctx, sql, args, scan)
 }
 
-// seedSpread inserts, for each underlying, perDay-th consecutive days starting 2026-09-01, so the rows span chunks.
-func seedSpread(t *testing.T, name string, unders []int, days int) {
+// seedSpread inserts, for each underlying, days days (spaced 1 to 3 days apart, so the rows span chunks) times
+// perDay instruments, in one statement per database.
+func seedSpread(t *testing.T, name string, unders []int, days, perDay int) {
 	t.Helper()
 	admin := connectAs(t, name, "")
 	const ins = `INSERT INTO obs.option_eod (session_day, capture_id, instrument_id, underlying_id, generation, ` +
 		`market_data_type, received_at, status, currency, snapshot_kind, underlying_ccy) ` +
-		`VALUES ($1::date, gen_random_uuid(), $2, $3, 1, 1, now(), 1, 'USD', 'eod', 'USD')`
-	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	for _, u := range unders {
-		for d := 0; d < days; d++ {
-			// the last day differs per underlying so that the answer is not one date
-			day := start.AddDate(0, 0, d*(1+u%3)).Format(time.DateOnly)
-			if _, err := admin.Exec(context.Background(), ins, day, u*10, u); err != nil {
-				t.Fatal(err)
-			}
-		}
+		`SELECT ('2026-09-01'::date + d * (1 + u % 3))::date, gen_random_uuid(), u * 1000 + i, u, 1, 1, now(), 1, ` +
+		`'USD', 'eod', 'USD' ` +
+		`FROM unnest($1::int[]) AS u, generate_series(0, $2::int - 1) AS d, generate_series(0, $3::int - 1) AS i`
+	ids := make([]int32, len(unders))
+	for k, u := range unders {
+		ids[k] = int32(u)
+	}
+	if _, err := admin.Exec(context.Background(), ins, ids, days, perDay); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -59,9 +58,8 @@ func openLatest(t *testing.T, name string) (*catalogStore, *recordingDB) {
 
 // covers: A2
 func TestOptionEodLatestMatchesGroupByPG(t *testing.T) {
-	t.Parallel()
 	name := newDatabase(t)
-	seedSpread(t, name, []int{3, 5, 8, 13, 21, 34}, 40)
+	seedSpread(t, name, []int{3, 5, 8, 13, 21, 34}, 40, 1)
 	c, _ := openLatest(t, name)
 	admin := connectAs(t, name, "")
 
@@ -117,10 +115,10 @@ func scannedRows(n map[string]any) float64 {
 }
 
 // latestReads runs the statement OptionEodLatest sends under EXPLAIN ANALYZE and returns the rows its scans read.
-func latestReads(t *testing.T, days int) float64 {
+func latestReads(t *testing.T, perDay int) float64 {
 	t.Helper()
 	name := newDatabase(t)
-	seedSpread(t, name, []int{3, 5, 8, 13, 21, 34}, days)
+	seedSpread(t, name, []int{3, 5, 8, 13, 21, 34}, 10, perDay)
 	c, rec := openLatest(t, name)
 	if _, err := c.OptionEodLatest(context.Background(), ""); err != nil {
 		t.Fatal(err)
@@ -145,9 +143,8 @@ func latestReads(t *testing.T, days int) float64 {
 
 // covers: A3
 func TestOptionEodLatestReadsPerUnderlyingPG(t *testing.T) {
-	t.Parallel()
-	few, many := latestReads(t, 5), latestReads(t, 60)
+	few, many := latestReads(t, 1), latestReads(t, 20)
 	if many > few*1.5 {
-		t.Fatalf("rows read grew with rows per underlying: %v at 5 days, %v at 60 days", few, many)
+		t.Fatalf("rows read grew with rows per underlying: %v at 1 row per day, %v at 20", few, many)
 	}
 }
