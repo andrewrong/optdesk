@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
@@ -214,6 +215,25 @@ func (l *listedJob) replan(ctx context.Context, day contracts.Day, keys []contra
 		return nil, noPlan
 	}
 	return inner, nil
+}
+
+// recompute builds an inner job from the list, the held names and the buy prices now, like replan, and calls its
+// Recompute; a read or build failure is a typed error in the result and nothing is written. The snapshots and the
+// newest inner job are not touched.
+func (l *listedJob) recompute(ctx context.Context, day contracts.Day, fresh []string, prev optioncandidates.PreviousFunc) contracts.JobResult {
+	entries, _, err := l.entries(ctx)
+	if err != nil {
+		return contracts.JobResult{Err: asTyped(err)}
+	}
+	inner, err := l.buildInner(entries)
+	if err != nil {
+		return contracts.JobResult{Err: asTyped(err)}
+	}
+	rc, ok := inner.(optioncandidates.Recomputer)
+	if !ok {
+		return contracts.JobResult{Err: &listedError{kind: contracts.Permanent, msg: "rebuilt job cannot recompute"}}
+	}
+	return rc.Recompute(ctx, day, fresh, prev)
 }
 
 func (s planSnap) holds(keys []contracts.ExpectedKey) bool {

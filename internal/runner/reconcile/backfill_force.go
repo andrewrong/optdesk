@@ -96,6 +96,9 @@ func (r *reconciler) backfillWith(
 	}
 
 	dc := newDayCtx(day, p, sess, true)
+	// The keys run one after the other on one snapshot of each day; the dependents started at the end do not.
+	dc.snaps = newDaySnaps(r)
+	kctx := withDaySnaps(ctx, dc.snaps)
 	var order []string
 	ends := map[string]*jobEnd{}
 	quiet := unanswered{}
@@ -111,7 +114,7 @@ func (r *reconciler) backfillWith(
 		if r.skipSilent(&res, quiet, id, k, present) {
 			continue
 		}
-		line, end, err := r.backfillOne(ctx, dc, k, byKey[k], present, opt)
+		line, end, err := r.backfillOne(kctx, dc, k, byKey[k], present, opt)
 		if line.Group != "" {
 			res.Keys = append(res.Keys, line)
 		}
@@ -126,6 +129,13 @@ func (r *reconciler) backfillWith(
 		}
 		order = mergeEnd(ends, order, id, end)
 	}
+	return res, r.triggerEnds(ctx, dc, order, ends)
+}
+
+// triggerEnds starts the dependents of the jobs whose runs ended, without the call's snapshots (they run beside
+// each other and write), waits for them and returns the first error of theirs.
+func (r *reconciler) triggerEnds(ctx context.Context, dc *dayCtx, order []string, ends map[string]*jobEnd) error {
+	dc.snaps = nil
 	tctx, stop := consoleCtx(ctx)
 	defer stop()
 	for _, id := range order {
@@ -134,7 +144,7 @@ func (r *reconciler) backfillWith(
 		}
 	}
 	dc.wg.Wait()
-	return res, dc.firstErr()
+	return dc.firstErr()
 }
 
 // mergeEnd adds the end of a key to that of its job; a job's first end puts its id at the back of order.

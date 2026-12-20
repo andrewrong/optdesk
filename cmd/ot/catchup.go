@@ -113,9 +113,13 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 			}
 			jobs := repairJobsOf(ds)
 			for i := range jobs {
-				// A coverage cell is per dataset, not per market: the instance of another market than the first would
-				// repeat the request of the first. The contract pass above asks each instance for its own gaps.
-				if isExtraMarket(jobs[i].ID) {
+				// A coverage cell is per dataset, not per market. An instance of another market than the first is asked only
+				// when the host can read its keys, so that it queues its own gaps and not a repeat of the first instance's.
+				var owner *keyOwner
+				if !slices.Contains(windowEndingJobs, baseIDOf(jobs[i].ID)) {
+					owner = h.ownerOf(jobs[i].ID)
+				}
+				if isExtraMarket(jobs[i].ID) && owner == nil {
 					continue
 				}
 				left := catchUpCap - n.requested
@@ -131,6 +135,9 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 					cells = newestGapOnly(cells, &n)
 				}
 				cells = dropTaken(cells, jobs[i].ID, taken, &n)
+				if owner != nil {
+					cells = h.dropNotOwned(ctx, cells, owner)
+				}
 				q, _, err := repairGapsFor(ctx, cells, &jobs[i], st, left)
 				n.requested += q
 				if err != nil {
