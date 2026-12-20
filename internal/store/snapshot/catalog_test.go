@@ -77,8 +77,8 @@ func TestCatalogSince(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if has := strings.Contains(f.selSQL, "WHERE"); has != c.wantWhere {
-				t.Fatalf("WHERE present = %v, want %v: %s", has, c.wantWhere, f.selSQL)
+			if has := strings.Contains(f.selSQL, "$1"); has != c.wantWhere {
+				t.Fatalf("day bound present = %v, want %v: %s", has, c.wantWhere, f.selSQL)
 			}
 			if len(f.selArgs) != len(c.wantArgs) || (len(c.wantArgs) > 0 && !reflect.DeepEqual(f.selArgs, c.wantArgs)) {
 				t.Fatalf("args %v, want %v", f.selArgs, c.wantArgs)
