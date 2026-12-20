@@ -70,8 +70,8 @@ react-table, date-fns/dayjs/moment together).
 | Layout tests | Playwright, Chromium only | scaffold-chosen | Apache-2.0 |
 | TS types from schema | `json-schema-to-typescript` | scaffold-chosen | MIT |
 | Lint, format | ESLint flat config, `typescript-eslint`, Prettier | ESLint 10.x; Prettier 3.x | MIT |
-| Package manager | pnpm (via `packageManager`; `onlyBuiltDependencies` for lifecycle scripts) | 10.x (12.x fails in the worker sandbox with a store-lock EPERM, measured 2026-10-23) | MIT |
-| Runtime for build | Node 24 LTS, provided by mise on the worker and the owner's machine; CI downloads the checksum-pinned tarball from nodejs.org | exact, see policy | MIT |
+| Package manager | pnpm (via `packageManager`; `onlyBuiltDependencies` for lifecycle scripts) | 12.x, exact in `packageManager` (10.x was used at first set-up; the 12.x store-lock EPERM measured 2026-10-23 is superseded by R-optdesk-347) | MIT |
+| Runtime for build | Node 26, exact in `mise.toml` and `web/.nvmrc`, provided by mise on the worker and the owner's machine; CI downloads the checksum-pinned tarball from nodejs.org | exact, see policy | MIT |
 
 shadcn `chart` is the chart component (owner 2026-11-03); it adds Recharts, which is the one chart library. Registry components that add packages
 (calendar, sonner, drawer, command, carousel, form, input-otp) are owner-only: an issue may use them only after
@@ -87,10 +87,10 @@ issue and, for a change of a major line in the tables, an amendment to this ADR.
 packages' declared peer ranges (for example Vitest against Vite), not by matching major numbers. Other rules:
 - `minimumReleaseAge: 10080` (minutes, seven days) in the pnpm settings, so no package under a
 week old installs.
-- Lifecycle scripts blocked except a reviewed list (setting `onlyBuiltDependencies` in pnpm 10).
-- Node: exact version pinned in `.nvmrc` and in `engines` (not `24` alone). Node 24 is the current LTS line
-  ("Krypton"); Node 26 is a Current line without LTS status, and a build tool for a trading-adjacent repo should
-  not run on a line that has no long-term fixes. The upgrade to the next LTS is an issue.
+- Lifecycle scripts blocked except a reviewed list (setting `onlyBuiltDependencies` in pnpm).
+- Node: exact version pinned in `.nvmrc` and in `engines` (not `26` alone). History: at first set-up Node 24 was
+  chosen as the LTS line ("Krypton"), because Node 26 was a Current line without LTS status; R-optdesk-347 superseded
+  that and moved the pin to Node 26.15.1 and pnpm 12.30.1.
 - The step 1a worker records chosen versions, commands and the date in Appendix A. Appendix B is the registry
   state on 2026-10-23 for reference only and pins nothing.
 - Outbound destinations are the npm registry and the Node download, at install time only; record them where the
@@ -303,7 +303,7 @@ proposal).
 ## Not verified
 
 - No repository inspection by either battle model; version and registry facts after June 2026 (Vite 8,
-  TypeScript 7, TanStack Table 9, pnpm 12 settings (not used: pnpm 10 is pinned after the sandbox measurement), shadcn Nova
+  TypeScript 7, TanStack Table 9, pnpm 12 settings (history: not used at first set-up, pnpm 10 was pinned after the sandbox measurement; superseded by R-optdesk-347), shadcn Nova
   and CLI flags such as `--base radix`) come from the draft.
 - Nova: its name, look and CLI flag are not confirmed in the shadcn docs; step 1a confirms them in shadcn 4.22.1
   and records the init command.
@@ -311,7 +311,7 @@ proposal).
   Zustand, Ajv standalone) is untested; step 1a verifies it before freezing.
 - Ajv standalone and CSP behaviour with the chosen bundle are untested.
 - The shadcn Data Table recipe targets TanStack Table 8 or 9; the cap to 8 follows the recipe.
-- Node 24 on the Mac mini and the CI runner is not installed or checked.
+- Node 24 on the Mac mini and the CI runner was not installed or checked at first set-up (history; the pin is now Node 26.15.1).
 - Bundle size is unmeasured.
 - The npm approval of 2026-10-22/23 was not re-read; "about 20 page kinds" comes from an inventory that missed
   the 持仓页 and 复盘页 modules.
@@ -345,7 +345,7 @@ chosen set after `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm format:che
 |---|---|---|---|
 | `@playwright/test` | `1.64.1` | layout-tests | Apache-2.0 |
 | `@tailwindcss/vite` | `4.3.3` | styling | MIT |
-| `@types/node` | `24.19.2` | type-declarations | MIT |
+| `@types/node` | `26.6.12` | type-declarations | MIT |
 | `@types/react` | `19.3.0` | type-declarations | MIT |
 | `@types/react-dom` | `19.3.0` | type-declarations | MIT |
 | `@vitejs/plugin-react` | `6.1.2` | build | MIT |
@@ -369,11 +369,12 @@ package that `@tailwindcss/vite` and the shadcn CSS import require. Designated, 
 **Versions that follow the caps and peer ranges.** TypeScript 5.9.3 (cap 5.x; 7.0.2 was `latest`),
 `@tanstack/react-table` 8.21.3 (cap 8.x; 9.3.1 was `latest`), Vite 8.3.5 with Vitest 5.0.5 (Vitest declares no
 Vite peer range that excludes it; `pnpm install` reported no peer warning), ESLint 10.13.0 with
-`typescript-eslint` 8.72.0, `@types/node` 24.x to match Node 24.
+`typescript-eslint` 8.72.0, `@types/node` 26.6.12 to match Node 26 (first set-up: 24.19.2 to match Node 24; superseded by R-optdesk-356).
 
-**Node and pnpm.** Node `24.22.1` (Node 24 LTS "Krypton"), pinned in `web/.nvmrc` and `engines.node`, downloaded in CI as a
-checksum-pinned tarball (mise for workers and the owner locally). pnpm `10.18.0` (`packageManager` in `web/package.json`); pnpm 12.x was not used (store-lock EPERM in the
-worker sandbox, see the table above).
+**Node and pnpm (current).** Node `26.15.1`, pinned in `mise.toml`, `web/.nvmrc` and `engines.node`, downloaded in CI as a
+checksum-pinned tarball (mise for workers and the owner locally). pnpm `12.30.1` (`packageManager` in `package.json`).
+History: the first set-up used Node `24.22.1` (Node 24 LTS "Krypton") and pnpm `10.18.0`; pnpm 12.x was not used then
+(store-lock EPERM in the worker sandbox). R-optdesk-347 superseded both.
 
 **pnpm settings** (in the `pnpm` field of `web/package.json`; `save-exact=true` in `web/.npmrc`):
 - `minimumReleaseAge: 10080` (seven days).
@@ -382,7 +383,7 @@ worker sandbox, see the table above).
   native binary arrives as an optional dependency, not as an install script; Playwright downloads Chromium with
   `playwright install`, not at install time).
 
-**Commands run** (worker sandbox, `NODE_USE_ENV_PROXY=1` set for every command that reaches the network):
+**Commands run at first set-up (history; versions superseded by R-optdesk-347 and R-optdesk-356: Node 26.15.1, pnpm 12.30.1, `@types/node` 26.6.12)** (worker sandbox, `NODE_USE_ENV_PROXY=1` set for every command that reaches the network):
 1. `node create-vite/index.js web --template react-ts --no-interactive` (create-vite 9.3.1 from npm). The
    `pnpm create vite` form failed in the sandbox with `ERR_PNPM_EPERM` while copying the `.vscode` files of the
    other templates into the dlx cache, so the same package was fetched with `npm i` and run directly; the output

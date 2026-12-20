@@ -61,7 +61,7 @@ rows above name every other top-level path of the planned tree.
 - Ownership of shared paths, decided here: of the root files, `Makefile`, `go.mod`, `go.sum`,
   `.golangci.yml`, `.gitignore`, `AGENTS.md`, `README.md` and `LICENSE` belong to repo (the root paths of its row), so an issue that adds a Go
   dependency is a judged two-module entry (its module and repo) and names `go.mod` and `go.sum`; `package.json`,
-  `pnpm-lock.yaml`, `pnpm-workspace.yaml` (pnpm 10.x pinned in `packageManager`) and `docs/adr/0034-frontend-stack.md` belong to web (every other ADR belongs to docs);
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml` (pnpm 12.x pinned in `packageManager`) and `docs/adr/0034-frontend-stack.md` belong to web (every other ADR belongs to docs);
   `contracts/**`, `docs/contracts/00-protocol.md`, `docs/contracts/datasets/**`, `docs/contracts/figures/**`,
   `docs/contracts/page-schemas.md` and the code generated from contracts (`internal/contracts/gen/**`,
   `internal/contracts/genpb/**`, `web/src/generated/**`, `pyside/src/optdesk/contracts/genpb/**`) belong to contracts, so a source and its output are one module;
