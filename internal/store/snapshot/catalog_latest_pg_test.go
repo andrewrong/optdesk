@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -115,16 +116,13 @@ func scannedRows(n map[string]any) float64 {
 }
 
 // latestReads runs the statement OptionEodLatest sends under EXPLAIN ANALYZE and returns the rows its scans read.
-func latestReads(t *testing.T, perDay int) float64 {
+func latestReads(ctx context.Context, t *testing.T, name string) float64 {
 	t.Helper()
-	name := newDatabase(t)
-	seedSpread(t, name, []int{3, 5, 8, 13, 21, 34}, 10, perDay)
 	c, rec := openLatest(t, name)
-	if _, err := c.OptionEodLatest(context.Background(), ""); err != nil {
+	if _, err := c.OptionEodLatest(ctx, ""); err != nil {
 		t.Fatal(err)
 	}
 	admin := connectAs(t, name, "")
-	ctx := context.Background()
 	for _, q := range []string{`ANALYZE obs.option_eod`, `SET enable_seqscan = off`} {
 		if _, err := admin.Exec(ctx, q); err != nil {
 			t.Fatal(err)
@@ -143,7 +141,27 @@ func latestReads(t *testing.T, perDay int) float64 {
 
 // covers: A3
 func TestOptionEodLatestReadsPerUnderlyingPG(t *testing.T) {
-	few, many := latestReads(t, 1), latestReads(t, 20)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	name := newDatabase(t)
+	unders := []int{3, 5, 8, 13, 21, 34}
+	seedSpread(t, name, unders, 10, 1)
+	few := latestReads(ctx, t, name)
+	// more rows per underlying and day: new instrument ids, same underlyings
+	admin := connectAs(t, name, "")
+	const more = `INSERT INTO obs.option_eod (session_day, capture_id, instrument_id, underlying_id, generation, ` +
+		`market_data_type, received_at, status, currency, snapshot_kind, underlying_ccy) ` +
+		`SELECT ('2026-09-01'::date + d * (1 + u % 3))::date, gen_random_uuid(), u * 1000 + i, u, 1, 1, now(), 1, ` +
+		`'USD', 'eod', 'USD' ` +
+		`FROM unnest($1::int[]) AS u, generate_series(0, 9) AS d, generate_series(1, 19) AS i`
+	ids := make([]int32, len(unders))
+	for k, u := range unders {
+		ids[k] = int32(u)
+	}
+	if _, err := admin.Exec(ctx, more, ids); err != nil {
+		t.Fatal(err)
+	}
+	many := latestReads(ctx, t, name)
 	if many > few*1.5 {
 		t.Fatalf("rows read grew with rows per underlying: %v at 1 row per day, %v at 20", few, many)
 	}
