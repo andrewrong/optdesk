@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.changed.outputs.ui == 'true'
         with:
-          node-version: 24.22.2
+          node-version-file: web/.nvmrc
           cache: pnpm
       - name: pnpm install
         if: steps.changed.outputs.ui == 'true'
