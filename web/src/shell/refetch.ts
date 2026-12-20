@@ -25,16 +25,34 @@ export function useRefetchedPayload(
 ): unknown {
   const [payload, setPayload] = useState(initial)
   useEffect(() => {
+    let inFlight = false
+    let lastAt = Date.now()
     const refetch = () => {
+      inFlight = true
+      lastAt = Date.now()
       fetchHtml()
         .then((text) => setPayload(loadPayload(new DOMParser().parseFromString(text, 'text/html'))))
         .catch((err: unknown) => console.warn('page refetch failed, keeping the shown data', err))
+        .finally(() => {
+          inFlight = false
+        })
     }
-    const id = setInterval(refetch, REFETCH_MS)
+    // The timer and the return to a visible page skip a hidden page and a request still running; the event does not.
+    const timed = () => {
+      if (document.visibilityState === 'hidden' || inFlight) return
+      refetch()
+    }
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastAt < REFETCH_MS) return
+      timed()
+    }
+    const id = setInterval(timed, REFETCH_MS)
     window.addEventListener(REFETCH_EVENT, refetch)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       clearInterval(id)
       window.removeEventListener(REFETCH_EVENT, refetch)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [fetchHtml])
   return payload
