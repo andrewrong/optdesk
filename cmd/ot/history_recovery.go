@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
+	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
 
@@ -37,6 +38,7 @@ func (h *consoleHost) recoverHistoryGaps(ctx context.Context) error {
 	}
 	now := h.clk.Now().UTC()
 	cp := h.contractPassOf()
+	cov := newPassCoverage(h.cov)
 	requested := 0
 	for _, j := range dataHealthJobs() {
 		if !slices.Contains(historyJobs, j.ID) {
@@ -50,7 +52,7 @@ func (h *consoleHost) recoverHistoryGaps(ctx context.Context) error {
 			if cp.hasContract(ds) {
 				q, err = h.requestContractDays(ctx, cp, ds, &j, today, catchUpCap-requested)
 			} else {
-				q, err = h.requestCellDays(ctx, ds, &j, now, today, catchUpCap-requested)
+				q, err = h.requestCellDays(ctx, cov, ds, &j, now, today, catchUpCap-requested)
 			}
 			requested += q
 			if err != nil {
@@ -101,8 +103,9 @@ func (h *consoleHost) requestContractDays(ctx context.Context, cp *contractPass,
 	return queued, nil
 }
 
-func (h *consoleHost) requestCellDays(ctx context.Context, ds string, job *data_health_page.Job, now time.Time, today contracts.Day, limit int) (int, error) {
-	cells, err := repairCells(ctx, h.cov, job, ds, now, today)
+func (h *consoleHost) requestCellDays(ctx context.Context, cov coverage.Reader, ds string, job *data_health_page.Job,
+	now time.Time, today contracts.Day, limit int) (int, error) {
+	cells, err := repairCells(ctx, cov, job, ds, now, today)
 	if err != nil {
 		return 0, fmt.Errorf("read the cells of %s: %w", ds, err)
 	}

@@ -89,6 +89,7 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	}
 	now := h.clk.Now().UTC()
 	st := ctxPoster{h.post}
+	cov := newPassCoverage(h.cov)
 	cp := h.contractPassOf()
 	var rows []jobrequest.Row
 	if cp != nil {
@@ -126,7 +127,7 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 				if left <= 0 {
 					return n, nil
 				}
-				cells, err := repairCells(ctx, h.cov, &jobs[i], ds, now, today)
+				cells, err := repairCells(ctx, cov, &jobs[i], ds, now, today)
 				if err != nil {
 					return n, err
 				}
