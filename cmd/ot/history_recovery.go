@@ -106,6 +106,11 @@ func (h *consoleHost) requestCellDays(ctx context.Context, ds string, job *data_
 	if err != nil {
 		return 0, fmt.Errorf("read the cells of %s: %w", ds, err)
 	}
+	// A coverage cell is per dataset: ask the job only for a day where a key it plans is open, as catch-up does.
+	// iv_history is a window-ending job but shares readings.reading with other jobs, so it is checked too.
+	if owner := h.ownerOf(job.ID); owner != nil {
+		cells = h.dropNotOwned(ctx, cells, owner)
+	}
 	if slices.Contains(windowEndingJobs, job.ID) {
 		var n catchUpCounts
 		cells = newestGapOnly(cells, &n)
