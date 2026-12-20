@@ -3,6 +3,8 @@ name = "compute-golden-valuation"
 version = "0.1.0"
 description = "Dev-only generator of the valuation golden files of internal/compute/valuation (not in CI, not at run time)"
 requires-python = ">=3.13"
+# .python-version stays 3.13 on purpose: the locked duckdb 1.5.6 has no cp315 wheel
+# (only cp313 and cp314). Change .python-version after duckdb is upgraded.
 # The option-trader modules it calls (read-only checkout at 4704569f, put on sys.path by gen.py)
 # import duckdb at module level; nothing else of option-trader's dependencies is needed.
 dependencies = [
