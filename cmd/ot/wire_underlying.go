@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/jobs/underlyingresolve"
 	"github.com/andrewrong/optdesk/internal/runner"
@@ -184,8 +185,15 @@ func (f jobFactory) listed(group string, build listedBuild) (contracts.Job, erro
 	}
 	// RunKey marks a key by the postcondition when the job has one and by the rows it returned when it has not, so a
 	// decorator may offer the method only when the inner job has it.
-	if _, ok := j.current().(runner.Postcondition); ok {
+	_, post := j.current().(runner.Postcondition)
+	_, rec := j.current().(optioncandidates.Recomputer)
+	switch {
+	case post && rec:
+		return listedPostRecompute{listedPost{listedWin{j}}}, nil
+	case post:
 		return listedPost{listedWin{j}}, nil
+	case rec:
+		return listedRecompute{listedWin{j}}, nil
 	}
 	return listedWin{j}, nil
 }
@@ -204,12 +212,30 @@ func (p listedPost) Postcondition(ctx context.Context, day, datasetID, subjectKe
 	return pc.Postcondition(ctx, day, datasetID, subjectKey)
 }
 
+// listedRecompute is a listedJob over inner jobs that recompute after a re-capture (optioncandidates.Recomputer).
+type listedRecompute struct{ listedWin }
+
+func (r listedRecompute) Recompute(ctx context.Context, day contracts.Day, fresh []string, prev optioncandidates.PreviousFunc) contracts.JobResult {
+	return r.recompute(ctx, day, fresh, prev)
+}
+
+// listedPostRecompute has both the postcondition and the recompute of the inner job.
+type listedPostRecompute struct{ listedPost }
+
+func (r listedPostRecompute) Recompute(ctx context.Context, day contracts.Day, fresh []string, prev optioncandidates.PreviousFunc) contracts.JobResult {
+	return r.recompute(ctx, day, fresh, prev)
+}
+
 // listedOf is the listedJob inside a job built by listed.
 func listedOf(j contracts.Job) (*listedJob, bool) {
 	switch v := j.(type) {
 	case listedWin:
 		return v.listedJob, true
 	case listedPost:
+		return v.listedJob, true
+	case listedRecompute:
+		return v.listedJob, true
+	case listedPostRecompute:
 		return v.listedJob, true
 	}
 	return nil, false
