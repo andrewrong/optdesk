@@ -199,6 +199,8 @@ type gatewayPass struct {
 	onReconnect func(ctx context.Context) error
 	// onHistoryBack is called once when the history farm of a gateway is back; nil when nothing follows.
 	onHistoryBack func(ctx context.Context) error
+	// farm is told whether a gateway reports farm_broken on each pass; nil when nothing reads it.
+	farm *farmGate
 
 	mu      sync.Mutex
 	down    map[string]bool
@@ -217,6 +219,9 @@ func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 			}
 		}
 	}
+	if p.farm != nil {
+		p.farm.set(farmBrokenIn(rs))
+	}
 	if p.reconnected(rs) && p.onReconnect != nil {
 		if err := p.onReconnect(ctx); err != nil {
 			p.log.Warn("account re-capture after reconnect failed", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
@@ -228,6 +233,16 @@ func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 		}
 	}
 	return p.n.NotifyGateways(ctx, gatewayFacts(rs))
+}
+
+// farmBrokenIn reports whether some gateway that answered is in state farm_broken.
+func farmBrokenIn(rs []gatewayReading) bool {
+	for _, r := range rs {
+		if r.answered && r.health.State == notify.StateFarmBroken {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *gatewayPass) historyBack(rs []gatewayReading) bool {

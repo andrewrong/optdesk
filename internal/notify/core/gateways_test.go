@@ -169,7 +169,7 @@ func TestGatewayHistoryHangMessage(t *testing.T) {
 	if len(texts) != 1 {
 		t.Fatalf("texts = %v, want one", texts)
 	}
-	for _, want := range []string{"main", "历史数据", "clientId", "重启 IB Gateway"} {
+	for _, want := range []string{"main", "历史数据", "报价不受影响", "重启 IB Gateway"} {
 		if !strings.Contains(texts[0], want) {
 			t.Errorf("text %q lacks %q", texts[0], want)
 		}
@@ -219,4 +219,18 @@ func TestGatewayRecoveryOnlyWhenUp(t *testing.T) {
 			t.Fatalf("texts = %d, want incident and one recovery", got)
 		}
 	})
+}
+
+func TestGatewayHistoryTextSaysRestart(t *testing.T) {
+	// covers: A3
+	t.Parallel()
+	r := newGwRig(t)
+	f := notify.FactOf("main", true, "farm_broken", []notify.GatewayFarm{{Name: "ushmds", Up: false, Since: gwSince}})
+	r.pass(t, f)
+	r.pass(t, f)
+	want := "optdesk: 网关 main 的历史数据服务断开了，报价不受影响。网关界面看起来正常，需要重启 IB Gateway；恢复后会自动补数据。"
+	texts := r.sender.Texts()
+	if len(texts) != 1 || texts[0] != want {
+		t.Fatalf("texts = %q, want once %q", texts, want)
+	}
 }

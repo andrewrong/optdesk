@@ -250,3 +250,26 @@ func TestGatewayPassFlipObserves(t *testing.T) {
 func init() {
 	openGatewayWriter = func(context.Context, string) (gatewaystate.Writer, error) { return &fakeStateWriter{}, nil }
 }
+
+func TestGatewayPassTellsFarmGate(t *testing.T) {
+	t.Parallel()
+	clk := clockwork.NewFakeClockAt(time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC))
+	gate := &farmGate{}
+	for _, c := range []struct {
+		state string
+		want  bool
+	}{{"farm_broken", true}, {"up", false}} {
+		p, _ := gatewayPassOf(t, broker.Health{State: c.state}, nil, clk)
+		gp, ok := p.(*gatewayPass)
+		if !ok {
+			t.Fatalf("pass is %T", p)
+		}
+		gp.farm = gate
+		if _, err := gp.pass(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := gate.isBroken(); got != c.want {
+			t.Errorf("after %s the gate is %v, want %v", c.state, got, c.want)
+		}
+	}
+}
