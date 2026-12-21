@@ -20,6 +20,9 @@ DETAILS_MIN = 1
 DETAILS_START = 2
 DETAILS_MAX = 5
 DETAILS_TIMEOUT_S = 20
+HISTORY_LANE_WAIT_S = (
+    50  # one history request waits this long in its own lane (< HISTORY_WAIT_S)
+)
 DETAILS_PAUSE_S = 30
 
 _WINDOW_S = 1.0
@@ -163,12 +166,13 @@ class DetailsLane:
     Starts at DETAILS_START, rises by one when a window of ten answers started
     at the current limit has a mean under one second, halves (not below one)
     over three seconds, and empties the window at each change. A request that
-    runs DETAILS_TIMEOUT_S seconds drops the limit to one and pauses starts for
+    runs wait_s seconds (default DETAILS_TIMEOUT_S) drops the limit to one and pauses starts for
     DETAILS_PAUSE_S seconds.
     """
 
-    def __init__(self, clock: Clock) -> None:
+    def __init__(self, clock: Clock, wait_s: float = DETAILS_TIMEOUT_S) -> None:
         self._clock = clock
+        self._wait_s = wait_s
         self._limit = DETAILS_START
         self._samples: list[float] = []
         self._inflight: dict[int, float] = {}
@@ -200,9 +204,7 @@ class DetailsLane:
         self._inflight[ident] = started
         task = asyncio.ensure_future(make())
         try:
-            result = await with_timeout(
-                self._clock, asyncio.shield(task), DETAILS_TIMEOUT_S
-            )
+            result = await with_timeout(self._clock, asyncio.shield(task), self._wait_s)
         except TimeoutError:
             if not task.done():
                 self._on_timeout(task)
@@ -227,7 +229,7 @@ class DetailsLane:
         return None
 
     async def _admit(self) -> None:
-        deadline = self._clock.monotonic() + DETAILS_TIMEOUT_S
+        deadline = self._clock.monotonic() + self._wait_s
         while (blocked := self._blocked_for()) is not None:
             remaining = deadline - self._clock.monotonic()
             if remaining <= 0:
@@ -283,3 +285,18 @@ class DetailsLane:
             self._samples.clear()
         else:
             self._samples.clear()
+
+
+class Lanes:
+    """The details lane and the separate history lane of one gateway session.
+
+    A history request waits HISTORY_LANE_WAIT_S in its own lane, so its timeout
+    never pauses or blocks the contract-details requests of the other lane.
+    """
+
+    def __init__(self, clock: Clock) -> None:
+        self._details = DetailsLane(clock)
+        self._history = DetailsLane(clock, HISTORY_LANE_WAIT_S)
+
+    def pick(self, history: bool) -> DetailsLane:
+        return self._history if history else self._details
