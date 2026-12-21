@@ -20,7 +20,8 @@ import (
 // historyFarm is the data farm the pyside history probe reports on.
 const historyFarm = "ushmds"
 
-// historyJobs are the jobs that read history bars from the gateway.
+// historyJobs are the base ids of the jobs that read history bars from the gateway; the market instances of a base
+// (bars_refresh_jp, iv_history_jp) are history jobs too.
 var historyJobs = []string{"bars_refresh", "fx_refresh", "iv_history"}
 
 // recoverHistoryGaps requests the gap days of bars_refresh, fx_refresh and iv_history without looking at earlier
@@ -41,7 +42,7 @@ func (h *consoleHost) recoverHistoryGaps(ctx context.Context) error {
 	cov := newPassCoverage(h.cov)
 	requested := 0
 	for _, j := range dataHealthJobs() {
-		if !slices.Contains(historyJobs, j.ID) {
+		if !slices.Contains(historyJobs, baseIDOf(j.ID)) {
 			continue
 		}
 		for _, ds := range j.Datasets {
