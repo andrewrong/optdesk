@@ -24,7 +24,7 @@ import {
 } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import type { LiquidityPage } from '@/generated/liquidity_page.v1'
-import { floorOf, fmt, niceStep, hiOf, hi2, lo2, loOf, placeLabels, lineBoxes, signed, spanDomain, barsTicks, type Box, type LabelOut } from './chartLayout'
+import { floorOf, fmt, niceStep, hiOf, hi2, lo2, loOf, placeLabels, lineBoxes, bandSpots, labelBox, zeroAxis, signed, spanDomain, barsTicks, type Box, type LabelOut } from './chartLayout'
 import { pts } from './points'
 
 type ChartSet = LiquidityPage['questions'][number]['charts'][number]
@@ -170,9 +170,9 @@ function MarkerLayer(props: { w: Window; narrow: boolean; shape: ChartSet['shape
     const xAt = (day: string) => Number(xs(day)) + band / 2
     const yAt = (v: number) => Number(ys(v))
     const items = shown.map((m) => ({ text: m.text, x: xAt(m.day), y: yAt(m.value) }))
-    const taken: Box[] = [
-      ...dataBoxes(w, shape, xAt, yAt, band),
-    ]
+    const areaBox = { x: area.x, y: area.y, w: area.width, h: area.height }
+    const bandBoxes = bandSpots(w.bands, yAt, areaBox, narrow).flatMap((s, i) => (s ? [labelBox(w.bands[i]!.label, s)] : []))
+    const taken: Box[] = [...dataBoxes(w, shape, xAt, yAt, band), ...bandBoxes]
     spots = placeLabels(items, taken, { x: area.x, y: area.y, w: area.width, h: area.height })
   }
   const unplaced = shown.filter((_, i) => area && xs && ys && !spots[i]).map((m) => m.text)
@@ -192,6 +192,31 @@ function MarkerLayer(props: { w: Window; narrow: boolean; shape: ChartSet['shape
       })}
     </g>
     </ZIndexLayer>
+  )
+}
+
+// The texts of the reference ranges, each inside its own range; a range too low for a line of text is reported to the
+// parent, which lists its text under the chart.
+function BandLayer(props: { w: Window; narrow: boolean; onUnplaced: (texts: string[]) => void }) {
+  const { w, narrow, onUnplaced } = props
+  const area = usePlotArea()
+  const ys = useYAxisScale()
+  const spots = area && ys ? bandSpots(w.bands, (v) => Number(ys(v)), { x: area.x, y: area.y, w: area.width, h: area.height }, narrow) : []
+  const unplaced = w.bands.filter((b, i) => b.kind !== undefined && !spots[i]).map((b) => b.label)
+  const key = unplaced.join('\n')
+  useEffect(() => onUnplaced(key === '' ? [] : key.split('\n')), [key, onUnplaced])
+  if (!area || !ys) return null
+  return (
+    <g data-band-labels>
+      {w.bands.map((b, i) => {
+        const spot = spots[i]
+        return spot ? (
+          <text key={i} data-band-label x={spot.x} y={spot.y} textAnchor={spot.anchor} {...LABEL}>
+            {b.label}
+          </text>
+        ) : null
+      })}
+    </g>
   )
 }
 
@@ -228,7 +253,6 @@ function Overlays({ w, marked, count }: { w: Window; marked: boolean; count: num
             fill={fill}
             fillOpacity={opacity}
             ifOverflow="visible"
-            label={b.kind ? { value: b.label, position: 'insideTopLeft', ...LABEL } : undefined}
           />
         )
       })}
@@ -299,8 +323,6 @@ function seriesNode(shape: ChartSet['shape'], s: Series, color: string, rows: Ro
 }
 
 const noop = () => {}
-// The axis of a small panel stands on zero.
-const fromZero = ([, hi]: readonly [number, number]): [number, number] => [0, hi]
 
 // The tooltip of a waterfall bar: the name, the change as a signed whole number, the reserves before and after, and
 // the term's note. The two ends show the name and the whole-number balance. No decimals.
@@ -372,6 +394,7 @@ type PanelProps = {
   narrow?: boolean
   onNarrow?: (narrow: boolean) => void
   onUnplaced?: (texts: string[]) => void
+  onBands?: (texts: string[]) => void
   unit?: string
   days: number
 }
@@ -431,6 +454,7 @@ function Panel(p: PanelProps) {
           )}
           <Overlays w={w} marked={!waterfall} count={p.days} />
           {!waterfall && <MarkerLayer w={w} narrow={p.narrow ?? false} shape={shape} onUnplaced={p.onUnplaced ?? noop} />}
+          {!waterfall && p.onBands && <BandLayer w={w} narrow={p.narrow ?? false} onUnplaced={p.onBands} />}
           {p.onNarrow && <WidthProbe onNarrow={p.onNarrow} />}
         </ComposedChart>
       </ChartContainer>
@@ -441,6 +465,8 @@ function Panel(p: PanelProps) {
 export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Window }) {
   const [narrow, setNarrow] = useState(false)
   const [unplaced, setUnplaced] = useState<Unplaced>({})
+  const [listed, setListed] = useState<string[]>([])
+  const onBands = useCallback((texts: string[]) => setListed((p) => (p.join('\n') === texts.join('\n') ? p : texts)), [])
   const reports = { main: useReport(setUnplaced, 'main'), srf: useReport(setUnplaced, 'srf'), rrp: useReport(setUnplaced, 'rrp') }
   const waterfall = shape === 'waterfall'
   const steps = waterfall ? stepRows(w.series) : []
@@ -457,7 +483,10 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
   const barTicks = shape === 'bars' && mainVals.length > 0 ? barsTicks(w, [loOf(mainVals), hiOf(mainVals)]) : undefined
   const left = Object.values(unplaced).flat()
   const notes = waterfall ? w.markers.map((m) => m.text) : [...(narrow ? w.markers.filter((m) => m.kind !== 'now').map((m) => m.text) : []), ...left]
-  const drawn = w.bands.filter((b) => b.kind !== undefined && !narrow)
+  const bandNotes = w.bands.filter((b) => b.kind === undefined || listed.includes(b.label)).map((b) => b.label)
+  const rrp = side.find((s) => s.key === 'rrp')
+  const rrpAxis = rrp ? zeroAxis(hiOf(pts(rrp.points).map(([, v]) => Number(v)))) : undefined
+  const kinded = shape !== 'bars' && w.bands.some((b) => b.kind !== undefined)
   return (
     <div data-chart-body>
       <Panel
@@ -469,12 +498,13 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
         colors={main.map(colorFor)}
         domain={domain ?? spanDomain(mainW, shape)}
         ticks={barTicks}
-        height={side.length > 0 ? 'h-40' : 'h-48'}
+        height={side.length > 0 ? 'h-40' : kinded ? 'h-72' : 'h-48'}
         showX={side.length === 0}
         waterfall={waterfall}
         narrow={narrow}
         onNarrow={setNarrow}
         onUnplaced={reports.main}
+        onBands={onBands}
         unit={w.unit}
         days={data.length}
       />
@@ -487,7 +517,8 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
           series={[s]}
           shape={shape}
           colors={[colorFor(s)]}
-          domain={s.key === 'rrp' ? fromZero : undefined}
+          domain={s.key === 'rrp' ? rrpAxis?.domain : undefined}
+          ticks={s.key === 'rrp' ? rrpAxis?.ticks : undefined}
           height={s.key === 'rrp' ? 'h-24' : 'h-20'}
           showX={i === side.length - 1}
           narrow={narrow}
@@ -498,7 +529,7 @@ export function LiquidityChart({ shape, w }: { shape: ChartSet['shape']; w: Wind
       ))}
       {waterfall && narrow && <StepList rows={steps} />}
       {waterfall && <TermHelp series={w.series} />}
-      <RefNotes texts={[...w.bands.filter((b) => !drawn.includes(b)).map((b) => b.label), ...w.ref_lines.map((r) => r.label)]} />
+      <RefNotes texts={[...new Set([...bandNotes, ...w.ref_lines.map((r) => r.label)])]} />
       <Notes texts={notes} />
     </div>
   )
