@@ -42,6 +42,7 @@ func refRanges(lo, hi float64, stress string) []refRange {
 
 // rangeOf is the range the share v is in.
 func rangeOf(v float64) refRange {
+	v = math.Round(v*10) / 10 // the page shows one decimal; the range must agree with it
 	rs := refRanges(0, 0, "")
 	for _, r := range rs {
 		if v < r.to {

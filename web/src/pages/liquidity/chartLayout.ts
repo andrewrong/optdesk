@@ -22,7 +22,7 @@ export function niceStep(raw: number): number {
 export type Annotated = {
   markers: readonly { value: number }[]
   ref_lines: readonly { value: number }[]
-  bands: readonly { from: number; to: number }[]
+  bands: readonly { from: number; to: number; kind?: string }[]
 }
 
 // Bars window: a tenth of room each side, ends snapped outward to round numbers; the coarsest round step whose window
@@ -48,6 +48,8 @@ export function spanDomain(w: Annotated, shape: string) {
   return ([dMin, dMax]: readonly [number, number]): [number, number] => {
     const lo = loOf([dMin, shape === 'bars' ? 0 : dMin, ...extra])
     const hi = hiOf([dMax, shape === 'bars' ? 0 : dMax, ...extra])
+    // Reference ranges that carry a kind decide the axis: it sits on their outer edges (and the data's), no room added.
+    if (shape !== 'bars' && w.bands.some((b) => b.kind !== undefined)) return [lo, hi]
     // Bars stand on zero and the window hugs the data: a tenth of room above and below, no rounding to a coarse step.
     if (shape === 'bars') return barsWindow(lo, hi)
     const pad = (hi - lo) * 0.14 || 1
@@ -56,6 +58,16 @@ export function spanDomain(w: Annotated, shape: string) {
     const floor = shape === 'stack_area' && lo >= 0 ? 0 : floorOf((lo - pad) / step) * step
     return [floor, -floorOf(-(hi + pad) / step) * step]
   }
+}
+
+// Axis of a panel that stands on zero: the top is the highest value rounded up to a round whole step, and the ticks are
+// the whole multiples of that step, so no tick shows a decimal.
+export function zeroAxis(high: number): { domain: [number, number]; ticks: number[] } {
+  const step = hi2(1, niceStep(high / 3))
+  const top = -floorOf(-high / step) * step || step
+  const ticks: number[] = []
+  for (let k = 0; k * step <= top; k++) ticks.push(k * step)
+  return { domain: [0, top], ticks }
 }
 
 // Y ticks of a bars chart: multiples of one round step, 0 among them, four or five of them inside the window.
@@ -132,4 +144,16 @@ export function labelBox(text: string, at: LabelOut): Box {
   const w = text.length * 11
   const x = at.anchor === 'start' ? at.x : at.anchor === 'end' ? at.x - w : at.x - w / 2
   return { x, y: at.y - 11, w, h: 14 }
+}
+
+// Where the text of each reference range goes: at the left edge, inside its own range, when the range is tall enough for
+// a line of text (16 pixels) and the chart is wide; else null, and the text is listed under the chart.
+export function bandSpots(bands: readonly { from: number; to: number; kind?: string }[], yAt: (v: number) => number, area: Box, narrow: boolean): (LabelOut | null)[] {
+  return bands.map((b) => {
+    if (b.kind === undefined || narrow) return null
+    const top = lo2(yAt(b.from), yAt(b.to))
+    const bottom = hi2(yAt(b.from), yAt(b.to))
+    if (bottom - top < 16) return null
+    return { x: area.x + 6, y: top + 13, anchor: 'start' }
+  })
 }
