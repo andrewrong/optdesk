@@ -26,6 +26,7 @@ from optdesk.ibkr.health_constants import (
 from optdesk.ibkr.history_hang import HistoryHang, alternative_ids
 from optdesk.ibkr.lister import ListingGateway
 from optdesk.ibkr.model import SessionState
+from optdesk.ibkr.pacing import Lanes
 from optdesk.ibkr.timing import Clock, with_timeout
 
 
@@ -189,7 +190,7 @@ class ProbedGateway(ListingGateway):
 
     async def open_with(self, client_id: int) -> None:
         self._client_id = client_id
-        self._lane = type(self._lane)(self._clock)  # the old session's calls are gone
+        self._lanes = Lanes(self._clock)  # the old session's calls are gone
         await self.open_session()
 
     def keep(self, client_id: int) -> None:
@@ -199,7 +200,7 @@ class ProbedGateway(ListingGateway):
         self._client_id = self._configured_id
 
     async def _send_details[T](
-        self, generation: int, request: Callable[[], Awaitable[T]]
+        self, gen: int, request: Callable[[], Awaitable[T]], history: bool = False
     ) -> T:
         def sent() -> Awaitable[T]:
             mark = _SENT.get()
@@ -207,7 +208,7 @@ class ProbedGateway(ListingGateway):
                 mark.sent = True
             return request()
 
-        return await super()._send_details(generation, sent)
+        return await super()._send_details(gen, sent, history)
 
     async def _tracked_bars(
         self, request: HistoryRequest, mark: _Sent
