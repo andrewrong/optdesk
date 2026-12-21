@@ -39,6 +39,29 @@ type faultAlerter struct {
 	sent   store.SentStore
 	sender notify.Sender
 	log    *slog.Logger
+	// farm tells whether a gateway reports farm_broken; nil means never.
+	farm *farmGate
+}
+
+// farmGate holds whether a gateway reports farm_broken now. The gateway pass sets it, the fault alerter reads it.
+type farmGate struct {
+	mu     sync.Mutex
+	broken bool
+}
+
+func (g *farmGate) set(b bool) {
+	g.mu.Lock()
+	g.broken = b
+	g.mu.Unlock()
+}
+
+func (g *farmGate) isBroken() bool {
+	if g == nil {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.broken
 }
 
 func newFaultAlerter(jobs []contracts.Job, sent store.SentStore, s notify.Sender, log *slog.Logger) *faultAlerter {
@@ -110,7 +133,10 @@ func (f *faultAlerter) passJob(
 	if len(failed) == 0 {
 		return
 	}
-	if len(failed) == len(keys) && !said[jobFaultRule(job)] {
+	// A hung history farm explains the failures of a history job: the gateway notice tells the owner to restart it.
+	// The job fault is not marked, so a day still all failed after the farm is back is reported then.
+	hung := f.farm.isBroken() && slices.Contains(historyJobs, baseIDOf(job))
+	if len(failed) == len(keys) && !hung && !said[jobFaultRule(job)] {
 		facts := faultFacts{Job: job, Datasets: datasetsOf(failed), Day: day, Failed: len(failed), Planned: len(keys), Line: failed[0].ErrorLine}
 		if f.send(ctx, faultJobText, facts, day, jobFaultRule(job)) {
 			said[jobFaultRule(job)] = true

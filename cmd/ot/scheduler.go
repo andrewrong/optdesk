@@ -253,7 +253,10 @@ func runScheduler(
 		return err
 	}
 	defer closeMorning()
-	syncers.SetFaultAlerter(newFaultAlerter(w.jobs, sent, sender, a.log))
+	farm := &farmGate{}
+	fa := newFaultAlerter(w.jobs, sent, sender, a.log)
+	fa.farm = farm
+	syncers.SetFaultAlerter(fa)
 	slow := newSlowNotifier(a, runs, sender, fw, true)
 	syncers.SetReader(gapReaderOf(obs, cs))
 	syn := syncers.Full(w.ledger, sl, fw)
@@ -266,6 +269,9 @@ func runScheduler(
 		defer func() { _ = gw.Close() }()
 	}
 	gaps.gateways = newGatewayPass(a, sent, sender, fw, gw)
+	if gp, ok := gaps.gateways.(*gatewayPass); ok {
+		gp.farm = farm
+	}
 	wireReconnect(gaps.gateways, host)
 	if host != nil {
 		sctx, cancel := clockTimeout(ctx, fw, startPhase)

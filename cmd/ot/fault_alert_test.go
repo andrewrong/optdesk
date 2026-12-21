@@ -206,3 +206,45 @@ func TestFaultAlertWiredForSchedulerAndConsole(t *testing.T) {
 		})
 	}
 }
+
+// ivJPRig is a rig for iv_history_jp, whose two keys have both failed on faultDay.
+func ivJPRig() *faultRig {
+	a, b := fkey("readings.iv", "7203"), fkey("readings.iv", "6758")
+	r := newFaultRig(a, b)
+	job := faultJob{id: "iv_history_jp", keys: []contracts.ExpectedKey{a, b}}
+	log := slog.New(slog.NewTextHandler(r.logs, nil))
+	r.alert = newFaultAlerter([]contracts.Job{job}, r.sent, r.sender, log)
+	r.ops.runs[faultDay] = []store.Run{
+		failedRun("r1", a, "retryable", "historical data request timed out"),
+		failedRun("r2", b, "retryable", "historical data request timed out"),
+	}
+	return r
+}
+
+func TestFaultAlertSkipsHistoryJobWhileFarmBroken(t *testing.T) {
+	// covers: A1
+	t.Parallel()
+	r := ivJPRig()
+	r.alert.farm = &farmGate{}
+	r.alert.farm.set(true)
+	r.pass(t)
+	if got := r.sender.Texts(); len(got) != 0 {
+		t.Fatalf("farm_broken: sent %q, want none", got)
+	}
+}
+
+func TestFaultAlertSendsHistoryJobAfterRecovery(t *testing.T) {
+	// covers: A2
+	// No-Red: the job fault alert for an all-failed day already exists; this protects it once the farm is back.
+	t.Parallel()
+	r := ivJPRig()
+	r.alert.farm = &farmGate{}
+	r.alert.farm.set(true)
+	r.pass(t)
+	r.alert.farm.set(false)
+	r.pass(t)
+	texts := r.sender.Texts()
+	if len(texts) != 1 || !strings.Contains(texts[0], jobFaultZh) || !strings.Contains(texts[0], "iv_history_jp") {
+		t.Fatalf("after recovery sent %q, want one job fault of iv_history_jp", texts)
+	}
+}
