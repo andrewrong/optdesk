@@ -44,7 +44,7 @@ from optdesk.ibkr.model import (
 from optdesk.ibkr.pacing import (
     DEFAULT_LINES,
     DEFAULT_SNAPSHOTS,
-    DetailsLane,
+    Lanes,
     LineBudget,
     MessagePacer,
 )
@@ -131,7 +131,7 @@ class IbGateway:
         self._pacer = MessagePacer(self._clock)
         self._lines = LineBudget(lines, self._clock)
         self._snapshots = LineBudget(snapshots)
-        self._lane = DetailsLane(self._clock)
+        self._lanes = Lanes(self._clock)
         self._history = HistoryReader(self._clock)
         self._ib: Any = None
         self._connected = False
@@ -302,15 +302,15 @@ class IbGateway:
     # --- contracts --------------------------------------------------------
 
     async def _send_details[T](
-        self, generation: int, request: Callable[[], Awaitable[T]]
+        self, gen: int, request: Callable[[], Awaitable[T]], history: bool = False
     ) -> T:
         async def send() -> T:
             await self._pacer.start()
-            if not self._current(generation):
+            if not self._current(gen):
                 raise ConnectionError("the gateway session was lost")
             return await request()
 
-        return await self._until_lost(self._lane.run(send))
+        return await self._until_lost(self._lanes.pick(history).run(send))
 
     async def chains(
         self, *, sec_type: str, symbol: str, con_id: int
@@ -727,9 +727,8 @@ class IbGateway:
     async def bars(self, request: HistoryRequest) -> Sequence[HistoryBar]:
         """Return the daily bars of the request, oldest first.
 
-        Paced by the history pacer (HistoryPaced) and by the message pacer; a
-        lost session raises ConnectionError and a refusal of the broker raises
-        BrokerError.
+        Paced by the history pacer (HistoryPaced) and the message pacer, and sent
+        in the history lane; a lost session raises ConnectionError, a refusal BrokerError.
         """
         key = request.key
         contract = Contract(
@@ -756,6 +755,7 @@ class IbGateway:
                             True,
                             words.format_date,
                         ),
+                        history=True,
                     ),
                 )
             except RequestError as exc:

@@ -1,6 +1,7 @@
 {
   "marker": "synthetic-v1",
   "files": [
-    {"path": "bars_shapes.json", "sha256": "44597d8f91aaf7766b1e747787d8f088ba5f5c92b3c7a05c8b13b889d32764d9"}
+    {"path": "bars_shapes.json", "sha256": "44597d8f91aaf7766b1e747787d8f088ba5f5c92b3c7a05c8b13b889d32764d9"},
+    {"path": "ib-gateway-log-7011.txt", "sha256": "5ab273c3aa34007de3a39671226666666ecad18de5373a41752c8f86b39584ab"}
   ]
 }

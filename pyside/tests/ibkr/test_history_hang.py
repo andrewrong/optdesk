@@ -202,7 +202,7 @@ def test_history_hang_logs_and_health(caplog: pytest.LogCaptureFixture) -> None:
             await time_out(clock, gateway, 2)
             assert gateway.history_ok
             third = asyncio.ensure_future(gateway.bars(request(3)))
-            await clock.advance(21)
+            await clock.advance(51)  # the history lane waits 50 s
             await clock.advance(1)
             assert not gateway.history_ok  # from detection ...
             with pytest.raises(HistoryUnavailable):

@@ -114,7 +114,7 @@ def test_two_concurrent_calls_are_never_in_flight_together() -> None:
     async def run() -> tuple[int, int]:
         gateway, _ = await opened(FakeClock())
         lane = RecordingLane()
-        gateway._lane = lane  # type: ignore[assignment]
+        gateway._lanes._details = lane  # type: ignore[assignment]
         first = asyncio.ensure_future(ask(gateway))
         second = asyncio.ensure_future(ask(gateway))
         await spin()
@@ -129,7 +129,7 @@ def test_a_start_the_lane_never_allowed_releases_the_lock() -> None:
     async def run() -> tuple[str, str]:
         clock = FakeClock()
         gateway, _ = await opened(clock)
-        gateway._lane = AdmitFailsOnce(clock)
+        gateway._lanes._details = AdmitFailsOnce(clock)
         first = await outcome(asyncio.ensure_future(ask(gateway)))
         second = await outcome(asyncio.ensure_future(ask(gateway)))
         return first, second
@@ -171,7 +171,7 @@ def test_a_call_cancelled_in_admit_releases_the_lock() -> None:
         gate = asyncio.Event()
         # two requests that fill the lane's start limit, not under the list lock
         holders = [
-            asyncio.ensure_future(gateway._lane.run(lambda: hang_on(gate)))
+            asyncio.ensure_future(gateway._lanes.pick(False).run(lambda: hang_on(gate)))
             for _ in range(2)
         ]
         await spin()
