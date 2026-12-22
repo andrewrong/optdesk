@@ -319,8 +319,8 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		byKey[b.subject] = b
 	}
 	var res contracts.JobResult
-	planned, ok, unread, partial, outside, noQuote, added := 0, 0, 0, 0, 0, 0, 0
-	unchanged := true
+	planned, ok, unread, partial, outside, noQuote, added, empty := 0, 0, 0, 0, 0, 0, 0, 0
+	same := sameRows{partial: true, empty: true}
 	expected, collected := 0, 0
 	for _, k := range keys {
 		b, found := byKey[k.SubjectKey]
@@ -337,10 +337,13 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		if terr != nil {
 			return withErr(res, terr)
 		}
-		unchanged = unchanged && prior == countOKPartial(rows)
+		now := countOKPartial(rows)
 		addedMiss := addedWithoutQuote(b.items, rows)
 		warnBand(p.d.Log, holes, addedMiss)
 		rows, extra := splitAdded(b.items, rows)
+		now.empty = countEmpty(rows)
+		same.compare(prior, now)
+		empty += now.empty
 		added += extra
 		outside += outsideBand(rows)
 		sc := p.settleKey(ctx, day, k, scopeOf(b.items, rows, osi).withBand(holes, addedMiss, osi))
@@ -360,7 +363,7 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		}
 		res.Usable = ok
 	}
-	res = postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, unchanged)
+	res = postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, empty, same)
 	return p.withScope(res, expected, collected)
 }
 
@@ -378,26 +381,28 @@ func (p *pull) withScope(res contracts.JobResult, expected, collected int) contr
 func (p *pull) MissingRateMax() float64 { return p.m.MissingRateMax }
 
 // underShare is the result of a batch that ended under the ok share: Retryable when rows were not asked (the broker
-// answered nothing at the moment) or are partial and differ from the rows stored before the attempt (the same captureID
-// keeps the run idempotent), else Permanent. Partial rows equal to the stored ones (same ok, same partial) are Permanent:
-// asking the same contracts again gets the same answer.
-func underShare(res contracts.JobResult, ok, planned, unread, partial, outside, added int, share float64, unchanged bool) contracts.JobResult {
+// answered nothing at the moment), or are partial or empty (no field arrived) and differ from the rows stored before
+// the attempt (the same captureID keeps the run idempotent), else Permanent. Rows equal to the stored ones (same ok,
+// same partial, same empty) are Permanent: asking the same contracts again gets the same answer.
+func underShare(res contracts.JobResult, ok, planned, unread, partial, outside, added, empty int, share float64, same sameRows) contracts.JobResult {
 	if unread > 0 {
 		return withErr(res, newErr(contracts.Retryable,
 			"%d of %d planned items ok, under the share %.2f; ok=%d partial=%d unread=%d outside_band=%d added=%d (not asked: spot unread or broker unavailable)",
 			ok, planned, share, ok, partial, unread, outside, added))
 	}
-	if partial > 0 {
-		kind, note := contracts.Retryable, "partial rows are new or changed since the stored ones"
-		if unchanged {
-			kind, note = contracts.Permanent, "the partial rows did not change between attempts"
-		}
-		return withErr(res, newErr(kind,
-			"%d of %d planned items ok, under the share %.2f; ok=%d partial=%d planned=%d unread=%d outside_band=%d added=%d (%s)",
-			ok, planned, share, ok, partial, planned, unread, outside, added, note))
+	kind, note := contracts.Permanent, ""
+	switch {
+	case partial > 0 && !same.partial:
+		kind, note = contracts.Retryable, " (partial rows are new or changed since the stored ones)"
+	case empty > 0 && !same.empty:
+		kind, note = contracts.Retryable, " (empty rows are new or changed since the stored ones)"
+	case empty > 0:
+		note = " (the empty rows did not change between attempts)"
+	case partial > 0:
+		note = " (the partial rows did not change between attempts)"
 	}
-	return withErr(res, newErr(contracts.Permanent, "%d of %d planned items ok, under the share %.2f; ok=%d partial=%d unread=%d outside_band=%d added=%d",
-		ok, planned, share, ok, partial, unread, outside, added))
+	return withErr(res, newErr(kind, "%d of %d planned items ok, under the share %.2f; ok=%d partial=%d planned=%d unread=%d outside_band=%d added=%d%s",
+		ok, planned, share, ok, partial, planned, unread, outside, added, note))
 }
 
 func withErr(r contracts.JobResult, e contracts.TypedError) contracts.JobResult {

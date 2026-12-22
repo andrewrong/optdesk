@@ -272,16 +272,17 @@ func TestPostconditionOkShareOfTheItemsNotDeferred(t *testing.T) {
 	b := newFake(100)
 	b.opt = func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
 		qs := okQuotes(b.clk, cs)
-		for i := range 6 { // 4 ok of 10: under 0.5
+		for i := range min(6, len(cs)) { // 4 ok of 10: under 0.5
 			qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusNoData, ReceivedAt: b.clk.Now()}
 		}
 		return qs, nil
 	}
+	runAll(t, newPull(t, s, b)) // unanswered rows are retried once
 	res := runAll(t, newPull(t, s, b))
 	if res.Err == nil || res.Err.Kind() != contracts.Permanent || res.Usable != 4 || res.Returned != 10 {
 		t.Errorf("err %v usable %d returned %d, want a failed run with the 10 rows written", res.Err, res.Usable, res.Returned)
 	}
-	if s.total() != 10 {
+	if len(s.stored) != 10 {
 		t.Error("the rows of a run that misses the share are still written")
 	}
 
@@ -341,6 +342,7 @@ func TestRunWithOnlyNonLiveQuotesFails(t *testing.T) {
 		}
 		return qs, nil
 	}
+	runAll(t, newPull(t, s, b)) // rows with no code are retried once
 	res := runAll(t, newPull(t, s, b))
 	if res.Err == nil || res.Err.Kind() != contracts.Permanent || res.Usable != 0 {
 		t.Errorf("err %v usable %d, want a Permanent failure with no usable row", res.Err, res.Usable)

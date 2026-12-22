@@ -18,29 +18,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// jpTenPlanned plans 10 JP contracts like the 60-day quote test: puts, 60 days after the session day.
-func jpTenPlanned(t *testing.T, opt func(b *fakeBroker) func(int, []broker.Contract) ([]broker.Quote, error)) (contracts.JobResult, *pullStores) {
-	t.Helper()
-	clk := clockwork.NewFakeClockAt(time.Date(2026, 11, 11, 0, 5, 0, 0, time.UTC))
-	s := seed(1, 10)
-	for i := range s.items {
-		s.items[i].Class = "puts"
-		s.refs[1][i].Expiry = "2027-01-10"
-		s.refs[1][i].Strike = strconv.Itoa(95 - i)
-	}
-	b := &fakeBroker{clk: clk, spots: []float64{100}}
-	b.opt = opt(b)
-	j, err := NewPullJP(PullDeps{Broker: b, Plans: jpPlans{s}, Contracts: s, Writer: s, Instruments: s, Clock: clk})
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys, _, err := j.Plan(context.Background(), "2026-11-11")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return j.Run(context.Background(), "2026-11-11", keys), s
-}
-
 // jpSixPartial answers a bid only (partial) for the strikes below 90 while partial is set, else ok; the strikes in
 // okAlso answer ok even then.
 func jpSixPartial(
@@ -116,7 +93,7 @@ func TestJPPartialChangedStaysRetryable(t *testing.T) {
 
 func TestJPNoDataUnderSharePermanent(t *testing.T) {
 	t.Parallel()
-	res, _ := jpTenPlanned(t, func(b *fakeBroker) func(int, []broker.Contract) ([]broker.Quote, error) {
+	j, keys, _, _ := jpRerun(t, func(b *fakeBroker) func(int, []broker.Contract) ([]broker.Quote, error) {
 		return func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
 			qs := make([]broker.Quote, len(cs))
 			for i, c := range cs {
@@ -125,6 +102,8 @@ func TestJPNoDataUnderSharePermanent(t *testing.T) {
 			return qs, nil
 		}
 	})
+	j.Run(context.Background(), "2026-11-11", keys) // unanswered rows are retried once
+	res := j.Run(context.Background(), "2026-11-11", keys)
 	if res.Err == nil || res.Err.Kind() != contracts.Permanent || !strings.Contains(res.Err.Error(), "0 of 10 planned items ok, under the share 0.50") {
 		t.Errorf("err %v, want Permanent 0 of 10 planned items ok", res.Err)
 	}

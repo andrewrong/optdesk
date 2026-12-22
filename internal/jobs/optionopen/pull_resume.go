@@ -2,6 +2,7 @@ package optionopen
 
 import (
 	"context"
+	"maps"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
@@ -22,10 +23,32 @@ func isFinal(r contracts.OptionOpen) bool {
 	return r.Status == stOK || r.Status == stNotListed || isNoQuoteRow(r)
 }
 
-// storedCounts is how many ok and partial rows the store held for a batch (or a run) at a moment.
-type storedCounts struct{ ok, partial int }
+// storedCounts is how many ok, partial and empty (isEmptyRow) rows a batch (or a run) has at a moment. empty counts
+// the rows of the plan items only: an added contract is not in the gap of the ok share.
+type storedCounts struct{ ok, partial, empty int }
 
-// storedRows is what resume read of the store before an attempt: the counts of ok and partial rows and the instruments
+// sameRows says whether an attempt left the counts of the stored rows as they were: partial for the ok and partial
+// rows, empty for those and the empty rows.
+type sameRows struct{ partial, empty bool }
+
+// compare adds one key: prior is what was stored before its attempt, now is what it has after.
+func (s *sameRows) compare(prior, now storedCounts) {
+	okPartial := prior.ok == now.ok && prior.partial == now.partial
+	s.partial = s.partial && okPartial
+	s.empty = s.empty && okPartial && prior.empty == now.empty
+}
+
+// countEmpty counts the empty rows among rows.
+func countEmpty(rows []contracts.OptionOpen) (n int) {
+	for _, r := range rows {
+		if isEmptyRow(r) {
+			n++
+		}
+	}
+	return n
+}
+
+// storedRows is what resume read of the store before an attempt: the counts of its rows and the instruments
 // whose stored row is partial.
 type storedRows struct {
 	counts  storedCounts
@@ -53,7 +76,7 @@ func keepStoredPartial(stored map[int]bool, write flushFunc) flushFunc {
 	}
 }
 
-func (c *storedCounts) add(o storedCounts) { c.ok += o.ok; c.partial += o.partial }
+func (c *storedCounts) add(o storedCounts) { c.ok += o.ok; c.partial += o.partial; c.empty += o.empty }
 
 // countOKPartial counts the ok and partial rows among rows.
 func countOKPartial(rows []contracts.OptionOpen) (c storedCounts) {
@@ -84,6 +107,7 @@ func (p *pull) resume(ctx context.Context, items []contracts.OptionOpenItem, cha
 		ids = append(ids, id)
 		inPlan[id] = true
 	}
+	planned := maps.Clone(inPlan)
 	seen := map[int64]bool{}
 	for _, it := range items {
 		u := int64(it.UnderlyingID)
@@ -112,6 +136,9 @@ func (p *pull) resume(ctx context.Context, items []contracts.OptionOpenItem, cha
 			continue
 		}
 		prior.counts.add(countOKPartial([]contracts.OptionOpen{r}))
+		if planned[int64(r.InstrumentID)] {
+			prior.counts.empty += countEmpty([]contracts.OptionOpen{r})
+		}
 		if r.Status == stPartial {
 			if prior.partial == nil {
 				prior.partial = map[int]bool{}

@@ -1,0 +1,1 @@
+2026/12/22 23:04:49 INFO job run finished job=option_open day=2026-12-22 dataset=obs.option_open subject=batch-021 attempt=1 outcome=failed returned=147 usable=23 duration=2m35.963979083s error_code=fault error="option_open: 23 of 71 planned items ok, under the share 0.50; ok=23 partial=0 unread=0 outside_band=48 added=28"

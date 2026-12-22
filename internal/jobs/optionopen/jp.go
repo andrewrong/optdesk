@@ -294,8 +294,8 @@ func (p *jpPull) run(ctx context.Context, day contracts.Day, keys []contracts.Ex
 		byKey[b.subject] = b
 	}
 	var res contracts.JobResult
-	planned, ok, unread, partial, outside, noQuote, added := 0, 0, 0, 0, 0, 0, 0
-	unchanged := true
+	planned, ok, unread, partial, outside, noQuote, added, empty := 0, 0, 0, 0, 0, 0, 0, 0
+	same := sameRows{partial: true, empty: true}
 	for _, k := range keys {
 		b, found := byKey[k.SubjectKey]
 		if !found {
@@ -310,9 +310,12 @@ func (p *jpPull) run(ctx context.Context, day contracts.Day, keys []contracts.Ex
 		if terr != nil {
 			return withErr(res, terr)
 		}
-		unchanged = unchanged && prior == countOKPartial(rows)
+		now := countOKPartial(rows)
 		res.Returned += len(rows)
 		rows, extra := splitAdded(b.items, rows)
+		now.empty = countEmpty(rows)
+		same.compare(prior, now)
+		empty += now.empty
 		added += extra
 		outside += outsideBand(rows)
 		for _, r := range rows {
@@ -329,7 +332,7 @@ func (p *jpPull) run(ctx context.Context, day contracts.Day, keys []contracts.Ex
 		}
 		res.Usable = ok
 	}
-	return postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, unchanged)
+	return postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, empty, same)
 }
 
 // runKey is pull.runKey with the JP parameters of the core.

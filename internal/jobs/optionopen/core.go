@@ -655,6 +655,11 @@ func missingInvalid(q broker.Quote, field string) bool {
 	return false
 }
 
+// isEmptyRow is a stored row of status 3 with no code: the broker answered no field of it in time.
+func isEmptyRow(r contracts.OptionOpen) bool {
+	return r.Status == stNoData && (r.ErrorCode == nil || *r.ErrorCode == "")
+}
+
 // isNoQuoteRow is a stored row of status 3 with the code NO_QUOTE.
 func isNoQuoteRow(r contracts.OptionOpen) bool {
 	return r.Status == stNoData && r.ErrorCode != nil && *r.ErrorCode == codeNoQuote
