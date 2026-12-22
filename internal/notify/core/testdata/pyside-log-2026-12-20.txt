@@ -1,0 +1,8 @@
+2026-12-20 20:15:22,853 ERROR Error 1100, reqId -1: Connectivity between IBKR and Trader Workstation has been lost.
+2026-12-20 20:15:23,337 ERROR Error 1100, reqId -1: Connectivity between IBKR and Trader Workstation has been lost.
+2026-12-20 20:15:47,325 ERROR Error 1100, reqId -1: Connectivity between IBKR and Trader Workstation has been lost.
+2026-12-20 20:15:49,714 ERROR Error 1100, reqId -1: Connectivity between IBKR and Trader Workstation has been lost.
+2026-12-20 20:15:59,332 INFO farm_code gateway=main code=2105 farm=ushmds
+2026-12-20 20:15:59,499 INFO farm_code gateway=main code=2106 farm=apachmds
+2026-12-20 20:16:29,522 ERROR Error 1102, reqId -1: Connectivity between IBKR and Trader Workstation has been restored - data maintained. The following farms are connected: hfarm; apachmds; secdefhk. The following farms are not co...[truncated]
+2026-12-20 20:26:00,133 INFO farm_broken gateway=main farm=ushmds

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
@@ -100,24 +101,34 @@ func openDataHealthCoverage(ctx context.Context, a *app, track func(io.Closer, e
 // which have no database, install a fake.
 var openGatewayStateReader gatewaystate.OpenReaderFunc = gatewaystatepg.OpenReader
 
-// gatewaySinces reads the rows of the gateway state once and gives the start of the stored value by alias. Without
-// a gateway, without the pages line, or when the open or the read fails it gives nil: the since-line is an addition
-// and its absence is no gap.
+// gatewayStates reads the rows of the gateway state once, with the pages line. Without the line it gives nil.
+func gatewayStates(ctx context.Context, a *app) ([]gatewaystate.State, error) {
+	env, err := a.envFile()
+	if err != nil {
+		return nil, fmt.Errorf("read the env file: %w", err)
+	}
+	if env[pagesDSNName] == "" {
+		return nil, nil
+	}
+	r, err := openGatewayStateReader(ctx, env[pagesDSNName])
+	if err != nil {
+		return nil, fmt.Errorf("open the gateway state reader: %w", err)
+	}
+	if r == nil {
+		return nil, nil
+	}
+	defer func() { _ = r.Close() }()
+	return r.States(ctx)
+}
+
+// gatewaySinces gives the start of the stored value of each gateway state by alias. Without a gateway, without the
+// pages line, or when the open or the read fails it gives nil: the since-line is an addition and its absence is no gap.
 func gatewaySinces(ctx context.Context, a *app, src gatewaySource) map[string]time.Time {
 	if len(src.entries) == 0 {
 		return nil
 	}
-	env, err := a.envFile()
-	if err != nil || env[pagesDSNName] == "" {
-		return nil
-	}
-	r, err := openGatewayStateReader(ctx, env[pagesDSNName])
-	if err != nil || r == nil {
-		return nil
-	}
-	defer func() { _ = r.Close() }()
-	rows, err := r.States(ctx)
-	if err != nil {
+	rows, err := gatewayStates(ctx, a)
+	if err != nil || rows == nil {
 		return nil
 	}
 	out := make(map[string]time.Time, len(rows))
