@@ -164,8 +164,9 @@ type run struct {
 	stored   map[string]bool
 	storeErr error
 	degraded map[string]bool
-	// failedRequired holds the names of the required logins that failed.
+	// failedRequired holds the names of the required logins that failed, causes the last cause of each.
 	failedRequired []string
+	causes         map[string]string
 	res            contracts.JobResult
 	rowsByAlias    map[string]int
 }
@@ -212,7 +213,7 @@ func (j *job) Postcondition(_ context.Context, day, _, _ string) (bool, error) {
 func (j *job) fetchAll(ctx context.Context) (contracts.JobResult, map[string]int) {
 	now := j.clk.Now().In(j.loc)
 	yesterday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
-	r := &run{j: j, last: contracts.Day(yesterday.Format(dayLayout)), degraded: map[string]bool{}, rowsByAlias: map[string]int{}}
+	r := &run{j: j, last: contracts.Day(yesterday.Format(dayLayout)), degraded: map[string]bool{}, causes: map[string]string{}, rowsByAlias: map[string]int{}}
 	aliases, err := j.stores.Read.StoredAliases(ctx)
 	r.storeErr = err
 	r.stored = make(map[string]bool, len(aliases))
@@ -221,7 +222,7 @@ func (j *job) fetchAll(ctx context.Context) (contracts.JobResult, map[string]int
 	}
 	for _, l := range j.cfg.Logins {
 		if l.Source == nil {
-			r.fail(l, "not_configured")
+			r.fail(l, "not_configured", "not_configured")
 			continue
 		}
 		for _, q := range l.QueryIDs {
@@ -229,7 +230,8 @@ func (j *job) fetchAll(ctx context.Context) (contracts.JobResult, map[string]int
 		}
 	}
 	if len(r.failedRequired) > 0 {
-		r.res.Err = &typedError{kind: contracts.Permanent, err: fmt.Errorf("optionledger: required login %s failed", r.failedRequired[0])}
+		name := r.failedRequired[0]
+		r.res.Err = &typedError{kind: contracts.Permanent, err: fmt.Errorf("optionledger: required login %s failed: %s", name, r.causes[name])}
 	}
 	names := make([]string, 0, len(r.rowsByAlias))
 	for a := range r.rowsByAlias {
@@ -245,9 +247,11 @@ func (j *job) fetchAll(ctx context.Context) (contracts.JobResult, map[string]int
 }
 
 // fail records the failure of a login: the degraded log record (login and status only) for a login
-// without Required, the failed result for a Required one.
-func (r *run) fail(l FlexRun, status string) {
+// without Required, the failed result for a Required one. cause goes into the job error, so it must hold no
+// token, query id, address or account.
+func (r *run) fail(l FlexRun, status, cause string) {
 	if l.Required {
+		r.causes[l.Name] = cause
 		r.failedRequired = append(r.failedRequired, l.Name)
 		return
 	}
@@ -273,7 +277,7 @@ func (r *run) query(ctx context.Context, l FlexRun, queryID string) {
 	rd := r.j.stores.Read
 	rec, has, err := rd.LatestOkFetch(ctx, l.Name, queryID)
 	if err != nil {
-		r.fail(l, "store_error")
+		r.fail(l, "store_error", "store_error")
 		return
 	}
 	var okLast contracts.Day
@@ -282,19 +286,20 @@ func (r *run) query(ctx context.Context, l FlexRun, queryID string) {
 	}
 	wins, err := planWindows(contracts.Day(r.j.cfg.HistoryFrom), r.last, okLast, r.rowsForAll())
 	if err != nil {
-		r.fail(l, "bad_window")
+		r.fail(l, "bad_window", "bad_window")
 		return
 	}
 	for _, w := range wins {
-		if status := r.fetch(ctx, l, queryID, w); status != statusOK {
-			r.fail(l, status)
+		if status, cause := r.fetch(ctx, l, queryID, w); status != statusOK {
+			r.fail(l, status, cause)
 			return
 		}
 	}
 }
 
-// fetch makes the one Fetch of a window and records it; it returns ok or the status of the failure.
-func (r *run) fetch(ctx context.Context, l FlexRun, queryID string, w window) string {
+// fetch makes the one Fetch of a window and records it; it returns ok or the status of the failure, and the
+// cause of the failure: the error code of a failed fetch, else the status.
+func (r *run) fetch(ctx context.Context, l FlexRun, queryID string, w window) (status, cause string) {
 	started := r.j.clk.Now()
 	rec := store.FlexFetchRecord{Login: l.Name, QueryID: queryID, FirstDay: w.first, LastDay: w.last, StartedAt: started, ParserVersion: parserVersion}
 	rep, err := l.Source.Fetch(ctx, sources.FlexRequest{QueryID: queryID, First: w.first, Last: w.last})
@@ -325,15 +330,15 @@ func (r *run) fetch(ctx context.Context, l FlexRun, queryID string, w window) st
 		}
 		rec.ErrorCode = errorCode(err)
 		if _, rerr := r.j.stores.Ledger.RecordFlexFetch(ctx, rec, nil); rerr != nil {
-			return "store_error"
+			return "store_error", "store_error"
 		}
-		return statusFailed
+		return statusFailed, rec.ErrorCode
 	}
 	rec.Status = statusOK
 	rec.RowsParsed = len(rows)
 	ins, err := r.j.stores.Ledger.RecordFlexFetch(ctx, rec, rows)
 	if err != nil {
-		return "store_error"
+		return "store_error", "store_error"
 	}
 	for _, row := range rows {
 		r.rowsByAlias[row.Alias]++
@@ -342,10 +347,10 @@ func (r *run) fetch(ctx context.Context, l FlexRun, queryID string, w window) st
 	r.res.Usable += ins.New + ins.Revised
 	if r.j.stores.Sections != nil {
 		if err := r.recordSections(ctx, l, sources.FlexRequest{QueryID: queryID, First: w.first, Last: w.last}, rep); err != nil {
-			return "store_error"
+			return "store_error", "store_error"
 		}
 	}
-	return statusOK
+	return statusOK, ""
 }
 
 // errorCode is the short text of an error, at most 64 bytes; sources errors hold no token, query id or address.

@@ -224,7 +224,7 @@ func TestResultCarriesNoFigures(t *testing.T) {
 	if res.Err == nil {
 		t.Fatal("want error")
 	}
-	for _, bad := range []string{"ACCT1", "q1", "symbol", "ABC", "1018"} {
+	for _, bad := range []string{"ACCT1", "q1", "symbol", "ABC"} {
 		if strings.Contains(res.Err.Error(), bad) {
 			t.Fatalf("error text holds %q: %v", bad, res.Err)
 		}

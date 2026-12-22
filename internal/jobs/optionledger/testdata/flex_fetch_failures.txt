@@ -1,0 +1,5 @@
+login	status	error_code	count	min	max
+main	failed	flex: flex_error code=1012	12	2026-12-17 18:00:05+08	2026-12-22 18:01:04+08
+main	failed	flex: in_progress code=1019	1	2026-12-11 18:00:08+08	2026-12-11 18:00:08+08
+main	ok		41	2026-11-24 06:05:30+08	2026-12-16 18:00:04+08
+second	failed	flex: flex_error code=1012	12	2026-12-17 18:00:06+08	2026-12-22 18:01:09+08

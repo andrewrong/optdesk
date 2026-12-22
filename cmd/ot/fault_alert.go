@@ -25,9 +25,11 @@ var (
 	faultErrorSource string
 	//go:embed fault_job_zh.tmpl
 	faultJobSource string
+	//go:embed fault_hint_zh.tmpl
+	faultHintSource string
 
-	faultErrorText = template.Must(template.New("fault_error").Parse(faultErrorSource))
-	faultJobText   = template.Must(template.New("fault_job").Parse(faultJobSource))
+	faultErrorText = template.Must(template.Must(template.New("fault_error").Parse(faultErrorSource)).Parse(faultHintSource))
+	faultJobText   = template.Must(template.Must(template.New("fault_job").Parse(faultJobSource)).Parse(faultHintSource))
 )
 
 // faultAlerter sends the immediate alerts of a failed run, through the notify sender and the sent store the other
@@ -72,6 +74,19 @@ type faultFacts struct {
 	Job, Datasets, Line string
 	Day                 contracts.Day
 	Failed, Planned     int
+	// Hint names the explanation of fault_hint_zh.tmpl that follows the text; empty means none.
+	Hint string
+}
+
+// hintOf is the hint of an error line: what the owner has to do about a flex token that IBKR refuses.
+func hintOf(line string) string {
+	switch {
+	case strings.Contains(line, "flex_error code=1012"):
+		return "flex_token_expired"
+	case strings.Contains(line, "flex_error code=1015"):
+		return "flex_token_invalid"
+	}
+	return ""
 }
 
 // Pass reads the plan and the runs of day and sends what is new. It never fails the caller: a problem is logged.
@@ -137,7 +152,10 @@ func (f *faultAlerter) passJob(
 	// The job fault is not marked, so a day still all failed after the farm is back is reported then.
 	hung := f.farm.isBroken() && slices.Contains(historyJobs, baseIDOf(job))
 	if len(failed) == len(keys) && !hung && !said[jobFaultRule(job)] {
-		facts := faultFacts{Job: job, Datasets: datasetsOf(failed), Day: day, Failed: len(failed), Planned: len(keys), Line: failed[0].ErrorLine}
+		facts := faultFacts{
+			Job: job, Datasets: datasetsOf(failed), Day: day, Failed: len(failed), Planned: len(keys),
+			Line: failed[0].ErrorLine, Hint: hintOf(failed[0].ErrorLine),
+		}
 		if f.send(ctx, faultJobText, facts, day, jobFaultRule(job)) {
 			said[jobFaultRule(job)] = true
 			if failed[0].ErrorCode == reconcile.FaultCode {
@@ -156,7 +174,7 @@ func (f *faultAlerter) passJob(
 				n = append(n, r)
 			}
 		}
-		facts := faultFacts{Job: job, Datasets: datasetsOf(n), Day: day, Failed: len(n), Planned: len(keys), Line: line}
+		facts := faultFacts{Job: job, Datasets: datasetsOf(n), Day: day, Failed: len(n), Planned: len(keys), Line: line, Hint: hintOf(line)}
 		if f.send(ctx, faultErrorText, facts, day, rule) {
 			said[rule] = true
 		}

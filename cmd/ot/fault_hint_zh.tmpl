@@ -1,0 +1,1 @@
+{{define "hint"}}{{if eq .Hint "flex_token_expired"}}。IBKR Flex 令牌已过期：请登录 IBKR Client Portal，在 Flex Web Service 设置里重新生成令牌（有效期可选最长 1 年），换进 optdesk 配置后重启调度服务。{{else if eq .Hint "flex_token_invalid"}}。IBKR Flex 令牌无效：请核对 optdesk 配置里的令牌是否与 Client Portal 当前令牌一致。{{end}}{{end}}
