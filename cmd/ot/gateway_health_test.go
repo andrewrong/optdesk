@@ -105,14 +105,14 @@ func TestGatewayNotifyPass(t *testing.T) {
 		t.Fatal("no pass")
 	}
 	g := notifyingGaps{inner: noopSyncer{}, n: noopNotifier{}, gateways: pass, log: a.log}
-	g.AfterTick(t.Context())
-	main.h = broker.Health{State: "up"} // the gateway recovers before the second tick
-	g.AfterTick(t.Context())
-	want := [][]notify.GatewayFact{
-		{{Gateway: "main", Farm: "ushmds", Since: since, Down: true}, {Gateway: "wife"}},
-		{{Gateway: "main", Up: true}, {Gateway: "wife"}},
+	g.notifyGateways(t.Context())
+	main.h = broker.Health{State: "up"} // the gateway recovers before the second pass
+	g.notifyGateways(t.Context())
+	want := [][]notify.GatewayFact{ // one call per gateway per pass
+		{{Gateway: "main", Farm: "ushmds", Since: since, Down: true}}, {{Gateway: "wife"}},
+		{{Gateway: "main", Up: true}}, {{Gateway: "wife"}},
 	}
-	if len(rec.passes) != 2 {
+	if len(rec.passes) != len(want) {
 		t.Fatalf("passes %v", rec.passes)
 	}
 	for i := range want {
@@ -178,7 +178,7 @@ func TestGatewayPassObserves(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []observeCall{{"main", false, clk.Now()}, {"wife", true, clk.Now()}}
-	if !slices.Equal(w.calls, want) || len(rec.passes) != 1 {
+	if !slices.Equal(w.calls, want) || len(rec.passes) != 2 {
 		t.Fatalf("calls %+v, passes %d, want %+v", w.calls, len(rec.passes), want)
 	}
 }
@@ -195,8 +195,8 @@ func TestGatewayPassWriteFailureStillNotifies(t *testing.T) {
 	if _, err := plain.pass(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(recF.passes[0], recP.passes[0]) {
-		t.Fatalf("facts differ: %+v vs %+v", recF.passes[0], recP.passes[0])
+	if !slices.EqualFunc(recF.passes, recP.passes, slices.Equal) {
+		t.Fatalf("facts differ: %+v vs %+v", recF.passes, recP.passes)
 	}
 }
 
@@ -206,13 +206,13 @@ func TestGatewayPassNilWriter(t *testing.T) {
 	if _, err := p.pass(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.passes) != 1 || len(rec.passes[0]) != 2 {
+	if len(rec.passes) != 2 {
 		t.Fatalf("passes %+v", rec.passes)
 	}
 }
 
-// A Sync alone does not run the gateway pass; the tick hook does, once per call.
-func TestGatewayPassRunsOnTickHookOnly(t *testing.T) {
+// A Sync alone does not run the gateway pass; notifyGateways does, once per call.
+func TestGatewayPassNotRunBySync(t *testing.T) {
 	t.Parallel()
 	w := &fakeStateWriter{}
 	p, rec := gatewayPassOf(t, broker.Health{State: "up"}, w, clockwork.NewFakeClock())
@@ -224,8 +224,8 @@ func TestGatewayPassRunsOnTickHookOnly(t *testing.T) {
 	if len(rec.passes) != 0 || len(w.calls) != 0 {
 		t.Fatalf("Sync ran the gateway pass: %d passes, %d observes", len(rec.passes), len(w.calls))
 	}
-	g.AfterTick(t.Context())
-	if len(rec.passes) != 1 || len(w.calls) != 2 {
+	g.notifyGateways(t.Context())
+	if len(rec.passes) != 2 || len(w.calls) != 2 {
 		t.Fatalf("passes %d, observes %d", len(rec.passes), len(w.calls))
 	}
 }

@@ -82,7 +82,7 @@ func (n *gatewayNotifier) NotifyGateways(ctx context.Context, facts []notify.Gat
 
 func (n *gatewayNotifier) incident(ctx context.Context, f notify.GatewayFact, said map[string]bool) (bool, error) {
 	key := gatewayKey(f)
-	if said[key] {
+	if said[key] || (f.Farm == notify.FarmConn && n.clock.Since(f.Since) < notify.ConnGrace) {
 		return false, nil
 	}
 	if err := n.sender.Send(ctx, incidentText(f)); err != nil {
@@ -95,10 +95,13 @@ func (n *gatewayNotifier) incident(ctx context.Context, f notify.GatewayFact, sa
 	return true, nil
 }
 
-// incidentText is the text of an incident: a hung history farm asks for a restart of the gateway, any other farm
-// for a new login.
+// incidentText is the text of an incident: a lost connection asks for a look at the gateway window, a hung history
+// farm for a restart of the gateway, any other farm for a new login.
 func incidentText(f notify.GatewayFact) string {
-	if f.Farm == historyFarmName {
+	switch f.Farm {
+	case notify.FarmConn:
+		return fmt.Sprintf(gatewayConnText, f.Gateway)
+	case historyFarmName:
 		return fmt.Sprintf(gatewayHistoryText, f.Gateway)
 	}
 	return fmt.Sprintf(gatewayDownText, f.Gateway, f.Farm)

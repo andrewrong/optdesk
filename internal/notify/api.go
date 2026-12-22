@@ -166,10 +166,10 @@ type SlowNotifier interface {
 // it fails only on a bad Config or an incomplete SlowDeps.
 type NewSlowNotifierFunc func(SlowDeps, Sender, clockwork.Clock, Config) (SlowNotifier, error)
 
-// GatewayFact is what the scheduler tick knows of one gateway. Farm and Since are those of the
-// first farm that is down, and empty when Down is false. Up is true only when the gateway answered
-// with state "up": a gateway that did not answer, or is soft_lost, down or farm_broken, is neither
-// Down nor Up, and gets no recovery text.
+// GatewayFact is what one gateway pass knows of one gateway. When Down, Farm and Since are those of the
+// farm that has been down longest, or FarmConn and the start of the loss for a gateway without a
+// connection (no answer, soft_lost or down); they are empty when Down is false. Up is true only when the
+// gateway answered with state "up": any other gateway gets no recovery text.
 type GatewayFact struct {
 	Gateway, Farm string
 	Since         time.Time
@@ -184,6 +184,13 @@ type GatewayFarm struct {
 	Since time.Time
 }
 
+// FarmConn is the farm name of the gateway's own connection to IBKR. The caller of FactOf adds it, with the
+// time the connection was lost, for a gateway that has none.
+const FarmConn = "conn"
+
+// ConnGrace is how long a connection stays lost before the notifier sends a text.
+const ConnGrace = 10 * time.Minute
+
 // StateFarmBroken is the state word of broker.Health that makes a GatewayFact Down.
 const StateFarmBroken = "farm_broken"
 
@@ -191,16 +198,19 @@ const StateFarmBroken = "farm_broken"
 const StateUp = "up"
 
 // FactOfFunc is the mapping from a health reading to a GatewayFact: Down is true when answered is
-// true and state is StateFarmBroken, Up when answered is true and state is StateUp; Farm and Since are those of the first farm not up.
+// true and state is StateFarmBroken (Farm and Since of the farm not up the longest), or when there is no
+// answer or the state is soft_lost or down and farms holds FarmConn. Up is true when answered is true and
+// state is StateUp.
 type FactOfFunc func(alias string, answered bool, state string, farms []GatewayFarm) GatewayFact
 
 // FactOf is the declared mapping, owned by notify (implemented in fact.go).
 var FactOf FactOfFunc = factOf
 
-// GatewayNotifier makes one pass over the gateway facts, one fact per gateway, on every tick.
+// GatewayNotifier makes one pass over the gateway facts, one fact per gateway, on every pass.
 //
 // NotifyGateways sends one text for a Down fact whose incident (gateway, farm, Since) has no mark,
-// and one text for a gateway with a marked incident when its fact is Up. Marks are
+// except a FarmConn fact younger than ConnGrace, and one text for a gateway with a marked incident when its
+// fact is Up. Marks are
 // written through store.SentStore only after the send was confirmed (at-least-once delivery): a
 // failed send marks nothing and the next pass sends again. It has no quiet window and no loop,
 // and returns the number of texts sent. The incident key is gateway_<alias>_<farm>_<since_unix>

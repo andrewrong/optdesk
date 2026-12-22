@@ -280,6 +280,7 @@ func runScheduler(
 		}
 		cancel()
 	}
+	defer startGatewayLoop(ctx, fw, gaps)() // after the host has started: a pass may request jobs through it
 	s := d.newScheduler(fence, sl, w.ledger, w.cal, fw, rec, gaps, w.jobs, disabled, execIdentity)
 
 	srv := &http.Server{Handler: healthHandler(s, fw), ReadHeaderTimeout: 5 * time.Second}

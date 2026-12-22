@@ -266,7 +266,7 @@ type notifyingGaps struct {
 	alerts notify.AlertNotifier   // nil: no alert pass
 	morn   notify.MorningNotifier // nil: no morning pass
 	slow   notify.SlowNotifier    // nil: no slow-run pass
-	// gateways is the gateway pass: one fact per gateway on every tick (nil: no gateway configured).
+	// gateways is the gateway pass: one fact per gateway on every pass (nil: no gateway configured).
 	gateways gatewayPasser
 	log      *slog.Logger
 }
@@ -279,10 +279,6 @@ func (g notifyingGaps) Sync(ctx context.Context, day contracts.Day, disabled map
 	g.notifySlow(ctx)
 	return err
 }
-
-// AfterTick is the sched.TickHook: the gateway pass runs here, once per reconcile tick, whether or not a day
-// was synced.
-func (g notifyingGaps) AfterTick(ctx context.Context) { g.notifyGateways(ctx) }
 
 func (g notifyingGaps) notify(ctx context.Context) {
 	defer func() {
@@ -340,7 +336,7 @@ func (g notifyingGaps) notifySlow(ctx context.Context) {
 	}
 }
 
-// notifyGateways is the gateway pass, once per tick from AfterTick; it fails and panics on its own.
+// notifyGateways is the gateway pass, run by startGatewayLoop; it fails and panics on its own.
 func (g notifyingGaps) notifyGateways(ctx context.Context) {
 	if g.gateways == nil {
 		return

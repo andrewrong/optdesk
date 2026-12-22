@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -164,20 +165,24 @@ func pageGateways(rs []gatewayReading, since map[string]time.Time) []data_health
 	return out
 }
 
-// gatewayFacts is one fact per reading, built by notify.FactOf.
-func gatewayFacts(rs []gatewayReading) []notify.GatewayFact {
+// gatewayFacts is one fact per reading, built by notify.FactOf. lost holds, by alias, since when a gateway has had no
+// connection.
+func gatewayFacts(rs []gatewayReading, lost map[string]time.Time) []notify.GatewayFact {
 	out := make([]notify.GatewayFact, 0, len(rs))
 	for _, r := range rs {
 		farms := make([]notify.GatewayFarm, 0, len(r.health.Farms))
 		for _, f := range r.health.Farms {
 			farms = append(farms, notify.GatewayFarm{Name: f.Name, Up: f.Up, Since: f.Since})
 		}
+		if since, ok := lost[r.alias]; ok {
+			farms = append(farms, notify.GatewayFarm{Name: notify.FarmConn, Since: since})
+		}
 		out = append(out, notify.FactOf(r.alias, r.answered, r.health.State, farms))
 	}
 	return out
 }
 
-// gatewayPasser is the gateway pass of the scheduler tick.
+// gatewayPasser is the gateway pass of the scheduler.
 type gatewayPasser interface {
 	pass(ctx context.Context) (int, error)
 }
@@ -187,15 +192,17 @@ type gatewayPasser interface {
 var openGatewayWriter gatewaystate.OpenWriterFunc = gatewaystatepg.OpenWriter
 
 // gatewayPass reads the gateways, records the connection state of each and hands one fact per gateway to the
-// notifier, on every call. The notifier and its marks decide what is sent. The pass keeps only which gateways it
+// notifier, on every call, and logs the decision. The notifier and its marks decide what is sent. The pass keeps only which gateways it
 // last saw down, to find a reconnect: a gateway that answers up after it was down calls onReconnect once. w is nil
 // when no state is kept; onReconnect is nil when nothing follows a reconnect. The zero state is usable.
 type gatewayPass struct {
-	src         gatewaySource
-	n           notify.GatewayNotifier
-	w           gatewaystate.Writer
-	clk         clockwork.Clock
-	log         *slog.Logger
+	src gatewaySource
+	n   notify.GatewayNotifier
+	w   gatewaystate.Writer
+	clk clockwork.Clock
+	log *slog.Logger
+	// states reads the stored gateway states; nil when they are not read.
+	states      func(ctx context.Context) ([]gatewaystate.State, error)
 	onReconnect func(ctx context.Context) error
 	// onHistoryBack is called once when the history farm of a gateway is back; nil when nothing follows.
 	onHistoryBack func(ctx context.Context) error
@@ -209,13 +216,17 @@ type gatewayPass struct {
 
 func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 	rs := p.src.read(ctx)
+	var lost []string // the gateways without a connection whose stored state this pass has written
 	if p.w == nil {
 		p.log.Warn("gateway state skipped: writer not open", "component", "ot", "status", "no_writer")
 	} else {
 		at := p.clk.Now()
 		for _, r := range rs {
-			if err := p.w.Observe(ctx, r.alias, data_health_page.ConnectionLost(r.answered, r.health.State), at); err != nil {
+			down := data_health_page.ConnectionLost(r.answered, r.health.State)
+			if err := p.w.Observe(ctx, r.alias, down, at); err != nil {
 				p.log.Warn("gateway state not written", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
+			} else if down {
+				lost = append(lost, r.alias)
 			}
 		}
 	}
@@ -232,7 +243,68 @@ func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 			p.log.Warn("history gap request after recovery failed", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
 		}
 	}
-	return p.n.NotifyGateways(ctx, gatewayFacts(rs))
+	return p.tell(ctx, rs, p.lostSince(ctx, lost))
+}
+
+// lostSince gives, for each of the aliases, the since of its stored state. A failed read gives nothing: the pass
+// then says nothing of a lost connection.
+func (p *gatewayPass) lostSince(ctx context.Context, aliases []string) map[string]time.Time {
+	if len(aliases) == 0 || p.states == nil {
+		return nil
+	}
+	rows, err := p.states(ctx)
+	if err != nil {
+		p.log.Warn("gateway state not read", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
+		return nil
+	}
+	out := map[string]time.Time{}
+	for _, s := range rows {
+		if s.Down && slices.Contains(aliases, s.Alias) {
+			out[s.Alias] = s.Since
+		}
+	}
+	return out
+}
+
+// tell hands the notifier one fact at a time, so that what became of each gateway is known, and logs one line per
+// gateway. It returns the number of texts sent and the first error.
+func (p *gatewayPass) tell(ctx context.Context, rs []gatewayReading, lost map[string]time.Time) (int, error) {
+	total := 0
+	var first error
+	for i, f := range gatewayFacts(rs, lost) {
+		n, err := p.n.NotifyGateways(ctx, []notify.GatewayFact{f})
+		total += n
+		if first == nil {
+			first = err
+		}
+		state, since := rs[i].health.State, ""
+		if !rs[i].answered {
+			state = "no_answer"
+		}
+		if !f.Since.IsZero() {
+			since = f.Since.UTC().Format(time.RFC3339)
+		}
+		waiting := f.Farm == notify.FarmConn && p.clk.Since(f.Since) < notify.ConnGrace
+		p.log.Info("gateway notify", "component", "ot", "gateway", f.Gateway, "state", state,
+			"farm", f.Farm, "since", since, "decision", noticeDecision(f, waiting, n, err))
+	}
+	return total, first
+}
+
+// noticeDecision names what the pass did with one fact: n texts were sent, err is what the notifier returned and
+// waiting is true for a lost connection still under its grace.
+func noticeDecision(f notify.GatewayFact, waiting bool, n int, err error) string {
+	switch {
+	case err != nil:
+		return "error"
+	case n > 0:
+		return "sent"
+	case f.Up:
+		return "up"
+	case f.Down && !waiting:
+		return "already_sent"
+	}
+	return "none"
 }
 
 // farmBrokenIn reports whether some gateway that answered is in state farm_broken.
@@ -284,7 +356,8 @@ func newGatewayPass(a *app, sent store.SentStore, s notify.Sender, clk clockwork
 		a.log.Warn("gateway notifier not built", "component", "ot", "status", "failed")
 		return nil
 	}
-	return &gatewayPass{src: src, n: n, w: w, clk: clk, log: a.log}
+	states := func(ctx context.Context) ([]gatewaystate.State, error) { return gatewayStates(ctx, a) }
+	return &gatewayPass{src: src, n: n, w: w, clk: clk, log: a.log, states: states}
 }
 
 // wireReconnect makes a gateway that comes back up trigger the account catch-up check of the console host, and a
