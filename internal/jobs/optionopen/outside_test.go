@@ -111,6 +111,7 @@ func TestShareStillBitesOnWhatWasAsked(t *testing.T) {
 			expiry = "2027-01-10"
 		}
 		s := gappedPlan(52, 22, expiry)
+		runGapped(t, s, jp, okFirst(5)) // unanswered rows are retried once
 		res := runGapped(t, s, jp, okFirst(5))
 		if res.Err == nil || res.Err.Kind() != contracts.Permanent || !strings.Contains(res.Err.Error(), "outside_band=30") ||
 			!strings.Contains(res.Err.Error(), "5 of 22 planned items ok") {
