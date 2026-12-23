@@ -34,7 +34,7 @@ export function CompanyBlock({ block, tiers, market }: { block: BlockT; tiers: T
           <AccordionTrigger data-block-toggle className="py-1 text-xs text-muted-foreground">
             <span>{`其余 ${block.row_ids.length} 个，展开查看`}</span>
           </AccordionTrigger>
-          <AccordionContent className="space-y-1">
+          <AccordionContent className="h-auto space-y-1">
             {rowsOf(tiers, block.row_ids).map((row) => (
             <DataRow key={row.id} tier={null} row={row} defs={tiers} fit />
           ))}

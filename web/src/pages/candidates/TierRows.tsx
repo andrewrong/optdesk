@@ -22,16 +22,16 @@ import type {
 export type Defs = Pick<TierView, 'badge_defs' | 'field_defs'>
 
 const icons = { check: Check, alert: TriangleAlert, minus: Minus }
-const borders: Record<string, string> = { fits: 'border-l-success', check: 'border-l-warn' }
+const borders: Record<string, string> = { fits: 'border-l-success', check: 'border-l-warn', wide_spread_limit: 'border-l-warn' }
 const tones = { warn: 'warn', info: 'secondary', none: 'outline' } as const
 const titleTones: Record<string, string> = { fits: 'text-success', check: 'text-warn' }
-const wordVariants: Record<string, 'success' | 'warn' | 'outline'> = { fits: 'success', check: 'warn' }
+const wordVariants: Record<string, 'success' | 'warn' | 'outline'> = { fits: 'success', check: 'warn', wide_spread_limit: 'warn' }
 const widths = ['w-10', 'w-28', 'w-56', 'w-64', 'w-32', 'w-36', 'sm:min-w-64']
 const numeric = new Set(['margin', 'below_spot', 'premium'])
 // The fit layout: a wrapping flex row below lg (badges on their own line), one line from lg up; no fixed widths.
 const fitCells: Record<string, string> = {
   arrow: 'min-w-0 shrink-0 lg:basis-10',
-  tier: 'min-w-0 shrink-0 lg:basis-24',
+  tier: 'min-w-0 shrink-0 lg:basis-28',
   contract: 'min-w-0 flex-1 basis-40 lg:basis-56',
   margin: 'min-w-0 flex-1 basis-1/4 lg:basis-28',
   below_spot: 'min-w-0 flex-1 basis-1/4 lg:basis-28',
@@ -180,7 +180,7 @@ export function TierHead({ columns, fit }: { columns: TierColumn[]; fit?: boolea
 }
 
 // A row's own tier (the by_company layout) wins over the tier section it sits in.
-const ownIcons = { fits: 'check', check: 'alert' } as const
+const ownIcons = { fits: 'check', check: 'alert', wide_spread_limit: 'alert' } as const
 
 // The cells of a drawn row; a row the layout draws always carries them (page v2, TierRow).
 type Cells = { contract: Contract; margin: Pair; below_spot: Pair; premium: Pair }

@@ -570,7 +570,10 @@
               "marks": {
                 "text": "—",
                 "value": null,
-                "badges": [],
+                "badges": [
+                  "not_in_strategy",
+                  "over_cap:3"
+                ],
                 "tone": "none"
               },
               "next_earnings": {
@@ -1428,7 +1431,10 @@
               "marks": {
                 "text": "—",
                 "value": null,
-                "badges": [],
+                "badges": [
+                  "not_in_strategy",
+                  "otm_low:4.0:5-15"
+                ],
                 "tone": "none"
               },
               "next_earnings": {
@@ -1571,7 +1577,10 @@
               "marks": {
                 "text": "—",
                 "value": null,
-                "badges": [],
+                "badges": [
+                  "not_in_strategy",
+                  "delta_out:0.45:0.15-0.3"
+                ],
                 "tone": "none"
               },
               "next_earnings": {
@@ -2707,7 +2716,8 @@
             }
           },
           {
-            "id": "tier-short_put-3-2"
+            "id": "tier-short_put-3-2",
+            "line": "AAA $90.00 2026-12-18; 超出每家 3 个"
           },
           {
             "id": "tier-short_put-5-4",
@@ -3127,7 +3137,8 @@
             }
           },
           {
-            "id": "tier-short_put-9-8"
+            "id": "tier-short_put-9-8",
+            "line": "CCC $48.00 2026-12-18; 价外不足 5%"
           }
         ]
       },
@@ -3295,7 +3306,8 @@
             }
           },
           {
-            "id": "tier-short_put-10-9"
+            "id": "tier-short_put-10-9",
+            "line": "CCC $44.00 2026-12-18; Delta 不在 0.15 到 0.30"
           }
         ]
       },
@@ -3325,11 +3337,11 @@
         "rows": [
           {
             "id": "tier-short_put-4-3",
-            "line": "AAA $100.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 内在价值 $3.50，时间价值 $1.90; 年化 22.4%"
+            "line": "AAA $100.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 内在价值 $3.50，时间价值 $1.90; 年化 22.4%; 价内"
           },
           {
             "id": "tier-short_put-6-5",
-            "line": "BBB $135.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 内在价值 $3.50，时间价值 $1.90; 年化 22.4%"
+            "line": "BBB $135.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 内在价值 $3.50，时间价值 $1.90; 年化 22.4%; 价内"
           }
         ]
       },
@@ -3353,11 +3365,11 @@
         "rows": [
           {
             "id": "tier-short_put-11-10",
-            "line": "DDD $40.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 年化 22.4%"
+            "line": "DDD $40.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 年化 22.4%; 没有买入价"
           },
           {
             "id": "tier-short_put-12-11",
-            "line": "DDD $39.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 年化 22.4%"
+            "line": "DDD $39.00 2026-12-18; bid $0.50; 盈亏平衡价 $96.50; 年化 22.4%; 没有买入价"
           }
         ]
       }

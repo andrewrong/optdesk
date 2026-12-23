@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/optiontierapi"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 // byCompanyView is the company-block layout of the tier view (candidates-by-company.md, Interface): one block
@@ -83,11 +84,12 @@ var verdictSpecs = map[string]verdictView{
 	optiontierapi.StateBlocked:    {optiontierapi.StateBlocked, zhVerdictBlocked, glyphGrey, toneMuted},
 }
 
-// byCompanyOf turns res.Blocks into the by_company view of v and gives each shown row its own tier badge. A
-// block is written only for a company of v.Companies (the others are in the idle line). It adds, subtracts,
-// compares and sorts nothing: it keeps the order of Blocks and takes every count and figure from the block,
-// the echoed Params and the strip. nil when res has no Blocks or none is listed.
-func byCompanyOf(v *tiersView, res optiontierapi.Result, f tierFacts, n tierCounts, day, cur string) *byCompanyView {
+// byCompanyOf turns res.Blocks into the by_company view of v, gives each shown row its own tier badge and each
+// folded row its line. A block is written only for a company of v.Companies (the others are in the idle line). It
+// adds, subtracts, compares and sorts nothing: it keeps the order of Blocks and takes every count and figure from
+// the block, the echoed Params and the strip. nil when res has no Blocks or none is listed.
+func byCompanyOf(v *tiersView, res optiontierapi.Result, f tierFacts, n tierCounts, day, cur string,
+	verdicts map[string]optiontierapi.Verdict, rowOf map[string]store.Candidate) *byCompanyView {
 	if len(res.Blocks) == 0 {
 		return nil
 	}
@@ -105,7 +107,7 @@ func byCompanyOf(v *tiersView, res optiontierapi.Result, f tierFacts, n tierCoun
 		HeadingNote: zhHeadingNote, Legend: byCompanyLegend(res, f, n), Columns: byCompanyColumns(day),
 		Blocks: make([]blockView, 0, len(res.Blocks)),
 	}
-	shown := map[string]bool{}
+	shown, folded := map[string]bool{}, map[string]bool{}
 	for _, cb := range res.Blocks {
 		cv, ok := strip[cb.Company]
 		if !ok {
@@ -116,17 +118,22 @@ func byCompanyOf(v *tiersView, res optiontierapi.Result, f tierFacts, n tierCoun
 		for _, k := range cb.Shown {
 			shown[k] = true
 		}
+		for _, k := range cb.Folded {
+			folded[k] = true
+		}
 	}
 	if len(out.Blocks) == 0 {
 		return nil
 	}
 	for i := range v.Tiers {
-		if v.Tiers[i].ID != tierFitsID && v.Tiers[i].ID != tierCheckID {
-			continue
-		}
-		for j := range v.Tiers[i].Rows {
-			if shown[v.Tiers[i].Rows[j].ID] {
-				v.Tiers[i].Rows[j].Tier = &tierBadge{ID: v.Tiers[i].ID, Word: v.Tiers[i].Word, Glyph: glyphOf(v.Tiers[i].ID)}
+		t := &v.Tiers[i]
+		for j := range t.Rows {
+			r := &t.Rows[j]
+			if folded[r.ID] {
+				r.Line = foldLine(r.Line, verdicts[r.ID], rowOf[r.ID], cur, res.Params)
+			}
+			if shown[r.ID] && hasEvidence(t.ID) { // the tiers a block can show: Fits, Check and the wide-spread tier
+				r.Tier = &tierBadge{ID: t.ID, Word: t.Word, Glyph: glyphOf(t.ID)}
 			}
 		}
 	}

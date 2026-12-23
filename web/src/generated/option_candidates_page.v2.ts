@@ -621,6 +621,7 @@ export interface Tier {
   id:
     | "fits"
     | "check"
+    | "wide_spread_limit"
     | "grey_no_buy_price"
     | "grey_no_spot"
     | "grey_in_the_money"
@@ -662,7 +663,7 @@ export interface TierRow {
   fields?: RowField[];
   line?: Text1;
   tier?: {
-    id: "fits" | "check";
+    id: "fits" | "check" | "wide_spread_limit";
     word: Text1;
     glyph: Text1;
   };
