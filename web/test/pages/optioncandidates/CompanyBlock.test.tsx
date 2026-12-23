@@ -1,8 +1,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { CompanyBlock } from '@/pages/candidates/CompanyBlock'
+import type { TierView } from '@/generated/option_candidates_page.v2'
 import { bycompany } from './fixtures/bycompany'
+import tsmSample from './testdata/tsm-block.json'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let root: Root | undefined
@@ -32,7 +35,50 @@ async function draw(key: string) {
   return page
 }
 
+// tsm-block.json is the live TSM block of 2026-12-23, taken before the fix: its rows of the wide-spread tier carry
+// no tier. tsmTiers fills each drawn one with its containing tier, as the page data now does, and stands in for the
+// dictionaries the sample left out.
+function tsmTiers(): TierView {
+  const sample = tsmSample as unknown as TierView
+  const badge = { code: 'sample', label: 'sample', gloss: 'sample', tone: 'warn' as const }
+  return {
+    ...sample,
+    strip_labels: bycompany.strip_labels,
+    badge_defs: Array.from({ length: 30 }, (_, i) => ({ ...badge, code: `sample${i}` })),
+    field_defs: [],
+    tiers: sample.tiers.map((t) => ({
+      ...t,
+      rows: t.rows.map((r) =>
+        t.id === 'wide_spread_limit' && r.contract
+          ? { ...r, tier: { id: 'wide_spread_limit' as const, word: t.word, glyph: '!' } }
+          : r,
+      ),
+    })),
+  }
+}
+
 describe('CompanyBlock', () => {
+  // covers: A3
+  it('TestTsmLiveSampleDrawsAllRows', async () => {
+    const tiers = tsmTiers()
+    const b = tiers.by_company!.blocks[0]!
+    const page = await show(
+      <TooltipProvider>
+        <CompanyBlock block={b} tiers={tiers} />
+      </TooltipProvider>,
+    )
+    await act(async () => (page.querySelector('[data-block-toggle]') as HTMLElement).click())
+    const rows = [...page.querySelectorAll('[data-row]')]
+    expect(rows.map((r) => r.getAttribute('data-row'))).toEqual(b.row_ids)
+    expect(rows).toHaveLength(11)
+    for (const row of rows) {
+      expect(row.textContent).toContain('价差宽·需挂单')
+      expect(row.querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('alert')
+      expect(row.querySelector('[data-fit-row]')!.className).toContain('border-l-warn')
+      expect(row.querySelector('[data-cell="contract"]')!.textContent).toMatch(/\$3\d\d\.00/)
+    }
+  })
+
   it('TestBlockRowsInPayloadOrder', async () => {
     const page = await draw('AAA')
     const ids = [...page.querySelectorAll('[data-company-block] [data-row]')].map((r) => r.getAttribute('data-row'))
@@ -73,6 +119,14 @@ describe('CompanyBlock', () => {
     await act(async () => (trigger as HTMLElement).click())
     expect(page.textContent).toContain('bc 折叠行 a4')
     expect((await draw('DDD')).querySelector('[data-block-folded]')).toBeNull()
+  })
+
+  // What opens inside an open block (the fold, a row) must not be cut off at the height the block had when it opened.
+  it('TestOpenBlockGrowsWithWhatOpensInside', async () => {
+    const page = await draw('AAA')
+    const inner = page.querySelector('[data-block-collapse] [data-slot="accordion-content"] > div')!
+    expect(inner.contains(page.querySelector('[data-block-folded]'))).toBe(true)
+    expect(inner.className.split(' ')).not.toContain('h-(--radix-accordion-content-height)')
   })
 
   it('TestNotJudgedWordOnlyForNoBuyPrice', async () => {

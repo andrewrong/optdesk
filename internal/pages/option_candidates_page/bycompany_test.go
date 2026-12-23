@@ -34,7 +34,10 @@ func blockPut(n, id int, strike, spot string, buy *string) store.Candidate {
 
 // blockScenario is four companies: AAA sellable with a fold, BBB above its buy price with mixed rows, CCC with
 // rows out of the band, DDD with no buy price and a valuation figure. res holds the blocks.
-func blockScenario() (Config, optiontierapi.Result) {
+func blockScenario() (Config, optiontierapi.Result) { return blockScenarioWith(nil) }
+
+// blockScenarioWith is blockScenario after edit, when set, has changed the stored rows and the verdicts.
+func blockScenarioWith(edit func([]store.Candidate, []optiontierapi.Verdict)) (Config, optiontierapi.Result) {
 	rows := []store.Candidate{
 		blockPut(1, 7, "85.00", "96.50", new("90.00")), blockPut(2, 7, "88.00", "96.50", new("90.00")),
 		blockPut(3, 7, "90.00", "96.50", new("90.00")), blockPut(4, 7, "100.00", "96.50", new("90.00")),
@@ -44,6 +47,10 @@ func blockScenario() (Config, optiontierapi.Result) {
 		blockPut(9, 9, "48.00", "50.00", new("45.00")), blockPut(10, 9, "44.00", "50.00", new("45.00")),
 		blockPut(11, 10, "40.00", "41.20", nil), blockPut(12, 10, "39.00", "41.20", nil),
 	}
+	// The stored strategy marks of the rows the blocks fold for the band.
+	for i, reason := range map[int]string{2: "over_cap:3", 8: "otm_low:4.0:5-15", 9: "delta_out:0.45:0.15-0.3"} {
+		rows[i].Marks = `["not_in_strategy","` + reason + `"]`
+	}
 	k := func(i int) string { return keyOf(rows, i) }
 	vs := []optiontierapi.Verdict{
 		fitsVerdict(k(0)), checkVerdict(k(1), "no_open_interest"), fitsVerdict(k(2)),
@@ -51,6 +58,9 @@ func blockScenario() (Config, optiontierapi.Result) {
 		greyVerdict(k(5), "in_the_money"), aboveBuyVerdict(k(6)), aboveBuyVerdict(k(7)),
 		fitsVerdict(k(8)), checkVerdict(k(9), "delta_above_bound"),
 		greyVerdict(k(10), "no_buy_price"), greyVerdict(k(11), "no_buy_price"),
+	}
+	if edit != nil {
+		edit(rows, vs)
 	}
 	res := resultOf(vs...)
 	res.Params = bandParams

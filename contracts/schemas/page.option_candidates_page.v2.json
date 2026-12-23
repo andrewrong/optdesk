@@ -1502,6 +1502,7 @@
           "enum": [
             "fits",
             "check",
+            "wide_spread_limit",
             "grey_no_buy_price",
             "grey_no_spot",
             "grey_in_the_money",
@@ -1627,7 +1628,8 @@
               "type": "string",
               "enum": [
                 "fits",
-                "check"
+                "check",
+                "wide_spread_limit"
               ]
             },
             "word": {

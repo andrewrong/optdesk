@@ -229,7 +229,7 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 	fillStrips(ctx, c, v, companiesOf(res, gr.rows, gr.day, day, gr.cur, env.spots, c.Zone), gr.cur)
 	v.Legend = legendOf(res, f, n)
 	v.KeptNote = keptNoteOf(v.Kept)
-	v.ByCompany = byCompanyOf(v, res, f, n, string(gr.day), gr.cur)
+	v.ByCompany = byCompanyOf(v, res, f, n, string(gr.day), gr.cur, verdicts, rowOf)
 	return v, nil
 }
 
