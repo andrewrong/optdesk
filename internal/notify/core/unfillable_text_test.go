@@ -11,7 +11,7 @@ import (
 func TestUnfillableListedInGapList(t *testing.T) {
 	// covers: A4
 	t.Parallel()
-	for _, reason := range []string{"window_passed", "outage"} {
+	for reason, text := range map[string]string{"window_passed": "已过时限、无法再补", "outage": "数据源停摆、无法再补"} {
 		t.Run(reason, func(t *testing.T) {
 			t.Parallel()
 			r := newRig(t, noon(), notify.Config{})
@@ -22,7 +22,7 @@ func TestUnfillableListedInGapList(t *testing.T) {
 				t.Fatal(err)
 			}
 			sent := r.sender.Texts()
-			want := "dataset obs.option_open.jp day 2026-11-06 " + reason
+			want := "日股期权开盘数据（obs.option_open.jp）2026-11-06：" + text
 			if len(sent) != 1 || !strings.Contains(sent[0], want) {
 				t.Fatalf("sent %q, want one text with %q", sent, want)
 			}

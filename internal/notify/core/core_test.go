@@ -90,7 +90,7 @@ func TestOneMessagePerBatch(t *testing.T) {
 	if got := len(r.sender.Texts()); got != 1 {
 		t.Fatalf("%d texts", got)
 	}
-	if first, _, _ := strings.Cut(r.sender.Texts()[0], "\n"); first != "optdesk: 3 job(s) missed work" {
+	if first, _, _ := strings.Cut(r.sender.Texts()[0], "\n"); first != "optdesk：3 项数据没补齐" {
 		t.Fatalf("first line %q", first)
 	}
 }
@@ -186,7 +186,7 @@ func TestTextHoldsNoSentinel(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := r.sender.Texts()[0]
-	if strings.Contains(text, s) || !strings.Contains(text, "dataset ds1 day 2026-11-06 unknown") {
+	if strings.Contains(text, s) || !strings.Contains(text, "ds1 2026-11-06：原因未知") {
 		t.Fatalf("text %q", text)
 	}
 	// a failed send's error text never reaches the next text
@@ -214,7 +214,7 @@ func TestKeyGapHidesJobID(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := r.sender.Texts()[0]
-	if strings.Contains(got, "SENTINEL") || !strings.Contains(got, "dataset ds1 day 2026-11-06 expired") {
+	if strings.Contains(got, "SENTINEL") || !strings.Contains(got, "ds1 2026-11-06：已过补取时限仍缺") {
 		t.Fatalf("text %q", got)
 	}
 }
@@ -232,7 +232,7 @@ func TestTextCapsLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(text(), "\n")
-	if len(lines) != 22 || lines[0] != "optdesk: 25 job(s) missed work" || lines[21] != "and 5 more" {
+	if len(lines) != 22 || lines[0] != "optdesk：25 项数据没补齐" || lines[21] != "另有 5 项" {
 		t.Fatalf("%d lines: %q", len(lines), lines[len(lines)-1])
 	}
 	// long ids: the byte cap prints fewer lines
@@ -247,7 +247,7 @@ func TestTextCapsLines(t *testing.T) {
 	if err != nil || n >= 20 || n == 0 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
-	if got := r2.sender.Texts()[0]; len(got) > 3500 || !strings.Contains(got, fmt.Sprintf("and %d more", 20-n)) {
+	if got := r2.sender.Texts()[0]; len(got) > 3500 || !strings.Contains(got, fmt.Sprintf("另有 %d 项", 20-n)) {
 		t.Fatalf("%d bytes", len(got))
 	}
 }
@@ -372,7 +372,7 @@ func TestKeyGapLineCarriesDataset(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := r.sender.Texts()[0]
-	for _, want := range []string{"dataset option_eod day 2026-11-06 crashed_repeatedly", "job daily_close day 2026-11-06 preflight_failed"} {
+	for _, want := range []string{"option_eod 2026-11-06：多次崩溃已停", "daily_close 2026-11-06：启动前检查未通过"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in %q", want, text)
 		}

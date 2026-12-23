@@ -1,0 +1,7 @@
+optdesk: 6 job(s) missed work
+dataset obs.series_point day 2026-12-18 expired (manual action needed)
+dataset candidates.option_candidate day 2026-12-22 expired (manual action needed)
+dataset master.option_contract.gap day 2026-12-22 expired (manual action needed)
+dataset obs.option_open day 2026-12-22 expired (manual action needed)
+dataset readings.reading day 2026-12-22 expired (manual action needed)
+dataset obs.price_bar day 2026-12-22 expired (manual action needed)
