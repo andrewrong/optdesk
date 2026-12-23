@@ -1,0 +1,21 @@
+rd.job_gap_r1 (open):
+job_id	dataset_id	day	reason	first_seen_at	reported_at	cleared_at	error_code	error_line
+	readings.reading	2026-12-22	expired	2026-12-23 05:04:01.323523+08	2026-12-23 07:02:01.780954+08	NULL	retryable	computefigures: market.vol_edge of XSP on 2026-12-22: the input is missing
+	readings.reading	2026-12-21	expired	2026-12-22 05:01:20.328226+08	2026-12-22 07:01:19.645908+08	NULL	retryable	computefigures: market.vol_edge of 9501 on 2026-12-21: the input is missing
+
+rd.reading_r1 newest rev, day 2026-12-21 subject 9501:
+name	subject	state	rev	recorded_at
+market.ivp_ibkr	9501	ok	2	2026-12-22 05:00:56.21096+08
+market.ivr_ibkr	9501	ok	2	2026-12-22 05:00:56.291976+08
+market.vol_edge	9501	ok	2	2026-12-22 05:00:56.134745+08
+
+rd.reading_r1 newest rev, day 2026-12-22:
+market.ivp_ibkr	TSM	ok	2	2026-12-23 05:32:10.257989+08
+market.ivr_ibkr	WDC	ok	2	2026-12-23 05:32:10.433969+08
+market.vol_edge	WMT	ok	2	2026-12-23 05:32:10.127391+08
+market.vol_edge	XSP	ok	2	2026-12-23 05:32:10.138243+08
+
+scheduler log, same keys (only runs, none later):
+2026/12/23 05:25:42 job run finished job=compute_figures day=2026-12-22 dataset=readings.reading subject=market.ivp_ibkr|underlying|TSM attempt=1 outcome=failed error_code=retryable error="computefigures: market.ivp_ibkr of TSM on 2026-12-22: the input is missing" reason=upstream_missing
+2026/12/23 05:32:10 INFO computefigures: legacy missing_input scan since=2026-11-27 selected=2903 recomputed=32 left=2871
+2026/12/23 05:36:37 INFO computefigures: legacy missing_input scan since=2026-11-27 selected=2956 recomputed=3 left=2953

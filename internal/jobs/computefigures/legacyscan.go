@@ -96,15 +96,22 @@ func (j *job) recomputeLegacyDay(ctx context.Context, day contracts.Day, ms []re
 	}
 	// The result is not used: a key that is still missing or has no inputs on the day is no failure of the scan.
 	j.runKeys(ctx, day, keys, false)
+	// A cut run has stored some of the readings already, and an ok one is never selected again: every one is read
+	// back, under a context that outlives the cut, before the scan gives up.
+	rctx, ok := context.WithoutCancel(ctx), ctx.Err() == nil
 	for _, m := range ms {
-		rows, err := j.stores.Readings.LatestReadings(ctx, m.Name, m.SubjectKind, m.Subject, day, day)
-		if err != nil || ctx.Err() != nil {
+		rows, err := j.stores.Readings.LatestReadings(rctx, m.Name, m.SubjectKind, m.Subject, day, day)
+		if err != nil {
 			slog.Warn("computefigures: legacy missing_input scan failed", "day", string(day), "name", m.Name, "subject", m.Subject)
-			return recomputed, false
+			ok = false
+			continue
 		}
 		if len(rows) == 1 && rows[0].Rev > m.Rev {
 			recomputed++
+			if rows[0].State == "ok" {
+				j.recovered.add(day, keyOf(m.Name, m.SubjectKind, m.Subject))
+			}
 		}
 	}
-	return recomputed, true
+	return recomputed, ok && ctx.Err() == nil
 }

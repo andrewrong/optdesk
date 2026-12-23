@@ -67,7 +67,8 @@ func NewGapSyncer(ops store.OpsLedger, sched store.SchedulerLedger, clk clockwor
 
 // Sync makes the open gaps of day match the ledger: the key gaps of the Close table (one record per dataset
 // and day, the worst kind of its keys), and one preflight_failed gap per job of disabled. A gap that no
-// longer holds is cleared; one already open with the same kind is not written again.
+// longer holds is cleared; one already open with the same kind is not written again. It also clears the
+// expired gaps of other days whose keys were filled since (clearRecovered).
 func (g *gapSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[string]string) error {
 	runs, err := g.ops.Runs(ctx, day)
 	if err != nil {
@@ -85,7 +86,61 @@ func (g *gapSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[st
 	if err != nil {
 		return err
 	}
-	return g.apply(ctx, day, want, disabled, status.Gaps)
+	if err := g.apply(ctx, day, want, disabled, status.Gaps); err != nil {
+		return err
+	}
+	return g.clearRecovered(ctx, day, status.Gaps)
+}
+
+// clearRecovered clears the open expired key gaps of days other than day that no longer hold because a key which
+// ended retryable is present now. A run of a later day can fill such a key when the cursor is long past its day, so
+// no Sync of that day would come. It writes no gap, and leaves a gap of a dataset with no such key as it is.
+func (g *gapSyncer) clearRecovered(ctx context.Context, day contracts.Day, open []store.Gap) error {
+	for _, o := range open {
+		if o.Day == day || o.JobID != "" || o.Reason != gapExpired {
+			continue
+		}
+		recovered, err := g.recovered(ctx, o, open)
+		if err != nil {
+			return fmt.Errorf("recheck gap of %s on %s: %w", o.DatasetID, o.Day, err)
+		}
+		if !recovered {
+			continue
+		}
+		if err := g.sched.ClearGap(ctx, store.Gap{DatasetID: o.DatasetID, Day: o.Day}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recovered reports whether a key of the gap's dataset and day that ended retryable is present now and no key of
+// them needs a gap.
+func (g *gapSyncer) recovered(ctx context.Context, gap store.Gap, open []store.Gap) (bool, error) {
+	runs, err := g.ops.Runs(ctx, gap.Day)
+	if err != nil {
+		return false, err
+	}
+	retryable := func(r store.Run) bool {
+		return r.Key.DatasetID == gap.DatasetID && r.ErrorCode == string(contracts.Retryable)
+	}
+	if !slices.ContainsFunc(runs, retryable) {
+		return false, nil
+	}
+	present, err := g.ops.Present(ctx, gap.Day)
+	if err != nil {
+		return false, err
+	}
+	filled := func(r store.Run) bool { return retryable(r) && present[r.Key] == store.StatusPresent }
+	if !slices.ContainsFunc(runs, filled) {
+		return false, nil
+	}
+	want, err := g.wantedGaps(ctx, gap.Day, runs, present, open)
+	if err != nil {
+		return false, err
+	}
+	_, held := want[gap.DatasetID]
+	return !held, nil
 }
 
 var _ runner.NewKeyGapSyncerFunc = NewKeyGapSyncer

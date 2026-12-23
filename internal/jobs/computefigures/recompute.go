@@ -47,5 +47,19 @@ func (r *runState) recomputeMissing(t target, one func(sub *runState, t target))
 		if sub.firstErr != nil {
 			r.catchupFail(sub.firstErr)
 		}
+		r.noteRecovered(t, d)
+	}
+}
+
+// noteRecovered records the key of t on day, a day its reading was missing_input before, when the reading is ok now.
+// It reads under a context that outlives a cut run, whose stored reading is not selected again.
+func (r *runState) noteRecovered(t target, day contracts.Day) {
+	rows, err := r.j.stores.Readings.LatestReadings(r.kept, t.rule.ID, t.subj.kind, t.subj.name, day, day)
+	if err != nil {
+		r.catchupFail(fmt.Errorf("computefigures: %s readings: %w", t.rule.ID, err))
+		return
+	}
+	if len(rows) == 1 && rows[0].State == "ok" {
+		r.j.recovered.add(day, keyOf(t.rule.ID, t.subj.kind, t.subj.name))
 	}
 }

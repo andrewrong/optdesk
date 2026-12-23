@@ -587,6 +587,12 @@ func (r *reconciler) expireIfClosed(
 	if !ok {
 		return false, nil
 	}
+	// The caller's marks may be old: the run of an earlier key, or of another job, may have filled this one
+	// (markRecovered). A key marked by now is left as it is.
+	present, err := r.presentOn(ctx, day)
+	if _, marked := present[k]; err != nil || marked {
+		return marked, err
+	}
 	run := runs[idx]
 	run.ReasonCode = reason
 	if err := r.ledger.RecordRun(ctx, run); err != nil {

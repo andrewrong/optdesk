@@ -49,7 +49,7 @@ func (j *job) forMarket(m shared.Market) *job {
 	c.m.ID = m.ID
 	c.sched.calendar, c.sched.offset = m.Calendar, m.Offset
 	// The state of one instance is its own: the scan of old readings and the dirty days of the RV20.
-	c.rv, c.legacy = &rvDirty{}, &legacyScan{}
+	c.rv, c.legacy, c.recovered = &rvDirty{}, &legacyScan{}, &recoveredKeys{}
 	c.scope = &marketScope{m: m, marketWide: m.Rest, after: slices.Clone(m.After)}
 	c.stores.Catalog = marketCatalog{inner: j.stores.Catalog, inst: j.stores.Instruments, m: m}
 	return &c

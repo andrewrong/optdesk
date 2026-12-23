@@ -27,8 +27,10 @@ var errMissingInput = errors.New("the input is missing")
 
 // runState is one Run: what it has stored and the first failure.
 type runState struct {
-	j        *job
-	ctx      context.Context
+	j   *job
+	ctx context.Context
+	// kept is ctx without its cancellation, for the read back of what a cut run has stored.
+	kept     context.Context
 	day      contracts.Day
 	returned int
 	usable   int
@@ -81,8 +83,9 @@ func (r *runState) runMarket(ts []target) {
 			return
 		}
 		r.marketDay(t)
-		r.catchUpMarket(t)
+		// recomputeMissing first: the catch-up would fill a missing day without noting it as recovered.
 		r.recomputeMissing(t, func(sub *runState, t target) { sub.marketDay(t) })
+		r.catchUpMarket(t)
 	}
 }
 
