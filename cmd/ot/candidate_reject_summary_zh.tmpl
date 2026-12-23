@@ -1,0 +1,3 @@
+候选结果被保留 {{.Total}} 只（已沿用原有结果）：
+{{range .Lines}}{{if eq .Currency "JPY"}}日股{{else}}美股{{end}} {{.Symbol}}：新一轮 ok {{.OkNow}} 条（原 {{.OkBefore}} 条），主要原因 {{.Reason}}，沿用 {{.Day}}
+{{end}}{{if .More}}另有 {{.More}} 只{{end}}

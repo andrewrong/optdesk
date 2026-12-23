@@ -41,9 +41,9 @@ type candidateRejection struct {
 	Reason           string
 }
 
-// rejectNotifier tells the owner of a rejection; it never fails the write.
+// rejectNotifier tells the owner of the rejections of one write; it never fails the write.
 type rejectNotifier interface {
-	Reject(ctx context.Context, r candidateRejection)
+	RejectAll(ctx context.Context, rej []candidateRejection)
 }
 
 // candidateGuard writes candidate rows through inner, keeping the previous rows of an underlying whose new result is
@@ -114,12 +114,10 @@ func (g *candidateGuard) InsertCandidatesIn(ctx context.Context, rows []candidat
 }
 
 func (g *candidateGuard) tell(ctx context.Context, rej []candidateRejection) {
-	if g.alert == nil {
+	if g.alert == nil || len(rej) == 0 {
 		return
 	}
-	for _, r := range rej {
-		g.alert.Reject(ctx, r)
-	}
+	g.alert.RejectAll(ctx, rej)
 }
 
 type runKey struct {
