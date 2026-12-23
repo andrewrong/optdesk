@@ -102,4 +102,5 @@ func (r *runState) refreshRv20(name string) {
 	if own.firstErr != nil {
 		r.catchupFail(own.firstErr)
 	}
+	r.noteRecovered(t, r.day)
 }

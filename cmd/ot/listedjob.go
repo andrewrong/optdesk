@@ -62,6 +62,8 @@ type listedJob struct {
 	newest contracts.Job                // answers ID and the optional methods
 	snaps  map[contracts.Day][]planSnap // per day, oldest first; at most listedKeepDays days
 	order  []contracts.Day              // the days of snaps, the day planned longest ago first
+	// recovered holds what the inner jobs filled, for TakeRecovered.
+	recovered map[contracts.Day][]contracts.ExpectedKey
 }
 
 // newListedJob builds the inner job once from the list at start, so that the schedule and the optional methods
@@ -188,7 +190,9 @@ func (l *listedJob) Run(ctx context.Context, day contracts.Day, keys []contracts
 			return contracts.JobResult{Err: terr}
 		}
 	}
-	return inner.Run(ctx, day, keys)
+	res := inner.Run(ctx, day, keys)
+	l.keepRecovered(inner)
+	return res
 }
 
 // replan builds an inner job from the list now and returns it when its plan for day holds all keys; the

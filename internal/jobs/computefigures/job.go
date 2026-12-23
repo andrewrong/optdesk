@@ -86,6 +86,8 @@ type job struct {
 	rule   map[string]compute.Rule
 	rv     *rvDirty
 	legacy *legacyScan
+	// recovered collects the keys for TakeRecovered.
+	recovered *recoveredKeys
 	// scope is set for the instance of one market (WithMarket); nil: the job of every market.
 	scope *marketScope
 	// barKey maps an underlying name to the key of obs.price_bar for it (WithBarKeys); nil declares no such input.
@@ -151,7 +153,8 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 		return nil, err
 	}
 	j := &job{m: m, sched: sched, stores: stores, figs: figs, rules: rules, units: units, ops: ops, ease: ease, clk: clk,
-		rule: map[string]compute.Rule{}, rv: &rvDirty{}, legacy: &legacyScan{}}
+		rule: map[string]compute.Rule{}, rv: &rvDirty{}, legacy: &legacyScan{},
+		recovered: &recoveredKeys{}}
 	if err := j.findRules(); err != nil {
 		return nil, err
 	}
@@ -312,7 +315,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 
 // runKeys runs keys of day; openMissing makes a reading stored as missing_input a retryable failure of the run.
 func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey, openMissing bool) contracts.JobResult {
-	r := &runState{j: j, ctx: ctx, day: day, openMissing: openMissing}
+	r := &runState{j: j, ctx: ctx, kept: context.WithoutCancel(ctx), day: day, openMissing: openMissing}
 	var market []target
 	var l underlyingLists
 	var rvs, ivrvs []string

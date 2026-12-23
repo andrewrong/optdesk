@@ -120,6 +120,10 @@ func (k *keyRunner) RunKey(
 	console := cutNow && consoleCut(context.Cause(runCtx))
 	ordered := cutNow && errors.Is(context.Cause(runCtx), shared.ErrOrderedStop)
 	stop()
+	// Stored whatever became of this run, so a cut run marks them too.
+	if err := k.markRecovered(wctx, job); err != nil {
+		return rec, err
+	}
 
 	rec.FinishedAt = k.clk.Now()
 	rec.ReturnedN, rec.UsableN = res.Returned, res.Usable
