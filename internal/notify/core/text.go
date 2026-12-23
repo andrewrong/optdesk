@@ -27,29 +27,62 @@ func noAction(r string) bool {
 	return r == "window_passed" || r == "outage" || r == "retryable"
 }
 
-func action(r string) string {
-	if noAction(r) {
-		return "no action needed"
-	}
-	return "manual action needed"
+// datasetNames are the names the owner reads; a dataset that is not listed is shown by its id alone.
+var datasetNames = map[string]string{
+	"readings.reading":            "指标读数",
+	"obs.price_bar":               "K线",
+	"obs.option_open":             "美股期权开盘数据",
+	"obs.option_open.jp":          "日股期权开盘数据",
+	"obs.option_eod":              "美股期权收盘数据",
+	"obs.option_eod_jp":           "日股期权收盘数据",
+	"obs.option_eod_index":        "指数期权收盘数据",
+	"candidates.option_candidate": "期权候选",
+	"master.option_contract":      "期权合约",
+	"master.option_contract.gap":  "期权合约补查",
+	"master.option_list":          "期权列表",
+	"obs.series_point":            "宏观序列（FRED）",
+	"obs.fx_rate":                 "汇率",
+	"account.capture":             "账户快照",
+	"optionledger.flex_trade_row": "期权账本（Flex）",
+	"obs.earnings_date":           "财报日期",
 }
 
-// line prints the gap with a non-empty reason (the stored one, else the error line, else "reason
-// unknown") and whether the owner has to act.
+var reasonTexts = map[string]string{
+	"expired":            "已过补取时限仍缺",
+	"partial":            "只取到一部分",
+	"crashed_repeatedly": "多次崩溃已停",
+	"preflight_failed":   "启动前检查未通过",
+	"window_passed":      "已过时限、无法再补",
+	"outage":             "数据源停摆、无法再补",
+	"retryable":          "会自动重试",
+}
+
+func action(r string) string {
+	if noAction(r) {
+		return "无需处理"
+	}
+	return "需要时可在任务控制台补跑"
+}
+
+// line prints the gap: what is missing (the job for a failed preflight), the day, the reason, the
+// error line and what the owner can do.
 func line(g store.Gap) string {
-	var t string
-	switch {
-	case g.Reason == "preflight_failed":
-		t = fmt.Sprintf("job %s day %s %s", g.JobID, g.Day, reason(g.Reason))
-	case g.Reason == "" && g.ErrorLine == "":
-		t = fmt.Sprintf("dataset %s day %s reason unknown", g.DatasetID, g.Day)
-	default:
-		t = fmt.Sprintf("dataset %s day %s %s", g.DatasetID, g.Day, reason(g.Reason))
+	what := g.DatasetID + " "
+	if name, ok := datasetNames[g.DatasetID]; ok {
+		what = name + "（" + g.DatasetID + "）" // the full-width bracket needs no space before the day
 	}
+	if g.Reason == "preflight_failed" {
+		what = g.JobID + " "
+	}
+	why, ok := reasonTexts[g.Reason]
+	if !ok {
+		why = "原因未知"
+	}
+	t := fmt.Sprintf("%s%s：%s", what, g.Day, why)
 	if g.ErrorLine != "" && g.Reason != "preflight_failed" {
-		t += ": " + g.ErrorLine // stored redacted and cut by the runner (R-optdesk-190)
+		t += "；" + g.ErrorLine // stored redacted and cut by the runner (R-optdesk-190)
 	}
-	return t + " (" + action(g.Reason) + ")"
+	return t + "——" + action(g.Reason)
 }
 
 func sortGaps(gaps []store.Gap) {
@@ -81,13 +114,13 @@ func buildText(gaps []store.Gap) (string, []store.Gap) {
 
 func render(s []store.Gap, n int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "optdesk: %d job(s) missed work", len(s))
+	fmt.Fprintf(&b, "optdesk：%d 项数据没补齐", len(s))
 	for _, g := range s[:n] {
 		b.WriteString("\n")
 		b.WriteString(line(g))
 	}
 	if m := len(s) - n; m > 0 {
-		fmt.Fprintf(&b, "\nand %d more", m)
+		fmt.Fprintf(&b, "\n另有 %d 项", m)
 	}
 	return b.String()
 }

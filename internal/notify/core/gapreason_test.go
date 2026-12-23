@@ -30,15 +30,15 @@ func sentGapLine(t *testing.T, g store.Gap) string {
 func TestGapAlertAlwaysCarriesReason(t *testing.T) {
 	// covers: A1
 	t.Parallel()
-	const prefix = "dataset fx_intraday day 2026-12-04 "
+	const prefix = "fx_intraday 2026-12-04："
 	cases := []struct {
 		name string
 		gap  store.Gap
 		want string
 	}{
-		{"no reason and no error line", store.Gap{}, prefix + "reason unknown"},
-		{"no reason, error line", store.Gap{ErrorLine: "boom"}, prefix + "unknown: boom"},
-		{"stored reason", store.Gap{Reason: "window_passed"}, prefix + "window_passed"},
+		{"no reason and no error line", store.Gap{}, prefix + "原因未知"},
+		{"no reason, error line", store.Gap{ErrorLine: "boom"}, prefix + "原因未知；boom"},
+		{"stored reason", store.Gap{Reason: "window_passed"}, prefix + "已过时限、无法再补"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestGapAlertAlwaysCarriesReason(t *testing.T) {
 func TestGapAlertActionLine(t *testing.T) {
 	// covers: A2
 	t.Parallel()
-	const none, manual = "no action needed", "manual action needed"
+	const none, manual = "无需处理", "需要时可在任务控制台补跑"
 	cases := []struct{ reason, want, not string }{
 		{"window_passed", none, manual},
 		{"outage", none, manual},

@@ -23,11 +23,11 @@ func TestGapAlertCarriesErrorLine(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("sent %d texts, want 1", len(sent))
 	}
-	want := "dataset fx.rate day 2026-11-06 expired: symbol \"USD.JPY\" of a JPY instrument has a dot"
+	want := "fx.rate 2026-11-06：已过补取时限仍缺；symbol \"USD.JPY\" of a JPY instrument has a dot"
 	if !strings.Contains(sent[0], want) {
 		t.Fatalf("text %q lacks %q", sent[0], want)
 	}
-	if !strings.Contains(sent[0], "dataset obs.bar day 2026-11-06 expired (manual action needed)") {
-		t.Fatalf("a gap without an error line must print without a colon: %q", sent[0])
+	if !strings.Contains(sent[0], "obs.bar 2026-11-06：已过补取时限仍缺——需要时可在任务控制台补跑") {
+		t.Fatalf("a gap without an error line must print without a summary: %q", sent[0])
 	}
 }
