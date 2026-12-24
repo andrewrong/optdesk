@@ -8,6 +8,8 @@ import (
 	"time"
 	_ "time/tzdata" // zone rules travel with the binary
 
+	"github.com/jonboulle/clockwork"
+
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
@@ -42,9 +44,16 @@ func (e *typedError) Unwrap() error             { return e.err }
 
 type cal struct{ src clock.SessionSource }
 
-// NewCalendar returns a Calendar that reads sessions from src. A calendar the source
-// has no rows for is unknown; a known calendar has a row for every day, session or not.
-func NewCalendar(src clock.SessionSource) clock.Calendar { return cal{src: src} }
+// NewCalendar returns a Calendar that reads sessions from src and keeps them in memory. A calendar
+// the source has no rows for is unknown; a known calendar has a row for every day, session or not.
+func NewCalendar(src clock.SessionSource) clock.Calendar {
+	return NewCalendarWithClock(src, clockwork.NewRealClock())
+}
+
+// NewCalendarWithClock is NewCalendar with the clock that ages the rows in memory.
+func NewCalendarWithClock(src clock.SessionSource, clk clock.Clock) clock.Calendar {
+	return cal{src: newCache(src, clk)}
+}
 
 // Session answers one day; an empty answer from the source is UnknownCalendar.
 func (c cal) Session(ctx context.Context, calendarID string, day contracts.Day) (clock.Session, error) {

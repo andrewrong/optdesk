@@ -460,6 +460,10 @@ func (t *ticker) refresh(ctx context.Context) {
 	slots := t.slots()
 	cctx, cancel := context.WithTimeout(ctx, ledgerTimeout)
 	defer cancel()
+	// The starts and the states of this round share the answers; cal is the worker's, like disabled.
+	cal := t.cal
+	t.cal = newRoundCalendar(cal)
+	defer func() { t.cal = cal }()
 	starts, err := nextStarts(cctx, t.cal, slots, now.Add(-scheduleLookback), scheduleDays, t.known, t.log)
 	if err != nil {
 		if p := t.starts.Load(); p != nil {
@@ -510,8 +514,10 @@ func (t *ticker) states(ctx context.Context, now time.Time, slots []runner.Slot,
 			if st.NextStart.IsZero() && s.At.After(now) {
 				st.NextStart = s.At
 			}
-			if end := t.windowEnd(ctx, j, slotOf[j.ID()].CalendarID, s.At); st.WindowEnd.IsZero() && end.After(now) {
-				st.WindowEnd = end
+			if st.WindowEnd.IsZero() {
+				if end := t.windowEnd(ctx, j, slotOf[j.ID()].CalendarID, s.At); end.After(now) {
+					st.WindowEnd = end
+				}
 			}
 		}
 		out = append(out, st)
