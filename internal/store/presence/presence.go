@@ -50,6 +50,9 @@ const accountSource = "account"
 //   - account.capture and account.value: the rows of the household, subject "daily" and the alias.
 //   - obs.series_point: rd.series_point_r1 without void rows; a usable row has status present and a value, the
 //     subject is the series id.
+//   - readings.iv_ibkr: the readings of market.iv_ibkr in rd.reading_r1; a usable row is ok with a value, the subject is
+//     the subject key of iv_history (name|subject_kind|subject). It is not the ledger dataset readings.reading, which
+//     holds every figure: the marks of that dataset stay as the ledger has them.
 var tableSQL = map[string]string{
 	"obs.price_bar": `SELECT s, p.session_day::text, p.source, 'present' FROM rd.price_bar_r1 p ` +
 		`JOIN master.instrument i ON i.instrument_id = p.instrument_id ` +
@@ -66,6 +69,9 @@ var tableSQL = map[string]string{
 	"obs.series_point": `SELECT series_id, observation_date::text, source, value::text FROM rd.series_point_r1 ` +
 		`WHERE status = 'present' AND value IS NOT NULL AND observation_date BETWEEN $1::date AND $2::date ` +
 		`ORDER BY series_id, observation_date, source`,
+	"readings.iv_ibkr": `SELECT name || '|' || subject_kind || '|' || subject, day::text, origin::text, value::text ` +
+		`FROM rd.reading_r1 WHERE name = 'market.iv_ibkr' AND state = 'ok' AND value IS NOT NULL ` +
+		`AND day BETWEEN $1::date AND $2::date ORDER BY 1, day`,
 }
 
 // Registered reports whether the dataset has a table and a usable-row rule here.

@@ -47,7 +47,7 @@ var accessRegistry = map[string]roleAccess{
 			"rd.capture_run_r1", "rd.option_run_reason_r1", "rd.stock", "rd.option", "rd.option_day_r1", "rd.job_run_r1",
 			"rd.job_usual_r1", "rd.observation_view_r1", "rd.price_bar_r1", "rd.fx_rate_r1", "rd.account_capture_r1",
 			"rd.account_value_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1", "rd.option_contract_r1",
-			"rd.fill_progress_r1",
+			"rd.fill_progress_r1", "rd.reading_r1",
 		},
 	},
 	roleSeriesFred: {
