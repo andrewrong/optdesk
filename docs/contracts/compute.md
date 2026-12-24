@@ -164,6 +164,7 @@ Pure figures. `internal/compute` turns typed series into `Figure`s through seven
 - v13: additions only: `OptionTiles`, `NewOptionTilesFunc` and their types in `internal/compute/blockapi` above.
 - v14: additions only: the package `internal/compute/optionfigapi` above (`OptionFigures`, `NewOptionFiguresFunc` and their types).
 - v15: additions only: the tech state types and `TechFunc` in `internal/compute/blockapi` and `internal/compute/techstate` above.
+- v16: additions only: the package `internal/compute/masterchangeapi` below (`Func`, `Input`, `Params`, `Result`, `RulesVersion` and their types).
 
 ## Option candidate figures
 
@@ -216,3 +217,33 @@ Pure figures. `internal/compute` turns typed series into `Figure`s through seven
 - Net credit: the sum over the legs of `-Quantity x OpenPrice x Multiplier`, exact decimals, 2 places half-even; positive a credit, negative a debit. A leg with an empty or non-numeric open price gives the gap `missing_input`; a structure not in USD gives `unsupported_currency`; never "0".
 - Break-evens: every price where the expiry payoff is zero, ascending, 4 places. Only for two or more legs of one expiry and not `other`, `collar` or `covered_call`; any other gives `BreakEvenGap` `no_rule`. A single crossing equals `Structure.Figures.BreakEven` of the matcher.
 - `Expiry` is the shortest expiry of the legs; `DaysToExpiry` its calendar days from `AsOf` (0 or more). Rows come in `DaysToExpiry` ascending, then underlying, then id. Pure: no I/O, no clock.
+
+## Master changes
+
+`Func`, `Input`, `Params`, `Result` and their types are declared in the package `internal/compute/masterchangeapi` (declarations only, imports `contracts` only); `internal/compute/masterchange.Compute` is the one implementation and `masterchange.DefaultParams` the one source of the trial numbers. The rules are `masters_rules_v1`. Tests: `TestMasterChangeContractBothSides` (`masterchangeapi`) and `masterchange`.
+
+Pure: no I/O, no clock, exact rationals (`math/big`), no float. Ratios (`Weight`, `T`, `A`, `M`) are decimal text of 6 places, half-even; values are whole US dollars.
+
+- Input. One manager: quarters in ascending period order, each with its filings and `EntityChanged`, and the excluded CUSIPs. A period out of order, a form other than `13F-HR`, `13F-HR/A`, `13F-NT`, `13F-NT/A`, a `13F-HR/A` that is neither `RESTATEMENT` nor `NEW HOLDINGS`, a negative amount or value and a bad `Params` are a `Permanent` error.
+- Effective holdings. Filings are applied by acceptance time (if any of a quarter has none: originals first, then by accession). An original or `RESTATEMENT` replaces the whole list, `NEW HOLDINGS` adds to it and marks a CUSIP held only there `LateDisclosed`. A notice has no holdings. Only rows with `AmountType` `SH`, no `PutCall`, more than 0 shares and a CUSIP not excluded count; rows of one CUSIP are summed. `Weight` is value over V, the total of the counted rows.
+- Company. CUSIPs with the same first six characters are one company. A CUSIP whose issuer name (in either quarter compared) has the word `TR`, `TRUST`, `ETF`, `ETFS`, `FD`, `FDS`, `FUND` or `FUNDS` stands alone. This reads the name, as a 13F has no security type.
+- `T`. A new company: its weight in this quarter. An exited one: minus its weight in the quarter before. Else the sum over its CUSIPs of share change x implied price (value over shares of this quarter, of the quarter before when the CUSIP is gone) over the larger of the two V.
+- Protection rules. They work per CUSIP: the CUSIP they hit adds nothing to `T` and the company carries the reason, so `T` is 0 for a company of one CUSIP.
+- State. `A` is the sum of |`T`|; `M` the median of `A` of the up to 8 comparable quarters before.
+
+| Code | Kind | Rule (trial numbers in `Params`) |
+| --- | --- | --- |
+| `ok` | status | holdings and a comparison with the quarter before |
+| `missing` | status | no original and no restatement: no filing, a `13F-NT` only, or a supplement only; no holdings |
+| `not_comparable` | status | `EntityChanged`, the quarter before is missing or not in the input, or there is none; holdings but no changes, `A`, `M` or state, and nothing of it enters `M` |
+| `new`, `exit` | action | held in this quarter only, in the one before only |
+| `add`, `reduce`, `unchanged` | action | held in both: `T` above, below or equal to 0 |
+| `split` | reason | the share factor, or its inverse, is within 1% of a whole number from 2 to 50, and share factor x price factor (value now over value before) is from 0.65 to 1.35 |
+| `code_change` | reason | a CUSIP gone and a CUSIP new in one quarter with the same first six characters or the same name (upper case, no punctuation) and market values at most 20% of the old one apart; each pairs once, with the nearest value |
+| `late_disclosed` | reason | a company new in this quarter whose rows all come from `NEW HOLDINGS`; action `new`, `T` 0 |
+| `big_shift` | state | `A` >= 2 x `M` and `A` >= 0.10 |
+| `adjusted` | state | not `big_shift`, `A` >= 0.03 |
+| `steady` | state | the rest |
+| `unavailable` | state | fewer than 4 comparable quarters before; `M` is empty |
+
+`Changes` come by |`T`| descending, then `Key`; `Holdings` by CUSIP. Splitting one filer out of a combined filing, joining CIKs and the content of the exclusion list are the caller's work.
