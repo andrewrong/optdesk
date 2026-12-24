@@ -1,0 +1,54 @@
+# fill progress (ops.fill_progress, view rd.fill_progress_r1)
+
+Filling is incremental: one row per (dataset_id, subject_key) says up to which day the data is complete, and only
+later days are looked at. Types and `Store` (`List`, `Put` by primary key) are declared in
+`internal/store/fillprogressapi` and re-exported by `internal/store/fillprogress`; the implementation is
+`internal/store/fillprogresspg`. Only ot_runner writes (INSERT, UPDATE); ot_ro_pages and ot_runner read the view.
+Nothing is wired yet (R-optdesk-388).
+
+## Columns
+
+| column | meaning |
+|---|---|
+| start_day | first day with data; NULL until data has arrived. Earlier days are never requested |
+| done_through | last expected day up to which nothing is left to fill |
+| gap_from | first expected day after done_through without a value |
+| empty_tries, empty_day | days on which the source answered and gap_from stayed empty, and the latest of them (UTC) |
+| empty_through | last day that every one of those counted answers covered; only days up to it can be skipped |
+| skipped | days the source confirmed it does not have; never requested, never a hole |
+| tried_through | last day a failed request asked for (or the day before new days that failed alone); next_try_at holds days up to it |
+| new_tried_through, new_next_try_at, new_fail_count | the backoff of days after tried_through that failed on their own, apart from the gap |
+| last_try_at, next_try_at, fail_count, last_error | the last attempt and the backoff |
+| updated_at | the caller's time of the last change |
+
+## Rules (`internal/store/fillprogress`, pure)
+
+The caller passes the expected days (ascending, only up to the day that is due) and the days with a valid value.
+
+1. `Plan` requests each run of consecutive expected days without a value as one range, and moves done_through to the
+   expected day before the first gap. A subject without data is requested in full. start_day is the first day with a
+   value once the days before it are settled: the data was stored before any request; or one answer covered both
+   gap_from and that day (`Answered`); or every expected day before it is skipped. A failed request settles nothing,
+   so a later day that arrives first does not become the start.
+2. After a successful request the caller calls `Answered`; after a failed one `Failed`, both with the ranges asked,
+   then stores the row; `Answered` also takes the days that have a value once the answer is stored. `Plan` passes a
+   gap (adds its days up to empty_through to skipped) when empty_tries is at least 2 for the same gap_from and a
+   later day has a value. Days that joined the gap later stay requested. Without a later value it never passes.
+3. After failure 1, 2, 3 the wait is 1 hour, 4 hours, 1 day, then 7 days each time. It holds only days up to
+   tried_through, so a day that becomes due is requested as usual. After a failure, days after tried_through are new:
+   `Plan` never joins them into a range with the days up to it, and their failure counts in new_fail_count, not in the
+   gap's fail_count, so the first one waits 1 hour. This holds also when the gap is due again and fails together with
+   them. New days that failed share one count and time among themselves. Only a first failure has nothing to inherit:
+   all days of that call share it. Call `Failed` with all ranges of the request that failed, or once per failed range;
+   after an earlier failure both give the same row (on a first failure, ranges passed separately count apart). A day
+   still held is not requested and ends the range before it. When a request for the gap fails while new days are held,
+   the gap's wait stops before them, and the days asked for after them wait with them, at least 1 hour. An answer
+   covering gap_from, or no gap left, ends both backoffs; an answer for other days ends the new days'.
+   fail_count, next_try_at and empty_tries belong to one gap, identified by gap_from. When `Plan` finds another
+   gap_from (also after a partial fill) it clears them, so the first failure of the new gap waits 1 hour. A new gap
+   that had failed on its own as new days keeps that count and time.
+4. `Audit` takes expected days and values of [start_day, done_through]. At the first expected day that has no value
+   and is not in skipped, done_through moves back to the expected day before it (NULL if none) and the empty count and
+   backoff are cleared. It needs the same start_day, done_through and skipped as stored.
+
+The numbers 2 and the waits are trial values.
