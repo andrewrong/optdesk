@@ -533,3 +533,99 @@ func TestThirteenFValueUnit(t *testing.T) {
 		})
 	}
 }
+
+// fetchRows fetches a filing whose information table is built by hand from the given rows (SEC gave no
+// sample of the two filings that failed).
+func fetchRows(t *testing.T, rows ...string) (sources.ThirteenFDocument, error) {
+	t.Helper()
+	e := newEdgar(t)
+	e.override["13fhciq326.xml"] = "<informationTable>" + strings.Join(rows, "") + "</informationTable>"
+	return e.src.FetchFiling(context.Background(), "1709323", "0002043585-26-000030")
+}
+
+func infoTable(value, amount, otherManager string) string {
+	return `<infoTable><cusip>037833100</cusip><value>` + value + `</value><shrsOrPrnAmt><sshPrnamt>` + amount +
+		`</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><otherManager>` + otherManager +
+		`</otherManager><votingAuthority><Sole>7</Sole><Shared>0</Shared><None>0</None></votingAuthority></infoTable>`
+}
+
+// covers: A1
+func TestThirteenFOtherManagerSeparators(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, text string
+		want       []int
+	}{
+		{"comma", "1,2,3", []int{1, 2, 3}},
+		{"semicolon", "1;2;3", []int{1, 2, 3}},
+		{"space", "1 2 3", []int{1, 2, 3}},
+		{"mixed with empty parts", " 4, 5;;6\n7 ,", []int{4, 5, 6, 7}},
+		{"only separators", " ; , ", nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			doc, err := fetchRows(t, infoTable("5", "7", c.text))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := doc.Rows[0].OtherManagers; !slices.Equal(got, c.want) {
+				t.Errorf("managers %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// covers: A2
+func TestThirteenFOtherManagerTextKeepsRow(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("长", 50)
+	for _, c := range []struct {
+		name     string
+		texts    []string
+		managers []int // of the first row
+		note     string
+	}{
+		{"word", []string{"NONE"}, nil, `otherManager: dropped "NONE" in 1 rows`},
+		{"numbers kept", []string{"1, N/A; 2 0 -3"}, []int{1, 2}, `otherManager: dropped "N/A 0 -3" in 1 rows`},
+		{"rows counted, a text once", []string{"NONE", "1", "NONE", "N/A"}, nil,
+			`otherManager: dropped "NONE, N/A" in 3 rows`},
+		{"cut to 40 characters", []string{long}, nil, `otherManager: dropped "` + strings.Repeat("长", 40) + `" in 1 rows`},
+		{"number above int32", []string{"2147483647, 2147483648 010203040506"}, []int{2147483647},
+			`otherManager: dropped "2147483648 010203040506" in 1 rows`},
+		{"nothing dropped", []string{"1,2"}, []int{1, 2}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			var rows []string
+			for _, text := range c.texts {
+				rows = append(rows, infoTable("5", "7", text))
+			}
+			doc, err := fetchRows(t, rows...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(doc.Rows) != len(c.texts) || doc.Rows[0].Amount != 7 || !slices.Equal(doc.Rows[0].OtherManagers, c.managers) {
+				t.Errorf("rows %+v", doc.Rows)
+			}
+			if doc.Note != c.note {
+				t.Errorf("note %q, want %q", doc.Note, c.note)
+			}
+		})
+	}
+}
+
+func TestThirteenFRequiredNumbersStillFail(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]string{
+		"value is text":    infoTable("N/A", "7", "1"),
+		"value is decimal": infoTable("5.5", "7", "1"),
+		"amount is text":   infoTable("5", "NONE", "1"),
+		"amount is empty":  infoTable("5", "", "1"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := fetchRows(t, row)
+			wantKind(t, err, contracts.Permanent)
+		})
+	}
+}

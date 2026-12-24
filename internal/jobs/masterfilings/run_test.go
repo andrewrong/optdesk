@@ -1,10 +1,14 @@
 package masterfilings
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"os"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +29,8 @@ type fakeSource struct {
 	lists    map[string][]sources.ThirteenFFiling
 	names    map[string]string // filer name on the cover, by CIK
 	listErr  map[string]error
-	fetchErr map[string]error // by accession
+	fetchErr map[string]error  // by accession
+	notes    map[string]string // note of the filing, by accession
 	fetched  []string
 }
 
@@ -45,6 +50,7 @@ func (s *fakeSource) FetchFiling(_ context.Context, cik, accession string) (sour
 		Rows: []sources.ThirteenFRow{{Issuer: "APPLE INC", CUSIP: "037833100", ValueUSD: 5000, Amount: 10,
 			AmountType: "SH", OtherManagers: []int{1}}},
 		FetchedAt: fakeClock{}.Now(),
+		Note:      s.notes[accession],
 	}, nil
 }
 
@@ -237,12 +243,12 @@ func TestRunIsolatesFailures(t *testing.T) {
 			t.Errorf("error %q does not name %s", res.Err, key)
 		}
 	}
-	if want := []string{"a-1", "c-1"}; !slices.Equal(st.accessions(), want) {
+	if want := []string{"a-1", "a-3", "c-1"}; !slices.Equal(st.accessions(), want) {
 		t.Fatalf("saved %v, want %v", st.accessions(), want)
 	}
 	src.fetchErr, src.listErr, src.fetched = nil, nil, nil
-	if res := run(t, src, st, managers...); res.Err != nil || !slices.Equal(src.fetched, []string{"a-2", "a-3"}) {
-		t.Fatalf("result %+v fetched %v, want a-2 and a-3", res, src.fetched)
+	if res := run(t, src, st, managers...); res.Err != nil || !slices.Equal(src.fetched, []string{"a-2"}) {
+		t.Fatalf("result %+v fetched %v, want only a-2", res, src.fetched)
 	}
 }
 
@@ -272,5 +278,90 @@ func TestRulesOfTheManifest(t *testing.T) {
 	if j.ID() != "master_filings" || r.Calendar != "XNYS" || r.Zone != "America/New_York" ||
 		r.Offset != 8*time.Hour+30*time.Minute || r.RunBound != 40*time.Minute || r.RestartSensitive {
 		t.Fatalf("id %s rules %+v", j.ID(), r)
+	}
+}
+
+// covers: A4
+func TestRunContinuesAfterBadFiling(t *testing.T) {
+	t.Parallel()
+	log, err := os.ReadFile("testdata/scheduler-failed-filings.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := regexp.MustCompile(`fetch ([0-9-]+): (.+)"`).FindAllStringSubmatch(string(log), -1)
+	if len(failed) != 2 {
+		t.Fatalf("log %q", log)
+	}
+	bad, other := failed[0][1], failed[1][1]
+	for _, c := range []struct {
+		name  string
+		kinds [2]contracts.ErrorKind
+		want  contracts.ErrorKind
+	}{
+		{"permanent", [2]contracts.ErrorKind{contracts.Permanent, contracts.Permanent}, contracts.Permanent},
+		{"one retryable", [2]contracts.ErrorKind{contracts.Permanent, contracts.Retryable}, contracts.Retryable},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			src := &fakeSource{
+				names: map[string]string{"100": "ALPHA"},
+				lists: map[string][]sources.ThirteenFFiling{"100": {
+					listed(bad, "13F-HR", "2023-12-31", "2024-02-14"),
+					listed("a-2", "13F-HR", "2024-03-31", "2024-05-15"),
+					listed(other, "13F-HR", "2024-06-30", "2024-08-14"),
+					listed("a-4", "13F-HR", "2024-09-30", "2024-11-14"),
+				}},
+				fetchErr: map[string]error{
+					bad:   &typedError{kind: c.kinds[0], err: errors.New(failed[0][2])},
+					other: &typedError{kind: c.kinds[1], err: errors.New(failed[1][2])},
+				},
+			}
+			st := &memStore{}
+			res := run(t, src, st, manager("alpha", Link{CIK: "100", NameMatch: "ALPHA"}))
+			if want := []string{"a-2", "a-4"}; !slices.Equal(st.accessions(), want) {
+				t.Errorf("saved %v, want %v", st.accessions(), want)
+			}
+			if res.Err == nil || res.Err.Kind() != c.want || res.Returned != 4 || res.Usable != 2 {
+				t.Fatalf("result %+v, want kind %v, 2 of 4 usable", res, c.want)
+			}
+			for _, want := range []string{"cik:0000000100", bad, other} {
+				if !strings.Contains(res.Err.Error(), want) {
+					t.Errorf("error %q does not name %s", res.Err, want)
+				}
+			}
+		})
+	}
+}
+
+// covers: A5
+func TestRunLogsFilingNotes(t *testing.T) {
+	t.Parallel()
+	const note = `otherManager: dropped "NONE" in 3 rows`
+	src := &fakeSource{
+		names: map[string]string{"100": "ALPHA"},
+		lists: map[string][]sources.ThirteenFFiling{"100": {
+			listed("a-1", "13F-HR", "2023-12-31", "2024-02-14"),
+			listed("a-2", "13F-HR", "2024-03-31", "2024-05-15"),
+		}},
+		notes: map[string]string{"a-2": note},
+	}
+	var out bytes.Buffer
+	st := &memStore{}
+	j, err := New(src, st, []Manager{manager("alpha", Link{CIK: "100", NameMatch: "ALPHA"})}, fakeClock{},
+		slog.New(slog.NewJSONHandler(&out, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := j.Run(context.Background(), "2026-12-24", []contracts.ExpectedKey{{SubjectKey: "cik:0000000100"}})
+	if res.Err != nil || res.Usable != 2 || len(st.saved) != 2 {
+		t.Fatalf("result %+v, saved %v", res, st.accessions())
+	}
+	var warning struct{ Level, CIK, Accession, Note string }
+	// One warning only: a second line would not decode.
+	if err := json.Unmarshal(out.Bytes(), &warning); err != nil {
+		t.Fatalf("log %q: %v", out.String(), err)
+	}
+	if warning.Level != "WARN" || warning.CIK != "100" || warning.Accession != "a-2" || warning.Note != note {
+		t.Errorf("warning %+v", warning)
 	}
 }
