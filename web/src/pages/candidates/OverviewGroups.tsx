@@ -5,11 +5,12 @@ import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { OverviewControls } from '@/pages/candidates/OverviewControls'
 import { RecaptureButton } from '@/pages/candidates/Recapture'
-import { BuyPrice, NONE, VerdictPill, groupAnchor, toneClasses } from '@/pages/candidates/overviewParts'
-import { shownRows, type OverviewView } from '@/pages/candidates/overviewView'
+import { BuyPrice, NONE, VerdictPill, groupAnchor, isRowClick, toneClasses } from '@/pages/candidates/overviewParts'
+import { revealing, shownRows, type OverviewView } from '@/pages/candidates/overviewView'
 import { Badges, FieldItem, Hint, type Defs } from '@/pages/candidates/TierRows'
 import { cn } from '@/lib/utils'
 import type {
@@ -35,7 +36,9 @@ function Pair({ pair }: { pair: OverviewPair }) {
   )
 }
 
-function Details({ detail, defs, columns }: { detail: TierRow; defs: Defs; columns: number }) {
+type DetailsProps = { detail: TierRow; defs: Defs; columns: number; stockUrl: string | null | undefined }
+
+function Details({ detail, defs, columns, stockUrl }: DetailsProps) {
   return (
     <TableRow data-overview-detail={detail.id} className="bg-muted/30 hover:bg-muted/30">
       <TableCell colSpan={columns} className="whitespace-normal">
@@ -50,20 +53,37 @@ function Details({ detail, defs, columns }: { detail: TierRow; defs: Defs; colum
               <FieldItem key={field[0]} field={field} defs={defs} />
             ))}
           </div>
+          {stockUrl ? (
+            <a href={stockUrl} className="inline-block text-xs font-semibold text-primary hover:underline">
+              看这只股票的全部期权
+            </a>
+          ) : null}
         </div>
       </TableCell>
     </TableRow>
   )
 }
 
-function Row({ row, texts, detail, defs }: { row: OverviewRow; texts: OverviewTexts; detail: TierRow | undefined; defs: Defs }) {
+type RowProps = {
+  row: OverviewRow
+  texts: OverviewTexts
+  detail: TierRow | undefined
+  defs: Defs
+  stockUrl: string | null | undefined
+}
+
+function Row({ row, texts, detail, defs, stockUrl }: RowProps) {
   const [open, setOpen] = useState(false)
   return (
     <>
     <TableRow
       data-overview-row={row.id}
       data-out-of-range={row.in_range ? undefined : true}
-      className={cn(!row.in_range && 'bg-muted/40 text-muted-foreground')}
+      className={cn(!row.in_range && 'bg-muted/40 text-muted-foreground', detail && 'cursor-pointer')}
+      // The arrow stays the way in for the keyboard; a click on it is its own.
+      onClick={(event) => {
+        if (detail && isRowClick(event)) setOpen(!open)
+      }}
     >
       <TableCell className="align-top">
         {detail ? (
@@ -104,14 +124,24 @@ function Row({ row, texts, detail, defs }: { row: OverviewRow; texts: OverviewTe
       <TableCell className="num text-right align-top font-semibold">{row.yield ?? NONE}</TableCell>
       <TableCell className="align-top whitespace-normal text-warn">{row.out_reason}</TableCell>
     </TableRow>
-    {detail && open ? <Details detail={detail} defs={defs} columns={texts.columns.length} /> : null}
+    {detail && open ? <Details detail={detail} defs={defs} columns={texts.columns.length} stockUrl={stockUrl} /> : null}
     </>
   )
 }
 
 // The head line of a group: the company with its verdict, figures and number of rows in each kind of
-// tier; at the end the puts hidden for being too close to the price and the re-capture button.
-function Head({ company, texts, market }: { company: OverviewCompany; texts: OverviewTexts; market?: 'us' | 'jp' }) {
+// tier, and whether it is shown past the filters; at the end the puts hidden for being too close to the price and the re-capture button.
+function Head({
+  company,
+  texts,
+  market,
+  onUnrelax,
+}: {
+  company: OverviewCompany
+  texts: OverviewTexts
+  market?: 'us' | 'jp'
+  onUnrelax: (() => void) | undefined
+}) {
   const label = (id: string) => texts.group_labels.find((l) => l.id === id)?.label
   const figure = (id: string, value: React.ReactNode) => (
     <span>
@@ -156,6 +186,14 @@ function Head({ company, texts, market }: { company: OverviewCompany; texts: Ove
           <span key={kind}>{figure(kind, <span className="num">{company.counts[kind]}</span>)}</span>
         ))}
       </span>
+      {onUnrelax ? (
+        <span data-relaxed className="inline-flex items-center gap-2 text-xs text-warn">
+          已放宽显示这家
+          <Button type="button" size="xs" variant="outline" onClick={onUnrelax}>
+            收回
+          </Button>
+        </span>
+      ) : null}
       <span className="ml-auto flex flex-wrap items-center gap-3">
         {company.hidden_text ? (
           <a href={company.all_url} className="text-xs font-semibold text-primary hover:underline">
@@ -174,20 +212,27 @@ export function OverviewGroups({
   market,
   view,
   onChange,
+  highlighted,
+  relaxed,
+  onUnrelax,
 }: {
   tiers: TierView
   overview: Overview
   market?: 'us' | 'jp'
   view: OverviewView
   onChange: (view: OverviewView) => void
+  highlighted: string | undefined
+  relaxed: ReadonlySet<string>
+  onUnrelax: (key: string) => void
 }) {
   const { texts } = overview
   const details = new Map(
     tiers.tiers.flatMap((tier) => tier.rows).flatMap((row) => (row.fields?.length ? [[row.id, row] as const] : [])),
   )
   const groups = overview.groups.flatMap((group) => {
-    const rows = shownRows(group, view)
-    return rows.length > 0 ? [{ group, rows }] : []
+    const own = relaxed.has(group.key) ? revealing(group, view) : undefined
+    const rows = shownRows(group, own ?? view)
+    return rows.length > 0 ? [{ group, rows, isRelaxed: own !== undefined }] : []
   })
   return (
     <section data-overview-groups className="min-w-0 space-y-2">
@@ -206,19 +251,35 @@ export function OverviewGroups({
                 ))}
               </TableRow>
             </TableHeader>
-            {groups.map(({ group, rows }) => {
+            {groups.map(({ group, rows, isRelaxed }) => {
               const company = overview.companies.find((c) => c.key === group.key)
               return (
                 <TableBody key={group.key} id={groupAnchor(market, group.key)} data-overview-group={group.key}>
                   {company ? (
-                    <TableRow data-overview-head className="border-t-2 bg-muted">
+                    <TableRow
+                      data-overview-head
+                      data-highlight={highlighted === group.key || undefined}
+                      className={cn('border-t-2 bg-muted duration-700', highlighted === group.key && 'bg-primary/20 hover:bg-primary/20')}
+                    >
                       <TableCell colSpan={texts.columns.length} className="whitespace-normal">
-                        <Head company={company} texts={texts} market={market} />
+                        <Head
+                          company={company}
+                          texts={texts}
+                          market={market}
+                          onUnrelax={isRelaxed ? () => onUnrelax(group.key) : undefined}
+                        />
                       </TableCell>
                     </TableRow>
                   ) : null}
                   {rows.map((row) => (
-                    <Row key={row.id} row={row} texts={texts} detail={details.get(row.id)} defs={tiers} />
+                    <Row
+                      key={row.id}
+                      row={row}
+                      texts={texts}
+                      detail={details.get(row.id)}
+                      defs={tiers}
+                      stockUrl={company?.stock_url}
+                    />
                   ))}
                 </TableBody>
               )
