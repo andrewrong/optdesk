@@ -4,7 +4,8 @@ Filling is incremental: one row per (dataset_id, subject_key) says up to which d
 later days are looked at. Types and `Store` (`List`, `Put` by primary key) are declared in
 `internal/store/fillprogressapi` and re-exported by `internal/store/fillprogress`; the implementation is
 `internal/store/fillprogresspg`. Only ot_runner writes (INSERT, UPDATE); ot_ro_pages and ot_runner read the view.
-Nothing is wired yet (R-optdesk-388).
+`ot scheduler` uses it for obs.price_bar and obs.fx_rate (`cmd/ot/fill_pass.go`, R-optdesk-388). A request for a day
+before the dataset contract's start whose key the run ledger marks present is forced, or the run would skip the key.
 
 ## Columns
 

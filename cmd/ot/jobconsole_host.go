@@ -54,6 +54,7 @@ type consoleHost struct {
 	rc       *recaptureDeps   // what re-capture requests need; nil refuses them
 	schedule *catchUpSchedule // when the jobs start; nil holds no day back in the catch-up pass
 	locks    runner.JobLocks  // the set of the scheduler that builds the jobs; nil leaves requests unwaiting
+	fill     *fillPass        // the incremental filling of the bars and rates; nil leaves them on the catch-up pass
 }
 
 // newConsoleHost returns a host over the queue, the gap syncer, the ops ledger and the clock. The ledger tells
