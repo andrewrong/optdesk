@@ -357,3 +357,86 @@ type Adapter interface {
 
 // ErrNotServed means the adapter has no identifier for the requested key, so it was never asked.
 var ErrNotServed = errors.New("sources: key not served by this adapter")
+
+// ThirteenFSource reads the 13F filings of one manager (a CIK, 1 to 10 digits). It returns
+// contracts.TypedError values only, and no text holds a response body or the User-Agent.
+type ThirteenFSource interface {
+	// ListFilings returns the 13F-HR, 13F-HR/A, 13F-NT and 13F-NT/A filings of the CIK, oldest filing day first.
+	ListFilings(ctx context.Context, cik string) ([]ThirteenFFiling, error)
+	// FetchFiling returns the cover and every holding row of one filing; accession is as SEC writes it
+	// (0001193125-26-463399). A notice, or a filing without an information table, has no rows.
+	FetchFiling(ctx context.Context, cik, accession string) (ThirteenFDocument, error)
+}
+
+// ThirteenFConfig holds the arguments of NewThirteenFFunc. UserAgent is passed in by the caller; this
+// package reads no environment. DataURL serves the submissions documents, ArchiveURL the filing folders.
+type ThirteenFConfig struct {
+	DataURL    string
+	ArchiveURL string
+	UserAgent  string
+	Clock      clock.Clock
+}
+
+// NewThirteenFFunc is the constructor of the 13F source (internal/sources/sec.NewThirteenF).
+type NewThirteenFFunc func(ThirteenFConfig) (ThirteenFSource, error)
+
+// ThirteenFFiling is one listed filing. Period is the report period of the filing, FilingDate the day it
+// was filed and AcceptedAt the acceptance instant; a value SEC does not give is left zero.
+type ThirteenFFiling struct {
+	Accession  string
+	Form       string
+	Period     contracts.Day
+	FilingDate contracts.Day
+	AcceptedAt time.Time
+}
+
+// ThirteenFCover is the cover and summary page of a filing. AmendmentNo is 0 and AmendmentType empty for
+// an original; else AmendmentType is "NEW HOLDINGS" or "RESTATEMENT". TableValueTotal is in US dollars:
+// a filing filed before 2023-01-03 states thousands, and the source multiplies it by 1000.
+// The totals are zero for a filing without a summary page.
+type ThirteenFCover struct {
+	SubmissionType  string
+	Period          contracts.Day
+	IsAmendment     bool
+	AmendmentNo     int
+	AmendmentType   string
+	ReportType      string
+	ManagerName     string
+	TableEntryTotal int
+	TableValueTotal int64
+	OtherManagers   []ThirteenFManager
+}
+
+// ThirteenFManager is one entry of the list of other included managers; Seq is the number the holding
+// rows refer to. A filer may give only some of Name, CIK and FileNumber.
+type ThirteenFManager struct {
+	Seq        int
+	Name       string
+	CIK        string
+	FileNumber string
+}
+
+// ThirteenFRow is one holding row as filed, except that ValueUSD is always in US dollars (see
+// ThirteenFCover); Amount counts shares or principal
+// as AmountType says ("SH" or "PRN"); PutCall is "", "Put" or "Call". OtherManagers are Seq numbers.
+type ThirteenFRow struct {
+	Issuer        string
+	Class         string
+	CUSIP         string
+	ValueUSD      int64
+	Amount        int64
+	AmountType    string
+	PutCall       string
+	Discretion    string
+	OtherManagers []int
+	VotingSole    int64
+	VotingShared  int64
+	VotingNone    int64
+}
+
+// ThirteenFDocument is one fetched filing.
+type ThirteenFDocument struct {
+	Cover     ThirteenFCover
+	Rows      []ThirteenFRow
+	FetchedAt time.Time
+}

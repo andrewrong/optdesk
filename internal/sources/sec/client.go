@@ -1,6 +1,6 @@
-// Package sec is the SEC source client: it fetches the companyfacts and submissions documents of a
-// CIK over net/http and maps them to contracts.FundamentalFact. It opens no database and reads no
-// environment.
+// Package sec is the SEC source client over net/http: it reads the 13F filings of a CIK (thirteenf.go), and
+// it fetches the companyfacts and submissions documents of a CIK and maps them to
+// contracts.FundamentalFact. It opens no database and reads no environment.
 package sec
 
 import (
@@ -41,6 +41,8 @@ type client struct {
 	clk    clock.Clock
 	pacer  *pacer
 	client *http.Client
+	// sleep waits for a paced request slot.
+	sleep func(context.Context, time.Duration) error
 }
 
 var _ sources.NewSECFunc = New
@@ -56,6 +58,7 @@ func New(cfg sources.SECConfig) (sources.FactSource, error) {
 		clk:    cfg.Clock,
 		pacer:  newPacer(cfg.Clock),
 		client: &http.Client{Timeout: 60 * time.Second},
+		sleep:  timerSleep,
 	}, nil
 }
 
@@ -100,6 +103,10 @@ func (c *client) wait(ctx context.Context) error {
 	if d <= 0 {
 		return ctx.Err()
 	}
+	return c.sleep(ctx, d)
+}
+
+func timerSleep(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
@@ -111,15 +118,20 @@ func (c *client) wait(ctx context.Context) error {
 }
 
 func (c *client) get(ctx context.Context, path string) (document, error) {
+	return c.getURL(ctx, c.base+path, "application/json")
+}
+
+// getURL makes one paced GET; the errors carry neither the body nor the address.
+func (c *client) getURL(ctx context.Context, url, accept string) (document, error) {
 	if err := c.wait(ctx); err != nil {
 		return document{}, &typedError{kind: contracts.Retryable, msg: "sec: request cancelled", cause: err}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return document{}, fail(contracts.Permanent, "sec: bad request")
 	}
 	req.Header.Set("User-Agent", c.agent)
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	resp, err := c.client.Do(req)
 	if err != nil {
 		// Report no text of the net/http error.
