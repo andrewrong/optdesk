@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -95,6 +96,9 @@ func bigScenarioOf(n int) Config {
 			Company: strconv.Itoa(uid), State: optiontierapi.StateSellable, Best: "87.5000",
 			NFit: len(shown[uid]), NOpen: counts[uid].Fits + counts[uid].Check - len(shown[uid]),
 			Shown: shown[uid], Folded: folded[uid],
+			// The overview lists every row of the company, in three orders.
+			InRange: shown[uid], OutRange: folded[uid],
+			ByMargin: slices.Concat(shown[uid], folded[uid]), ByBelowSpot: slices.Concat(shown[uid], folded[uid]),
 			Why: []optiontierapi.GreyCount{{Code: "in_the_money", N: len(folded[uid])}},
 		})
 	}
