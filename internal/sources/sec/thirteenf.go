@@ -163,7 +163,7 @@ func (c *thirteenF) FetchFiling(ctx context.Context, cik, accession string) (sou
 	if err != nil {
 		return none, err
 	}
-	if out.Rows, err = parseTable(doc.body); err != nil {
+	if out.Rows, out.Note, err = parseTable(doc.body); err != nil {
 		return none, err
 	}
 	for i := range out.Rows {
