@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
@@ -14,7 +15,7 @@ import (
 // Design: docs/design/job-console.md#Decisions 9 and entry 9.
 
 // consoleReconciler is the Reconciler the ticker holds: the swapReconciler with the console turn added. It
-// forwards Reconcile and Probe to the swapReconciler, so a probe that brings a job back still rebuilds the
+// forwards Reconcile, NextWake and Probe to the swapReconciler, so a probe that brings a job back still rebuilds the
 // reconciler (and, through build, hands the host the new job set). A nil host is a console that is off: no
 // turn is taken.
 type consoleReconciler struct {
@@ -32,6 +33,9 @@ func (c *consoleReconciler) Reconcile(ctx context.Context, day contracts.Day) er
 }
 
 func (c *consoleReconciler) Probe(ctx context.Context, id string) string { return c.sw.Probe(ctx, id) }
+
+// NextWake is the swapReconciler's.
+func (c *consoleReconciler) NextWake() (time.Time, string, bool) { return c.sw.NextWake() }
 
 // ConsoleTurn takes one request of the queue when the console is on.
 func (c *consoleReconciler) ConsoleTurn(ctx context.Context, hold runner.SlotHold) (bool, error) {

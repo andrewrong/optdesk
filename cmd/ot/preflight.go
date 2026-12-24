@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/clock"
@@ -244,6 +245,20 @@ func (s *swapReconciler) Reconcile(ctx context.Context, day contracts.Day) error
 	cur := s.cur
 	s.mu.Unlock()
 	return cur.Reconcile(ctx, day)
+}
+
+// NextWake is that of the current reconciler; ok is false when it cannot say when to check next.
+func (s *swapReconciler) NextWake() (time.Time, string, bool) {
+	s.mu.Lock()
+	cur := s.cur
+	s.mu.Unlock()
+	w, ok := cur.(interface {
+		NextWake() (time.Time, string, bool)
+	})
+	if !ok {
+		return time.Time{}, "", false
+	}
+	return w.NextWake()
 }
 
 // current returns the jobs the reconciler may run, the enabled ones plus every job a probe brought back, and

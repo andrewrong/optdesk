@@ -371,6 +371,9 @@ func TestJPSlotDroppedWhenXTKSRunsOut(t *testing.T) {
 	// Each walk of the slots logs the dropped calendar once; the minutes above may add walks, so one line or more.
 	lines := strings.SplitSeq(strings.TrimSpace(buf.String()), "\n")
 	for l := range lines {
+		if strings.Contains(l, `msg="check done"`) {
+			continue // the line of each check of the ticker
+		}
 		if !strings.Contains(l, "calendar XTKS: calendar: unknown_calendar, jobs dropped") {
 			t.Fatalf("unexpected log line %q in %s", l, buf.String())
 		}
