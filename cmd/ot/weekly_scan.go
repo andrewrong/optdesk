@@ -15,7 +15,8 @@ import (
 
 // Design: R-optdesk-89. Once a week the store is compared with every contract from its start day, and what is
 // missing goes to the requests of the catch-up pass (catchup_contract.go) with the same backoff, not_backfillable
-// record and cap. The datasets of the fill pass (fill_pass.go) are audited instead. The scan runs no job.
+// record and cap. The datasets of the fill pass (fill_pass.go), with a contract here or not, are audited instead. The
+// scan runs no job.
 
 // scanLedger keeps the time of the last finished scan; the scheduler ledger of the database implements it.
 type scanLedger interface {
@@ -79,7 +80,13 @@ func (h *consoleHost) scanToRun(ctx context.Context, p *contractPass) (*scanRun,
 	if !sched.ScanDue(h.clk.Now(), last, p.scanWeekday, loc) {
 		return nil, nil
 	}
-	h.scan = &scanRun{left: p.datasets()}
+	left := p.datasets()
+	for _, ds := range h.fill.audited() {
+		if !slices.Contains(left, ds) {
+			left = append(left, ds)
+		}
+	}
+	h.scan = &scanRun{left: left}
 	return h.scan, nil
 }
 
@@ -139,7 +146,7 @@ func (h *consoleHost) scanRound(ctx context.Context, p *contractPass, datasets [
 					return
 				}
 				// A dataset of the fill pass is audited within its progress instead of compared from the start day.
-				if p := h.fillPassOf(); p.filled()[ds] {
+				if p := h.fillPassOf(); slices.Contains(p.audited(), ds) {
 					finished(ds, h.auditFill(ctx, p, ds))
 					continue
 				}

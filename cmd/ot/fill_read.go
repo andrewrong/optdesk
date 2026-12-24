@@ -17,39 +17,103 @@ import (
 
 // fillState is what one pass reads of a set.
 type fillState struct {
-	rows     map[string]fillprogress.Progress
-	valued   map[string][]contracts.Day
-	sessions []contracts.Day
-	start    map[string]contracts.Day // the first expected day of a subject
+	rows   map[string]fillprogress.Progress
+	valued map[string][]contracts.Day
+	days   map[string][]contracts.Day // the days a subject is expected to have, up to the due day
+	start  map[string]contracts.Day   // the first expected day of a subject
 }
 
-// expected are the sessions of the subject up to the due day.
+// expected are the days of the subject from its start up to the due day.
 func (s fillState) expected(subject string) []contracts.Day {
-	i, _ := slices.BinarySearch(s.sessions, s.start[subject])
-	return s.sessions[i:]
+	i, _ := slices.BinarySearch(s.days[subject], s.start[subject])
+	return s.days[subject][i:]
 }
 
-// load reads the progress rows of the subjects, the days that have a value and the sessions up to due.
-func (p *fillPass) load(ctx context.Context, set fillSet, subjects []string, due contracts.Day) (st fillState, err error) {
+// load reads the progress rows of the subjects, the days that have a value and the expected days up to due.
+func (p *fillPass) load(ctx context.Context, set fillSet, subjects []string, due, today contracts.Day) (st fillState, err error) {
 	if st.rows, err = p.rows(ctx, set, subjects); err != nil {
 		return st, err
 	}
-	if st.valued, err = p.valued(ctx, set.dataset, fillReadFrom(st.rows, due), due); err != nil {
+	if st.valued, err = p.valued(ctx, set.viewName(), fillReadFrom(st.rows, due), due); err != nil {
 		return st, err
+	}
+	// The days of a contract do not depend on where the subjects start; the sessions of a calendar do.
+	if set.contracts != nil {
+		if st.days, err = p.expectedDays(ctx, set, subjects, "", due, today); err != nil {
+			return st, err
+		}
 	}
 	st.start = map[string]contracts.Day{}
 	first := due
 	for _, subject := range subjects {
 		start := startOf(st.rows[subject], st.valued[subject])
 		if start == "" {
-			// No data: ask for the due day only. The job pulls its whole first window for a subject without a bar.
+			// No data: ask for the newest expected day only. The job pulls its whole first window for a subject without
+			// data.
 			start = due
+			if days := st.days[subject]; len(days) > 0 {
+				start = days[len(days)-1]
+			}
 		}
 		st.start[subject] = start
 		first = min(first, start)
 	}
-	st.sessions, err = p.sessions(ctx, set.calendar, first, due)
+	if set.contracts == nil {
+		st.days, err = p.expectedDays(ctx, set, subjects, first, due, today)
+	}
 	return st, err
+}
+
+// expectedDays are the days up to to each subject should have: the days of its contract from the start of the
+// contract, else the sessions of the calendar from first. today decides which days of a published set are due.
+func (p *fillPass) expectedDays(ctx context.Context, set fillSet, subjects []string, first, to, today contracts.Day,
+) (map[string][]contracts.Day, error) {
+	out := map[string][]contracts.Day{}
+	if set.contracts == nil {
+		sessions, err := p.sessions(ctx, set.calendar, first, to)
+		for _, subject := range subjects {
+			out[subject] = sessions
+		}
+		return out, err
+	}
+	for _, c := range set.contracts {
+		if len(c.Expected.Subjects) == 0 {
+			continue
+		}
+		// The subjects of a contract share their days, so they are worked out once, for the first of them.
+		one := c
+		one.Expected.Subjects = c.Expected.Subjects[:1]
+		var days []contracts.Day
+		for _, k := range completeness.ExpectedKeys(one, completeness.ObservationDay(to)) {
+			if set.published && c.Deadline(k.Day) >= completeness.ObservationDay(today) {
+				continue // the value may still be on its way
+			}
+			days = append(days, contracts.Day(k.Day))
+		}
+		for _, s := range c.Expected.Subjects {
+			out[s.ID] = days
+		}
+	}
+	return out, nil
+}
+
+// requestDay is the day of the request for a range that ends on to: to itself when the calendar has a session that
+// day, else the next one, because no job is planned on a day without a session. The job fetches back from it.
+func (p *fillPass) requestDay(ctx context.Context, set fillSet, to contracts.Day) (contracts.Day, error) {
+	if set.contracts == nil {
+		return to, nil // the expected days are sessions
+	}
+	for i := range fillLookback {
+		d := addDays(to, i)
+		s, err := p.session(ctx, set.calendar, d)
+		if err != nil {
+			return "", err
+		}
+		if s.IsSession {
+			return d, nil
+		}
+	}
+	return to, nil
 }
 
 // rows reads the progress of the subjects; a subject without a row has an empty one.
@@ -179,3 +243,6 @@ func (p *fillPass) nextClose(ctx context.Context, calendar string, now time.Time
 	}
 	return now.Add(24 * time.Hour), nil // no session ahead: look again tomorrow
 }
+
+// utcDay is the UTC date of t.
+func utcDay(t time.Time) contracts.Day { return contracts.Day(t.UTC().Format(time.DateOnly)) }

@@ -49,7 +49,11 @@ func startFillPass(ctx context.Context, a *app, host *consoleHost, cal clock.Cal
 		a.log.Warn("fill pass not started: progress store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return closeSource
 	}
-	host.setFillPass(newFillPass(progress, src, cal, fillSets(cs, ids)))
+	sets := fillSets(cs, ids)
+	if series, ok := seriesFillSet(a); ok {
+		sets = append(sets, series)
+	}
+	host.setFillPass(newFillPass(progress, src, cal, append(sets, ivFillSets()...)))
 	return func() {
 		_ = progress.Close()
 		closeSource()
@@ -69,6 +73,43 @@ func fillSets(cs []completeness.Contract, calendars []string) []fillSet {
 			set.subjects = append(set.subjects, s.ID)
 		}
 		out = append(out, set)
+	}
+	return out
+}
+
+// seriesFillSet is the set of the macro series that have a contract (the daily, weekly and monthly ones of
+// fred_series). The others keep no progress: the daily run of fred_series refetches them, and the catch-up pass does
+// not ask that job at all.
+func seriesFillSet(a *app) (fillSet, bool) {
+	cs, err := fredContracts()
+	if err != nil || len(cs) == 0 {
+		a.log.Warn("series not filled: contracts not built", "component", "ot", "status", "failed")
+		return fillSet{}, false
+	}
+	set := fillSet{dataset: cs[0].Dataset, calendar: calUS, from: contracts.Day(cs[0].Expected.Start),
+		job: jobFredSeries, contracts: cs, published: true,
+		checkMarks: true}
+	for _, c := range cs {
+		for _, s := range c.Expected.Subjects {
+			set.subjects = append(set.subjects, s.ID)
+		}
+	}
+	return set, true
+}
+
+// The implied volatility of the fill pass: the keys of iv_history in the ledger dataset of all readings, and the name
+// package presence reads their days under.
+const (
+	readingsDataset = "readings.reading"
+	ivView          = "readings.iv_ibkr"
+)
+
+// ivFillSets are one set for each market instance of iv_history, over the stocks the instance plans.
+func ivFillSets() []fillSet {
+	var out []fillSet
+	for _, m := range marketsOf(jobIvHistory) {
+		out = append(out, fillSet{dataset: readingsDataset, view: ivView, calendar: m.Calendar, job: m.ID, planned: true,
+			checkMarks: true})
 	}
 	return out
 }

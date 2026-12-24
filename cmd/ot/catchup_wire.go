@@ -73,6 +73,18 @@ func (c sessionCalendar) shift(ctx context.Context, day completeness.Observation
 	return completeness.ObservationDay(cur)
 }
 
+// contract is c as the calendar of a completeness contract, reading under ctx.
+func (c sessionCalendar) contract(ctx context.Context) completeness.Calendar {
+	return completeness.FuncCalendar{
+		SessionsFn: func(from, to completeness.ObservationDay) []completeness.ObservationDay {
+			return c.sessions(ctx, from, to)
+		},
+		ShiftFn: func(day completeness.ObservationDay, n int) completeness.ObservationDay {
+			return c.shift(ctx, day, n)
+		},
+	}
+}
+
 // Datasets of the catch-up contracts, named in the calendar log lines.
 const (
 	barsDataset           = "obs.price_bar"
@@ -94,15 +106,7 @@ func catchUpContractCalendars(ctx context.Context, log *slog.Logger, cal clock.C
 	byID := func(dataset string) func(id string) completeness.Calendar {
 		return func(id string) completeness.Calendar {
 			ids = append(ids, id)
-			c := sessionCalendar{cal: cal, id: id, dataset: dataset, log: log}
-			return completeness.FuncCalendar{
-				SessionsFn: func(from, to completeness.ObservationDay) []completeness.ObservationDay {
-					return c.sessions(ctx, from, to)
-				},
-				ShiftFn: func(day completeness.ObservationDay, n int) completeness.ObservationDay {
-					return c.shift(ctx, day, n)
-				},
-			}
+			return sessionCalendar{cal: cal, id: id, dataset: dataset, log: log}.contract(ctx)
 		}
 	}
 	out, err := barsrefresh.Contracts(watch, byID(barsDataset))
