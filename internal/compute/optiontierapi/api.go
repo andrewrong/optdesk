@@ -68,6 +68,7 @@ type Row struct {
 	IV, Delta, Multiplier       string
 	QuoteReason, EventsReason   string
 	Marks                       []string
+	NextEarnings                contracts.Day // the company's next earnings day; "" is unknown
 }
 
 // Input is everything one build hands to the judge.
@@ -105,6 +106,8 @@ type Verdict struct {
 	FitAlias                          string            // the alias that covers the row (see Funds), "" when none
 	Funds                             string            // the one conclusion of funds: one of the Funds constants
 	Why                               map[string]string // figure id to reason code
+	UnderBuy                          bool              // the break-even is below the buy price
+	EarningsBeforeExpiry              bool              // the next earnings day is not after the expiry; false when unknown
 }
 
 // Funds conclusions of a row (Verdict.Funds): the best account decides; some account covering the row wins over
@@ -171,6 +174,16 @@ type CompanyBlock struct {
 	Shown   []string    // keys of the in-band fit and check rows, at most PerCompany, by YieldPct descending (empty last), then DTE, strike, key ascending
 	Folded  []string    // keys of every other row: grey rows first, then band-folded rows, each by the same rule
 	Why     []GreyCount // fold reasons with N > 0: grey codes in the order of precedence, then the band codes in the order above
+
+	// The overview of the company: every row once in InRange or OutRange, never nil. InRange has the fit and check
+	// rows of Shown and those folded only as over_cap, without the PerCompany limit; OutRange every other row.
+	// Both are ordered like Shown.
+	InRange, OutRange []string
+	// ByMargin and ByBelowSpot have every row: those of InRange first, then those of OutRange, each part by
+	// MarginPct or BelowSpotPct descending (empty last), then DTE, strike, key ascending.
+	ByMargin, ByBelowSpot []string
+	BestInRange           string // YieldPct of InRange[0]; "" when InRange is empty or it has no yield
+	SpotVsBuyPct          string // the spot against the buy price in percent at four decimals, positive above; "" without both
 }
 
 // Result: Verdicts are in input order; Order is the keys in display order (fits, check, then grey by

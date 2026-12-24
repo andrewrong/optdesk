@@ -68,6 +68,10 @@ func tierRowOf(c store.Candidate, key string, gd contracts.Day) optiontierapi.Ro
 		Spot: deref(c.Spot), Strike: c.Strike, Bid: c.BidEod, BuyPrice: deref(c.BuyPrice),
 		IV: deref(c.Iv), Delta: deref(c.Delta), Multiplier: strconv.Itoa(c.Multiplier),
 	}
+	// A stored date before the chain day is the last report, not the next one.
+	if c.NextEarnings != nil && *c.NextEarnings >= gd {
+		row.NextEarnings = *c.NextEarnings
+	}
 	gates, gErr := shared.ParseGates(c.Gates)
 	marks, mErr := parseMarks(c.Marks)
 	if gErr != nil || mErr != nil {
