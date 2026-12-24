@@ -462,8 +462,9 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 	}
 	if tn.reconcile {
 		started := t.clk.Now()
-		failed := t.reconcileAndSync(ctx, tn.day)
-		t.finishCheck(tn.reason, started, failed)
+		wctx, walk := shared.WithWalk(ctx)
+		failed := t.reconcileAndSync(wctx, tn.day)
+		t.finishCheck(tn.reason, started, failed, walk)
 	}
 	if tn.console && t.turner != nil {
 		if _, err := t.turner.ConsoleTurn(ctx, t.slotHold); err != nil {
@@ -636,8 +637,8 @@ func (t *ticker) windowEnd(ctx context.Context, j contracts.Job, calendarID stri
 	return s.CloseAt.Add(closeOffset)
 }
 
-// reconcileAndSync runs Reconcile for day, then Sync for each day the call walked; it reports whether
-// Reconcile failed.
+// reconcileAndSync runs Reconcile for day, then Sync for each day the call walked and did not skip; it reports
+// whether Reconcile failed.
 func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) (failed bool) {
 	var cursor contracts.Day
 	haveCursor := false
@@ -667,6 +668,9 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) (faile
 	}
 	if haveCursor {
 		for _, d := range t.walked(ctx, cursor, day) {
+			if shared.WalkOf(ctx).Skipped(d) {
+				continue
+			}
 			sctx, cancel := context.WithTimeout(ctx, syncTimeout)
 			_ = t.gaps.Sync(sctx, d, t.disabledCopy())
 			cancel()

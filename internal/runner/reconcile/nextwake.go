@@ -26,6 +26,8 @@ type wakeCalc struct {
 	start  time.Time // when the walk began
 	at     time.Time // zero while nothing is pending
 	reason string
+	// planFailed is set when a Plan failed in the check: the keys of that job are not known, so the day is not settled.
+	planFailed bool
 }
 
 func (w *wakeCalc) add(at time.Time, reason string) {
@@ -89,22 +91,22 @@ func (r *reconciler) noteWake(ctx context.Context, w *wakeCalc, day contracts.Da
 }
 
 // newKeys reports whether the day has a missing key that p, made before the runs, does not have: a job may plan
-// keys only once another one has run, so another check has to start them.
-func (r *reconciler) newKeys(ctx context.Context, day contracts.Day, p plan, sess daySessions) (bool, error) {
+// keys only once another one has run, so another check has to start them. failed reports that a Plan failed here.
+func (r *reconciler) newKeys(ctx context.Context, day contracts.Day, p plan, sess daySessions) (more, failed bool, err error) {
 	// A Plan that fails has been logged by the plan of this pass, or is by that of the next.
 	after, err := r.planLogged(ctx, day, sess, slog.New(slog.DiscardHandler))
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	present, err := r.presentOn(ctx, day)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	return slices.ContainsFunc(after.keys, func(k contracts.ExpectedKey) bool {
 		_, planned := p.job[k]
 		_, marked := present[k]
 		return !planned && !marked
-	}), nil
+	}), len(after.failed) > 0, nil
 }
 
 // planFailedOpen reports whether a job whose Plan failed can still make its window of the day: its keys are not
