@@ -98,7 +98,9 @@ func (j *job) carryKey(ctx context.Context, key string, res *contracts.JobResult
 	return j.carry(ctx, l, res)
 }
 
-// carry saves the filings of one CIK that are in the periods of the link, oldest filing day first.
+// carry saves the filings of one CIK that are in the periods of the link, oldest filing day first. A filing that cannot
+// be fetched does not stop the others, and the error names every such filing. A failure to list or to save, or a filer
+// of another name, stops at once.
 func (j *job) carry(ctx context.Context, l Link, res *contracts.JobResult) error {
 	all, err := j.src.ListFilings(ctx, l.CIK)
 	if err != nil {
@@ -127,6 +129,7 @@ func (j *job) carry(ctx context.Context, l Link, res *contracts.JobResult) error
 		j.log.InfoContext(ctx, "master filings of a CIK", "job", j.m.ID, "cik", l.CIK, "listed", len(all), "new", added,
 			"skipped", len(all)-added)
 	}()
+	var failed []error
 	for _, f := range wanted {
 		if saved[f.Accession] {
 			res.Usable++
@@ -134,19 +137,39 @@ func (j *job) carry(ctx context.Context, l Link, res *contracts.JobResult) error
 		}
 		doc, err := j.src.FetchFiling(ctx, l.CIK, f.Accession)
 		if err != nil {
-			return fmt.Errorf("fetch %s: %w", f.Accession, err)
+			failed = append(failed, fmt.Errorf("fetch %s: %w", f.Accession, err))
+			if ctx.Err() != nil {
+				break
+			}
+			continue
 		}
 		// A mistyped CIK must not put someone else's holdings in the store.
 		if !strings.Contains(strings.ToUpper(doc.Cover.ManagerName), strings.ToUpper(l.NameMatch)) {
-			return fmt.Errorf("filing %s: the filer %q does not hold %q", f.Accession, doc.Cover.ManagerName, l.NameMatch)
+			return joinFailed(append(failed,
+				fmt.Errorf("filing %s: the filer %q does not hold %q", f.Accession, doc.Cover.ManagerName, l.NameMatch)))
+		}
+		if doc.Note != "" {
+			j.log.WarnContext(ctx, "part of a 13F filing was dropped", "job", j.m.ID, "cik", l.CIK, "accession", f.Accession,
+				"note", doc.Note)
 		}
 		if _, err := j.st.SaveFiling(ctx, document(l.CIK, f, doc)); err != nil {
-			return fmt.Errorf("save %s: %w", f.Accession, asTyped(err, contracts.Retryable))
+			return joinFailed(append(failed, fmt.Errorf("save %s: %w", f.Accession, asTyped(err, contracts.Retryable))))
 		}
 		added++
 		res.Usable++
 	}
-	return nil
+	return joinFailed(failed)
+}
+
+// joinFailed joins the failures of one CIK; the result is retryable when one of them is, and nil when there is none.
+func joinFailed(failed []error) error {
+	err := errors.Join(failed...)
+	for _, e := range failed {
+		if asTyped(e, contracts.Permanent).Kind() == contracts.Retryable {
+			return &typedError{kind: contracts.Retryable, err: err}
+		}
+	}
+	return err
 }
 
 // Postcondition answers true: a run without error has saved every listed filing of the key, so a day with no new

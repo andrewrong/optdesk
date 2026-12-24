@@ -434,9 +434,12 @@ type ThirteenFRow struct {
 	VotingNone    int64
 }
 
-// ThirteenFDocument is one fetched filing.
+// ThirteenFDocument is one fetched filing. Note is empty unless a part of the filing that does not affect the
+// holdings could not be read and was dropped; it names the field, the dropped text of the filing (at most 40
+// characters) and the number of rows.
 type ThirteenFDocument struct {
 	Cover     ThirteenFCover
 	Rows      []ThirteenFRow
 	FetchedAt time.Time
+	Note      string
 }

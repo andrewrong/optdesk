@@ -2,9 +2,12 @@ package sec
 
 import (
 	"encoding/xml"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/sources"
@@ -143,24 +146,57 @@ func parseCover(body []byte) (sources.ThirteenFCover, error) {
 	return cover, nil
 }
 
-func parseTable(body []byte) ([]sources.ThirteenFRow, error) {
+// maxDroppedRunes bounds the text of the filing that a note repeats.
+const maxDroppedRunes = 40
+
+// parseTable reads the holding rows. note says what was dropped from them and is empty when nothing was.
+func parseTable(body []byte) (rows []sources.ThirteenFRow, note string, err error) {
 	var table xmlTable
 	if err := xml.Unmarshal(body, &table); err != nil {
-		return nil, parseError("information table is not the expected XML")
+		return nil, "", parseError("information table is not the expected XML")
 	}
-	rows := make([]sources.ThirteenFRow, 0, len(table.Rows))
+	rows = make([]sources.ThirteenFRow, 0, len(table.Rows))
+	var texts []string // distinct dropped texts, in the order of the rows
+	affected := 0
 	for _, in := range table.Rows {
-		row, err := parseRow(in)
+		row, dropped, err := parseRow(in)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		rows = append(rows, row)
+		if dropped == "" {
+			continue
+		}
+		affected++
+		if !slices.Contains(texts, dropped) {
+			texts = append(texts, dropped)
+		}
 	}
-	return rows, nil
+	if affected > 0 {
+		text := []rune(strings.Join(texts, ", "))
+		note = fmt.Sprintf("otherManager: dropped %q in %d rows", string(text[:min(len(text), maxDroppedRunes)]), affected)
+	}
+	return rows, note, nil
 }
 
-func parseRow(in xmlInfo) (sources.ThirteenFRow, error) {
-	row := sources.ThirteenFRow{
+// parseOtherManagers reads the sequence numbers of the other managers, which filers separate in several ways.
+// A part that is no positive whole number of 32 bits (the width the store holds) is returned in dropped: it does not affect the holding.
+func parseOtherManagers(text string) (seqs []int, dropped string) {
+	var bad []string
+	for _, part := range strings.FieldsFunc(text, isManagerSeparator) {
+		if n, err := strconv.ParseInt(part, 10, 32); err == nil && n > 0 {
+			seqs = append(seqs, int(n))
+		} else {
+			bad = append(bad, part)
+		}
+	}
+	return seqs, strings.Join(bad, " ")
+}
+
+func isManagerSeparator(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) }
+
+func parseRow(in xmlInfo) (row sources.ThirteenFRow, dropped string, err error) {
+	row = sources.ThirteenFRow{
 		Issuer:     strings.TrimSpace(in.Issuer),
 		Class:      strings.TrimSpace(in.Class),
 		CUSIP:      strings.TrimSpace(in.CUSIP),
@@ -169,13 +205,13 @@ func parseRow(in xmlInfo) (sources.ThirteenFRow, error) {
 		PutCall:    strings.TrimSpace(in.PutCall),
 	}
 	if row.CUSIP == "" {
-		return row, parseError("row has no cusip")
+		return row, "", parseError("row has no cusip")
 	}
 	if row.AmountType != "SH" && row.AmountType != "PRN" {
-		return row, parseError("sshPrnamtType is neither SH nor PRN")
+		return row, "", parseError("sshPrnamtType is neither SH nor PRN")
 	}
 	if row.PutCall != "" && row.PutCall != "Put" && row.PutCall != "Call" {
-		return row, parseError("putCall is neither Put nor Call")
+		return row, "", parseError("putCall is neither Put nor Call")
 	}
 	for _, f := range []struct {
 		to    *int64
@@ -190,19 +226,10 @@ func parseRow(in xmlInfo) (sources.ThirteenFRow, error) {
 	} {
 		n, err := number(f.text, f.field)
 		if err != nil {
-			return row, err
+			return row, "", err
 		}
 		*f.to = n
 	}
-	// The field lists sequence numbers of the other managers, separated by commas.
-	if s := strings.TrimSpace(in.Managers); s != "" {
-		for part := range strings.SplitSeq(s, ",") {
-			n, err := number(part, "otherManager")
-			if err != nil {
-				return row, err
-			}
-			row.OtherManagers = append(row.OtherManagers, int(n))
-		}
-	}
-	return row, nil
+	row.OtherManagers, dropped = parseOtherManagers(in.Managers)
+	return row, dropped, nil
 }

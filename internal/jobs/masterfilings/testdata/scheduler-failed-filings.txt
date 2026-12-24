@@ -1,0 +1,2 @@
+error="master_filings: cik:0001656456: fetch 0001656456-24-000001: sec: 13F otherManager is not a whole number"
+error="master_filings: cik:0001096343: fetch 0001096343-24-000058: sec: 13F otherManager is not a whole number"
