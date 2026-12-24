@@ -161,6 +161,23 @@ func TestReadsGoThroughViewsAndEmptyIsNotNil(t *testing.T) {
 	}
 }
 
+// The latest plan time of each underlying is computed once per underlying, not once per row read.
+func TestSelectPlanSQLHasNoCorrelatedMax(t *testing.T) {
+	t.Parallel()
+	s, f := newStore()
+	if _, err := s.Plan(context.Background(), "2026-11-11", "0945"); err != nil {
+		t.Fatal(err)
+	}
+	// covers: A1
+	sql := f.sqls[0]
+	if strings.Contains(sql, "= i.") {
+		t.Errorf("a subquery refers to the outer row: %s", sql)
+	}
+	if !strings.Contains(sql, "max(planned_at)") || !strings.Contains(sql, "GROUP BY underlying_id") {
+		t.Errorf("the latest plan time is not one query grouped by underlying: %s", sql)
+	}
+}
+
 func TestMarksAndContracts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
