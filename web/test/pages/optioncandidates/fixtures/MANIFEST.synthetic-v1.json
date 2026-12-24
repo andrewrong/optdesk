@@ -13,6 +13,7 @@
     "tiers-null.ts",
     "tiers.ts",
     "valueline.ts",
-    "v2.ts"
+    "v2.ts",
+    "overview.ts"
   ]
 }
