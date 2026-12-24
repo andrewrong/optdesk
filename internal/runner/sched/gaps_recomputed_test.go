@@ -77,6 +77,7 @@ func TestGapClearsWhenReadingRecomputed(t *testing.T) {
 				t.Fatalf("a key of the day is still missing, so the gap stays; gaps = %+v", got)
 			}
 			r.ops.mark(other, store.StatusPresent)
+			r.clk.Advance(24 * time.Hour) // old days are rechecked once per UTC day
 			sync()
 			if got := r.led.gaps(); len(got) != 0 {
 				t.Fatalf("every key of the day is present, so the reported gap is cleared; gaps = %+v", got)
