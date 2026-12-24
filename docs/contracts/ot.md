@@ -57,6 +57,7 @@ With `--live-quotes` (off by default; refused, naming `--live-quotes`, with an `
 | `option_candidates` | `docs/contracts/ot/jobs/option_candidates.md` |
 | `book_risk` | `docs/contracts/ot/jobs/book_risk.md` |
 | `fundamentals` | `docs/contracts/ot/jobs/fundamentals.md` |
+| `master_filings` | `docs/contracts/ot/jobs/master_filings.md` |
 
 ## Pages
 
@@ -117,8 +118,8 @@ Environment names (names only; no value is written in this document, in a log or
 | `OT_PG_DSN_EVENTS` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the earnings store of `earnings_refresh`, role `ot_w_events`; optional: an empty line leaves that job out; `store.DSNEnvEvents`) |
 | `OT_PG_DSN_BAR` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the bar store of `bars_refresh` and `fx_refresh`, role `ot_w_bar`, opened with `barpg.Open` wrapped as `bar.OpenBarFunc`; `bar.DSNEnvBar`; optional: an empty line leaves `bars_refresh`, `fx_refresh` and the HV step of `compute_figures` out, with the log line `OT_PG_DSN_BAR is not set`; never printed) |
 | `OT_PG_DSN_CANDIDATE` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the store of `option_candidates`, role `ot_w_candidate`; optional: an empty line leaves that job out, with the line `OT_PG_DSN_CANDIDATE is not set`) (`store.DSNEnvCandidate`); `ot candidates` does not read it |
-| `OT_PG_DSN_FUNDAMENTAL` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the fact store of `fundamentals` and of the valuation step of `compute_figures`, role `ot_w_fundamental`; optional: an empty line leaves both out, with the log line `OT_PG_DSN_FUNDAMENTAL is not set`) |
-| `SEC_USER_AGENT` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the user agent of the SEC source of `fundamentals`; optional: an empty line leaves only that job out; never printed) |
+| `OT_PG_DSN_FUNDAMENTAL` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the fact store of `fundamentals` and of the valuation step of `compute_figures`, role `ot_w_fundamental`; the filing store of `master_filings` too; optional: an empty line leaves all of them out, with the log line `OT_PG_DSN_FUNDAMENTAL is not set`) |
+| `SEC_USER_AGENT` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the user agent of the SEC sources of `fundamentals` and `master_filings`; optional: an empty line leaves only those jobs out; never printed) |
 | `JQUANTS_API_KEY` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the J-Quants source, the `JP` source of `earnings_refresh`, built over the JP symbols of `watch.toml` in `EarningsConfig.Symbols`; optional: an empty line leaves only the JP source out, with the log line `JQUANTS_API_KEY is not set`, and JP entries get `unsupported` rows with source `none`; never printed) |
 | `ALPHA_VANTAGE_API_KEY` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (the Alpha Vantage source of `earnings_refresh`; optional: an empty line leaves that job out; never printed) |
 | `OT_CALENDAR_SOCKET` | the env file | `ot run-once`, `ot backfill`, `ot scheduler` (optional: the Unix socket of the pyside `CalendarService` (`ibkr.v1`, `contracts/proto/ibkr/v1/calendar.proto`) that `calendar_refresh` asks for the session days through `grpcbroker.NewCalendarSource`; default `$OT_HOME/run/ibkr.sock`, the broker socket. The client is lazy: the line is not read for a file and nothing is dialed at build, so a scheduler of a release with only `bin/ot` starts whether pyside is up or not; a failed dial, call or deadline fails that run as Retryable) |

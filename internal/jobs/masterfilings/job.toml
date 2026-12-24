@@ -1,0 +1,16 @@
+# Manifest of the master_filings job.
+version = 1
+id = "master_filings"
+
+[window]
+rule = "after_close"
+calendar = "XNYS"
+lateness_hours = 96
+
+[schedule]
+calendar = "XNYS"
+anchor = "time"
+zone = "America/New_York"
+offset = "8h30m"
+run_bound = "40m"
+restart_sensitive = false
