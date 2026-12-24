@@ -54,8 +54,11 @@ func (h *consoleHost) turn(ctx context.Context) (bool, error) {
 // It starts no goroutine. When no request was claimed it runs the catch-up pass if one is due.
 func (h *consoleHost) claimNext(ctx context.Context) (took bool, run runner.ConsoleRun) {
 	took, run = h.claimQueued(ctx)
-	if run == nil && h.catchUpDue() {
-		h.catchUpPass(ctx)
+	if run == nil {
+		h.fillTurn(ctx)
+		if h.catchUpDue() {
+			h.catchUpPass(ctx)
+		}
 	}
 	return took, run
 }
@@ -89,6 +92,7 @@ func (h *consoleHost) claimQueued(ctx context.Context) (took bool, run runner.Co
 		if !h.finish(ctx, r.ID, jobrequest.StateWithdrawn, reasonWithdrawn, nil) {
 			return took, nil
 		}
+		h.fillFinished(ctx, r.ID, outcome{state: jobrequest.StateWithdrawn})
 		took = true
 	}
 	holder := h.lockHolderOf()
@@ -159,7 +163,9 @@ func (h *consoleHost) finish(ctx context.Context, id int64, s jobrequest.State, 
 func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []contracts.Job, bf runner.ForceBackfiller) {
 	day := contracts.Day(r.Request.Day)
 	out := h.execute(ctx, r.Request, jobs, bf)
-	if !h.finish(ctx, r.ID, out.state, out.reason, out.lines) {
+	written := h.finish(ctx, r.ID, out.state, out.reason, out.lines)
+	h.fillFinished(ctx, r.ID, out) // also when the end is not written: the job has run
+	if !written {
 		return
 	}
 	wrote := hasGroup(out.lines, runner.GroupRan) || hasGroup(out.lines, runner.GroupRerun)

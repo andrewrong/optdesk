@@ -63,7 +63,8 @@ func (h *consoleHost) catchUpDue() bool {
 // wait of catchup_due.go has passed), and, for a job that fetches a window ending at the day, all but the newest. It
 // enqueues at most catchUpCap requests, runs under catchUpTimeout and runs no job. A pass that stops early is
 // continued by the next one. The datasets with a contract (catchup_contract.go) keep their own gaps and backoff: the
-// start-time and several-days filters do not apply to them.
+// start-time and several-days filters do not apply to them. The datasets of the fill pass (fill_pass.go) are left
+// out altogether.
 func (h *consoleHost) catchUpPass(ctx context.Context) {
 	ctx, cancel := clockTimeout(ctx, h.clk, catchUpTimeout)
 	defer cancel()
@@ -99,7 +100,7 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	st := ctxPoster{h.post}
 	cov := newPassCoverage(h.cov)
 	cp := h.contractPassOf()
-	seen := map[string]bool{}
+	seen := h.fillPassOf().filled() // fill_pass.go fills these from their progress
 	for _, j := range dataHealthJobs() {
 		for _, ds := range j.Datasets {
 			if seen[ds] {
