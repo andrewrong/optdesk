@@ -1128,6 +1128,9 @@
         },
         "put_hidden": {
           "$ref": "#/$defs/PutHidden"
+        },
+        "overview": {
+          "$ref": "#/$defs/Overview"
         }
       }
     },
@@ -2198,6 +2201,495 @@
         },
         "back_url": {
           "type": "string"
+        }
+      }
+    },
+    "Overview": {
+      "description": "Every contract of the tier view, one company line and one group per company in the order of the judge (R-optdesk-376). The page shows the orders as sent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "companies",
+        "groups",
+        "texts"
+      ],
+      "properties": {
+        "companies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewCompany"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewGroup"
+          }
+        },
+        "texts": {
+          "$ref": "#/$defs/OverviewTexts"
+        }
+      }
+    },
+    "OverviewCompany": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "ticker",
+        "verdict",
+        "spot",
+        "buy_price",
+        "buy_source",
+        "spot_vs_buy",
+        "next_earnings",
+        "best_yield",
+        "counts",
+        "anchor"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Text"
+        },
+        "ticker": {
+          "$ref": "#/$defs/Text"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "spot": {
+          "$ref": "#/$defs/Text"
+        },
+        "buy_price": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "buy_source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Badge"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spot_vs_buy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OverviewSpotVsBuy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_earnings": {
+          "$ref": "#/$defs/Text"
+        },
+        "best_yield": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/OverviewCounts"
+        },
+        "anchor": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "OverviewSpotVsBuy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "tone"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/Text"
+        },
+        "tone": {
+          "type": "string",
+          "enum": [
+            "warn",
+            "success"
+          ]
+        }
+      }
+    },
+    "OverviewCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fits",
+        "check",
+        "wide",
+        "grey"
+      ],
+      "properties": {
+        "fits": {
+          "$ref": "#/$defs/Text"
+        },
+        "check": {
+          "$ref": "#/$defs/Text"
+        },
+        "wide": {
+          "$ref": "#/$defs/Text"
+        },
+        "grey": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "OverviewGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "rows",
+        "orders"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Text"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewRow"
+          }
+        },
+        "orders": {
+          "$ref": "#/$defs/OverviewOrders"
+        }
+      }
+    },
+    "OverviewOrders": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "yield",
+        "margin",
+        "below_spot"
+      ],
+      "properties": {
+        "yield": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Text"
+          }
+        },
+        "margin": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Text"
+          }
+        },
+        "below_spot": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Text"
+          }
+        }
+      }
+    },
+    "OverviewRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tier",
+        "in_range",
+        "out_reason",
+        "contract",
+        "margin",
+        "below_spot",
+        "premium",
+        "yield",
+        "flags"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Text"
+        },
+        "tier": {
+          "$ref": "#/$defs/OverviewTier"
+        },
+        "in_range": {
+          "type": "boolean"
+        },
+        "out_reason": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contract": {
+          "$ref": "#/$defs/OverviewContract"
+        },
+        "margin": {
+          "$ref": "#/$defs/OverviewPair"
+        },
+        "below_spot": {
+          "$ref": "#/$defs/OverviewPair"
+        },
+        "premium": {
+          "$ref": "#/$defs/OverviewPair"
+        },
+        "yield": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flags": {
+          "$ref": "#/$defs/OverviewFlags"
+        }
+      }
+    },
+    "OverviewTier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "word",
+        "glyph"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Text"
+        },
+        "word": {
+          "$ref": "#/$defs/Text"
+        },
+        "glyph": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "OverviewContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strike",
+        "expiry",
+        "dte"
+      ],
+      "properties": {
+        "strike": {
+          "$ref": "#/$defs/Text"
+        },
+        "expiry": {
+          "$ref": "#/$defs/Text"
+        },
+        "dte": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "OverviewPair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "main",
+        "sub"
+      ],
+      "properties": {
+        "main": {
+          "$ref": "#/$defs/Text"
+        },
+        "sub": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "OverviewFlags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "below_buy",
+        "earnings_before_expiry"
+      ],
+      "properties": {
+        "below_buy": {
+          "type": "boolean"
+        },
+        "earnings_before_expiry": {
+          "type": "boolean"
+        }
+      }
+    },
+    "OverviewTexts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "companies_title",
+        "companies_note",
+        "contracts_title",
+        "contracts_note",
+        "company_columns",
+        "columns",
+        "group_labels",
+        "scope_labels",
+        "tier_label",
+        "tier_filters",
+        "flag_filters",
+        "sort_label",
+        "sorts",
+        "earnings_badge",
+        "outside_badge",
+        "range_title",
+        "range"
+      ],
+      "properties": {
+        "companies_title": {
+          "$ref": "#/$defs/Text"
+        },
+        "companies_note": {
+          "$ref": "#/$defs/Text"
+        },
+        "contracts_title": {
+          "$ref": "#/$defs/Text"
+        },
+        "contracts_note": {
+          "$ref": "#/$defs/Text"
+        },
+        "company_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewLabel"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewLabel"
+          }
+        },
+        "group_labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewLabel"
+          }
+        },
+        "scope_labels": {
+          "$ref": "#/$defs/OverviewScopes"
+        },
+        "tier_label": {
+          "$ref": "#/$defs/Text"
+        },
+        "tier_filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewLabel"
+          }
+        },
+        "flag_filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewLabel"
+          }
+        },
+        "sort_label": {
+          "$ref": "#/$defs/Text"
+        },
+        "sorts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewLabel"
+          }
+        },
+        "earnings_badge": {
+          "$ref": "#/$defs/Text"
+        },
+        "outside_badge": {
+          "$ref": "#/$defs/Text"
+        },
+        "range_title": {
+          "$ref": "#/$defs/Text"
+        },
+        "range": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverviewBound"
+          }
+        }
+      }
+    },
+    "OverviewLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Text"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "OverviewScopes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "in_range",
+        "all"
+      ],
+      "properties": {
+        "in_range": {
+          "$ref": "#/$defs/Text"
+        },
+        "all": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "OverviewBound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ],
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "value": {
+          "$ref": "#/$defs/Text"
         }
       }
     }

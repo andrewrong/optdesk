@@ -112,6 +112,8 @@ type tiersView struct {
 	Heads *tierHeads `json:"heads,omitempty"`
 	// ByCompany is the company-block layout, written only when the judge returned Blocks.
 	ByCompany *byCompanyView `json:"by_company,omitempty"`
+	// Overview is every contract by company (overview.go), written only when the judge returned Blocks.
+	Overview *overviewView `json:"overview,omitempty"`
 	// PutHidden counts the puts the distance rule hid in this group; omitted when none.
 	PutHidden *putHiddenView `json:"put_hidden,omitempty"`
 }
@@ -226,10 +228,12 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 	}
 	env.spots = spotsOf(ctx, c, gr.rows)
 	n := v.addTiers(buckets, res, f, env, verdicts, rowOf, posOf, gr.rows)
-	fillStrips(ctx, c, v, companiesOf(res, gr.rows, gr.day, day, gr.cur, env.spots, c.Zone), gr.cur)
+	companies := companiesOf(res, gr.rows, gr.day, day, gr.cur, env.spots, c.Zone)
+	fillStrips(ctx, c, v, companies, gr.cur)
 	v.Legend = legendOf(res, f, n)
 	v.KeptNote = keptNoteOf(v.Kept)
 	v.ByCompany = byCompanyOf(v, res, f, n, string(gr.day), gr.cur, verdicts, rowOf)
+	v.Overview = overviewViewOf(v, companies, res, verdicts, rowOf)
 	return v, nil
 }
 
