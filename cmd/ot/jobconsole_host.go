@@ -50,9 +50,10 @@ type consoleHost struct {
 	lastWarn time.Time
 	jobs     []contracts.Job
 	bf       runner.ForceBackfiller
-	cp       *contractPass   // the store-driven pass of the datasets with a contract; nil leaves them on the cells
-	rc       *recaptureDeps  // what re-capture requests need; nil refuses them
-	locks    runner.JobLocks // the set of the scheduler that builds the jobs; nil leaves requests unwaiting
+	cp       *contractPass    // the store-driven pass of the datasets with a contract; nil leaves them on the cells
+	rc       *recaptureDeps   // what re-capture requests need; nil refuses them
+	schedule *catchUpSchedule // when the jobs start; nil holds no day back in the catch-up pass
+	locks    runner.JobLocks  // the set of the scheduler that builds the jobs; nil leaves requests unwaiting
 }
 
 // newConsoleHost returns a host over the queue, the gap syncer, the ops ledger and the clock. The ledger tells

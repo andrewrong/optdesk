@@ -29,7 +29,7 @@ const (
 var windowEndingJobs = []string{"bars_refresh", "fx_refresh", "fred_series", "iv_history"}
 
 // catchUpCounts is what one pass did.
-type catchUpCounts struct{ requested, skippedToday, skippedWindow int }
+type catchUpCounts struct{ requested, skippedToday, skippedWindow, skippedNotDue, skippedRepeated int }
 
 // ctxPoster stops the posts of a pass whose context has ended, so the timeout holds between two requests.
 type ctxPoster struct{ jobrequest.Poster }
@@ -58,9 +58,12 @@ func (h *consoleHost) catchUpDue() bool {
 }
 
 // catchUpPass queues the repairable gap days of every dataset as ordinary requests: the days the owner's repair
-// would queue, minus those of a (job, day) already requested on today's New York day, and, for a job that fetches a
-// window ending at the day, all but the newest. It enqueues at most catchUpCap requests, runs under catchUpTimeout
-// and runs no job. A pass that stops early is continued by the next one.
+// would queue, minus those of a day the job has not started yet (catchup_due.go), minus those of a (job, day)
+// already requested on today's New York day, minus those that stayed a gap after requests on several days (until the
+// wait of catchup_due.go has passed), and, for a job that fetches a window ending at the day, all but the newest. It
+// enqueues at most catchUpCap requests, runs under catchUpTimeout and runs no job. A pass that stops early is
+// continued by the next one. The datasets with a contract (catchup_contract.go) keep their own gaps and backoff: the
+// start-time and several-days filters do not apply to them.
 func (h *consoleHost) catchUpPass(ctx context.Context) {
 	ctx, cancel := clockTimeout(ctx, h.clk, catchUpTimeout)
 	defer cancel()
@@ -75,7 +78,8 @@ func (h *consoleHost) catchUpPass(ctx context.Context) {
 		h.log.Warn("catch-up stopped", "component", "ot", "requested", n.requested)
 		return
 	}
-	h.log.Info("catch-up", "component", "ot", "requested", n.requested, "skipped_today", n.skippedToday, "skipped_window", n.skippedWindow)
+	h.log.Info("catch-up", "component", "ot", "requested", n.requested, "skipped_today", n.skippedToday, "skipped_window", n.skippedWindow,
+		"skipped_not_due", n.skippedNotDue, "skipped_repeated", n.skippedRepeated)
 }
 
 func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) {
@@ -83,20 +87,18 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	if err != nil {
 		return n, err
 	}
-	taken, err := h.requestedToday(ctx, today)
+	rows, err := h.post.Recent(ctx, catchUpRecent)
 	if err != nil {
 		return n, err
 	}
 	now := h.clk.Now().UTC()
+	taken, repeated, err := pastRequests(rows, today, now)
+	if err != nil {
+		return n, err
+	}
 	st := ctxPoster{h.post}
 	cov := newPassCoverage(h.cov)
 	cp := h.contractPassOf()
-	var rows []jobrequest.Row
-	if cp != nil {
-		if rows, err = h.post.Recent(ctx, catchUpRecent); err != nil {
-			return n, err
-		}
-	}
 	seen := map[string]bool{}
 	for _, j := range dataHealthJobs() {
 		for _, ds := range j.Datasets {
@@ -131,6 +133,10 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 				if err != nil {
 					return n, err
 				}
+				// before the window rule: a day not started yet must not hide the older ones.
+				cells = h.dropNotDue(ctx, cells, jobs[i].ID, today, &n)
+				// also before it: a day waiting out repeatedWait must not hide the older ones for that long.
+				cells = dropRepeated(cells, jobs[i].ID, repeated, &n)
 				// newest first: a newest day already requested today lets no older day through.
 				if slices.Contains(windowEndingJobs, jobs[i].ID) {
 					cells = newestGapOnly(cells, &n)
@@ -150,23 +156,25 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	return n, nil
 }
 
-// requestedToday is the set of (job, day) with a request, in any state, made on the New York day today.
-func (h *consoleHost) requestedToday(ctx context.Context, today contracts.Day) (map[string]bool, error) {
-	rows, err := h.post.Recent(ctx, catchUpRecent)
-	if err != nil {
-		return nil, err
-	}
+// pastRequests reads from the recent requests the (job, day) pairs the pass leaves out: those requested today and
+// those waiting out repeatedWait.
+func pastRequests(rows []jobrequest.Row, today contracts.Day, now time.Time) (taken, repeated map[string]bool, err error) {
 	loc, err := time.LoadLocation(marketZone)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	return requestedOn(rows, loc, today), repeatedDays(rows, loc, now), nil
+}
+
+// requestedOn is the set of (job, day) with a request, in any state, made on the New York day today.
+func requestedOn(rows []jobrequest.Row, loc *time.Location, today contracts.Day) map[string]bool {
 	taken := map[string]bool{}
 	for _, r := range rows {
 		if contracts.Day(r.RequestedAt.In(loc).Format(dayLayout)) == today {
 			taken[r.Request.JobID+"|"+r.Request.Day] = true
 		}
 	}
-	return taken, nil
+	return taken
 }
 
 // dropTaken removes the gap cells of a (job, day) already requested today.
