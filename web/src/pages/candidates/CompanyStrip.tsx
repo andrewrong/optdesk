@@ -13,7 +13,7 @@ export type StripLabels = NonNullable<TierView['strip_labels']>
 
 const tones = { warn: 'warn', info: 'secondary', none: 'outline' } as const
 const pillVariants = { fits: 'success', check: 'warn', grey: 'outline' } as const
-const verdictVariants = { success: 'success', warn: 'warn', muted: 'outline' } as const
+export const verdictVariants = { success: 'success', warn: 'warn', muted: 'outline' } as const
 const verdictEdges = { success: 'border-l-success', warn: 'border-l-warn', muted: 'border-l-muted-foreground' } as const
 
 // What a by_company block gives the strip: the verdict, its text as the third line, and the best yield.
@@ -21,7 +21,7 @@ export type StripVerdict = { verdict: Verdict; text: string; bestYield: string |
 
 const edges = { fits: 'border-l-success', check: 'border-l-warn', grey: 'border-l-muted-foreground' } as const
 
-function SourceBadge({ badge }: { badge: BadgeT }) {
+export function SourceBadge({ badge }: { badge: BadgeT }) {
   return (
     <TooltipProvider>
       <Tooltip>

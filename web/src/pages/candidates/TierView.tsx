@@ -1,11 +1,12 @@
 // The short-put tier view (Decisions 10 and 13 of docs/design/candidates-tiers.md): buy hint, the common marks,
-// the legend, the company cards, the card note, the tiers in payload order, then the idle line. It renders payload texts and computes nothing.
+// the legend, the overview when the payload has one, the company cards, the card note, the tiers in payload order, then the idle line. It renders payload texts and computes nothing.
 import { Info } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { CompanyStrip } from '@/pages/candidates/CompanyStrip'
 import { TierLegend } from '@/pages/candidates/TierLegend'
 import { CompanyBlock } from '@/pages/candidates/CompanyBlock'
+import { OverviewSection } from '@/pages/candidates/OverviewSection'
 import { TierHead, TierSection } from '@/pages/candidates/TierRows'
 import type { TierView as TierViewPayload } from '@/generated/option_candidates_page.v2'
 
@@ -42,6 +43,7 @@ export function TierView({ tiers, market }: { tiers: TierViewPayload; market?: '
           </p>
         ) : null}
         <TierLegend items={by ? by.legend : tiers.legend} />
+        {tiers.overview ? <OverviewSection overview={tiers.overview} market={market} /> : null}
         {tiers.heads ? (
           <div className="flex flex-wrap items-baseline gap-2" data-heads-companies>
             <h2 className="text-xl font-semibold">{tiers.heads.companies}</h2>
