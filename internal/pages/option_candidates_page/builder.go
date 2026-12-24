@@ -313,6 +313,7 @@ func fillShortPut(ctx context.Context, c Config, vm *viewModel, s groupSpec, gr 
 	if err != nil {
 		return err
 	}
+	tiers.setRange(list)
 	if s.currency == currencyJPY {
 		vm.ShortPutTiersJPY, vm.ShortPutListJPY = tiers, list
 	} else {

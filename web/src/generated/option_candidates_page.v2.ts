@@ -538,6 +538,7 @@ export interface TierView {
    */
   field_defs: FieldDef[];
   put_hidden?: PutHidden;
+  overview?: Overview;
 }
 export interface Company {
   key: Text1;
@@ -733,6 +734,108 @@ export interface FieldDef {
 export interface PutHidden {
   count: number;
   text: string;
+}
+/**
+ * Every contract of the tier view, one company line and one group per company in the order of the judge (R-optdesk-376). The page shows the orders as sent.
+ */
+export interface Overview {
+  companies: OverviewCompany[];
+  groups: OverviewGroup[];
+  texts: OverviewTexts;
+}
+export interface OverviewCompany {
+  key: Text1;
+  ticker: Text1;
+  verdict: Verdict;
+  spot: Text1;
+  buy_price: Text1 | null;
+  buy_source: Badge | null;
+  spot_vs_buy: OverviewSpotVsBuy | null;
+  next_earnings: Text1;
+  best_yield: Text1 | null;
+  counts: OverviewCounts;
+  anchor: Text1;
+}
+export interface OverviewSpotVsBuy {
+  text: Text1;
+  tone: "warn" | "success";
+}
+export interface OverviewCounts {
+  fits: Text1;
+  check: Text1;
+  wide: Text1;
+  grey: Text1;
+}
+export interface OverviewGroup {
+  key: Text1;
+  rows: OverviewRow[];
+  orders: OverviewOrders;
+}
+export interface OverviewRow {
+  id: Text1;
+  tier: OverviewTier;
+  in_range: boolean;
+  out_reason: Text1 | null;
+  contract: OverviewContract;
+  margin: OverviewPair;
+  below_spot: OverviewPair;
+  premium: OverviewPair;
+  yield: Text1 | null;
+  flags: OverviewFlags;
+}
+export interface OverviewTier {
+  id: Text1;
+  word: Text1;
+  glyph: Text1;
+}
+export interface OverviewContract {
+  strike: Text1;
+  expiry: Text1;
+  dte: Text1;
+}
+export interface OverviewPair {
+  main: Text1;
+  sub: Text1 | null;
+}
+export interface OverviewFlags {
+  below_buy: boolean;
+  earnings_before_expiry: boolean;
+}
+export interface OverviewOrders {
+  yield: Text1[];
+  margin: Text1[];
+  below_spot: Text1[];
+}
+export interface OverviewTexts {
+  companies_title: Text1;
+  companies_note: Text1;
+  contracts_title: Text1;
+  contracts_note: Text1;
+  company_columns: OverviewLabel[];
+  columns: OverviewLabel[];
+  group_labels: OverviewLabel[];
+  scope_labels: OverviewScopes;
+  tier_label: Text1;
+  tier_filters: OverviewLabel[];
+  flag_filters: OverviewLabel[];
+  sort_label: Text1;
+  sorts: OverviewLabel[];
+  earnings_badge: Text1;
+  outside_badge: Text1;
+  range_title: Text1;
+  range: OverviewBound[];
+}
+export interface OverviewLabel {
+  id: Text1;
+  label: Text1;
+}
+export interface OverviewScopes {
+  in_range: Text1;
+  all: Text1;
+}
+export interface OverviewBound {
+  label: Text1;
+  value: Text1;
 }
 export interface RecaptureState {
   market: "us" | "jp";

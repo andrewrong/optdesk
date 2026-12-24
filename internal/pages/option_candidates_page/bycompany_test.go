@@ -80,6 +80,7 @@ func blockScenarioWith(edit func([]store.Candidate, []optiontierapi.Verdict)) (C
 		{Company: "10", State: optiontierapi.StateNoBuyPrice, Folded: []string{k(10), k(11)},
 			Why: []optiontierapi.GreyCount{{Code: "no_buy_price", N: 2}}},
 	}
+	overviewOrdersOf(res.Blocks, k)
 	c := tierConfig(rows, blockTierer{res: res})
 	c.Names = &namesFake{names: map[int]string{7: "AAA", 8: "BBB", 9: "CCC", 10: "DDD"}}
 	c.Valuation, c.Buy = &fakeValuation{st: valueState(valueEntry("DDD", valueReview()))}, &fakeBuy{price: "45"}
@@ -87,6 +88,27 @@ func blockScenarioWith(edit func([]store.Candidate, []optiontierapi.Verdict)) (C
 		return []ScanProgressRead{{Market: "us", Planned: 200, Captured: 150, Running: true}, {Market: "jp", Planned: 40, Captured: 37, Usable: 36}}
 	}
 	return c, res
+}
+
+// overviewOrdersOf sets the overview fields of the four blocks of blockScenario, k giving the key of a row: the
+// shown and over-cap rows are in range, the rest out.
+func overviewOrdersOf(blocks []optiontierapi.CompanyBlock, k func(int) string) {
+	ids := func(at ...int) []string {
+		out := []string{}
+		for _, i := range at {
+			out = append(out, k(i))
+		}
+		return out
+	}
+	set := func(b *optiontierapi.CompanyBlock, in, out []string, best, vsBuy string) {
+		all := append(append([]string{}, in...), out...)
+		b.InRange, b.OutRange, b.ByMargin, b.ByBelowSpot = in, out, all, all
+		b.BestInRange, b.SpotVsBuyPct = best, vsBuy
+	}
+	set(&blocks[0], ids(0, 1, 4, 2), ids(3), "87.5000", "7.2222")
+	set(&blocks[1], ids(), ids(8, 9), "", "11.1111")
+	set(&blocks[2], ids(6, 7), ids(5), "85.0000", "225.0000")
+	set(&blocks[3], ids(), ids(10, 11), "", "")
 }
 
 func scenarioView(t *testing.T) *tiersView {

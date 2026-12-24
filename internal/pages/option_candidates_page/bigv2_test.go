@@ -26,16 +26,36 @@ func tiersBytes(t *testing.T, page []byte) int {
 	if err := json.Unmarshal(page, &top); err != nil {
 		t.Fatal(err)
 	}
-	return len(top["short_put_tiers"])
+	return len(top["short_put_tiers"]) - overviewBytes(t, top["short_put_tiers"])
+}
+
+// overviewBytes is what the overview property takes of a tier view; the first screen does not count it
+// (R-optdesk-376), TestOverviewRowSize bounds its rows instead.
+func overviewBytes(t *testing.T, view []byte) int {
+	t.Helper()
+	var v map[string]json.RawMessage
+	if err := json.Unmarshal(view, &v); err != nil {
+		t.Fatal(err)
+	}
+	raw, ok := v["overview"]
+	if !ok {
+		return 0
+	}
+	return len(`,"overview":`) + len(raw)
 }
 
 // TestBigPageUnder2MB: the v2 page of the representative fixture, as the builder sends it, is under 2,000,000
-// bytes (A1).
+// bytes (A1), its overview apart.
 func TestBigPageUnder2MB(t *testing.T) {
 	page := bigPage(t)
-	t.Logf("v2 page %d bytes (v1 %d)", len(page), len(bigPageV1(t)))
-	if len(page) >= firstScreenMax {
-		t.Fatalf("page is %d bytes, want under %d", len(page), firstScreenMax)
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(page, &top); err != nil {
+		t.Fatal(err)
+	}
+	size := len(page) - overviewBytes(t, top["short_put_tiers"])
+	t.Logf("v2 page %d bytes, %d without overview (v1 %d)", len(page), size, len(bigPageV1(t)))
+	if size >= firstScreenMax {
+		t.Fatalf("page is %d bytes without overview, want under %d", size, firstScreenMax)
 	}
 }
 

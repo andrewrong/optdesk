@@ -2434,6 +2434,776 @@
         }
       ]
     },
+    "overview": {
+      "companies": [
+        {
+          "key": "7",
+          "ticker": "AAA",
+          "verdict": {
+            "id": "sellable",
+            "word": "有可卖",
+            "glyph": "✓",
+            "tone": "success"
+          },
+          "spot": "$96.50",
+          "buy_price": "$90.00",
+          "buy_source": {
+            "code": "hand",
+            "label": "手填",
+            "gloss": "你自己在 计划页的价格线里手填的买入价。",
+            "tone": "info"
+          },
+          "spot_vs_buy": {
+            "text": "高 7%",
+            "tone": "warn"
+          },
+          "next_earnings": "未知",
+          "best_yield": "87.5%",
+          "counts": {
+            "fits": "3",
+            "check": "1",
+            "wide": "0",
+            "grey": "1"
+          },
+          "anchor": "7"
+        },
+        {
+          "key": "9",
+          "ticker": "CCC",
+          "verdict": {
+            "id": "out_band",
+            "word": "筛选范围内暂无可卖",
+            "glyph": "!",
+            "tone": "warn"
+          },
+          "spot": "$50.00",
+          "buy_price": "$45.00",
+          "buy_source": {
+            "code": "hand",
+            "label": "手填",
+            "gloss": "你自己在 计划页的价格线里手填的买入价。",
+            "tone": "info"
+          },
+          "spot_vs_buy": {
+            "text": "高 11%",
+            "tone": "warn"
+          },
+          "next_earnings": "未知",
+          "best_yield": null,
+          "counts": {
+            "fits": "1",
+            "check": "1",
+            "wide": "0",
+            "grey": "0"
+          },
+          "anchor": "9"
+        },
+        {
+          "key": "8",
+          "ticker": "BBB",
+          "verdict": {
+            "id": "sellable",
+            "word": "有可卖",
+            "glyph": "✓",
+            "tone": "success"
+          },
+          "spot": "$130.00",
+          "buy_price": "$40.00",
+          "buy_source": {
+            "code": "hand",
+            "label": "手填",
+            "gloss": "你自己在 计划页的价格线里手填的买入价。",
+            "tone": "info"
+          },
+          "spot_vs_buy": {
+            "text": "高 225%",
+            "tone": "warn"
+          },
+          "next_earnings": "未知",
+          "best_yield": "85.0%",
+          "counts": {
+            "fits": "2",
+            "check": "0",
+            "wide": "0",
+            "grey": "1"
+          },
+          "anchor": "8"
+        },
+        {
+          "key": "10",
+          "ticker": "DDD",
+          "verdict": {
+            "id": "no_buy_price",
+            "word": "未设买入价·未判定",
+            "glyph": "–",
+            "tone": "muted"
+          },
+          "spot": "$41.20",
+          "buy_price": null,
+          "buy_source": null,
+          "spot_vs_buy": null,
+          "next_earnings": "未知",
+          "best_yield": null,
+          "counts": {
+            "fits": "0",
+            "check": "0",
+            "wide": "0",
+            "grey": "2"
+          },
+          "anchor": "10"
+        }
+      ],
+      "groups": [
+        {
+          "key": "7",
+          "rows": [
+            {
+              "id": "tier-short_put-1-0",
+              "tier": {
+                "id": "fits",
+                "word": "适合",
+                "glyph": "✓"
+              },
+              "in_range": true,
+              "out_reason": null,
+              "contract": {
+                "strike": "$85.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $90.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-2-1",
+              "tier": {
+                "id": "check",
+                "word": "待查",
+                "glyph": "!"
+              },
+              "in_range": true,
+              "out_reason": null,
+              "contract": {
+                "strike": "$88.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $90.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-5-4",
+              "tier": {
+                "id": "fits",
+                "word": "适合",
+                "glyph": "✓"
+              },
+              "in_range": true,
+              "out_reason": null,
+              "contract": {
+                "strike": "$95.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $90.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-3-2",
+              "tier": {
+                "id": "fits",
+                "word": "适合",
+                "glyph": "✓"
+              },
+              "in_range": true,
+              "out_reason": null,
+              "contract": {
+                "strike": "$90.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $90.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-4-3",
+              "tier": {
+                "id": "grey_in_the_money",
+                "word": "未判定",
+                "glyph": "–"
+              },
+              "in_range": false,
+              "out_reason": "价内",
+              "contract": {
+                "strike": "$100.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "below_spot": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "premium": {
+                "main": "$540.00",
+                "sub": "22.4% / 年"
+              },
+              "yield": "22.4%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            }
+          ],
+          "orders": {
+            "yield": [
+              "tier-short_put-1-0",
+              "tier-short_put-2-1",
+              "tier-short_put-5-4",
+              "tier-short_put-3-2",
+              "tier-short_put-4-3"
+            ],
+            "margin": [
+              "tier-short_put-1-0",
+              "tier-short_put-2-1",
+              "tier-short_put-5-4",
+              "tier-short_put-3-2",
+              "tier-short_put-4-3"
+            ],
+            "below_spot": [
+              "tier-short_put-1-0",
+              "tier-short_put-2-1",
+              "tier-short_put-5-4",
+              "tier-short_put-3-2",
+              "tier-short_put-4-3"
+            ]
+          }
+        },
+        {
+          "key": "9",
+          "rows": [
+            {
+              "id": "tier-short_put-9-8",
+              "tier": {
+                "id": "fits",
+                "word": "适合",
+                "glyph": "✓"
+              },
+              "in_range": false,
+              "out_reason": "价外不足 5%",
+              "contract": {
+                "strike": "$48.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $45.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-10-9",
+              "tier": {
+                "id": "check",
+                "word": "待查",
+                "glyph": "!"
+              },
+              "in_range": false,
+              "out_reason": "Delta 不在 0.15 到 0.30",
+              "contract": {
+                "strike": "$44.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $45.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            }
+          ],
+          "orders": {
+            "yield": [
+              "tier-short_put-9-8",
+              "tier-short_put-10-9"
+            ],
+            "margin": [
+              "tier-short_put-9-8",
+              "tier-short_put-10-9"
+            ],
+            "below_spot": [
+              "tier-short_put-9-8",
+              "tier-short_put-10-9"
+            ]
+          }
+        },
+        {
+          "key": "8",
+          "rows": [
+            {
+              "id": "tier-short_put-7-6",
+              "tier": {
+                "id": "fits",
+                "word": "适合",
+                "glyph": "✓"
+              },
+              "in_range": true,
+              "out_reason": null,
+              "contract": {
+                "strike": "$120.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $40.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-8-7",
+              "tier": {
+                "id": "fits",
+                "word": "适合",
+                "glyph": "✓"
+              },
+              "in_range": true,
+              "out_reason": null,
+              "contract": {
+                "strike": "$125.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "6.0%",
+                "sub": "保本点 $84.58 / 买入价 $40.00"
+              },
+              "below_spot": {
+                "main": "12.4%",
+                "sub": "1.3 个预期波动*"
+              },
+              "premium": {
+                "main": "$42.00",
+                "sub": "5.8% / 年"
+              },
+              "yield": "5.8%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-6-5",
+              "tier": {
+                "id": "grey_in_the_money",
+                "word": "未判定",
+                "glyph": "–"
+              },
+              "in_range": false,
+              "out_reason": "价内",
+              "contract": {
+                "strike": "$135.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "below_spot": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "premium": {
+                "main": "$540.00",
+                "sub": "22.4% / 年"
+              },
+              "yield": "22.4%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            }
+          ],
+          "orders": {
+            "yield": [
+              "tier-short_put-7-6",
+              "tier-short_put-8-7",
+              "tier-short_put-6-5"
+            ],
+            "margin": [
+              "tier-short_put-7-6",
+              "tier-short_put-8-7",
+              "tier-short_put-6-5"
+            ],
+            "below_spot": [
+              "tier-short_put-7-6",
+              "tier-short_put-8-7",
+              "tier-short_put-6-5"
+            ]
+          }
+        },
+        {
+          "key": "10",
+          "rows": [
+            {
+              "id": "tier-short_put-11-10",
+              "tier": {
+                "id": "grey_no_buy_price",
+                "word": "未判定",
+                "glyph": "–"
+              },
+              "in_range": false,
+              "out_reason": "没有买入价",
+              "contract": {
+                "strike": "$40.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "below_spot": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "premium": {
+                "main": "$540.00",
+                "sub": "22.4% / 年"
+              },
+              "yield": "22.4%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            },
+            {
+              "id": "tier-short_put-12-11",
+              "tier": {
+                "id": "grey_no_buy_price",
+                "word": "未判定",
+                "glyph": "–"
+              },
+              "in_range": false,
+              "out_reason": "没有买入价",
+              "contract": {
+                "strike": "$39.00",
+                "expiry": "12-18",
+                "dte": "39 天"
+              },
+              "margin": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "below_spot": {
+                "main": "没有算出",
+                "sub": null
+              },
+              "premium": {
+                "main": "$540.00",
+                "sub": "22.4% / 年"
+              },
+              "yield": "22.4%",
+              "flags": {
+                "below_buy": false,
+                "earnings_before_expiry": false
+              }
+            }
+          ],
+          "orders": {
+            "yield": [
+              "tier-short_put-11-10",
+              "tier-short_put-12-11"
+            ],
+            "margin": [
+              "tier-short_put-11-10",
+              "tier-short_put-12-11"
+            ],
+            "below_spot": [
+              "tier-short_put-11-10",
+              "tier-short_put-12-11"
+            ]
+          }
+        }
+      ],
+      "texts": {
+        "companies_title": "公司一览",
+        "companies_note": "每家一行，按最高年化排序；点代码跳到下面这家的分块。买入价旁标来源：“估值”是估值买入线，“手填”是你在计划页填的价。",
+        "contracts_title": "全部合约（按公司分组）",
+        "contracts_note": "每家公司一组，组头是这家的结论、现价、买入价和各档数量；组内是这家筛选范围内的全部合约（不受每家个数限制），按年化从高到低。公司按自己最高的年化排序。筛选后没有行的公司整组不显示。",
+        "company_columns": [
+          {
+            "id": "company",
+            "label": "公司"
+          },
+          {
+            "id": "verdict",
+            "label": "结论"
+          },
+          {
+            "id": "spot",
+            "label": "现价"
+          },
+          {
+            "id": "buy_price",
+            "label": "买入价"
+          },
+          {
+            "id": "spot_vs_buy",
+            "label": "现价比闸门价"
+          },
+          {
+            "id": "next_earnings",
+            "label": "下次财报"
+          },
+          {
+            "id": "best_yield",
+            "label": "最高年化"
+          },
+          {
+            "id": "fits",
+            "label": "适合"
+          },
+          {
+            "id": "check",
+            "label": "待查"
+          },
+          {
+            "id": "wide",
+            "label": "价差宽"
+          },
+          {
+            "id": "grey",
+            "label": "未判定"
+          }
+        ],
+        "columns": [
+          {
+            "id": "tier",
+            "label": "档位"
+          },
+          {
+            "id": "strike",
+            "label": "行权价"
+          },
+          {
+            "id": "expiry",
+            "label": "到期"
+          },
+          {
+            "id": "margin",
+            "label": "安全边际"
+          },
+          {
+            "id": "below_spot",
+            "label": "距现价"
+          },
+          {
+            "id": "premium",
+            "label": "权利金/张"
+          },
+          {
+            "id": "yield",
+            "label": "年化"
+          },
+          {
+            "id": "out_reason",
+            "label": "不在范围的原因"
+          }
+        ],
+        "group_labels": [
+          {
+            "id": "spot",
+            "label": "现价"
+          },
+          {
+            "id": "buy_price",
+            "label": "买入价"
+          },
+          {
+            "id": "spot_vs_buy",
+            "label": "现价比闸门价"
+          },
+          {
+            "id": "next_earnings",
+            "label": "财报"
+          },
+          {
+            "id": "best_yield",
+            "label": "最高年化"
+          },
+          {
+            "id": "fits",
+            "label": "适合"
+          },
+          {
+            "id": "check",
+            "label": "待查"
+          },
+          {
+            "id": "wide",
+            "label": "价差宽"
+          },
+          {
+            "id": "grey",
+            "label": "未判定"
+          }
+        ],
+        "scope_labels": {
+          "in_range": "筛选范围内 6",
+          "all": "全部 12"
+        },
+        "tier_label": "档位",
+        "tier_filters": [
+          {
+            "id": "all",
+            "label": "全部"
+          },
+          {
+            "id": "fits",
+            "label": "适合"
+          },
+          {
+            "id": "check",
+            "label": "待查"
+          },
+          {
+            "id": "wide_spread_limit",
+            "label": "价差宽·需挂单"
+          }
+        ],
+        "flag_filters": [
+          {
+            "id": "below_buy",
+            "label": "只看保本点低于买入价"
+          },
+          {
+            "id": "earnings_before_expiry",
+            "label": "排除到期前有财报"
+          }
+        ],
+        "sort_label": "组内排序",
+        "sorts": [
+          {
+            "id": "yield",
+            "label": "年化"
+          },
+          {
+            "id": "margin",
+            "label": "安全边际"
+          },
+          {
+            "id": "below_spot",
+            "label": "距现价"
+          }
+        ],
+        "earnings_badge": "到期前财报",
+        "outside_badge": "范围外",
+        "range_title": "筛选范围（来自候选任务的设置）：",
+        "range": []
+      }
+    },
     "badge_defs": [
       {
         "code": "cash_A",
