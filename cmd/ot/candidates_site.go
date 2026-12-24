@@ -13,6 +13,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
 
 // siteCandidatesRoute is the address of the page option_candidates_page under the site root. The ninth item
@@ -48,12 +49,13 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 	if err != nil {
 		return nil, err
 	}
+	open := readOnce(rd.open) // the scan progress and the quote times share one read of a day
 	readers := candidateReaders{Cands: rd.cands, CandCur: rd.candCur, Names: rd.names, View: rd.view, Terms: rd.terms, Days: rd.days,
 		FX:        rd.fx,
 		Company:   queryOf(ctx).Get("company"),
 		Shortlist: newShortlister(), Price: sitePrice(a, rd, clk.Now),
 		Recapture:    recaptureStates(rd.jobReq, clk.Now(), watchMarketKeys(a)),
-		ScanProgress: scanProgressReader(rd.plan, rd.open, optionReasonReader(rd), clk.Now())}
+		ScanProgress: scanProgressReader(rd.plan, open, optionReasonReader(rd), clk.Now())}
 	if rd.sessions != nil && a.deps.newCalendar != nil {
 		readers.Calendar = newCandidateCalendar(a.deps.newCalendar(rd.sessions))
 	}
@@ -64,11 +66,39 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 		readers.Valuation = valuationReaderOf(rd)
 		withMarginSources(a, rd, &readers)
 		// The outcome of each JP name with no row needs the stored open rows; without them the page has none.
-		if rd.open != nil {
-			readers.OpenRows, readers.NameOpen, readers.JPNames = rd.open, optioncand.NewNameOpen, jpWatchNames(a)
+		if open != nil {
+			readers.OpenRows, readers.NameOpen, readers.JPNames = open, optioncand.NewNameOpen, jpWatchNames(a)
 		}
 	}
 	return newCandidatesPage(a, "ot-serve", readers).Build(ctx, rd.series, day, clk.Now().UTC())
+}
+
+// onceOpen keeps what the first read of a day gave, for one page build; it is not safe for concurrent use.
+type onceOpen struct {
+	r    openquote.OptionOpenReader
+	days map[contracts.Day]onceRead
+}
+
+type onceRead struct {
+	rows []contracts.OptionOpen
+	err  error
+}
+
+// readOnce is r read once a day; a nil reader stays nil.
+func readOnce(r openquote.OptionOpenReader) openquote.OptionOpenReader {
+	if r == nil {
+		return nil
+	}
+	return onceOpen{r: r, days: map[contracts.Day]onceRead{}}
+}
+
+func (o onceOpen) OptionOpen(ctx context.Context, day contracts.Day) ([]contracts.OptionOpen, error) {
+	got, ok := o.days[day]
+	if !ok {
+		got.rows, got.err = o.r.OptionOpen(ctx, day)
+		o.days[day] = got
+	}
+	return got.rows, got.err
 }
 
 // withMarginSources gives the tier view the margin source of each alias (OT_MARGIN_SOURCES, as the notices page

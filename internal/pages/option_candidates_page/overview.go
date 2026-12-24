@@ -38,6 +38,10 @@ type overviewCompany struct {
 	SpotNote  *string `json:"spot_note"`
 	SpotStale bool    `json:"spot_stale"`
 	QuoteAt   *string `json:"quote_at"`
+	// QuoteShort and QuoteText say where the option quotes came from and when (quotetime.go).
+	QuoteShort string `json:"quote_short,omitempty"`
+	QuoteText  string `json:"quote_text,omitempty"`
+	QuoteEOD   bool   `json:"quote_eod"`
 	// HiddenText says how many puts too close to the price are hidden; null when none (putdistance.go).
 	HiddenText *string `json:"hidden_text"`
 	AllURL     string  `json:"all_url"`
@@ -203,6 +207,7 @@ func overviewCompanyOf(cb optiontierapi.CompanyBlock, cv companyView, ofTier map
 		Counts:   overviewCounts{Fits: count(kindFits), Check: count(kindCheck), Wide: count(kindWide), Grey: count(kindGrey)},
 		Anchor:   cb.Company,
 		SpotNote: cv.SpotNote, SpotStale: cv.SpotStale, QuoteAt: cv.QuoteAt, AllURL: allURLOf(cb.Company),
+		QuoteShort: cv.quote.short, QuoteText: cv.quote.text, QuoteEOD: cv.quote.eod,
 	}
 	if u := stockURLOf(cv.Ticker); u != "" {
 		c.StockURL = &u

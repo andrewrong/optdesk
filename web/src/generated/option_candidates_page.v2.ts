@@ -767,6 +767,18 @@ export interface OverviewCompany {
   spot_stale?: boolean;
   quote_at?: Text1 | null;
   /**
+   * Where the option quotes came from and when, for the company table.
+   */
+  quote_short?: string;
+  /**
+   * The same, for the head of the company's group.
+   */
+  quote_text?: string;
+  /**
+   * The quotes are the close of the previous trading day.
+   */
+  quote_eod?: boolean;
+  /**
    * How many puts too close to the price are hidden; null when none.
    */
   hidden_text?: Text1 | null;
@@ -839,6 +851,10 @@ export interface OverviewTexts {
   sorts: OverviewLabel[];
   earnings_badge: Text1;
   outside_badge: Text1;
+  /**
+   * When the candidates were computed and how many companies use each quote source.
+   */
+  quote_summary?: string;
   range_title: Text1;
   range: OverviewBound[];
 }
@@ -887,6 +903,18 @@ export interface ScanProgress {
    * Planned minus captured when ended; 0 while scanning.
    */
   missing: number;
+  /**
+   * The first stored open row of the day, page zone.
+   */
+  first_at?: string;
+  /**
+   * The last stored open row of the day, page zone.
+   */
+  last_at?: string;
+  /**
+   * The span of the scan in the page zone and the exchange zone.
+   */
+  time_text?: string;
   /**
    * Set once the scan has ended: ok when at least 80% of the planned contracts have a usable open quote, else check. Absent while scanning.
    */

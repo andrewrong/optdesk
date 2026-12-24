@@ -22,6 +22,8 @@ type overviewTexts struct {
 	RangeTitle     string          `json:"range_title"`
 	// Range is the bounds of the strategy as the short list states them; empty without a short list.
 	Range []overviewBound `json:"range"`
+	// QuoteSummary says when the candidates were computed and how many companies use each quote source.
+	QuoteSummary string `json:"quote_summary,omitempty"`
 }
 
 type overviewLabel struct {
@@ -44,11 +46,12 @@ type overviewBound struct {
 func overviewTextsOf(inRange, all int) overviewTexts {
 	counts := []overviewLabel{{kindFits, tierFitsWord}, {kindCheck, tierCheckWord}, {kindWide, zhOvWide}, {kindGrey, tierGreyView}}
 	company := []overviewLabel{
-		{"company", zhOvCompany}, {"verdict", zhOvVerdict}, {"spot", zhOvSpot}, {"buy_price", zhOvBuyPrice},
+		{"company", zhOvCompany}, {"verdict", zhOvVerdict}, {"spot", zhOvSpot}, {"quote_time", zhOvQuoteTime},
+		{"buy_price", zhOvBuyPrice},
 		{"spot_vs_buy", zhOvSpotVsBuy}, {"next_earnings", zhOvNextEarnings}, {"best_yield", zhOvBestYield},
 	}
 	group := []overviewLabel{
-		{"spot", zhOvSpot}, {"buy_price", zhOvBuyPrice}, {"spot_vs_buy", zhOvSpotVsBuy},
+		{"spot", zhOvSpot}, {"quote", zhOvQuote}, {"buy_price", zhOvBuyPrice}, {"spot_vs_buy", zhOvSpotVsBuy},
 		{"next_earnings", zhOvEarnings}, {"best_yield", zhOvBestYield},
 	}
 	return overviewTexts{

@@ -35,7 +35,8 @@ type companyView struct {
 	SourceBadge  *badgeView `json:"source_badge"`
 	SpotAt       *string    `json:"spot_at,omitempty"`    // the time of the cached price
 	SpotStale    bool       `json:"spot_stale,omitempty"` // the cached price is past its age
-	QuoteAt      *string    `json:"quote_at,omitempty"`   // when the option quotes of the stored rows were taken
+	QuoteAt      *string    `json:"quote_at,omitempty"`   // when the open scan took the option quotes (quotetime.go)
+	quote        quoteFacts
 	// PutDistance is the distance threshold of the company and what it hid; omitted without the rule.
 	PutDistance *putDistanceView `json:"put_distance,omitempty"`
 	// AllURL is the address of the page with every row of the company (companyview.go).
@@ -229,11 +230,13 @@ func buildTiers(ctx context.Context, c Config, gr groupRead, day contracts.Day, 
 	env.spots = spotsOf(ctx, c, gr.rows)
 	n := v.addTiers(buckets, res, f, env, verdicts, rowOf, posOf, gr.rows)
 	companies := companiesOf(res, gr.rows, gr.day, day, gr.cur, env.spots, c.Zone)
+	applyQuotes(ctx, c, companies, gr, at)
 	fillStrips(ctx, c, v, companies, gr.cur)
 	v.Legend = legendOf(res, f, n)
 	v.KeptNote = keptNoteOf(v.Kept)
 	v.ByCompany = byCompanyOf(v, res, f, n, string(gr.day), gr.cur, verdicts, rowOf)
 	v.Overview = overviewViewOf(v, companies, res, verdicts, rowOf, c.Company != "")
+	v.Overview.setQuoteSummary(ctx, c, gr, at)
 	return v, nil
 }
 
@@ -435,7 +438,7 @@ func companiesOf(res optiontierapi.Result, rows []store.Candidate, rowsDay, day 
 		}
 		v.SpotDay = string(rowsDay) // no spot: the day of the stored rows
 		if spots != nil {
-			v.applyCached(spots[cc.Company], r, cur, zone)
+			v.applyCached(spots[cc.Company], cur, zone)
 		} else if m, ok := moneyText(deref(r.Spot), cur); deref(r.Spot) != "" && ok {
 			v.Spot = m
 			marks, _ := parseMarks(pricedOf(rows, cc.Company, r).Marks) // unreadable marks: the note as before

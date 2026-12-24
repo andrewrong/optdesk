@@ -75,10 +75,7 @@ func TestOverviewCompanyCarriesStripFacts(t *testing.T) {
 				t.Errorf("%s %s = %v (present %v), want %v", key, name, v, ok, want)
 			}
 		}
-		quote, _ := cp["quote_at"].(string)
-		if quote == "" {
-			t.Errorf("%s quote_at = %v", key, cp["quote_at"])
-		}
+		quote, _ := cp["quote_at"].(string) // empty: no stored open rows
 		if strip, ok := strips[key]; ok && (quote != deref(strip.QuoteAt) || cp["all_url"] != strip.AllURL) {
 			t.Errorf("%s differs from its strip %+v", key, strip)
 		}

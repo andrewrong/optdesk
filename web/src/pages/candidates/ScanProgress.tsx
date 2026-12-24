@@ -35,7 +35,8 @@ export function ScanProgressBars({
       {entries.map((e) => (
         <div key={e.market} className="space-y-1 text-xs" data-scan-progress={e.market}>
           <div className="num flex flex-wrap gap-2 text-muted-foreground">
-            <span>{marketName(e.market)}开盘扫描</span>
+            <span className="font-semibold text-foreground">{marketName(e.market)}开盘扫描</span>
+            {e.time_text ? <span>{e.time_text}</span> : null}
             <span>
               {e.captured}/{e.planned}
             </span>

@@ -37,11 +37,9 @@ func spotsOf(ctx context.Context, c Config, rows []store.Candidate) map[string]s
 	return out
 }
 
-// applyCached sets the price fields of the strip from the cached price: the price, its time and the stale mark, and
-// the time the option quotes of the stored rows were taken. Without a cached price the strip says so.
-func (v *companyView) applyCached(s spotRead, r store.Candidate, cur string, zone *time.Location) {
-	q := r.ComputedAt.In(zone).Format(spotTimeLayout)
-	v.QuoteAt = &q
+// applyCached sets the price fields of the strip from the cached price: the price, its time and the stale mark.
+// Without a cached price the strip says so.
+func (v *companyView) applyCached(s spotRead, cur string, zone *time.Location) {
 	if !s.ok {
 		return
 	}

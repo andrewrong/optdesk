@@ -118,7 +118,6 @@ function Head({ company, texts, market }: { company: OverviewCompany; texts: Ove
       <span className="text-muted-foreground">{label(id)}</span> {value}
     </span>
   )
-  const spotHint = [company.spot_note, company.quote_at ? `期权报价 ${company.quote_at}` : null].filter(Boolean).join('；')
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {company.stock_url ? (
@@ -132,12 +131,20 @@ function Head({ company, texts, market }: { company: OverviewCompany; texts: Ove
       <span className="inline-flex items-center gap-1">
         {figure(
           'spot',
-          <Hint text={spotHint || null}>
+          <Hint text={company.spot_note || null}>
             <span className="num font-semibold">{company.spot}</span>
           </Hint>,
         )}
         {company.spot_stale ? <span className="text-destructive">现价已过时</span> : null}
       </span>
+      {company.quote_text
+        ? figure(
+            'quote',
+            <span data-quote className={cn('font-semibold tabular-nums', company.quote_eod && 'text-warn')}>
+              {company.quote_text}
+            </span>,
+          )
+        : null}
       {figure('buy_price', <BuyPrice company={company} />)}
       {company.spot_vs_buy
         ? figure('spot_vs_buy', <span className={cn('num', toneClasses[company.spot_vs_buy.tone])}>{company.spot_vs_buy.text}</span>)
