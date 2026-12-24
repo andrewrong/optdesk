@@ -9,7 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
 	"github.com/andrewrong/optdesk/internal/runner"
-	"github.com/andrewrong/optdesk/internal/runner/sched"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
 
@@ -71,26 +71,16 @@ func (s *catchUpSchedule) startsAfter(ctx context.Context, job string, day contr
 	if calID == "" {
 		calID = calUS
 	}
-	slot := runner.Slot{JobID: job, CalendarID: calID, Anchor: r.Anchor, Zone: r.Zone, Offset: r.Offset}
-	// A time slot of a zone east of UTC starts on the UTC date before its day, so the walk begins a day early.
-	starts, err := sched.NextStarts(ctx, onlyDay{s.cal, day}, []runner.Slot{slot}, midnight.AddDate(0, 0, -1), 3)
+	session, err := s.cal.Session(ctx, calID, day)
+	if err != nil || !session.IsSession {
+		return false, err
+	}
+	// The scheduler's own computation of a slot's instant; the repeats of a slot all come after it.
+	at, err := shared.At(runner.Slot{JobID: job, CalendarID: calID, Anchor: r.Anchor, Zone: r.Zone, Offset: r.Offset}, session)
 	if err != nil {
 		return false, err
 	}
-	return len(starts) > 0 && starts[0].At.After(now), nil
-}
-
-// onlyDay is a calendar in which no day but day is a session, so that the starts read from it are those of day.
-type onlyDay struct {
-	clock.Calendar
-	day contracts.Day
-}
-
-func (c onlyDay) Session(ctx context.Context, id string, day contracts.Day) (clock.Session, error) {
-	if day != c.day {
-		return clock.Session{CalendarID: id, Day: day}, nil
-	}
-	return c.Calendar.Session(ctx, id, day)
+	return at.After(now), nil
 }
 
 // dropNotDue removes the gap cells of the days job has not started yet. When the calendar cannot tell, today's cell
