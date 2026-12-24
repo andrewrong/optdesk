@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -50,7 +51,7 @@ func (b *wakeBox) set(calc wakeCalc, known bool) {
 }
 
 // NextWake says when the next Reconcile is needed after the last one, and why: the earliest of the retry of a
-// key that may run again, the due time of a key not yet due and the window close of a missing key. A zero at
+// key that may run again, the due time of a key not yet due (unless a repeated job starts then) and the window close of a missing key. A zero at
 // means that nothing is pending. ok is false when the last pass was no successful Reconcile.
 func (r *reconciler) NextWake() (at time.Time, reason string, ok bool) {
 	r.wake.mu.Lock()
@@ -72,7 +73,9 @@ func (r *reconciler) noteWake(ctx context.Context, w *wakeCalc, day contracts.Da
 		job := p.job[k]
 		if p.held[k] {
 			if at := r.dueAtOf(job, day, k, sess); at.After(w.start) {
-				w.add(at, wakeDue)
+				if !r.repeatsAt(job, at, sess) {
+					w.add(at, wakeDue)
+				}
 			} else {
 				w.add(now.Add(wakeRetry), wakeForRetry)
 			}
@@ -134,6 +137,21 @@ func (r *reconciler) dueAtOf(job contracts.Job, day contracts.Day, k contracts.E
 		return slot
 	}
 	return due
+}
+
+// repeatsAt reports whether the scheduler starts the repeated job at the instant: its slot of the day, or a
+// whole number of Every after it within Span. That start checks the keys due then, so no wake-up is asked for them.
+func (r *reconciler) repeatsAt(job contracts.Job, at time.Time, sess daySessions) bool {
+	rules := runner.RulesOf(job)
+	if rules.Every <= 0 {
+		return false
+	}
+	first, ok, err := slotAt(job, sess, r.rule)
+	if err != nil || !ok {
+		return false
+	}
+	d := at.Sub(first)
+	return d >= 0 && d <= rules.Span && d%rules.Every == 0
 }
 
 // retryAt is when a later Reconcile can do something for a missing key with these runs, ok false when none
