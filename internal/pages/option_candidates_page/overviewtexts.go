@@ -62,7 +62,7 @@ func overviewTextsOf(inRange, all int) overviewTexts {
 		ScopeLabels: overviewScopes{InRange: zhOvInRangeHead + strconv.Itoa(inRange), All: zhOvAllHead + strconv.Itoa(all)},
 		TierLabel:   zhOvTier,
 		TierFilters: []overviewLabel{
-			{"all", zhOvAll}, {tierFitsID, tierFitsWord}, {tierCheckID, tierCheckWord}, {tierWideLimitID, tierWideLimitWord},
+			{tierFilterAll, zhOvAll}, {tierFitsID, tierFitsWord}, {tierCheckID, tierCheckWord}, {tierWideLimitID, tierWideLimitWord},
 		},
 		FlagFilters:   []overviewLabel{{"below_buy", zhOvOnlyBelowBuy}, {"earnings_before_expiry", zhOvNoEarnings}},
 		SortLabel:     zhOvSortLabel,

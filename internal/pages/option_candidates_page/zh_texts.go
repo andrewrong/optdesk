@@ -3,10 +3,10 @@ package option_candidates_page
 // Chinese texts of the tier view (candidates-tiers.md Decision 11): string constants only, so the
 // English guard of cmd/ot lets this file hold them. tierstrings.go joins them with the English labels.
 const (
-	explainFitsHead                      = "满足你的全部条件：有买入价；价外；|Delta| 不高于 "
+	explainFitsHead                      = "满足你的全部条件：价外；|Delta| 不高于 "
 	explainFitsMid                       = "（"
 	explainFitsClose                     = "）；"
-	explainFitsTail                      = "。这不是买入建议。"
+	explainFitsTail                      = "。这不是买入建议。买入价只作参考，没有时不算安全边际。"
 	deltaSourceSet                       = "试用值，可在设置里改"
 	deltaSourceFixed                     = "默认值"
 	cashClauseBuilt                      = "现金够付全额行权价（已扣除已卖出的 put 占用的行权价）"
@@ -15,14 +15,14 @@ const (
 	legendCashMargin                     = "现金账户按现金够付全额行权价，保证金账户按加这笔后占用不超限"
 	legendMarginOnly                     = "保证金账户按加这笔后占用不超限"
 	cashClauseMark                       = "现金只做标记，现有数据算不出全额行权价覆盖"
-	explainCheck                         = "有买入价、价外这两项都满足，但有需要再看一眼的徽标。"
+	explainCheck                         = "价外，但有需要再看一眼的徽标。买入价只作参考，没有时不算安全边际。"
 	explainGrey                          = "未评判，已折叠，只显示数量；点开可看每一行为什么在这里。"
-	legendFitsHead                       = "满足你的全部条件：有买入价、价外、|Delta| 不高于 "
+	legendFitsHead                       = "满足你的全部条件：价外、|Delta| 不高于 "
 	legendFitsMid                        = "、"
 	legendCashBuilt                      = "现金够付全额行权价"
-	legendFitsTail                       = "。这不是买入建议。"
-	legendCheckText                      = "买入价、价外两项都满足，但有需要再看一眼的徽标。"
-	legendGreyText                       = "没有买入价等原因，所以没有评判；已折叠，点开可看每一行为什么在这里。"
+	legendFitsTail                       = "。买入价只作参考。这不是买入建议。"
+	legendCheckText                      = "价外，但有需要再看一眼的徽标。买入价只作参考。"
+	legendGreyText                       = "缺现价、价内或没有 bid 等原因，所以没有评判；已折叠，点开可看每一行为什么在这里。"
 	legendCashMark                       = "现金只做标记"
 	legendCashText                       = "每一行单独对照一个账户的可用现金，不在各行之间扣减，也不替你选账户。"
 	cashNoFigure                         = "现金：现有数据算不出全额行权价覆盖，只做标记（cash_unknown）。"
@@ -111,13 +111,13 @@ const (
 	idleNoteSep      = "、"
 	idleNoteEllipsis = "…"
 	idleNotePointer  = "（它们的行在“没有买入价”一组，按公司折叠）"
-	buyHintZh        = "有公司没有买入价：导入估值，或在“公司 > 关注列表”手填一个买入价，有了买入价才会被评判。"
+	buyHintZh        = "有公司没有买入价：可以导入估值，或在“公司 > 关注列表”手填一个作参考；没有买入价时不算安全边际。"
 	spotHintZh       = "现价是任务为这一天运行时取到的价格，不是当天收盘价。"
 	noneHead         = "无："
 	noneFitsAllGrey  = "所有行都未评判，原因见下方折叠的分组。"
 	noneFitsHasCheck = "满足条件的行都带有需要再看一眼的徽标，见“待查”。"
-	noneFits         = "没有一行同时满足有买入价、价外和 Delta 上限。"
-	noneCheck        = "没有行满足有买入价、价外两项条件却带有需要再看一眼的徽标。"
+	noneFits         = "没有一行同时满足价外和 Delta 上限。"
+	noneCheck        = "没有价外且带有需要再看一眼徽标的行。"
 )
 
 // Chinese hints and glosses of the short put list (candidates-page-v2.md Decisions 2, 9, 10, 14 and 17).
@@ -271,7 +271,7 @@ const (
 
 // Chinese subtitle and headings of the page and its tier view (candidates-zh-headings.md Decisions 1 and 2).
 const (
-	zhSubtitle       = "Short put 的候选合约，按公司分组；只有你设了买入价的公司才会被评判。"
+	zhSubtitle       = "Short put 的候选合约，按公司分组；买入价只作参考，没有时不算安全边际。"
 	zhHeadCompanies  = "公司"
 	zhHeadCompNote   = "每家公司两行：上行看价格，下行看估值和合约数量"
 	zhHeadTierTables = "合约分档"
@@ -296,11 +296,11 @@ const (
 	zhOutBandTo    = "% 到 "
 	zhOutBandDelta = "%，Delta "
 	zhOutBandDTo   = " 到 "
-	zhOutBandTail  = "，持仓量够），原因见下方折叠。"
+	zhOutBandTail  = "，持仓量够），切到“全部”看每个合约的原因。"
 
 	zhNoBuyPriceText = "没有买入价（估值买入区间和手填价格都没有），所以不判定；设了买入价才会判定。"
 	zhNoQuoteText    = "没有现价或没有 bid，所以没法判定。"
-	zhBlockedText    = "所有合约都被挡住了，原因见下方折叠。"
+	zhBlockedText    = "所有合约都被挡住了，切到“全部”看每个合约的原因。"
 
 	zhBestYieldHead = "最高年化 "
 	zhBestYieldTail = "%"
@@ -323,7 +323,7 @@ const (
 	zhLegendFolded     = "– 未显示"
 	zhLegendYield      = "年化"
 	zhFoldedLegendHead = "已判定但不能卖（价内，或没有 bid），或不在筛选范围内，或超出每家 "
-	zhFoldedLegendTail = " 个；点开每个公司下的折叠看原因。"
+	zhFoldedLegendTail = " 个；切到“全部”看每个合约的原因。"
 	zhYieldLegend      = "年化 = bid 里的时间价值，按这一行的到期天数折成一年，除以占用的现金（行权价）；公司按自己最高的年化排序；日元公司在日本标签页，不和美元公司排在一起。"
 
 	zhColPremiumYield  = "权利金 / 年化"
@@ -629,7 +629,7 @@ const (
 	zhSpotBelowBuy = "低 "
 
 	zhOvCompaniesTitle = "公司一览"
-	zhOvCompaniesNote  = "每家一行，按最高年化排序；点代码跳到下面这家的分块。买入价旁标来源：“估值”是估值买入线，“手填”是你在计划页填的价。"
+	zhOvCompaniesNote  = "每家一行，按最高年化排序；点代码跳到下面这家的合约。买入价旁标来源：“估值”是估值买入线，“手填”是你在计划页填的价。"
 	zhOvContractsTitle = "全部合约（按公司分组）"
 	zhOvContractsNote  = "每家公司一组，组头是这家的结论、现价、买入价和各档数量；组内是这家筛选范围内的全部合约（不受每家个数限制），按年化从高到低。公司按自己最高的年化排序。筛选后没有行的公司整组不显示。"
 	zhOvCompany        = "公司"

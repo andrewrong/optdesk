@@ -742,6 +742,10 @@ export interface Overview {
   companies: OverviewCompany[];
   groups: OverviewGroup[];
   texts: OverviewTexts;
+  /**
+   * The tier filter the page starts with.
+   */
+  default_tier?: "fits" | "all";
 }
 export interface OverviewCompany {
   key: Text1;
@@ -755,6 +759,19 @@ export interface OverviewCompany {
   best_yield: Text1 | null;
   counts: OverviewCounts;
   anchor: Text1;
+  /**
+   * The sentence of a verdict that is not sellable, the one of the company block; null when sellable.
+   */
+  reason?: Text1 | null;
+  spot_note?: Text1 | null;
+  spot_stale?: boolean;
+  quote_at?: Text1 | null;
+  /**
+   * How many puts too close to the price are hidden; null when none.
+   */
+  hidden_text?: Text1 | null;
+  all_url?: string;
+  stock_url?: string | null;
 }
 export interface OverviewSpotVsBuy {
   text: Text1;
