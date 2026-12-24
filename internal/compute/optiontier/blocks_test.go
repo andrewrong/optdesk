@@ -147,7 +147,7 @@ func TestBandCodes(t *testing.T) {
 		{"otm high", stored("otm_high:16:5-15"), optiontierapi.FoldOTMHigh},
 		{"delta out", stored("delta_out:0.45:0.15-0.3"), optiontierapi.FoldDeltaOut},
 		{"no delta", stored("no_delta"), optiontierapi.FoldNoDelta},
-		{"over cap", stored("over_cap:3"), optiontierapi.FoldOverCap},
+		{"over cap alone refills the block", stored("over_cap:3"), ""},
 		{"low open interest", func(r *optiontierapi.Row) { r.QuoteReason = "low_open_interest" }, optiontierapi.FoldNoOpenInterest},
 		{"no open interest mark", rowCheck, optiontierapi.FoldNoOpenInterest},
 		{"no marks, outside the old band, is shown", func(r *optiontierapi.Row) { r.Strike = "96"; r.Delta = "-0.05" }, ""},

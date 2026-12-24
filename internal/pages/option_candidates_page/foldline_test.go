@@ -19,6 +19,7 @@ func TestFoldCodesAddUpToTheBlockCounts(t *testing.T) {
 		func(*optiontierapi.Row) {},
 		func(r *optiontierapi.Row) { r.Strike = "105" },
 		func(r *optiontierapi.Row) { r.BuyPrice = "" },
+		func(*optiontierapi.Row) {}, // a third shown row fills the cap, so the over_cap row stays folded
 		func(r *optiontierapi.Row) { r.Bid = "" },
 		func(r *optiontierapi.Row) { r.Marks = []string{"no_open_interest"} },
 		func(r *optiontierapi.Row) { r.Marks = []string{"not_in_strategy", "otm_low:1:5-15"} },

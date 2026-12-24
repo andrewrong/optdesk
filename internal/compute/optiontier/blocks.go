@@ -63,6 +63,14 @@ func sortByYield(rows []*rowState) {
 	})
 }
 
+// refillOf are the best n over_cap rows, none when n is not positive. The candidates job caps before the page
+// hides rows, so the rows it kept may all be gone and the capped ones have to stand in.
+func refillOf(capped []*rowState, n int) []*rowState {
+	best := slices.Clone(capped)
+	sortByYield(best)
+	return best[:max(0, min(n, len(best)))]
+}
+
 // companyState is the total rule of Decision 3, first match wins.
 func companyState(rows []*rowState, shown int) string {
 	if shown > 0 {
@@ -122,8 +130,11 @@ func companyBlock(name string, rows []*rowState, p optiontierapi.Params) optiont
 		}
 		inBand = append(inBand, s)
 	}
-	sortByYield(inBand)
-	shown := inBand
+	refill := refillOf(capped, p.PerCompany-len(inBand))
+	folded = slices.DeleteFunc(folded, func(s *rowState) bool { return slices.Contains(refill, s) })
+	why[optiontierapi.FoldOverCap] -= len(refill)
+	shown := slices.Concat(inBand, refill)
+	sortByYield(shown)
 	b := optiontierapi.CompanyBlock{
 		Company: name, State: companyState(rows, len(shown)),
 		Shown: []string{}, Folded: []string{}, Why: []optiontierapi.GreyCount{},
@@ -150,7 +161,7 @@ func companyBlock(name string, rows []*rowState, p optiontierapi.Params) optiont
 			b.Why = append(b.Why, optiontierapi.GreyCount{Code: code, N: why[code]})
 		}
 	}
-	writeOverview(&b, append(capped, inBand...), outRange)
+	writeOverview(&b, slices.Concat(capped, inBand), outRange)
 	return b
 }
 
