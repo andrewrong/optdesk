@@ -115,8 +115,11 @@ var accessRegistry = map[string]roleAccess{
 	},
 	roleAlerts: {Writes: w("INSERT", "alerts.sent")},
 	roleFundamental: {
-		Writes: w("INSERT,UPDATE", "obs.fundamental_fact"),
-		Reads:  []string{"rd.fundamental_fact_r1", "rd.fundamental_fact_r2"},
+		Writes: cat(
+			w("INSERT,UPDATE", "obs.fundamental_fact"),
+			w("INSERT", "masters.filing", "masters.filing_manager", "masters.holding"),
+		),
+		Reads: []string{"rd.fundamental_fact_r1", "rd.fundamental_fact_r2"},
 	},
 	roleEvents: {
 		Writes: w("INSERT,UPDATE", "obs.earnings_date", "obs.earnings_check", "obs.dividend_expectation", "obs.dividend_check"),
