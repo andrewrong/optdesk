@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,5 +152,35 @@ func TestClearRecoveredRetriesAfterError(t *testing.T) {
 	r.syncToday(t)
 	if got := r.openDatasets(); len(got) != 0 {
 		t.Errorf("open gaps = %v after the next Sync, want none", got)
+	}
+}
+
+func TestClearRecoveredSkipsFinalDatasets(t *testing.T) {
+	t.Parallel()
+	// covers: A5
+	for _, c := range []struct {
+		name      string
+		datasets  []string
+		wantReads [3]int
+		wantOpen  []string
+	}{
+		{"only final datasets", []string{"final1", "final2"}, [3]int{}, []string{"final1", "final2"}},
+		{"final beside a fillable one", []string{"final1", "ds1"}, [3]int{1, 1, 1}, []string{"final1"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newClearRig(t, c.datasets...)
+			WithFinalDatasets(r.syn, func(id string) bool { return strings.HasPrefix(id, "final") })
+			for _, id := range c.datasets {
+				r.ops.mark(clearKey(id), store.StatusPresent)
+			}
+			r.syncToday(t)
+			if got := r.count.oldReads(); got != c.wantReads {
+				t.Errorf("Runs, Present, KeyStates reads of the old day = %v, want %v", got, c.wantReads)
+			}
+			if got := r.openDatasets(); !slices.Equal(got, c.wantOpen) {
+				t.Errorf("open gaps = %v, want %v", got, c.wantOpen)
+			}
+		})
 	}
 }

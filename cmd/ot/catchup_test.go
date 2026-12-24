@@ -132,7 +132,9 @@ func TestCatchUpPassStopsAtCap(t *testing.T) {
 			gap[ds] = coverage.StateMissing
 		}
 	}
-	r := newCURig(t, cuCoverage{days: cuDays, gap: gap})
+	// more days than cuDays, so the datasets that can be filled have more gaps than one pass takes.
+	days := append([]contracts.Day{"2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30"}, cuDays...)
+	r := newCURig(t, cuCoverage{days: days, gap: gap})
 	r.host.catchUpPass(t.Context())
 	first := len(r.post.enqueued)
 	if first != catchUpCap {

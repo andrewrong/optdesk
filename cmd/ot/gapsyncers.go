@@ -36,10 +36,12 @@ func (g *gapSyncers) SetReader(r reconcile.GapReader) { g.late.set(r) }
 // SetFaultAlerter gives every syncer built by g, before or after this call, the alerter of failed runs.
 func (g *gapSyncers) SetFaultAlerter(f *faultAlerter) { g.fault.set(f) }
 
-// Full builds the scheduler's syncer.
+// Full builds the scheduler's syncer. Its recheck of old gaps leaves out the datasets that cannot be filled for a past
+// day (finalDataset).
 func (g *gapSyncers) Full(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.GapSyncer {
 	s := g.full(ops, sl, clk)
 	sched.WithGapReader(s, g.reader)
+	sched.WithFinalDatasets(s, finalDataset)
 	return faultSyncer{full: s, ops: ops, alert: g.fault}
 }
 

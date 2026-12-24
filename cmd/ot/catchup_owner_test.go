@@ -101,7 +101,7 @@ func TestCatchUpRequestsOwningMarketInstance(t *testing.T) {
 		t.Fatalf("compute_figures enqueued %v, want none", got)
 	}
 	got := r.enqueuedOf("compute_figures_jp")
-	for _, d := range []string{"2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"} {
+	for _, d := range []string{"2026-11-04", "2026-11-05"} { // derived data: only the recent trading days
 		if !slices.Contains(got, d) {
 			t.Fatalf("compute_figures_jp enqueued %v, want %s among them", got, d)
 		}
@@ -132,7 +132,7 @@ func TestCatchUpStillRequestsOwnedOpenKey(t *testing.T) {
 			r := cuOwnerRig(t, led, []contracts.ExpectedKey{aapl},
 				cuJob{id: "compute_figures", keys: []contracts.ExpectedKey{aapl}})
 			r.host.catchUpPass(t.Context())
-			want := []string{"2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"}
+			want := []string{"2026-11-04", "2026-11-05"} // derived data: only the recent trading days
 			if got := r.enqueuedOf("compute_figures"); !slices.Equal(got, want) {
 				t.Fatalf("compute_figures enqueued %v, want %v", got, want)
 			}
@@ -182,7 +182,7 @@ func TestCatchUpQueuesWhenOwnershipUnknown(t *testing.T) {
 			t.Parallel()
 			r := cuOwnerRig(t, tc.led(), []contracts.ExpectedKey{aapl}, tc.job)
 			r.host.catchUpPass(t.Context())
-			want := []string{"2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"}
+			want := []string{"2026-11-04", "2026-11-05"} // derived data: only the recent trading days
 			if got := r.enqueuedOf("compute_figures"); !slices.Equal(got, want) {
 				t.Fatalf("compute_figures enqueued %v, want %v", got, want)
 			}
