@@ -211,6 +211,9 @@ func runScheduler(
 	defer closeConsole()
 	locks := shared.NewJobLocks() // one set for every build, so a swap keeps the locks of a run in flight
 	giveHostLocks(host, locks)
+	if host != nil {
+		host.setSchedule(w.jobs, w.cal) // the catch-up pass asks for no day a job has not started yet
+	}
 	defer openRecapture(ctx, a, host, w.cal, cfg.pagesDSN)()
 	runs, closeRuns := startJobRuns(ctx, a, cfg.runnerDSN, fw) // the ledger of job runs, built once beside the lock set
 	defer closeRuns()
