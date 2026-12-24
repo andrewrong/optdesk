@@ -40,7 +40,7 @@ const fitCells: Record<string, string> = {
 }
 const fitRow = 'flex min-w-0 flex-wrap items-start gap-x-2 border-l-4 px-2 py-2 lg:flex-nowrap'
 
-function Hint({ text, children }: { text: string | null; children: React.ReactNode }) {
+export function Hint({ text, children }: { text: string | null; children: React.ReactNode }) {
   if (text === null) return <>{children}</>
   return (
     <Tooltip>
@@ -54,7 +54,7 @@ function Hint({ text, children }: { text: string | null; children: React.ReactNo
   )
 }
 
-function Badges({ ids, defs }: { ids: number[] | undefined; defs: Defs }) {
+export function Badges({ ids, defs }: { ids: number[] | undefined; defs: Defs }) {
   const items = (ids ?? []).flatMap((i) => defs.badge_defs[i] ?? [])
   return (
     <>
@@ -106,7 +106,7 @@ export function TierIcon({ tier }: { tier: Pick<Tier, 'icon' | 'word'> }) {
 }
 
 // A RowField is [def, value] or [def, value, gap, badges]; def names its id, label and hint in field_defs.
-function FieldItem({ field, defs }: { field: RowField; defs: Defs }) {
+export function FieldItem({ field, defs }: { field: RowField; defs: Defs }) {
   const def = defs.field_defs[field[0]]
   if (!def) return null
   const gap = field.length === 4 ? field[2] : null

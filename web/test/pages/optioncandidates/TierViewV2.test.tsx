@@ -157,7 +157,8 @@ describe('TierView reads page v2', () => {
     const file = path.resolve(import.meta.dirname, '../../../../contracts/fixtures/page.option_candidates_page.v2.ok.json')
     const payload = JSON.parse(readFileSync(file, 'utf8')) as V2.OptionCandidatesPage
     expect(validate(payload).ok).toBe(true)
-    const v = payload.short_put_tiers!
+    // Without its overview, which would take the place of the company blocks.
+    const v = { ...payload.short_put_tiers!, overview: undefined }
     const blocks = v.by_company!.blocks
     const page = await show(<TierView tiers={v} />)
     await openAll(page)

@@ -3,6 +3,7 @@
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { BuyPrice, NONE, VerdictPill, groupAnchor, toneClasses } from '@/pages/candidates/overviewParts'
+import { RecaptureButton } from '@/pages/candidates/Recapture'
 import { cn } from '@/lib/utils'
 import type { Overview } from '@/generated/option_candidates_page.v2'
 
@@ -34,6 +35,7 @@ export function OverviewCompanies({
                     {column.label}
                   </TableHead>
                 ))}
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -54,6 +56,11 @@ export function OverviewCompanies({
                   </TableCell>
                   <TableCell>
                     <VerdictPill verdict={company.verdict} />
+                    {company.reason ? (
+                      <div data-reason className="w-80 text-xs whitespace-normal text-muted-foreground">
+                        {company.reason}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="num text-right">{company.spot}</TableCell>
                   <TableCell className="text-right">
@@ -69,6 +76,9 @@ export function OverviewCompanies({
                       {company.counts[kind]}
                     </TableCell>
                   ))}
+                  <TableCell className="text-right">
+                    {market ? <RecaptureButton market={market} symbol={company.ticker} /> : null}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

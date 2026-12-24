@@ -1,4 +1,4 @@
-// The overview of the tier view (R-optdesk-374): the company table and the contracts grouped by company, drawn above
+// The overview of the tier view (R-optdesk-374): the company table and the contracts grouped by company, drawn in place of
 // the company blocks. The page only shows, hides and orders by what the payload says.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -36,20 +36,18 @@ describe('overview', () => {
     expect(text(section)).toContain('ov 公司一览')
     expect(text(section)).toContain('ov 一览说明')
     expect([...section.querySelectorAll('thead th')].map(text)).toEqual(
-      withOverview.overview!.texts.company_columns.map((c) => c.label),
+      // The last column holds the re-capture button and has no head.
+      [...withOverview.overview!.texts.company_columns.map((c) => c.label), ''],
     )
     const rows = [...section.querySelectorAll('tbody tr')]
     expect(rows.map((r) => [...r.querySelectorAll('td')].map(text))).toEqual([
-      ['AAA', '✓ ov 有可卖', 'ov $96.50', 'ov $90.00ov 手填', 'ov 高 7%', 'ov 01-28', 'ov 87.5%', 'f3', 'c1', 'w2', 'g4'],
-      ['CCC', '! ov 暂无可卖', 'ov $50.00', '·', '·', 'ov 未知', '·', 'f0', 'c1', 'w0', 'g0'],
+      ['AAA', '✓ ov 有可卖', 'ov $96.50', 'ov $90.00ov 手填', 'ov 高 7%', 'ov 01-28', 'ov 87.5%', 'f3', 'c1', 'w2', 'g4', '重抓'],
+      ['CCC', '! ov 暂无可卖', 'ov $50.00', '·', '·', 'ov 未知', '·', 'f0', 'c1', 'w0', 'g0', '重抓'],
     ])
     // The ticker links to the group of that company, which is on the page.
     const href = rows[0]!.querySelector('a')!.getAttribute('href')!
     expect(href.startsWith('#')).toBe(true)
     expect(page.querySelector(`[id="${href.slice(1)}"]`)?.getAttribute('data-overview-group')).toBe('AAA')
-    // Above the company blocks.
-    const block = page.querySelector('[data-company-block]')!
-    expect(section.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 
@@ -88,8 +86,6 @@ describe('overview groups', () => {
       'ov premium r2', 'ov yield r2', '',
     ])
     expect(cells(page, 'r1')[2]).toBe('01-15 ov 23 天')
-    const block = page.querySelector('[data-company-block]')!
-    expect(section.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 
