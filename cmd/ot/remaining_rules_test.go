@@ -24,6 +24,8 @@ var refRemainingRules = map[string]runner.JobRules{
 		RunBound: 5 * time.Minute, Window: win("XNYS", 0, 96*time.Hour)},
 	"fundamentals": {Scheduled: true, Calendar: "XNYS", Anchor: "time", Zone: "America/New_York", Offset: 8 * time.Hour,
 		RunBound: 10 * time.Minute, Window: win("XNYS", 0, 96*time.Hour)},
+	"master_filings": {Scheduled: true, Calendar: "XNYS", Anchor: "time", Zone: "America/New_York", Offset: 8*time.Hour + 30*time.Minute,
+		RunBound: 40 * time.Minute, Window: win("XNYS", 0, 96*time.Hour)},
 	"fx_refresh": {Scheduled: true, Calendar: "XNYS", Anchor: "session_close", Offset: 15 * time.Minute, RunBound: 10 * time.Minute},
 	"fx_intraday": {Scheduled: true, Calendar: "XNYS", Anchor: "time", Zone: "America/New_York", Offset: 9*time.Hour + 30*time.Minute,
 		RunBound: 5 * time.Minute, Every: 30 * time.Minute, Span: 6 * time.Hour},

@@ -165,6 +165,7 @@ Pure figures. `internal/compute` turns typed series into `Figure`s through seven
 - v14: additions only: the package `internal/compute/optionfigapi` above (`OptionFigures`, `NewOptionFiguresFunc` and their types).
 - v15: additions only: the tech state types and `TechFunc` in `internal/compute/blockapi` and `internal/compute/techstate` above.
 - v16: additions only: the package `internal/compute/masterchangeapi` below (`Func`, `Input`, `Params`, `Result`, `RulesVersion` and their types).
+- v17: additions only: the package `internal/compute/masterroster` (`Roster`, `Parse`, `Manager`, `Link`): the embedded list of the 16 managers whose 13F filings `master_filings` keeps, checked on load (16 managers, distinct slugs, CIKs of 1 to 10 digits, chain periods that do not overlap). Pure data; `cmd/ot` is its caller.
 
 ## Option candidate figures
 

@@ -243,6 +243,7 @@ var dataHealthManifests = withMarketManifests(map[string]dataHealthManifest{
 // a run of its own; a job added to jobTable without a dataset goes here with its reason.
 var dataHealthNoLedger = withMarketReasons(map[string]string{
 	"recon_bars":      "it stores a reconciliation run and no ledger dataset",
+	"master_filings":  "it stores SEC filings as they are filed, a few a quarter, with no daily key to expect",
 	"data_check":      "it stores a check run and no ledger dataset",
 	"spot_refresh_us": "it keeps the one latest-price row per instrument of obs.spot_price, a cache with no daily key to expect",
 	"spot_refresh_jp": "it keeps the one latest-price row per instrument of obs.spot_price, a cache with no daily key to expect",

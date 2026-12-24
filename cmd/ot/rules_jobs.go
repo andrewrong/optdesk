@@ -26,6 +26,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/fxrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/ivhistory"
 	"github.com/andrewrong/optdesk/internal/jobs/macroevents"
+	"github.com/andrewrong/optdesk/internal/jobs/masterfilings"
 	"github.com/andrewrong/optdesk/internal/jobs/optioncandidates"
 	"github.com/andrewrong/optdesk/internal/jobs/optioneod"
 	"github.com/andrewrong/optdesk/internal/jobs/optionledger"
@@ -303,6 +304,9 @@ func buildRemainingRuleJobs() (map[string]contracts.Job, error) {
 	add("fred_series observations", j, err)
 	j, err = ctor(fundamentals.New)(struct{ sources.FactSource }{}, struct{ store.FactWriter }{}, []jobs.WatchEntry{}, now)
 	add("fundamentals", j, err)
+	managers := []masterfilings.Manager{{Chain: []masterfilings.Link{{CIK: "1067983", NameMatch: "BERKSHIRE"}}}}
+	j, err = ctor(masterfilings.New)(struct{ sources.ThirteenFSource }{}, struct{ masterfilings.Store }{}, managers, now, nil)
+	add("master_filings", j, err)
 	j, err = ctor(fxrefresh.New)(struct{ broker.Broker }{}, struct{ broker.HistoryClient }{}, struct{ bar.FxRateWriter }{}, struct{ bar.FxRateReader }{}, now)
 	add("fx_refresh", j, err)
 	j, err = ctor(fxrefresh.NewIntraday)(struct{ broker.Broker }{}, struct{ bar.FxRateIntradayUpserter }{}, now)
