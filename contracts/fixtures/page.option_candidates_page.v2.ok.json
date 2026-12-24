@@ -2470,6 +2470,9 @@
           "spot_note": "存档 11-09",
           "spot_stale": false,
           "quote_at": null,
+          "quote_short": "时间未知",
+          "quote_text": "时间未知",
+          "quote_eod": false,
           "hidden_text": null,
           "all_url": "/options/candidates?company=7",
           "stock_url": "/options/stock/AAA"
@@ -2508,6 +2511,9 @@
           "spot_note": "存档 11-09",
           "spot_stale": false,
           "quote_at": null,
+          "quote_short": "时间未知",
+          "quote_text": "时间未知",
+          "quote_eod": false,
           "hidden_text": null,
           "all_url": "/options/candidates?company=9",
           "stock_url": "/options/stock/CCC"
@@ -2546,6 +2552,9 @@
           "spot_note": "存档 11-09",
           "spot_stale": false,
           "quote_at": null,
+          "quote_short": "时间未知",
+          "quote_text": "时间未知",
+          "quote_eod": false,
           "hidden_text": null,
           "all_url": "/options/candidates?company=8",
           "stock_url": "/options/stock/BBB"
@@ -2576,6 +2585,9 @@
           "spot_note": "存档 11-09",
           "spot_stale": false,
           "quote_at": null,
+          "quote_short": "时间未知",
+          "quote_text": "时间未知",
+          "quote_eod": false,
           "hidden_text": null,
           "all_url": "/options/candidates?company=10",
           "stock_url": "/options/stock/DDD"
@@ -3074,6 +3086,10 @@
             "label": "现价"
           },
           {
+            "id": "quote_time",
+            "label": "报价时间"
+          },
+          {
             "id": "buy_price",
             "label": "买入价"
           },
@@ -3144,6 +3160,10 @@
           {
             "id": "spot",
             "label": "现价"
+          },
+          {
+            "id": "quote",
+            "label": "报价"
           },
           {
             "id": "buy_price",
@@ -3229,7 +3249,8 @@
         "earnings_badge": "到期前财报",
         "outside_badge": "范围外",
         "range_title": "筛选范围（来自候选任务的设置）：",
-        "range": []
+        "range": [],
+        "quote_summary": "候选算于 11-09 21:30，用今日开盘扫描 0 家，用收盘价 0 家，时间未知 4 家"
       },
       "default_tier": "fits"
     },

@@ -659,3 +659,29 @@ const (
 	zhOvOutsideBadge   = "范围外"
 	zhOvRangeTitle     = "筛选范围（来自候选任务的设置）："
 )
+
+// The words of the quote source and time of a company (quotetime.go).
+const (
+	zhQuoteToday      = "今日"
+	zhQuoteUnknown    = "时间未知"
+	zhQuoteLastClose  = "昨收"
+	zhQuoteClose      = "收盘价"
+	zhQuoteTodayScan  = "今日开盘扫描"
+	zhQuoteScan       = " 开盘扫描"
+	zhQuoteNewYork    = "纽约"
+	zhQuoteTokyo      = "东京"
+	zhQuoteOpenParen  = "（"
+	zhQuoteCloseParen = "）"
+
+	zhQuoteComputed    = "候选算于 "
+	zhQuoteJapan       = "日股"
+	zhQuoteByScan      = "，用开盘扫描 "
+	zhQuoteByTodayScan = "，用今日开盘扫描 "
+	zhQuoteByClose     = " 家，用收盘价 "
+	zhQuoteByLastClose = " 家，用昨日收盘价 "
+	zhQuoteCompanies   = " 家"
+	zhQuoteByUnknown   = "，时间未知 "
+	zhQuoteTo          = "–"
+	zhOvQuoteTime      = "报价时间"
+	zhOvQuote          = "报价"
+)

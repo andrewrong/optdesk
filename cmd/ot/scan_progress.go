@@ -71,6 +71,12 @@ func marketScan(ctx context.Context, plan openquote.OptionOpenPlanStore, open op
 			continue
 		}
 		stored[row.InstrumentID] = true
+		if r.First.IsZero() || row.ReceivedAt.Before(r.First) {
+			r.First = row.ReceivedAt
+		}
+		if row.ReceivedAt.After(r.Last) {
+			r.Last = row.ReceivedAt
+		}
 		if row.Status == openRowOK {
 			usable[row.InstrumentID] = true
 		}

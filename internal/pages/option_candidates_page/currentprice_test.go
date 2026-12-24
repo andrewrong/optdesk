@@ -59,8 +59,9 @@ func TestCandidatesShowsSpotAndQuoteTimes(t *testing.T) {
 	if co.SpotAt == nil || *co.SpotAt != "2026-11-09 20:59" {
 		t.Errorf("spot_at = %v, want 2026-11-09 20:59", co.SpotAt)
 	}
-	if co.QuoteAt == nil || *co.QuoteAt != "2026-11-09 21:05" {
-		t.Errorf("quote_at = %v, want 2026-11-09 21:05", co.QuoteAt)
+	// Without stored open rows the quote time is unknown: the computing time is not it (R-optdesk-396).
+	if co.QuoteAt != nil {
+		t.Errorf("quote_at = %q, want none", *co.QuoteAt)
 	}
 	if !co.SpotStale {
 		t.Errorf("spot_stale = false, want true")

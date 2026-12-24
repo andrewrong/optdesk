@@ -252,6 +252,8 @@ type groupRead struct {
 	tickers map[int]string
 	// outcomes are the name outcomes of the yen group (nameoutcome.go); nil for every other group.
 	outcomes []nameOutcome
+	// all are the stored rows of the group before any is hidden.
+	all []store.Candidate
 	// judged is the tier answer of the visible rows of a short-put group; nil without a Tierer or rows.
 	judged *judged
 }
@@ -282,7 +284,7 @@ func readGroup(ctx context.Context, c Config, series store.SeriesReader, s group
 	}
 	rows = namedRows(rows, tickers)
 	rate, err := readRate(ctx, series, gd)
-	gr := groupRead{day: gd, rows: rows, rate: rate, tickers: tickers, cur: s.currency}
+	gr := groupRead{day: gd, rows: rows, all: rows, rate: rate, tickers: tickers, cur: s.currency}
 	if err != nil || s.kind != kindShortPut {
 		return gr, err
 	}

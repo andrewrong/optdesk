@@ -137,7 +137,8 @@ describe('merged overview', () => {
     expect(text(head)).toContain('现价已过时')
     const hint = [...head.querySelectorAll('[data-hint]')].find((el) => text(el).includes('ov $96.50'))
     expect(hint?.getAttribute('data-hint')).toContain('m 收盘价')
-    expect(hint?.getAttribute('data-hint')).toContain('期权报价 m 12-23 16:00')
+    // The quote time is on the head itself now (R-optdesk-396), not in the hint.
+    expect(hint?.getAttribute('data-hint')).not.toContain('期权报价')
     const links = [...head.querySelectorAll('a')].map((a) => [text(a), a.getAttribute('href')])
     expect(links).toEqual([
       ['AAA', '/stock/AAA'],

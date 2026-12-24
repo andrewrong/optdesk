@@ -18,7 +18,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
-	"github.com/andrewrong/optdesk/internal/store/openquote"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 	"github.com/andrewrong/optdesk/internal/store/strategyresult"
 	"github.com/andrewrong/optdesk/internal/store/strategyresultpg"
@@ -481,7 +480,7 @@ con_id = 265598
 		return f.gotAll
 	}
 	g := build(siteReaders{cands: demoCandidates{}, open: reader})
-	if g.OpenRows != openquote.OptionOpenReader(reader) || g.NameOpen == nil || len(g.JPNames) != 2 || g.JPNames[0] != "2408" || g.JPNames[1] != "2413" {
+	if g.OpenRows == nil || g.NameOpen == nil || len(g.JPNames) != 2 || g.JPNames[0] != "2408" || g.JPNames[1] != "2413" {
 		t.Fatalf("with an open-row reader: %+v", g)
 	}
 	if g.NameOpen().Classify(optioncandapi.NameOpenFacts{}).Outcome != optioncandapi.OutcomeNoRows {

@@ -46,7 +46,7 @@ describe('OptionCandidatesPage', () => {
 
   it('the computed time is shown as a date and a minute with its label', async () => {
     const page = await show({ ...ok, computed_at: '2026-11-24T13:34:52+08:00' })
-    expect(page.querySelector('[data-computed-at]')!.textContent).toBe('Computed at 2026-11-24 13:34')
+    expect(page.querySelector('[data-computed-at]')!.textContent).toBe('候选算于 2026-11-24 13:34')
   })
 
   it('shows the main table in payload order with the header texts and one tab per group', async () => {

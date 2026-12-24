@@ -19,6 +19,7 @@ export function OverviewCompanies({
   onPick: (key: string) => void
 }) {
   const { texts } = overview
+  const quoteColumn = texts.company_columns.some((column) => column.id === 'quote_time')
   // A company without a single row has no group to go to.
   const linked = new Set(overview.groups.filter((group) => group.rows.length > 0).map((group) => group.key))
   return (
@@ -63,6 +64,11 @@ export function OverviewCompanies({
                     ) : null}
                   </TableCell>
                   <TableCell className="num text-right">{company.spot}</TableCell>
+                  {quoteColumn ? (
+                    <TableCell className={cn('text-right tabular-nums', company.quote_eod && 'text-warn')}>
+                      {company.quote_short ?? NONE}
+                    </TableCell>
+                  ) : null}
                   <TableCell className="text-right">
                     <BuyPrice company={company} />
                   </TableCell>

@@ -334,11 +334,11 @@ func TestOverviewTexts(t *testing.T) {
 		return strings.Join(parts, " ")
 	}
 	for name, want := range map[string][2]string{
-		"company_columns": {line(got.CompanyColumns), "company=公司 verdict=结论 spot=现价 buy_price=买入价 spot_vs_buy=现价比闸门价 " +
+		"company_columns": {line(got.CompanyColumns), "company=公司 verdict=结论 spot=现价 quote_time=报价时间 buy_price=买入价 spot_vs_buy=现价比闸门价 " +
 			"next_earnings=下次财报 best_yield=最高年化 fits=适合 check=待查 wide=价差宽 grey=未判定"},
 		"columns": {line(got.Columns), "tier=档位 strike=行权价 expiry=到期 margin=安全边际 below_spot=距现价 " +
 			"premium=权利金/张 yield=年化 out_reason=不在范围的原因"},
-		"group_labels": {line(got.GroupLabels), "spot=现价 buy_price=买入价 spot_vs_buy=现价比闸门价 next_earnings=财报 " +
+		"group_labels": {line(got.GroupLabels), "spot=现价 quote=报价 buy_price=买入价 spot_vs_buy=现价比闸门价 next_earnings=财报 " +
 			"best_yield=最高年化 fits=适合 check=待查 wide=价差宽 grey=未判定"},
 		"tier_filters": {line(got.TierFilters), "all=全部 fits=适合 check=待查 wide_spread_limit=价差宽·需挂单"},
 		"flag_filters": {line(got.FlagFilters), "below_buy=只看保本点低于买入价 earnings_before_expiry=排除到期前有财报"},

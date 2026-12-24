@@ -1,6 +1,6 @@
 // The option candidates page (Decisions 4 to 11 of docs/design/option-candidates-page.md): a header card, one tab per
-// group present, the notes at the foot. Every visible string is a payload field, except the English label
-// "Computed at" of the computed-time badge; this file counts, sorts, compares
+// group present, the notes at the foot. Every visible string is a payload field, except the label
+// "候选算于" of the computed-time badge; this file counts, sorts, compares
 // and words nothing. The table sort buttons are those of the shared data-table; there is no filter control.
 import { TriangleAlert } from 'lucide-react'
 import { shownTime } from '@/lib/shown-time'
@@ -130,6 +130,13 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
             </p>
           ) : null}
           <ScanProgressBars entries={payload.scan_progress ?? []} />
+          {[payload.short_put_tiers, payload.short_put_tiers_jpy].map((tiers, index) =>
+            tiers?.overview?.texts.quote_summary ? (
+              <p key={index} data-quote-summary>
+                {tiers.overview.texts.quote_summary}
+              </p>
+            ) : null,
+          )}
           <div className="flex flex-wrap gap-2" data-recapture-markets>
             <RecaptureButton market="us" symbol="" />
             {payload.short_put_tiers_jpy ? <RecaptureButton market="jp" symbol="" /> : null}
@@ -145,7 +152,7 @@ export function OptionCandidatesPage({ payload }: { payload: Payload }) {
                 {labels.run_status} {labels.run_status_text}
               </Badge>
             ) : null}
-            {payload.computed_at ? <Badge variant="secondary" data-computed-at>Computed at {shownTime(payload.computed_at)}</Badge> : null}
+            {payload.computed_at ? <Badge variant="secondary" data-computed-at>候选算于 {shownTime(payload.computed_at)}</Badge> : null}
             {payload.rule_version ? (
               <Badge variant="outline" data-rule-version>
                 {labels?.rule_version} {payload.rule_version}
