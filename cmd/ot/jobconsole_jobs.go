@@ -53,7 +53,7 @@ func listedOnly(id, reason, text, needs string) jobRow {
 	return jobRow{ID: id, Kind: kindListedOnly, Reason: reason, Text: text, Needs: needs}
 }
 
-// jobTable is the table of the jobs, in the order of the page: the 33 jobs and, after each job that runs once per market
+// jobTable is the table of the jobs, in the order of the page: the 34 jobs and, after each job that runs once per market
 // (market_instances.go), the instance of every other market.
 var jobTable = withMarketRows([]jobRow{
 	{ID: "fred_series", Kind: kindAnyDay, Force: true},
@@ -97,6 +97,8 @@ var jobTable = withMarketRows([]jobRow{
 	{ID: "macro_events", Kind: kindAnyDay, Force: true},
 	{ID: "recon_bars", Kind: kindAnyDay, Force: true},
 	{ID: "data_check", Kind: kindAnyDay, Force: true},
+	// master_filings fetches whatever is not saved yet, whatever day it is asked for.
+	{ID: "master_filings", Kind: kindAnyDay, Force: true},
 })
 
 // jobRowOf returns the row of a job id.

@@ -63,7 +63,7 @@ func TestTableIsTheWiredJobSet(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
-	if !slices.Equal(got, want) || len(got) != 49 {
+	if !slices.Equal(got, want) || len(got) != 50 {
 		t.Fatalf("table %v\nwired %v", got, want)
 	}
 }
@@ -80,7 +80,7 @@ func TestForceYesAreFredFundamentalsComputeCandidatesBookRiskEarningsDividendOpt
 		"earnings_refresh", "earnings_refresh_jp",
 		"dividend_capture", "dividend_capture_jp", "option_eod", "option_eod_jp", "option_eod_index", "option_candidates_jp",
 		"calendar_refresh", "fx_refresh", "fx_intraday", "bars_refresh", "bars_refresh_jp", "macro_events", "recon_bars", "recon_bars_jp",
-		"data_check", "data_check_jp"}) {
+		"data_check", "data_check_jp", "master_filings"}) {
 		t.Fatalf("force yes: %v", yes)
 	}
 }
@@ -150,7 +150,7 @@ func TestAnyDayListsMacroEvents(t *testing.T) {
 	want := []string{"bars_refresh", "bars_refresh_jp", "book_risk", "book_risk_jp", "compute_figures", "compute_figures_jp",
 		"data_check", "data_check_jp", "dividend_capture", "dividend_capture_jp",
 		"earnings_refresh", "earnings_refresh_jp", "fred_series", "fundamentals",
-		"fx_refresh", "macro_events", "option_candidates", "recon_bars", "recon_bars_jp", "statement_capture"}
+		"fx_refresh", "macro_events", "master_filings", "option_candidates", "recon_bars", "recon_bars_jp", "statement_capture"}
 	if got := idsOfKind(kindAnyDay); !slices.Equal(got, want) {
 		t.Fatalf("any_day %v", got)
 	}

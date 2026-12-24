@@ -1,0 +1,161 @@
+# The 16 managers whose 13F filings are fetched. A chain is the CIKs a manager filed under, each with the report
+# periods it covers (from and to, both inclusive; a missing one is open). name_match is a word the filer name on
+# the cover must hold (any case). manager_prefix limits a filing to the rows of the included managers whose name
+# starts with it (stored here; the filing itself is saved as filed).
+
+[[manager]]
+slug = "berkshire"
+firm = "Berkshire Hathaway"
+name_zh = "巴菲特"
+style_group = "价值"
+[[manager.chain]]
+cik = "1067983"
+name_match = "BERKSHIRE"
+
+[[manager]]
+slug = "markel"
+firm = "Markel Group"
+name_zh = "盖纳"
+style_group = "价值"
+[[manager.chain]]
+cik = "1096343"
+name_match = "MARKEL"
+
+[[manager]]
+slug = "baupost"
+firm = "Baupost Group"
+name_zh = "克拉曼"
+style_group = "价值"
+[[manager.chain]]
+cik = "1061768"
+name_match = "BAUPOST"
+
+[[manager]]
+slug = "abrams"
+firm = "Abrams Capital Management"
+name_zh = "艾布拉姆斯"
+style_group = "价值"
+[[manager.chain]]
+cik = "1358706"
+name_match = "ABRAMS"
+
+[[manager]]
+slug = "himalaya"
+firm = "Himalaya Capital Management"
+name_zh = "李录"
+style_group = "价值"
+[[manager.chain]]
+cik = "1709323"
+name_match = "HIMALAYA"
+
+[[manager]]
+slug = "tci"
+firm = "TCI Fund Management"
+name_zh = "霍恩"
+style_group = "质量复利"
+[[manager.chain]]
+cik = "1647251"
+name_match = "TCI"
+
+[[manager]]
+slug = "akre"
+firm = "Akre Capital Management"
+name_zh = "阿克雷"
+style_group = "质量复利"
+[[manager.chain]]
+cik = "1112520"
+name_match = "AKRE"
+
+[[manager]]
+slug = "fundsmith"
+firm = "Fundsmith"
+name_zh = "特里·史密斯"
+style_group = "质量复利"
+[[manager.chain]]
+cik = "1569205"
+name_match = "FUNDSMITH"
+
+[[manager]]
+slug = "valley-forge"
+firm = "Valley Forge Capital Management"
+name_zh = "坎特萨里亚"
+style_group = "质量复利"
+[[manager.chain]]
+cik = "1697868"
+name_match = "VALLEY FORGE"
+
+[[manager]]
+slug = "dorsey"
+firm = "Dorsey Asset Management"
+name_zh = "多尔西"
+style_group = "质量复利"
+[[manager.chain]]
+cik = "1671657"
+name_match = "DORSEY"
+
+[[manager]]
+slug = "pershing"
+firm = "Pershing Square"
+name_zh = "阿克曼"
+style_group = "集中主动"
+excluded_cusips = ["71531U102", "71531T105"]
+[[manager.chain]]
+cik = "1336528"
+to = "2026-03-31"
+name_match = "PERSHING"
+[[manager.chain]]
+cik = "2026053"
+from = "2026-06-30"
+name_match = "PERSHING"
+
+[[manager]]
+slug = "coatue"
+firm = "Coatue Management"
+name_zh = "拉丰"
+style_group = "成长科技"
+[[manager.chain]]
+cik = "1135730"
+name_match = "COATUE"
+
+[[manager]]
+slug = "altimeter"
+firm = "Altimeter Capital Management"
+name_zh = "格斯特纳"
+style_group = "成长科技"
+[[manager.chain]]
+cik = "1541617"
+name_match = "ALTIMETER"
+
+[[manager]]
+slug = "duquesne"
+firm = "Duquesne Family Office"
+name_zh = "德鲁肯米勒"
+style_group = "宏观"
+[[manager.chain]]
+cik = "1536411"
+name_match = "DUQUESNE"
+
+[[manager]]
+slug = "appaloosa"
+firm = "Appaloosa"
+name_zh = "泰珀"
+style_group = "宏观"
+[[manager.chain]]
+cik = "1656456"
+name_match = "APPALOOSA"
+
+[[manager]]
+slug = "oaktree"
+firm = "Oaktree Capital Management"
+name_zh = "马克斯"
+style_group = "周期逆向"
+excluded_cusips = ["67401P405"]
+[[manager.chain]]
+cik = "949509"
+to = "2026-06-30"
+name_match = "OAKTREE"
+[[manager.chain]]
+cik = "1001085"
+from = "2026-09-30"
+name_match = "BROOKFIELD"
+manager_prefix = "Oaktree"
