@@ -83,12 +83,14 @@ func New(fence store.Fence, sched store.SchedulerLedger, ops store.OpsLedger, ca
 
 // turn is one worker task. A reconcile turn probes, refreshes and reconciles day; the others refresh
 // only when the schedule is stale, and one with probe becomes a reconcile turn when a left-out job is back.
+// One with slot then checks those jobs alone, unless it became a reconcile turn.
 type turn struct {
 	reconcile bool
 	reason    string // why a reconcile turn runs
 	probe     bool
 	day       contracts.Day
-	console   bool // one turn of the request queue; never set with reconcile
+	slot      []string // the jobs of a slot check; never set with reconcile
+	console   bool     // one turn of the request queue; never set with reconcile or slot
 }
 
 type ticker struct {
@@ -293,7 +295,8 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 		}
 		skipped = false
 		reason := t.checkDue(mark, now, firstCheck)
-		reconcile := reason != ""
+		slot := t.slotOnly(mark, now, firstCheck)
+		reconcile := reason != "" && slot == nil
 		// A due slot or check goes before a waiting request: the request turn is for a wake with neither.
 		if t.claimer != nil {
 			select { // the console turn: a signal, no ledger call here
@@ -301,9 +304,9 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 			default:
 			}
 		}
-		tn := turn{reconcile: reconcile, reason: reason, probe: tickDue, day: dayOf(now), console: !reconcile && t.turner != nil}
+		tn := turn{reconcile: reconcile, reason: reason, probe: tickDue, day: dayOf(now), slot: slot, console: reason == "" && t.turner != nil}
 		if !t.submit(tn) {
-			skipped = reconcile
+			skipped = reason != ""
 			continue
 		}
 		if tickDue {
@@ -311,11 +314,11 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 				nextTick = nextTick.Add(tickEvery)
 			}
 		}
-		if reconcile {
-			if !now.Before(firstCheck) {
-				firstCheck = time.Time{} // done
-			}
-			mark = now // this Reconcile covers every start up to now
+		if reconcile && !now.Before(firstCheck) {
+			firstCheck = time.Time{} // done
+		}
+		if reason != "" {
+			mark = now // this check covers every start up to now
 			t.covered.Store(mark.UnixNano())
 		}
 	}
@@ -465,6 +468,8 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 		wctx, walk := shared.WithWalk(ctx)
 		failed := t.reconcileAndSync(wctx, tn.day)
 		t.finishCheck(tn.reason, started, failed, walk)
+	} else if len(tn.slot) > 0 {
+		t.checkSlot(ctx, tn.day, tn.slot)
 	}
 	if tn.console && t.turner != nil {
 		if _, err := t.turner.ConsoleTurn(ctx, t.slotHold); err != nil {
@@ -657,11 +662,7 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) (faile
 	}
 	cancel()
 	if err != nil {
-		kind := "error"
-		if te, ok := errors.AsType[contracts.TypedError](err); ok {
-			kind = string(te.Kind())
-		}
-		t.log.Error("reconcile failed", slog.String("day", string(day)), slog.String("kind", kind))
+		t.log.Error("reconcile failed", slog.String("day", string(day)), slog.String("kind", errorKind(err)))
 	}
 	if t.gaps == nil {
 		return err != nil

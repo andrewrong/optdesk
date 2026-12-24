@@ -81,7 +81,12 @@ func (r *reconciler) launchDay(ctx context.Context, day contracts.Day, sess dayS
 		return false, err
 	}
 	due, complete := dueJobsOf(p, present)
-	dc := newDayCtx(day, p, sess, false)
+	r.launch(ctx, newDayCtx(day, p, sess, false), due, closes, spawn)
+	return complete && held == 0 && len(due.order) == 0, nil
+}
+
+// launch spawns the run of each due job whose lock it wins.
+func (r *reconciler) launch(ctx context.Context, dc *dayCtx, due dueJobs, closes map[string]time.Time, spawn runner.Spawn) {
 	for _, j := range due.order {
 		dc.setPending(j.ID())
 	}
@@ -94,7 +99,6 @@ func (r *reconciler) launchDay(ctx context.Context, day contracts.Day, sess dayS
 		keys := due.keys[j.ID()]
 		spawn(j.ID(), func(runCtx context.Context) { r.detachedRun(runCtx, dc, j, keys, closes, unlock) })
 	}
-	return complete && held == 0 && len(due.order) == 0, nil
 }
 
 // freeJobs are the jobs whose lock is not held, and how many are. A lock set that cannot tell

@@ -261,6 +261,20 @@ func (s *swapReconciler) NextWake() (time.Time, string, bool) {
 	return w.NextWake()
 }
 
+// CheckSlot is that of the current reconciler; one without it reconciles day in full.
+func (s *swapReconciler) CheckSlot(ctx context.Context, day contracts.Day, jobIDs []string, spawn runner.Spawn) error {
+	s.mu.Lock()
+	cur := s.cur
+	s.mu.Unlock()
+	c, ok := cur.(interface {
+		CheckSlot(context.Context, contracts.Day, []string, runner.Spawn) error
+	})
+	if !ok {
+		return cur.Reconcile(ctx, day)
+	}
+	return c.CheckSlot(ctx, day, jobIDs, spawn)
+}
+
 // current returns the jobs the reconciler may run, the enabled ones plus every job a probe brought back, and
 // whether a reconciler is built at all.
 func (s *swapReconciler) current() ([]contracts.Job, bool) {
