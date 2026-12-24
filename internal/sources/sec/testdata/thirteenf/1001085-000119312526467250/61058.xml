@@ -1,0 +1,400 @@
+<informationTable xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+  <infoTable>
+    <nameOfIssuer>BROOKFIELD ASSET MANAGEMENT LTD</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>113004105</cusip>
+    <value>50287182644</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>1128021145</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>SOLE</investmentDiscretion>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>0</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>BROOKFIELD ASSET MANAGEMENT LTD</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>113004105</cusip>
+    <value>2897700000</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>65000000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>5</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>0</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>BROOKFIELD BUSINESS CORP</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>113006100</cusip>
+    <value>1431262504</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>56105939</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>SOLE</investmentDiscretion>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>0</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>BROOKFIELD BUSINESS CORP</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>113006100</cusip>
+    <value>2210272165</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>86643362</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>5</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>0</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>AEROVIRONMENT INC</nameOfIssuer>
+    <titleOfClass>CONVERTIBLE BOND</titleOfClass>
+    <cusip>008073AA6</cusip>
+    <value>12449004</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>14031000</sshPrnamt>
+      <sshPrnamtType>PRN</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>14031000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>AFFIRM HOLDINGS INC</nameOfIssuer>
+    <titleOfClass>CONVERTIBLE BOND</titleOfClass>
+    <cusip>00827BAB2</cusip>
+    <value>53359897</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>53655000</sshPrnamt>
+      <sshPrnamtType>PRN</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>53655000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>AKAMAI TECHNOLOGIES INC</nameOfIssuer>
+    <titleOfClass>CONVERTIBLE BOND</titleOfClass>
+    <cusip>00971TAN1</cusip>
+    <value>14454505</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>13081000</sshPrnamt>
+      <sshPrnamtType>PRN</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>13081000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>ALIGHT INC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>01626W200</cusip>
+    <value>2715925</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>304476</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>304476</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>ALVOTECH SA</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>L01800108</cusip>
+    <value>1392219</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>240038</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>240038</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>ALVOTECH SA</nameOfIssuer>
+    <titleOfClass>WARRANT</titleOfClass>
+    <cusip>L01800116</cusip>
+    <value>1493100</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>4666667</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>4666667</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>ANGLOGOLD ASHANTI PLC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>G0378L100</cusip>
+    <value>287576534</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>3060953</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>3060953</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>ARRAY DIGITAL INFRASTRUCTURE INC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>911684108</cusip>
+    <value>14181856</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>420577</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>420577</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>BARRICK MINING CORP</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>06849F108</cusip>
+    <value>66807307</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>1642668</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>1642668</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>GE VERNOVA INC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>36828A101</cusip>
+    <value>123563700</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>130000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Call</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>130000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>GE VERNOVA INC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>36828A101</cusip>
+    <value>123563700</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>130000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>130000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>INVESCO QQQ TRUST SERIES 1</nameOfIssuer>
+    <titleOfClass>ETF</titleOfClass>
+    <cusip>46090E103</cusip>
+    <value>388379250</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>525000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>525000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>LYONDELLBASELL INDUSTRIES NV</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>N53745100</cusip>
+    <value>80458000</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>1400000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>1400000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>NOKIA OYJ</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>654902204</cusip>
+    <value>40560000</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>4000000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Call</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>4000000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>OAKTREE SPECIALTY LENDING CORP</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>67401P405</cusip>
+    <value>93679166</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>7872199</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>7872199</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>STATE STREET CORP</nameOfIssuer>
+    <titleOfClass>ETF</titleOfClass>
+    <cusip>78462F103</cusip>
+    <value>99141900</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>130000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>130000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>STATE STREET CORP</nameOfIssuer>
+    <titleOfClass>ETF</titleOfClass>
+    <cusip>78464A888</cusip>
+    <value>43213500</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>450000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>450000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>TORM PLC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>G89479102</cusip>
+    <value>240886848</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>6329874</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>6329874</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>UNITED PARCEL SERVICE INC</nameOfIssuer>
+    <titleOfClass>COMMON STOCK</titleOfClass>
+    <cusip>911312106</cusip>
+    <value>48588800</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>520000</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <putCall>Put</putCall>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>7</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>520000</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+</informationTable>
+

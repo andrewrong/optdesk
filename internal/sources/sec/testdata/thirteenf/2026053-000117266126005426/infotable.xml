@@ -1,0 +1,21 @@
+<?xml version="1.0" ?>
+<informationTable xsi:schemaLocation="http://www.sec.gov/edgar/document/thirteenf/informationtable eis_13FDocument.xsd" xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable" xmlns:n1="http://www.sec.gov/edgar/document/thirteenf/informationtable" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <infoTable>
+    <nameOfIssuer>Pershing Square Inc.</nameOfIssuer>
+    <titleOfClass>COM</titleOfClass>
+    <cusip>71531U102</cusip>
+    <value>6055759509</value>
+    <shrsOrPrnAmt>
+      <sshPrnamt>184289699</sshPrnamt>
+      <sshPrnamtType>SH</sshPrnamtType>
+    </shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+    <otherManager>3, 4</otherManager>
+    <votingAuthority>
+      <Sole>0</Sole>
+      <Shared>184289699</Shared>
+      <None>0</None>
+    </votingAuthority>
+  </infoTable>
+</informationTable>
+
