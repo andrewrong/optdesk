@@ -33,7 +33,8 @@ var (
 const (
 	firstTickDelay = 10 * time.Minute // the first Reconcile tick is start + 10 minutes
 	tickEvery      = 15 * time.Minute // then every 15 minutes
-	ceiling        = 30 * time.Second // the loop recomputes at least this often
+	ceiling        = 30 * time.Second // the loop wakes at least this often
+	refreshEvery   = time.Hour        // the schedule is recomputed at least this often
 	busyRetry      = 5 * time.Second  // a due turn that found the worker busy is retried after this
 	drainGrace     = 30 * time.Second // the worker may finish its task this long after a stop
 	killGrace      = 5 * time.Second  // after the cancel the worker gets this long to return
@@ -80,11 +81,12 @@ func New(fence store.Fence, sched store.SchedulerLedger, ops store.OpsLedger, ca
 	return t
 }
 
-// turn is one worker task. A reconcile turn probes, refreshes and reconciles day; the others refresh only.
+// turn is one worker task. A reconcile turn probes, refreshes and reconciles day; the others refresh
+// only when the schedule is stale.
 type turn struct {
 	reconcile bool
 	day       contracts.Day
-	console   bool // refresh, then one turn of the request queue; never set with reconcile
+	console   bool // one turn of the request queue; never set with reconcile
 }
 
 type ticker struct {
@@ -104,6 +106,15 @@ type ticker struct {
 	log   *slog.Logger
 
 	disabled map[string]string // owned by the worker goroutine once Run has started
+
+	// The last refresh, owned by the worker like disabled; a zero refreshedAt makes the next turn refresh.
+	refreshedAt  time.Time
+	refreshedDay contracts.Day
+	// written are the job states of the last successful write; nil before it.
+	written *[]store.JobState
+	// memo holds the calendar answers of the refreshes since memoAt, for one day and refreshEvery at most.
+	memo   memoCalendar
+	memoAt time.Time
 
 	lastTick atomic.Int64 // UnixNano of the last loop turn, or of construction
 	ticks    atomic.Uint64
@@ -404,7 +415,11 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 	if tn.reconcile {
 		t.probe(ctx)
 	}
-	t.refresh(ctx)
+	// A job is enabled only by the probe of a reconcile turn, so that turn covers the change.
+	if tn.reconcile || tn.day != t.refreshedDay || t.refreshedAt.IsZero() || t.clk.Now().Sub(t.refreshedAt) >= refreshEvery {
+		t.refresh(ctx)
+		t.refreshedDay = tn.day
+	}
 	if tn.reconcile {
 		t.reconcileAndSync(ctx, tn.day)
 	}
@@ -454,29 +469,63 @@ func (t *ticker) probe(ctx context.Context) {
 	}
 }
 
-// refresh recomputes the schedule of the enabled jobs, publishes it and writes ops.scheduler_job.
+// refresh recomputes the schedule of the enabled jobs, publishes it and writes ops.scheduler_job when
+// the job states changed.
 func (t *ticker) refresh(ctx context.Context) {
 	now := t.clk.Now()
 	slots := t.slots()
 	cctx, cancel := context.WithTimeout(ctx, ledgerTimeout)
 	defer cancel()
-	// The starts and the states of this round share the answers; cal is the worker's, like disabled.
+	// The starts and the states share the answers; cal is the worker's, like disabled.
 	cal := t.cal
-	t.cal = newRoundCalendar(cal)
-	defer func() { t.cal = cal }()
+	if t.memo.seen == nil || dayOf(now) != dayOf(t.memoAt) || now.Sub(t.memoAt) >= refreshEvery {
+		t.memo, t.memoAt = newMemoCalendar(cal), now
+	}
+	t.cal = t.memo
+	defer func() {
+		t.memo.forgetErrors()
+		t.cal = cal
+	}()
 	starts, err := nextStarts(cctx, t.cal, slots, now.Add(-scheduleLookback), scheduleDays, t.known, t.log)
+	t.refreshedAt = now
 	if err != nil {
+		t.refreshedAt = time.Time{} // the next turn tries again
 		if p := t.starts.Load(); p != nil {
 			starts = *p
 		}
+	}
+	t.publish(starts)
+	t.write(cctx, t.states(cctx, now, slots, starts))
+}
+
+// publish hands starts to the loop and wakes it when they differ from the published ones.
+func (t *ticker) publish(starts []Start) {
+	if p := t.starts.Load(); p != nil && slices.EqualFunc(*p, starts, sameStart) {
+		return
 	}
 	t.starts.Store(&starts)
 	select {
 	case t.wake <- struct{}{}:
 	default:
 	}
-	// The write is best effort: the next turn replaces the rows.
-	_ = t.sched.PutJobStates(cctx, t.states(cctx, now, slots, starts))
+}
+
+// write puts states unless they are the ones written last. It is best effort: a failed write is not
+// recorded, so the next refresh writes again.
+func (t *ticker) write(ctx context.Context, states []store.JobState) {
+	if t.written != nil && slices.EqualFunc(*t.written, states, sameState) {
+		return
+	}
+	if err := t.sched.PutJobStates(ctx, states); err == nil {
+		t.written = &states
+	}
+}
+
+func sameStart(a, b Start) bool { return a.JobID == b.JobID && a.At.Equal(b.At) }
+
+func sameState(a, b store.JobState) bool {
+	return a.JobID == b.JobID && a.NextStart.Equal(b.NextStart) && a.WindowEnd.Equal(b.WindowEnd) &&
+		a.RestartSensitive == b.RestartSensitive && a.DisabledReason == b.DisabledReason
 }
 
 // slots are the plain schedules of the jobs that are not left out.

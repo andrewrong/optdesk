@@ -2,15 +2,16 @@ package sched
 
 import (
 	"context"
+	"maps"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// roundCalendar is the calendar of one refresh: it asks Session once per calendar and day and
-// answers the same, error included, for the rest of the round. It is used by one goroutine and
-// dropped with the round.
-type roundCalendar struct {
+// memoCalendar is the calendar of the refreshes: it asks Session once per calendar and day and
+// answers the same, error included, until forgetErrors or until it is dropped. It is used by one
+// goroutine.
+type memoCalendar struct {
 	clock.Calendar
 	seen map[sessionKey]sessionAnswer
 }
@@ -25,16 +26,21 @@ type sessionAnswer struct {
 	err     error
 }
 
-func newRoundCalendar(cal clock.Calendar) roundCalendar {
-	return roundCalendar{Calendar: cal, seen: map[sessionKey]sessionAnswer{}}
+func newMemoCalendar(cal clock.Calendar) memoCalendar {
+	return memoCalendar{Calendar: cal, seen: map[sessionKey]sessionAnswer{}}
 }
 
-func (r roundCalendar) Session(ctx context.Context, calendarID string, day contracts.Day) (clock.Session, error) {
+func (m memoCalendar) Session(ctx context.Context, calendarID string, day contracts.Day) (clock.Session, error) {
 	k := sessionKey{calendarID, day}
-	a, ok := r.seen[k]
+	a, ok := m.seen[k]
 	if !ok {
-		a.session, a.err = r.Calendar.Session(ctx, calendarID, day)
-		r.seen[k] = a
+		a.session, a.err = m.Calendar.Session(ctx, calendarID, day)
+		m.seen[k] = a
 	}
 	return a.session, a.err
+}
+
+// forgetErrors drops the failed answers, so they are asked again.
+func (m memoCalendar) forgetErrors() {
+	maps.DeleteFunc(m.seen, func(_ sessionKey, a sessionAnswer) bool { return a.err != nil })
 }
