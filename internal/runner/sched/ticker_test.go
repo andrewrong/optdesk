@@ -222,6 +222,17 @@ func (h *harness) step(d time.Duration) {
 	h.clk.Advance(d)
 }
 
+// settle waits until the turn of the last step has ended: the loop is asleep again and the worker idle.
+func (h *harness) settle() {
+	h.t.Helper()
+	if err := h.clk.BlockUntilContext(h.t.Context(), 1); err != nil {
+		h.t.Fatal(err)
+	}
+	for tk := h.s.(*ticker); tk.busy.Load(); {
+		runtime.Gosched()
+	}
+}
+
 // waitTick spins (no sleep) until LastTick reaches want.
 func waitTick(s runner.Scheduler, want time.Time) {
 	for s.LastTick().Before(want) {
@@ -252,18 +263,20 @@ func TestTickerReconcileAtStartPlus10ThenEvery15(t *testing.T) {
 		t.Fatalf("Reconcile calls after start = %d, want 1", n)
 	}
 	h.step(5 * time.Minute)
-	if before := h.until("put"); len(before) != 0 {
+	h.settle()
+	if before := h.pending(); len(before) != 0 {
 		t.Fatalf("events before the first tick: %v", before)
 	}
 	h.step(5 * time.Minute) // 14:10
-	if before := h.until("reconcile:2025-11-26"); len(before) != 1 || before[0] != "put" {
+	if before := h.until("reconcile:2025-11-26"); len(before) != 0 {
 		t.Fatalf("before = %v", before)
 	}
 	if n := h.rec.(*fakeRec).count(); n != 2 {
 		t.Fatalf("Reconcile calls after start + 10 minutes = %d, want 2", n)
 	}
 	h.step(14 * time.Minute) // 14:24
-	if before := h.until("put"); len(before) != 0 {
+	h.settle()
+	if before := h.pending(); len(before) != 0 {
 		t.Fatalf("events before the second tick: %v", before)
 	}
 	h.step(time.Minute) // 14:25
@@ -299,9 +312,8 @@ func TestTickerSlotStartCallsReconcileOnce(t *testing.T) {
 	h.step(20 * time.Second)
 	h.until("reconcile:2025-11-26")
 	h.step(30 * time.Second)
-	h.until("put")
 	h.step(30 * time.Second)
-	h.until("put")
+	h.settle()
 	if got := h.pending(); len(got) != 0 {
 		t.Fatalf("further events: %v", got)
 	}
@@ -320,7 +332,7 @@ func TestTickerCallsGapSyncerAfterReconcile(t *testing.T) {
 	h.until("sync:2025-11-26") // the start turn
 	h.step(10 * time.Minute)
 	before := h.until("sync:2025-11-26")
-	want := []string{"put", "reconcile:2025-11-26", "sync:2025-11-25"}
+	want := []string{"reconcile:2025-11-26", "sync:2025-11-25"}
 	if !slices.Equal(before, want) {
 		t.Fatalf("events = %v, want %v", before, want)
 	}
@@ -354,7 +366,7 @@ func TestTickerTickHookRunsAfterSyncs(t *testing.T) {
 	h.until("tick-hook") // the start turn
 	h.step(10 * time.Minute)
 	before := h.until("tick-hook")
-	want := []string{"put", "reconcile:2025-11-26", "sync:2025-11-25", "sync:2025-11-26"}
+	want := []string{"reconcile:2025-11-26", "sync:2025-11-25", "sync:2025-11-26"}
 	if !slices.Equal(before, want) {
 		t.Fatalf("events = %v, want %v", before, want)
 	}
@@ -585,10 +597,10 @@ func TestTickerReprobesDisabledJobsEachTick(t *testing.T) {
 		t.Fatalf("start turn events = %v", before) // the start turn probes (the first answer), refreshes, reconciles
 	}
 	h.step(5 * time.Minute) // between ticks: no probe
-	h.until("put")
+	h.settle()
 	h.step(5 * time.Minute) // first tick: the probe fails
-	if before := h.until("sync:2025-11-26"); !slices.Equal(before, []string{"probe:a", "put", "reconcile:2025-11-26"}) {
-		t.Fatalf("first tick events = %v", before)
+	if before := h.until("sync:2025-11-26"); !slices.Equal(before, []string{"probe:a", "reconcile:2025-11-26"}) {
+		t.Fatalf("first tick events = %v", before) // the same reason as before: no state to write
 	}
 	if st := h.led.last()[0]; st.DisabledReason != "still down" || !st.NextStart.IsZero() {
 		t.Fatalf("state after a failing probe = %+v", st)

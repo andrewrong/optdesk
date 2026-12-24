@@ -318,14 +318,15 @@ func TestStopWaitsForConsoleTurn(t *testing.T) {
 	}
 }
 
-// TestNoConsoleWithoutInterface (new): a Reconciler without ConsoleTurn gets refresh turns only.
+// TestNoConsoleWithoutInterface (new): a Reconciler without ConsoleTurn gets no console turn.
 func TestNoConsoleWithoutInterface(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.run()
 	h.until("reconcile:2025-11-26")
 	h.step(30 * time.Second)
-	got := h.until("put")
+	h.settle()
+	got := h.pending()
 	if slices.Contains(got, "reconcile:2025-11-26") {
 		t.Fatalf("reconcile on a plain wake: %v", got)
 	}
