@@ -43,7 +43,8 @@ const (
 	roleAlerts        = "ot_w_alerts" // INSERT and SELECT on alerts.sent only (migrations/0015_alerts.sql)
 
 	// roleFundamental: INSERT on obs.fundamental_fact, SELECT on rd.fundamental_fact_r1 (migrations/0017_fundamental_fact.sql);
-	// UPDATE on eight non-key columns and SELECT on fourteen columns of the table (migrations/0046_fundamentals_keys.sql).
+	// UPDATE on eight non-key columns and SELECT on fourteen columns of the table (migrations/0046_fundamentals_keys.sql);
+	// INSERT and SELECT on the three masters tables of the 13F filings (migrations/0113_thirteenf.sql).
 	roleFundamental = "ot_w_fundamental"
 
 	// roleEvents: INSERT on obs.earnings_date, SELECT on rd.earnings_date_r1 (migrations/0020_events.sql); since

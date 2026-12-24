@@ -18,6 +18,7 @@ const appSchemaFilter = `n.nspname NOT LIKE 'pg\_%' AND n.nspname NOT IN ('infor
 
 // covers: A1
 // covers: A3
+// covers: A8
 // TestRoleGrantsMatchRegistryPG: in the migrated database every registry role holds exactly the privileges the
 // registry gives it, on every table and view of the application schemas and on every schema (USAGE). A missing or an
 // extra privilege fails the test and names the role, the table and the privilege. TRUNCATE is never expected, so a
