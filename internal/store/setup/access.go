@@ -33,7 +33,7 @@ var accessRegistry = map[string]roleAccess{
 	roleRunner: {
 		Writes: cat(
 			w("INSERT,UPDATE", "ops.capture_run", "ops.job_gap", "ops.scheduler_state", "ops.job_run", "ops.gateway_state",
-				"ops.observation_raw", "ops.observation_attempt", "settings.job_request"),
+				"ops.observation_raw", "ops.observation_attempt", "settings.job_request", "ops.fill_progress"),
 			w("INSERT,UPDATE,DELETE", "ops.capture_expected_key", "ops.capture_present", "ops.dataset_window",
 				"ops.reconcile_cursor", "ops.run_lease", "ops.option_run_reason"),
 			w("INSERT,DELETE", "ops.scheduler_job"),
@@ -47,6 +47,7 @@ var accessRegistry = map[string]roleAccess{
 			"rd.capture_run_r1", "rd.option_run_reason_r1", "rd.stock", "rd.option", "rd.option_day_r1", "rd.job_run_r1",
 			"rd.job_usual_r1", "rd.observation_view_r1", "rd.price_bar_r1", "rd.fx_rate_r1", "rd.account_capture_r1",
 			"rd.account_value_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1", "rd.option_contract_r1",
+			"rd.fill_progress_r1",
 		},
 	},
 	roleSeriesFred: {
@@ -76,7 +77,7 @@ var accessRegistry = map[string]roleAccess{
 			"rd.base_fact_other_r1", "rd.base_fact_account_r1", "rd.recon_latest_r1", "rd.job_run_r1", "rd.job_usual_r1",
 			"rd.stock_id_r1", "rd.data_check_run_r1", "rd.data_finding_r1", "rd.gateway_state_r1",
 			"rd.observation_view_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1", "rd.option_capture_exclusion_r1",
-			"rd.spot_price_r1", "rd.option_contract_r1",
+			"rd.spot_price_r1", "rd.option_contract_r1", "rd.fill_progress_r1",
 		},
 	},
 	roleLoader: {
