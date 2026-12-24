@@ -9,8 +9,8 @@ import "encoding/json"
 //     [def, value] or [def, value, gap, badge indexes], def being its index;
 //   - the row field company, which the web never reads, is dropped;
 //   - a row keeps only what the web reads of it in the layout of its view (uses): with by_company, a folded row
-//     is its id and line and a row no block names is its id; a shown row has no line, and a grey row of the
-//     tier layout has no fields;
+//     is its id and line and a row no block names is its id, unless the overview has it in range; a shown row has
+//     no line, and a grey row of the tier layout has no fields;
 //   - an empty badges/notes, a null line and a null pair sub or gap are left out.
 // Every text the page shows is kept (bigfixture_test.go compares what the web shows of v1 and v2).
 
@@ -134,16 +134,18 @@ type tiersViewV2 struct {
 // use is what the web reads of one row: its cells (contract, pairs, badges, notes), its fields, its line.
 type use struct{ cells, fields, line bool }
 
-// uses says what the web reads of each row of v (web/src/pages/candidates: TierView, CompanyBlock, DataRow).
+// uses says what the web reads of each row of v (web/src/pages/candidates: TierView, CompanyBlock, DataRow,
+// Overview). A row the overview has in range is drawn with its cells and opens to its fields, in either layout.
 // With by_company the tiers are not drawn: a row named by a block's row_ids is drawn with its cells and opens to
 // its fields, a row of a block's fold is its line, and any other row is not drawn. Without by_company every row of
 // a tier is drawn with its cells and opens to its line when it sits in a collapsed tier without a tier of its
 // own, to its fields otherwise.
 func uses(v *tiersView) func(t tierView, r tierRow) use {
+	inRange := v.inRangeIDs()
 	if v.ByCompany == nil {
 		return func(t tierView, r tierRow) use {
 			wide := r.Tier == nil && t.Collapsed
-			return use{cells: true, fields: !wide, line: wide}
+			return use{cells: true, fields: !wide || inRange[r.ID], line: wide}
 		}
 	}
 	shown, folded := map[string]bool{}, map[string]bool{}
@@ -158,8 +160,25 @@ func uses(v *tiersView) func(t tierView, r tierRow) use {
 		}
 	}
 	return func(_ tierView, r tierRow) use {
-		return use{cells: shown[r.ID], fields: shown[r.ID], line: folded[r.ID]}
+		full := shown[r.ID] || inRange[r.ID]
+		return use{cells: full, fields: full, line: folded[r.ID]}
 	}
+}
+
+// inRangeIDs are the ids of the rows the overview of v has in range.
+func (v *tiersView) inRangeIDs() map[string]bool {
+	ids := map[string]bool{}
+	if v.Overview == nil {
+		return ids
+	}
+	for _, g := range v.Overview.Groups {
+		for _, r := range g.Rows {
+			if r.InRange {
+				ids[r.ID] = true
+			}
+		}
+	}
+	return ids
 }
 
 func (d *defs) row(r tierRow, u use) tierRowV2 {

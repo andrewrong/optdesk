@@ -193,6 +193,15 @@ func (r putDistanceResult) apply(v *tiersView) {
 		v.Companies[i].PutDistance = r.companies[v.Companies[i].Key]
 	}
 	v.PutHidden = r.hiddenOf()
+	if v.Overview == nil {
+		return
+	}
+	for i := range v.Overview.Companies {
+		c := &v.Overview.Companies[i]
+		if d := r.companies[c.Key]; d != nil && d.Hidden > 0 {
+			c.HiddenText = &d.Text
+		}
+	}
 }
 
 // defaultTabOf is the tab the page opens: the yen group before the Tokyo close of a weekday, else the US short puts.

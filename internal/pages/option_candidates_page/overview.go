@@ -15,6 +15,8 @@ type overviewView struct {
 	Companies []overviewCompany `json:"companies"`
 	Groups    []overviewGroup   `json:"groups"`
 	Texts     overviewTexts     `json:"texts"`
+	// DefaultTier is the tier filter the page starts with: "fits" or "all".
+	DefaultTier string `json:"default_tier"`
 }
 
 // overviewCompany is one line of the company table; Anchor is the company of its block.
@@ -30,6 +32,16 @@ type overviewCompany struct {
 	BestYield    *string        `json:"best_yield"`
 	Counts       overviewCounts `json:"counts"`
 	Anchor       string         `json:"anchor"`
+	// Reason is the sentence of a verdict that is not sellable, the one of the company block; null when sellable.
+	Reason *string `json:"reason"`
+	// The facts of the company strip and block, under their names there, for every company of the overview.
+	SpotNote  *string `json:"spot_note"`
+	SpotStale bool    `json:"spot_stale"`
+	QuoteAt   *string `json:"quote_at"`
+	// HiddenText says how many puts too close to the price are hidden; null when none (putdistance.go).
+	HiddenText *string `json:"hidden_text"`
+	AllURL     string  `json:"all_url"`
+	StockURL   *string `json:"stock_url"` // null when the company has no usable route key
 }
 
 type overviewText struct {
@@ -90,7 +102,7 @@ type overviewPair struct {
 
 // overviewViewOf is the overview of the tier view v, whose rows hold every cell; nil when res has no Blocks.
 func overviewViewOf(v *tiersView, companies []companyView, res optiontierapi.Result, verdicts map[string]optiontierapi.Verdict,
-	rowOf map[string]store.Candidate) *overviewView {
+	rowOf map[string]store.Candidate, oneCompany bool) *overviewView {
 	if len(res.Blocks) == 0 {
 		return nil
 	}
@@ -114,7 +126,7 @@ func overviewViewOf(v *tiersView, companies []companyView, res optiontierapi.Res
 	var inRange, all []string // counted by length
 	for _, cb := range res.Blocks {
 		if cv, ok := strip[cb.Company]; ok {
-			out.Companies = append(out.Companies, overviewCompanyOf(cb, cv, ofTier))
+			out.Companies = append(out.Companies, overviewCompanyOf(cb, cv, ofTier, res.Params))
 		}
 		g := overviewGroup{Key: cb.Company, Rows: []overviewRow{}, Orders: overviewOrders{
 			Margin: append([]string{}, cb.ByMargin...), BelowSpot: append([]string{}, cb.ByBelowSpot...),
@@ -139,13 +151,25 @@ func overviewViewOf(v *tiersView, companies []companyView, res optiontierapi.Res
 		out.Groups = append(out.Groups, g)
 	}
 	out.Texts = overviewTextsOf(len(inRange), len(all))
+	out.DefaultTier = defaultTierOf(rows, inRange, oneCompany)
 	return out
+}
+
+// defaultTierOf is "fits" when the whole page has a fitting row in range, else "all".
+func defaultTierOf(rows map[string]overviewRow, inRange []string, oneCompany bool) string {
+	fits := func(id string) bool { return rows[id].Tier.ID == tierFitsID }
+	if !oneCompany && slices.ContainsFunc(inRange, fits) {
+		return tierFitsID
+	}
+	return tierFilterAll
 }
 
 // companyKind keys the rows of one company in one kind of tier.
 type companyKind struct{ company, kind string }
 
 const (
+	tierFilterAll = "all"
+
 	kindFits  = "fits"
 	kindCheck = "check"
 	kindWide  = "wide"
@@ -166,7 +190,8 @@ func overviewKindOf(tier string) string {
 
 // overviewCompanyOf is the line of one company from its block and its strip; the counts are the lengths of its
 // rows in the tiers.
-func overviewCompanyOf(cb optiontierapi.CompanyBlock, cv companyView, ofTier map[companyKind][]string) overviewCompany {
+func overviewCompanyOf(cb optiontierapi.CompanyBlock, cv companyView, ofTier map[companyKind][]string,
+	p optiontierapi.Params) overviewCompany {
 	spec, ok := verdictSpecs[cb.State]
 	if !ok {
 		spec = verdictSpecs[optiontierapi.StateBlocked]
@@ -175,8 +200,15 @@ func overviewCompanyOf(cb optiontierapi.CompanyBlock, cv companyView, ofTier map
 	c := overviewCompany{
 		Key: cb.Company, Ticker: cv.Ticker, Verdict: spec, Spot: cv.Spot, BuyPrice: cv.BuyPrice,
 		BuySource: cv.SourceBadge, SpotVsBuy: spotVsBuyText(cb.SpotVsBuyPct), NextEarnings: monthDay(cv.NextEarnings),
-		Counts: overviewCounts{Fits: count(kindFits), Check: count(kindCheck), Wide: count(kindWide), Grey: count(kindGrey)},
-		Anchor: cb.Company,
+		Counts:   overviewCounts{Fits: count(kindFits), Check: count(kindCheck), Wide: count(kindWide), Grey: count(kindGrey)},
+		Anchor:   cb.Company,
+		SpotNote: cv.SpotNote, SpotStale: cv.SpotStale, QuoteAt: cv.QuoteAt, AllURL: allURLOf(cb.Company),
+	}
+	if u := stockURLOf(cv.Ticker); u != "" {
+		c.StockURL = &u
+	}
+	if spec.ID != optiontierapi.StateSellable {
+		c.Reason = new(verdictTextOf(spec.ID, cb, cv, p))
 	}
 	if cb.BestInRange != "" {
 		c.BestYield = new(percentOf(cb.BestInRange))

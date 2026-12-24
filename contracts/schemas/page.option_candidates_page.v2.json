@@ -2228,6 +2228,14 @@
         },
         "texts": {
           "$ref": "#/$defs/OverviewTexts"
+        },
+        "default_tier": {
+          "description": "The tier filter the page starts with.",
+          "type": "string",
+          "enum": [
+            "fits",
+            "all"
+          ]
         }
       }
     },
@@ -2308,6 +2316,64 @@
         },
         "anchor": {
           "$ref": "#/$defs/Text"
+        },
+        "reason": {
+          "description": "The sentence of a verdict that is not sellable, the one of the company block; null when sellable.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spot_note": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spot_stale": {
+          "type": "boolean"
+        },
+        "quote_at": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hidden_text": {
+          "description": "How many puts too close to the price are hidden; null when none.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "all_url": {
+          "type": "string"
+        },
+        "stock_url": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
