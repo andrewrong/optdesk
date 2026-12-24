@@ -10,7 +10,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
 
-// Design: docs/design/auto-catch-up.md#4 (Decisions 1, 3, 4 and 7).
+// Design: docs/design/auto-catch-up.md#4 (Decisions 1, 3, 4 and 7). The class of the data (data_class.go) says which
+// days the pass may ask for.
 
 // The trial limits of the catch-up pass (Decision 3 and 4).
 const (
@@ -29,7 +30,9 @@ const (
 var windowEndingJobs = []string{"bars_refresh", "fx_refresh", "fred_series", "iv_history"}
 
 // catchUpCounts is what one pass did.
-type catchUpCounts struct{ requested, skippedToday, skippedWindow, skippedNotDue, skippedRepeated int }
+type catchUpCounts struct {
+	requested, skippedToday, skippedWindow, skippedNotDue, skippedRepeated, skippedClass int
+}
 
 // ctxPoster stops the posts of a pass whose context has ended, so the timeout holds between two requests.
 type ctxPoster struct{ jobrequest.Poster }
@@ -58,7 +61,8 @@ func (h *consoleHost) catchUpDue() bool {
 }
 
 // catchUpPass queues the repairable gap days of every dataset as ordinary requests: the days the owner's repair
-// would queue, minus those of a day the job has not started yet (catchup_due.go), minus those of a (job, day)
+// would queue, minus those its data class rules out (data_class.go), minus those of a day the job
+// has not started yet (catchup_due.go), minus those of a (job, day)
 // already requested on today's New York day, minus those that stayed a gap after requests on several days (until the
 // wait of catchup_due.go has passed), and, for a job that fetches a window ending at the day, all but the newest. It
 // enqueues at most catchUpCap requests, runs under catchUpTimeout and runs no job. A pass that stops early is
@@ -80,7 +84,8 @@ func (h *consoleHost) catchUpPass(ctx context.Context) {
 		return
 	}
 	h.log.Info("catch-up", "component", "ot", "requested", n.requested, "skipped_today", n.skippedToday, "skipped_window", n.skippedWindow,
-		"skipped_not_due", n.skippedNotDue, "skipped_repeated", n.skippedRepeated)
+		"skipped_not_due", n.skippedNotDue, "skipped_repeated", n.skippedRepeated,
+		"skipped_class", n.skippedClass)
 }
 
 func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) {
@@ -130,6 +135,8 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 				if err != nil {
 					return n, err
 				}
+				// before the other rules: a day the class of the data rules out is no gap to request.
+				cells = dropByClass(cells, classOf(jobs[i].ID, ds), jobDay(&jobs[i], now, today), &n)
 				// before the window rule: a day not started yet must not hide the older ones.
 				cells = h.dropNotDue(ctx, cells, jobs[i].ID, today, &n)
 				// also before it: a day waiting out repeatedWait must not hide the older ones for that long.

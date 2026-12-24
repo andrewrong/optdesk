@@ -44,6 +44,8 @@ type gapSyncer struct {
 	clk   clockwork.Clock
 	// reader, when set, tells from the store which keys hold a valid value (WithGapReader).
 	reader shared.GapReader
+	// final, when set, says which datasets cannot be filled for a past day (WithFinalDatasets).
+	final func(datasetID string) bool
 	// checked is the UTC date on which the gaps of other days were last rechecked. Only Sync touches it, and the
 	// ticker calls Sync from one goroutine.
 	checked string
@@ -59,6 +61,14 @@ const gapNotBackfillable = "not_backfillable"
 func WithGapReader(s any, r shared.GapReader) {
 	if g, ok := s.(*gapSyncer); ok && r != nil {
 		g.reader = r
+	}
+}
+
+// WithFinalDatasets tells a gap syncer built by this package which datasets cannot be filled for a past day. A nil
+// func, or any other value, leaves it unchanged.
+func WithFinalDatasets(s any, final func(datasetID string) bool) {
+	if g, ok := s.(*gapSyncer); ok && final != nil {
+		g.final = final
 	}
 }
 
@@ -98,7 +108,7 @@ func (g *gapSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[st
 	if g.checked == today {
 		return nil
 	}
-	if err := g.clearRecovered(ctx, day, status.Gaps); err != nil {
+	if err := g.clearRecovered(ctx, day, contracts.Day(today), status.Gaps); err != nil {
 		return err
 	}
 	g.checked = today
@@ -108,12 +118,16 @@ func (g *gapSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[st
 // clearRecovered clears the open expired key gaps of days other than day that no longer hold because a key which
 // ended retryable is present now. A run of a later day can fill such a key when the cursor is long past its day, so
 // no Sync of that day would come. It writes no gap, and leaves a gap of a dataset with no such key as it is. The gaps
-// of one day are checked together, so that the day is read once however many datasets it has.
-func (g *gapSyncer) clearRecovered(ctx context.Context, day contracts.Day, open []store.Gap) error {
+// of one day are checked together, so that the day is read once however many datasets it has. The gap of a final dataset
+// (WithFinalDatasets) of a day before today stays as history and its day is not read for it.
+func (g *gapSyncer) clearRecovered(ctx context.Context, day, today contracts.Day, open []store.Gap) error {
 	var days []contracts.Day
 	datasets := map[contracts.Day][]string{}
 	for _, o := range open {
 		if o.Day == day || o.JobID != "" || o.Reason != gapExpired {
+			continue
+		}
+		if g.final != nil && o.Day < today && g.final(o.DatasetID) {
 			continue
 		}
 		if _, ok := datasets[o.Day]; !ok {
