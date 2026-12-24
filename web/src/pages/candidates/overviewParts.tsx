@@ -10,6 +10,14 @@ export const toneClasses = { warn: 'text-warn', success: 'text-success' } as con
 // The id of the group of a company; the two markets have their own.
 export const groupAnchor = (market: 'us' | 'jp' | undefined, anchor: string) => `overview-${market ?? 'us'}-${anchor}`
 
+// Whether a click on a clickable line is for the line itself: not on a control or a hint inside it, not in a
+// tooltip drawn outside it, and not the end of selecting text.
+export function isRowClick(event: React.MouseEvent<HTMLElement>): boolean {
+  const target = event.target as Element
+  if (!event.currentTarget.contains(target) || target.closest('a, button, [data-hint], [data-recapture-box]')) return false
+  return !window.getSelection()?.toString()
+}
+
 export function VerdictPill({ verdict }: { verdict: OverviewCompany['verdict'] }) {
   return (
     <Badge variant={verdictVariants[verdict.tone]} data-pill>

@@ -22,7 +22,7 @@ export function shownRows(group: OverviewGroup, view: OverviewView): OverviewRow
     .filter((row) => shown(row, view))
 }
 
-// The view that has the group on the page, changing as little as it can: the same view, else the scope opened to
+// The view that has a group the filters hide on the page, changing as little as it can: the same view, else the scope opened to
 // all, else the filters cleared as well. Undefined when the group has no row to show at all.
 export function revealing(group: OverviewGroup, view: OverviewView): OverviewView | undefined {
   const cleared = { ...view, tier: 'all', flags: [] }

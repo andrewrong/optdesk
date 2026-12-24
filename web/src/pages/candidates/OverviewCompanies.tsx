@@ -2,7 +2,7 @@
 // its group below. It renders payload texts and computes nothing.
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { BuyPrice, NONE, VerdictPill, groupAnchor, toneClasses } from '@/pages/candidates/overviewParts'
+import { BuyPrice, NONE, VerdictPill, groupAnchor, isRowClick, toneClasses } from '@/pages/candidates/overviewParts'
 import { RecaptureButton } from '@/pages/candidates/Recapture'
 import { cn } from '@/lib/utils'
 import type { Overview } from '@/generated/option_candidates_page.v2'
@@ -41,10 +41,18 @@ export function OverviewCompanies({
             </TableHeader>
             <TableBody>
               {overview.companies.map((company) => (
-                <TableRow key={company.key}>
+                <TableRow
+                  key={company.key}
+                  className={cn(linked.has(company.key) && 'cursor-pointer')}
+                  // The rest of the line is the ticker link, which stays the way in for the keyboard.
+                  onClick={(event) => {
+                    if (isRowClick(event)) event.currentTarget.querySelector<HTMLAnchorElement>('a[data-company-link]')?.click()
+                  }}
+                >
                   <TableCell>
                     {linked.has(company.key) ? (
                       <a
+                        data-company-link
                         href={`#${groupAnchor(market, company.anchor)}`}
                         className="num font-semibold text-primary hover:underline"
                         onClick={() => onPick(company.key)}

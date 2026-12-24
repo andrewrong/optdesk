@@ -139,17 +139,17 @@ describe('overview company links', () => {
     expect(await follow(page, 'AAA')).toBe('AAA')
     expect(pressed(page)).toEqual(['ov 范围内 3', 'ov 适合', 'ov 按年化'])
     await click(page, 'ov 不限')
-    // CCC has no row in range: the scope opens to all.
+    // CCC has no row in range: it alone is shown past the filters, the choice stays (R-optdesk-397).
     expect(group(page, 'CCC')).toBeNull()
     expect(await follow(page, 'CCC')).toBe('CCC')
-    expect(pressed(page)).toEqual(['ov 全部 5', 'ov 不限', 'ov 按年化'])
-    // Filters that hide every row of the company are cleared, the order stays.
+    expect(pressed(page)).toEqual(['ov 范围内 3', 'ov 不限', 'ov 按年化'])
+    // Filters that hide every row of the company are passed over for it, the order stays.
     await click(page, 'ov 适合')
     await click(page, 'ov 排除财报')
     await click(page, 'ov 按边际')
     expect(group(page, 'CCC')).toBeNull()
     expect(await follow(page, 'CCC')).toBe('CCC')
-    expect(pressed(page)).toEqual(['ov 全部 5', 'ov 不限', 'ov 按边际'])
+    expect(pressed(page)).toEqual(['ov 范围内 3', 'ov 适合', 'ov 排除财报', 'ov 按边际'])
   })
 })
 
