@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/ivhistory"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
@@ -36,8 +37,9 @@ const (
 )
 
 // fillSpan is the most calendar days one request of the dataset's job reaches back: backfill_days of
-// barsrefresh/job.toml and fill_lookback_days of fxrefresh/job.toml. A longer range is cut into pieces of this size.
-var fillSpan = map[string]int{barsDataset: 400, fxDataset: 14}
+// barsrefresh/job.toml and of ivhistory/job.toml, and fill_lookback_days of fxrefresh/job.toml. A longer range is cut into pieces of this size.
+// A dataset without an entry is not cut: fred_series fetches from its oldest gap, however old.
+var fillSpan = map[string]int{barsDataset: 400, fxDataset: 14, readingsDataset: 400}
 
 // fillSet is the subjects of one dataset on one session calendar.
 type fillSet struct {
@@ -45,6 +47,19 @@ type fillSet struct {
 	calendar string
 	subjects []string
 	from     contracts.Day // the start of the contracts; see force
+	// job is the only job that is asked, and the set is left alone while it is not built; empty: every job of the
+	// dataset on the calendar.
+	job string
+	// contracts give the expected days of each subject; nil: every session of the calendar.
+	contracts []completeness.Contract
+	// published counts a day of a contract only once its maximum publish lag has passed.
+	published bool
+	// view is the name the stored days are read under; empty: dataset.
+	view string
+	// planned takes the subjects from the keys job plans now, not from a list fixed at the start.
+	planned bool
+	// checkMarks forces a run over a marked key on any day: the store's gaps never override the ledger for these keys.
+	checkMarks bool
 }
 
 // fillRequest is a request the pass waits for: the ranges it asked, by subject.
@@ -146,7 +161,11 @@ func (h *consoleHost) runFill(ctx context.Context, p *fillPass) (time.Time, erro
 	now := h.clk.Now().UTC()
 	var wake time.Time
 	var wants []fillWant
-	for _, set := range p.sets {
+	for _, declared := range p.sets {
+		set, built, err := h.resolve(ctx, p, declared, utcDay(now))
+		if err != nil {
+			return wake, err
+		}
 		closed, err := p.nextClose(ctx, set.calendar, now)
 		if err != nil {
 			return wake, err
@@ -156,10 +175,10 @@ func (h *consoleHost) runFill(ctx context.Context, p *fillPass) (time.Time, erro
 		if err != nil {
 			return wake, err
 		}
-		if due == "" {
+		if due == "" || !built || len(set.subjects) == 0 {
 			continue
 		}
-		state, err := p.load(ctx, set, set.subjects, due)
+		state, err := p.load(ctx, set, set.subjects, due, utcDay(now))
 		if err != nil {
 			return wake, err
 		}
@@ -170,10 +189,14 @@ func (h *consoleHost) runFill(ctx context.Context, p *fillPass) (time.Time, erro
 			changed = append(changed, next)
 			wake = earliest(wake, nextTry(next, now))
 			for _, r := range p.pieces(set.dataset, state.expected(subject), ranges) {
-				if byDay[r.To] == nil {
-					byDay[r.To] = map[string][]fillprogress.Range{}
+				day, err := p.requestDay(ctx, set, r.To)
+				if err != nil {
+					return wake, err
 				}
-				byDay[r.To][subject] = append(byDay[r.To][subject], r)
+				if byDay[day] == nil {
+					byDay[day] = map[string][]fillprogress.Range{}
+				}
+				byDay[day][subject] = append(byDay[day][subject], r)
 			}
 		}
 		if err := p.store.Put(ctx, changed); err != nil {
@@ -217,14 +240,55 @@ func (p *fillPass) wantsOf(set fillSet, byDay map[contracts.Day]map[string][]fil
 		if len(asked) == 0 {
 			continue
 		}
-		for _, job := range repairJobsOf(set.dataset) {
-			if job.Calendar == "" || job.Calendar == set.calendar {
-				out = append(out, fillWant{set: set, job: job.ID, day: day, asked: asked})
-			}
+		for _, job := range jobsOfSet(set) {
+			out = append(out, fillWant{set: set, job: job, day: day, asked: asked})
 		}
 	}
 	return out
 }
+
+// jobsOfSet are the ids of the jobs a want of the set asks.
+func jobsOfSet(set fillSet) []string {
+	if set.job != "" {
+		return []string{set.job}
+	}
+	var out []string
+	for _, job := range repairJobsOf(set.dataset) {
+		if job.Calendar == "" || job.Calendar == set.calendar {
+			out = append(out, job.ID)
+		}
+	}
+	return out
+}
+
+// resolve gives set the subjects it has now. built is false when the set names a job the host does not have: nothing is
+// asked for it then.
+func (h *consoleHost) resolve(ctx context.Context, p *fillPass, set fillSet, today contracts.Day) (out fillSet, built bool, err error) {
+	if set.job == "" {
+		return set, true, nil
+	}
+	jobs, _, _ := h.current()
+	i := slices.IndexFunc(jobs, func(j contracts.Job) bool { return j.ID() == set.job })
+	if i < 0 || !set.planned {
+		return set, i >= 0, nil
+	}
+	keys, _, err := jobs[i].Plan(ctx, today)
+	if err != nil {
+		return set, false, fmt.Errorf("plan %s: %w", set.job, err)
+	}
+	c, err := ivhistory.Contract(keys, sessionCalendar{cal: p.cal, id: set.calendar, dataset: set.dataset, log: h.log}.contract(ctx))
+	if err != nil {
+		return set, false, err
+	}
+	set.subjects = nil
+	for _, s := range c.Expected.Subjects {
+		set.subjects = append(set.subjects, s.ID)
+	}
+	return set, true, nil
+}
+
+// viewName is the name the stored days of the set are read under.
+func (s fillSet) viewName() string { return cmp.Or(s.view, s.dataset) }
 
 // isPending reports whether pending requests already ask every one of the ranges of the subject.
 func (p *fillPass) isPending(dataset, subject string, ranges []fillprogress.Range) bool {
@@ -275,10 +339,11 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 }
 
 // force reports whether a want needs a forced run. From the start of the contracts on, the store's gaps override the
-// ledger; before it a run skips a key the ledger marks present, also when its days are lost. A forced run re-runs every
+// ledger, but only on the days a contract expects and only for the keys the runner has a contract for, so a set with
+// checkMarks always looks at the marks. Before the start a run skips a key the ledger marks present, also when its days are lost. A forced run re-runs every
 // present key of the job on the day, so it is asked only when a wanted key is marked.
 func (h *consoleHost) force(ctx context.Context, w fillWant) (bool, error) {
-	if w.day >= w.set.from {
+	if !w.set.checkMarks && w.day >= w.set.from {
 		return false, nil
 	}
 	present, err := h.ledger.Present(ctx, w.day)
@@ -298,7 +363,28 @@ func (p *fillPass) filled() map[string]bool {
 	out := map[string]bool{}
 	if p != nil {
 		for _, s := range p.sets {
+			if s.job != "" {
+				continue
+			}
 			out[s.dataset] = true
+		}
+	}
+	return out
+}
+
+// fillsJob reports whether the pass does all the filling of the job, so the catch-up pass leaves it out.
+func (p *fillPass) fillsJob(id string) bool {
+	return p != nil && slices.ContainsFunc(p.sets, func(s fillSet) bool { return s.job == id })
+}
+
+// audited are the datasets the pass keeps progress of, each once: the weekly scan audits them.
+func (p *fillPass) audited() []string {
+	var out []string
+	if p != nil {
+		for _, s := range p.sets {
+			if !slices.Contains(out, s.dataset) {
+				out = append(out, s.dataset)
+			}
 		}
 	}
 	return out
@@ -309,8 +395,15 @@ func (h *consoleHost) auditFill(ctx context.Context, p *fillPass, dataset string
 	p.run.Lock()
 	defer p.run.Unlock()
 	now := h.clk.Now().UTC()
-	for _, set := range p.sets {
-		if set.dataset != dataset {
+	for _, declared := range p.sets {
+		if declared.dataset != dataset {
+			continue
+		}
+		set, built, err := h.resolve(ctx, p, declared, utcDay(now))
+		if err != nil {
+			return err
+		}
+		if !built {
 			continue
 		}
 		if err := p.audit(ctx, set, now); err != nil {
@@ -337,18 +430,18 @@ func (p *fillPass) audit(ctx context.Context, set fillSet, now time.Time) error 
 	if first == "" {
 		return nil // nothing is done yet
 	}
-	valued, err := p.valued(ctx, set.dataset, first, last)
+	valued, err := p.valued(ctx, set.viewName(), first, last)
 	if err != nil {
 		return err
 	}
-	sessions, err := p.sessions(ctx, set.calendar, first, last)
+	days, err := p.expectedDays(ctx, set, set.subjects, first, last, utcDay(now))
 	if err != nil {
 		return err
 	}
 	var changed []fillprogress.Progress
 	for _, subject := range set.subjects {
 		row := rows[subject]
-		if next := fillprogress.Audit(row, sessions, valued[subject], now); next.DoneThrough != row.DoneThrough {
+		if next := fillprogress.Audit(row, days[subject], valued[subject], now); next.DoneThrough != row.DoneThrough {
 			changed = append(changed, next)
 		}
 	}
@@ -392,7 +485,7 @@ func (h *consoleHost) recordFill(ctx context.Context, p *fillPass, req fillReque
 		return err
 	}
 	subjects := slices.Sorted(maps.Keys(req.asked))
-	state, err := p.load(ctx, req.set, subjects, due)
+	state, err := p.load(ctx, req.set, subjects, due, utcDay(now))
 	if err != nil {
 		return err
 	}
@@ -449,7 +542,7 @@ func lacks(expected, valued []contracts.Day, asked []fillprogress.Range) bool {
 
 // pieces cuts each range into pieces one request of the dataset's job reaches over.
 func (p *fillPass) pieces(dataset string, expected []contracts.Day, ranges []fillprogress.Range) []fillprogress.Range {
-	span := fillSpan[dataset]
+	span, cut := fillSpan[dataset]
 	var out []fillprogress.Range
 	for _, r := range ranges {
 		var piece fillprogress.Range
@@ -457,7 +550,7 @@ func (p *fillPass) pieces(dataset string, expected []contracts.Day, ranges []fil
 			if d < r.From || d > r.To {
 				continue
 			}
-			if piece.From != "" && d >= addDays(piece.From, span) {
+			if cut && piece.From != "" && d >= addDays(piece.From, span) {
 				out = append(out, piece)
 				piece = fillprogress.Range{}
 			}

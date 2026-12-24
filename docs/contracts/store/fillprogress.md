@@ -7,6 +7,20 @@ later days are looked at. Types and `Store` (`List`, `Put` by primary key) are d
 `ot scheduler` uses it for obs.price_bar and obs.fx_rate (`cmd/ot/fill_pass.go`, R-optdesk-388). A request for a day
 before the dataset contract's start whose key the run ledger marks present is forced, or the run would skip the key.
 
+It also uses it for the macro series and the implied volatility (R-optdesk-389):
+
+- obs.series_point: the daily, weekly and monthly series of `fredseries.Contracts()`. A day is expected only once the
+  contract's maximum publish lag has passed. A request is for the last missing day of a run, or the next session when
+  that day is none; `fred_series` fetches from its oldest gap. The series without a contract (the Wednesday ones, the
+  daily DFEDTARU and DFEDTARL, the quarterly A191RL1Q225SBEA) have no row.
+  The catch-up pass never asks `fred_series`. The daily run keeps refetching the last 14 and 460 days, which picks up
+  revisions and is all that fills the series without a row: WALCL and WDTGAL are on the 14 days, so an older hole of
+  these two needs a repair request by hand; the others are on the 460.
+- readings.reading, keys `market.iv_ibkr|underlying|<name>`: the names each instance of `iv_history` plans, on the
+  sessions of its market. The stored days are read in one query as `readings.iv_ibkr` of package presence.
+
+A request for these two is forced whenever the run ledger marks a wanted key present on its day.
+
 ## Columns
 
 | column | meaning |
