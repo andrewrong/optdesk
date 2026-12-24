@@ -101,17 +101,23 @@ func buildBlocks(states []*rowState, p optiontierapi.Params) []optiontierapi.Com
 }
 
 func companyBlock(name string, rows []*rowState, p optiontierapi.Params) optiontierapi.CompanyBlock {
-	var inBand, greys, folded []*rowState
+	var inBand, greys, folded, capped, outRange []*rowState
 	why := map[string]int{}
 	for _, s := range rows {
 		if s.v.Tier == tierGrey {
 			greys = append(greys, s)
+			outRange = append(outRange, s)
 			why[s.v.Grey]++
 			continue
 		}
 		if code := bandFold(s, p); code != "" {
 			folded = append(folded, s)
 			why[code]++
+			if code == optiontierapi.FoldOverCap {
+				capped = append(capped, s)
+			} else {
+				outRange = append(outRange, s)
+			}
 			continue
 		}
 		inBand = append(inBand, s)
@@ -144,6 +150,7 @@ func companyBlock(name string, rows []*rowState, p optiontierapi.Params) optiont
 			b.Why = append(b.Why, optiontierapi.GreyCount{Code: code, N: why[code]})
 		}
 	}
+	writeOverview(&b, append(capped, inBand...), outRange)
 	return b
 }
 

@@ -136,6 +136,7 @@ func (t *tierer) judgeRow(r optiontierapi.Row, p optiontierapi.Params, env funds
 		}
 	}
 	writeFigures(&s.v, r, n, p, ev, evaluated, grey)
+	writeFlags(&s.v, r)
 	// A yen row is compared with USD funds only at a usable USDJPY rate; without one its cash cells are unknown (no_fx).
 	fits, _ := env.comparable(r)
 	env.built = env.built && fits

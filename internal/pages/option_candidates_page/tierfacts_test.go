@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute/settingsapi"
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/ownerset"
 )
@@ -155,6 +156,31 @@ func TestReaderErrorReturned(t *testing.T) {
 		mod(&c)
 		if _, err := Build(context.Background(), c, nil, buildDay, testNow); !errors.Is(err, boom) {
 			t.Errorf("%s: Build err = %v", name, err)
+		}
+	}
+}
+
+func TestTierRowCarriesNextEarnings(t *testing.T) {
+	t.Parallel()
+	// covers: A5
+	// buildDay is the chain day: a stored date before it is not the next earnings day.
+	for name, c := range map[string]struct {
+		stored *contracts.Day
+		want   contracts.Day
+	}{
+		"ahead":  {new(contracts.Day("2026-12-01")), "2026-12-01"},
+		"today":  {new(buildDay), buildDay},
+		"passed": {new(contracts.Day("2026-11-01")), ""},
+		"none":   {nil, ""},
+	} {
+		r := tierPut(1, "ok", "85.00", "0.42")
+		r.NextEarnings = c.stored
+		f, err := tierInputOf(context.Background(), Config{}, buildDay, []store.Candidate{r}, testNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.in.Rows[0].NextEarnings; got != c.want {
+			t.Errorf("%s: NextEarnings = %q, want %q", name, got, c.want)
 		}
 	}
 }
