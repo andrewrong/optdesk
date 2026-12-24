@@ -63,8 +63,8 @@ func (h *consoleHost) catchUpDue() bool {
 // wait of catchup_due.go has passed), and, for a job that fetches a window ending at the day, all but the newest. It
 // enqueues at most catchUpCap requests, runs under catchUpTimeout and runs no job. A pass that stops early is
 // continued by the next one. The datasets with a contract (catchup_contract.go) keep their own gaps and backoff: the
-// start-time and several-days filters do not apply to them. The datasets of the fill pass (fill_pass.go) are left
-// out altogether.
+// start-time and several-days filters do not apply to them. What the fill pass (fill_pass.go) fills is left out: its
+// datasets, the jobs that only it fills (iv_history) and the days that miss only series it fills.
 func (h *consoleHost) catchUpPass(ctx context.Context) {
 	ctx, cancel := clockTimeout(ctx, h.clk, catchUpTimeout)
 	defer cancel()
@@ -100,7 +100,8 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	st := ctxPoster{h.post}
 	cov := newPassCoverage(h.cov)
 	cp := h.contractPassOf()
-	seen := h.fillPassOf().filled() // fill_pass.go fills these from their progress
+	fill := h.fillPassOf()
+	seen := fill.filled() // fill_pass.go fills these from their progress
 	for _, j := range dataHealthJobs() {
 		for _, ds := range j.Datasets {
 			if seen[ds] {
@@ -117,13 +118,8 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 			}
 			jobs := repairJobsOf(ds)
 			for i := range jobs {
-				// A coverage cell is per dataset, not per market. An instance of another market than the first is asked only
-				// when the host can read its keys, so that it queues its own gaps and not a repeat of the first instance's.
-				var owner *keyOwner
-				if !slices.Contains(windowEndingJobs, baseIDOf(jobs[i].ID)) {
-					owner = h.ownerOf(jobs[i].ID)
-				}
-				if isExtraMarket(jobs[i].ID) && owner == nil {
+				owner, asked := h.catchUpOwner(fill, jobs[i].ID)
+				if !asked {
 					continue
 				}
 				left := catchUpCap - n.requested
@@ -155,6 +151,17 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 		}
 	}
 	return n, nil
+}
+
+// catchUpOwner is the reader of the keys of a job, nil for a job whose days are not split by key, and whether the
+// cell pass asks the job at all: not one the fill pass fills. A coverage cell is per dataset, not per market. An instance
+// of another market than the first is asked only when the host can read its keys, so that it queues its own gaps and
+// not a repeat of the first instance's.
+func (h *consoleHost) catchUpOwner(fill *fillPass, id string) (owner *keyOwner, asked bool) {
+	if !slices.Contains(windowEndingJobs, baseIDOf(id)) {
+		owner = h.ownerOf(id)
+	}
+	return owner, !fill.fillsJob(id) && (!isExtraMarket(id) || owner != nil)
 }
 
 // pastRequests reads from the recent requests the (job, day) pairs the pass leaves out: those requested today and

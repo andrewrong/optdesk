@@ -68,6 +68,8 @@ type reconciler struct {
 	locks runner.JobLocks
 	// wake is what NextWake answers.
 	wake *wakeBox
+	// settled are the past days Reconcile does not check again.
+	settled *settledDays
 }
 
 // New builds the reconciler with the default window rule (DefaultCalendarID, no offsets).
@@ -98,7 +100,7 @@ func newReconciler(
 		kr = NewKeyRunner(l, sched, fclk)
 	}
 	r := &reconciler{ledger: l, cal: cal, clk: clk, jobs: jobs, rule: rule, kr: kr, sched: sched, fclk: fclk, log: slog.Default(),
-		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox)}
+		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox), settled: new(settledDays)}
 	r.known = r.probeKnown()
 	return r
 }
@@ -139,9 +141,10 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	if err != nil {
 		return err
 	}
+	r.settled.daily(wake.start)
 	prefix := true // every day walked so far is done
 	for _, d := range days {
-		done, err := r.reconcileOn(ctx, d, sessionsByDay[d], &wake)
+		done, err := r.checkDay(ctx, d, day, sessionsByDay[d], &wake)
 		if err != nil {
 			return err
 		}
@@ -157,6 +160,28 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	}
 	r.wake.set(wake, true)
 	return nil
+}
+
+// checkDay is reconcileOn for a day of the walk up to today: a settled day answers as its last check did, and a
+// past day that leaves nothing pending, with every Plan answered, becomes settled.
+func (r *reconciler) checkDay(ctx context.Context, day, today contracts.Day, sess daySessions, wake *wakeCalc) (bool, error) {
+	done, ok, token := r.settled.get(day)
+	if ok && day < today {
+		shared.WalkOf(ctx).Skip(day)
+		return done, nil
+	}
+	shared.WalkOf(ctx).Check()
+	pending := wakeCalc{start: wake.start}
+	done, err := r.reconcileOn(ctx, day, sess, &pending)
+	if err != nil {
+		return false, err
+	}
+	if !pending.at.IsZero() {
+		wake.add(pending.at, pending.reason)
+	} else if day < today && !pending.planFailed {
+		r.settled.put(day, done, token)
+	}
+	return done, nil
 }
 
 // plan is the merged plan of all jobs for a day.
@@ -281,6 +306,7 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 	if err != nil {
 		return false, err
 	}
+	wake.planFailed = len(p.failed) > 0
 	if _, old, err := r.ledger.Expected(ctx, day); err != nil {
 		return false, err
 	} else if old != p.hash {
@@ -304,9 +330,11 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 	}
 	more := false
 	if len(due.order) > 0 {
-		if more, err = r.newKeys(ctx, day, p, sess); err != nil {
+		var failed bool
+		if more, failed, err = r.newKeys(ctx, day, p, sess); err != nil {
 			return false, err
 		}
+		wake.planFailed = wake.planFailed || failed
 	}
 	if more || r.planFailedOpen(p, sess) {
 		wake.add(r.clk.Now().Add(wakeRetry), wakeForRetry)

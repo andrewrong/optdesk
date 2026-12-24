@@ -3,6 +3,8 @@ package sched
 import (
 	"log/slog"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 )
 
 const (
@@ -53,15 +55,18 @@ func (t *ticker) nextWakeUp(started time.Time, failed bool) wakeUp {
 }
 
 // finishCheck publishes the next wake-up to the loop and writes the one line of the check: why it ran and when
-// the ticker wakes for the next one, for that wake-up or a job start, whichever is first.
-func (t *ticker) finishCheck(reason string, started time.Time, failed bool) {
+// the ticker wakes for the next one, for that wake-up or a job start, whichever is first. The line counts the days
+// the check looked at and those it skipped as settled.
+func (t *ticker) finishCheck(reason string, started time.Time, failed bool, walk *shared.Walk) {
 	up := t.nextWakeUp(started, failed)
 	t.wakeAt.Store(&up)
 	next := up.at
 	if at, ok := t.nextSlot(t.clk.Now()); ok && at.Before(next) {
 		next = at
 	}
-	t.log.Info("check done", slog.String("reason", reason), slog.Time("next", next.UTC()))
+	checked, skipped := walk.Counts()
+	t.log.Info("check done", slog.String("reason", reason), slog.Time("next", next.UTC()),
+		slog.Int("days_checked", checked), slog.Int("days_skipped", skipped))
 	select {
 	case t.wake <- struct{}{}:
 	default:
