@@ -706,8 +706,8 @@ func TestTickerLogsReconcileFailure(t *testing.T) {
 				runtime.Gosched()
 			}
 			out := buf.String()
-			if n := strings.Count(out, "reconcile failed"); n != 1 || strings.Count(out, "\n") != 1 {
-				t.Fatalf("log = %q, want one line \"reconcile failed\"", out)
+			if n := strings.Count(out, "reconcile failed"); n != 1 || strings.Count(out, "\n") != 2 {
+				t.Fatalf("log = %q, want one line \"reconcile failed\" and the line of the check", out)
 			}
 			if !strings.Contains(out, "day=2025-11-26") || !strings.Contains(out, tc.kind) {
 				t.Fatalf("log = %q, want the day and %s", out, tc.kind)

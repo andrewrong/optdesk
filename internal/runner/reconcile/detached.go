@@ -25,6 +25,7 @@ func (r *reconciler) ReconcileDetached(ctx context.Context, day contracts.Day, s
 	}
 	defer release(&err)
 
+	r.wake.set(wakeCalc{}, false) // the launched runs have not ended: nothing to say
 	cur, err := r.ledger.Cursor(ctx)
 	if err != nil {
 		return err

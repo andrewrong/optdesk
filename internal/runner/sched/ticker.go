@@ -31,8 +31,8 @@ var (
 )
 
 const (
-	firstTickDelay = 10 * time.Minute // the first Reconcile tick is start + 10 minutes
-	tickEvery      = 15 * time.Minute // then every 15 minutes
+	firstTickDelay = 10 * time.Minute // a Reconcile runs at start + 10 minutes whatever the start turn found
+	tickEvery      = 15 * time.Minute // after it, the executable and the left-out jobs are looked at this often
 	ceiling        = 30 * time.Second // the loop wakes at least this often
 	refreshEvery   = time.Hour        // the schedule is recomputed at least this often
 	busyRetry      = 5 * time.Second  // a due turn that found the worker busy is retried after this
@@ -82,9 +82,11 @@ func New(fence store.Fence, sched store.SchedulerLedger, ops store.OpsLedger, ca
 }
 
 // turn is one worker task. A reconcile turn probes, refreshes and reconciles day; the others refresh
-// only when the schedule is stale.
+// only when the schedule is stale, and one with probe becomes a reconcile turn when a left-out job is back.
 type turn struct {
 	reconcile bool
+	reason    string // why a reconcile turn runs
+	probe     bool
 	day       contracts.Day
 	console   bool // one turn of the request queue; never set with reconcile
 }
@@ -122,6 +124,7 @@ type ticker struct {
 	busy     atomic.Bool
 	starts   atomic.Pointer[[]Start] // the schedule published by the worker
 	covered  atomic.Int64            // UnixNano of the loop's mark, published for the slot hold
+	wakeAt   atomic.Pointer[wakeUp]  // what the last check asked for; nil while a check runs
 	tasks    chan turn
 	wake     chan struct{} // the worker published a new schedule
 	// consoleSig is the loop's console turn for the console goroutine: a non-blocking send, so a signal
@@ -258,11 +261,13 @@ func (t *ticker) watchdog(ctx context.Context, fail chan<- error) {
 
 // loop is the one waiting goroutine. It calls no ledger, calendar, broker or job.
 func (t *ticker) loop(ctx context.Context, start time.Time, first string) error {
-	nextTick, mark, lastTurn, skipped := start.Add(firstTickDelay), start, start, false
+	// nextTick is the next look at the executable and the left-out jobs; the first one, at firstCheck, also reconciles.
+	firstCheck := start.Add(firstTickDelay)
+	nextTick, mark, lastTurn, skipped := firstCheck, start, start, false
 	t.covered.Store(mark.UnixNano())
 	// The first turn reconciles the start day: a process that lives under firstTickDelay still plans
 	// a key that is inside its window and not done, and a start after the close only expires it.
-	t.submit(turn{reconcile: true, day: dayOf(start)})
+	t.submit(turn{reconcile: true, reason: reasonStart, day: dayOf(start)})
 	for {
 		now := t.clk.Now()
 		fire, stopTimer := t.timer(now, t.waitFor(now, lastTurn, nextTick, mark, skipped))
@@ -281,22 +286,23 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 		t.lastTick.Store(now.UnixNano())
 		t.ticks.Add(1)
 		tickDue := !now.Before(nextTick)
-		slotDue := t.slotDue(mark, now)
 		if tickDue {
 			if id, err := t.exe(); err == nil && id != first {
 				return ErrExecutableChanged
 			}
 		}
 		skipped = false
-		reconcile := tickDue || slotDue
-		// A due slot or tick goes before a waiting request: the request turn is for a wake with neither.
+		reason := t.checkDue(mark, now, firstCheck)
+		reconcile := reason != ""
+		// A due slot or check goes before a waiting request: the request turn is for a wake with neither.
 		if t.claimer != nil {
 			select { // the console turn: a signal, no ledger call here
 			case t.consoleSig <- struct{}{}:
 			default:
 			}
 		}
-		if !t.submit(turn{reconcile: reconcile, day: dayOf(now), console: !reconcile && t.turner != nil}) {
+		tn := turn{reconcile: reconcile, reason: reason, probe: tickDue, day: dayOf(now), console: !reconcile && t.turner != nil}
+		if !t.submit(tn) {
 			skipped = reconcile
 			continue
 		}
@@ -305,20 +311,41 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 				nextTick = nextTick.Add(tickEvery)
 			}
 		}
-		if tickDue || slotDue {
+		if reconcile {
+			if !now.Before(firstCheck) {
+				firstCheck = time.Time{} // done
+			}
 			mark = now // this Reconcile covers every start up to now
 			t.covered.Store(mark.UnixNano())
 		}
 	}
 }
 
-// waitFor is the time to the next of the next tick, the next slot start and the ceiling after the last
-// turn, from now; a wake for a new schedule does not postpone the ceiling.
+// checkDue is why a Reconcile is due now, "" when none is: the check after the start (firstCheck, zero once
+// done), a job start after mark, or the wake-up the last check asked for.
+func (t *ticker) checkDue(mark, now, firstCheck time.Time) string {
+	up := t.wakeAt.Load()
+	switch {
+	case !firstCheck.IsZero() && !now.Before(firstCheck):
+		return reasonStart
+	case t.slotDue(mark, now):
+		return reasonDue
+	case up != nil && !up.at.After(now):
+		return up.reason
+	}
+	return ""
+}
+
+// waitFor is the time to the next of the next tick, the wake-up, the next slot start and the ceiling after the
+// last turn, from now; a wake for a new schedule does not postpone the ceiling.
 func (t *ticker) waitFor(now, lastTurn, nextTick, mark time.Time, skipped bool) time.Duration {
 	if skipped {
 		return busyRetry
 	}
 	wait := min(lastTurn.Add(ceiling).Sub(now), nextTick.Sub(now))
+	if up := t.wakeAt.Load(); up != nil {
+		wait = min(wait, up.at.Sub(now))
+	}
 	if at, ok := t.nextSlot(mark); ok {
 		wait = min(wait, at.Sub(now))
 	}
@@ -364,6 +391,9 @@ func (t *ticker) slotDue(mark, now time.Time) bool {
 func (t *ticker) submit(tn turn) bool {
 	if !t.busy.CompareAndSwap(false, true) {
 		return false
+	}
+	if tn.reconcile {
+		t.wakeAt.Store(nil) // the check will say anew
 	}
 	t.tasks <- tn
 	return true
@@ -412,8 +442,18 @@ func (t *ticker) console(runCtx, ctx context.Context, done chan<- struct{}) {
 // runTurn is the worker task. Errors are not fatal: the next turn tries again, and the gap syncer
 // and ops.scheduler_job show what is missing.
 func (t *ticker) runTurn(ctx context.Context, tn turn) {
-	if tn.reconcile {
+	switch {
+	case tn.reconcile:
 		t.probe(ctx)
+	case tn.probe && len(t.disabled) > 0:
+		was := t.disabledCopy()
+		t.probe(ctx)
+		if len(t.disabled) < len(was) { // a job is back: look at what it is missing
+			tn.reconcile, tn.reason = true, reasonRetry
+			t.wakeAt.Store(nil)
+		} else if !maps.Equal(was, t.disabled) {
+			t.refreshedAt = time.Time{} // write the new reason
+		}
 	}
 	// A job is enabled only by the probe of a reconcile turn, so that turn covers the change.
 	if tn.reconcile || tn.day != t.refreshedDay || t.refreshedAt.IsZero() || t.clk.Now().Sub(t.refreshedAt) >= refreshEvery {
@@ -421,7 +461,9 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 		t.refreshedDay = tn.day
 	}
 	if tn.reconcile {
-		t.reconcileAndSync(ctx, tn.day)
+		started := t.clk.Now()
+		failed := t.reconcileAndSync(ctx, tn.day)
+		t.finishCheck(tn.reason, started, failed)
 	}
 	if tn.console && t.turner != nil {
 		if _, err := t.turner.ConsoleTurn(ctx, t.slotHold); err != nil {
@@ -594,8 +636,9 @@ func (t *ticker) windowEnd(ctx context.Context, j contracts.Job, calendarID stri
 	return s.CloseAt.Add(closeOffset)
 }
 
-// reconcileAndSync runs Reconcile for day, then Sync for each day the call walked.
-func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) {
+// reconcileAndSync runs Reconcile for day, then Sync for each day the call walked; it reports whether
+// Reconcile failed.
+func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) (failed bool) {
 	var cursor contracts.Day
 	haveCursor := false
 	if t.gaps != nil {
@@ -620,7 +663,7 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) {
 		t.log.Error("reconcile failed", slog.String("day", string(day)), slog.String("kind", kind))
 	}
 	if t.gaps == nil {
-		return
+		return err != nil
 	}
 	if haveCursor {
 		for _, d := range t.walked(ctx, cursor, day) {
@@ -630,6 +673,7 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) {
 		}
 	}
 	t.tickHook(ctx)
+	return err != nil
 }
 
 // TickHook is the optional side of a runner.GapSyncer that is called once at the end of every

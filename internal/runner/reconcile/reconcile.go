@@ -66,6 +66,8 @@ type reconciler struct {
 	log      *slog.Logger
 	// locks is the per-job lock set; WithJobLocks replaces the private one.
 	locks runner.JobLocks
+	// wake is what NextWake answers.
+	wake *wakeBox
 }
 
 // New builds the reconciler with the default window rule (DefaultCalendarID, no offsets).
@@ -96,7 +98,7 @@ func newReconciler(
 		kr = NewKeyRunner(l, sched, fclk)
 	}
 	r := &reconciler{ledger: l, cal: cal, clk: clk, jobs: jobs, rule: rule, kr: kr, sched: sched, fclk: fclk, log: slog.Default(),
-		locks: shared.NewJobLocks(), repaired: new(sync.Once)}
+		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox)}
 	r.known = r.probeKnown()
 	return r
 }
@@ -121,6 +123,8 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	}
 	defer release(&err)
 
+	r.wake.set(wakeCalc{}, false)
+	wake := wakeCalc{start: r.clk.Now()}
 	cur, err := r.ledger.Cursor(ctx)
 	if err != nil {
 		return err
@@ -137,7 +141,7 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	}
 	prefix := true // every day walked so far is done
 	for _, d := range days {
-		done, err := r.reconcileOn(ctx, d, sessionsByDay[d])
+		done, err := r.reconcileOn(ctx, d, sessionsByDay[d], &wake)
 		if err != nil {
 			return err
 		}
@@ -151,6 +155,7 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 			return err
 		}
 	}
+	r.wake.set(wake, true)
 	return nil
 }
 
@@ -162,6 +167,8 @@ type plan struct {
 	// held is the set of expected keys whose job is Scheduled and not yet due: the clock is before
 	// the job's slot instant on the day. It is set only when plan has the sessions of the day.
 	held map[contracts.ExpectedKey]bool
+	// failed are the jobs skipped because their Plan returned an error.
+	failed []contracts.Job
 }
 
 // plan merges the plans of the jobs for day. With sess, a job is planned only when its own calendar
@@ -189,6 +196,7 @@ func (r *reconciler) planLogged(ctx context.Context, day contracts.Day, sess day
 				kind = string(te.Kind())
 			}
 			lg.Warn("plan failed, job skipped", slog.String("job", j.ID()), slog.String("day", string(day)), slog.String("kind", kind))
+			p.failed = append(p.failed, j)
 			continue
 		}
 		fmt.Fprintf(h, "%s=%s;", j.ID(), hash)
@@ -263,12 +271,12 @@ func slotAt(job contracts.Job, sess daySessions, def runner.WindowRule) (at time
 // reconcileDay plans the day, puts its windows, starts the repair and crash re-runs
 // and reports whether every expected key is present or no_value.
 func (r *reconciler) reconcileDay(ctx context.Context, s clock.Session) (bool, error) {
-	return r.reconcileOn(ctx, s.Day, daySessions{calendarIDOf(r.rule): s})
+	return r.reconcileOn(ctx, s.Day, daySessions{calendarIDOf(r.rule): s}, &wakeCalc{})
 }
 
 // reconcileOn is reconcileDay for a day that may be a session of several calendars: sess holds the
-// session of each calendar that has one.
-func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess daySessions) (bool, error) {
+// session of each calendar that has one. What the keys left missing wait for goes into wake.
+func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess daySessions, wake *wakeCalc) (bool, error) {
 	p, err := r.plan(ctx, day, sess)
 	if err != nil {
 		return false, err
@@ -291,7 +299,23 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 	}
 	due, complete := dueJobsOf(p, present)
 	done, err := r.runJobs(ctx, newDayCtx(day, p, sess, false), due, closes)
-	return complete && done, err
+	if err != nil {
+		return false, err
+	}
+	more := false
+	if len(due.order) > 0 {
+		if more, err = r.newKeys(ctx, day, p, sess); err != nil {
+			return false, err
+		}
+	}
+	if more || r.planFailedOpen(p, sess) {
+		wake.add(r.clk.Now().Add(wakeRetry), wakeForRetry)
+		done = false
+	}
+	if complete && done {
+		return true, nil
+	}
+	return false, r.noteWake(ctx, wake, day, p, sess, closes)
 }
 
 // dueJobs are the jobs with a missing key that is not held, in the order of their first key, and the keys of each by job id.

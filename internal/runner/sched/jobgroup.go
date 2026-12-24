@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/runner"
@@ -21,7 +22,9 @@ type jobGroup struct {
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 	wg     sync.WaitGroup
-	log    *slog.Logger
+	// running counts the spawned runs that have not returned.
+	running atomic.Int32
+	log     *slog.Logger
 }
 
 func newJobGroup(clk clockwork.Clock) *jobGroup {
@@ -58,7 +61,9 @@ func (g *jobGroup) spawn(jobID string, run func(ctx context.Context)) {
 	child, cancel := context.WithCancelCause(g.ctx)
 	ctx := runContext{Context: child, deadline: g.clk.Now().Add(reconcileTimeout)}
 	tm := g.clk.NewTimer(reconcileTimeout)
+	g.running.Add(1)
 	g.wg.Go(func() {
+		defer g.running.Add(-1)
 		defer tm.Stop()
 		stopped := make(chan struct{})
 		defer func() { <-stopped }()
