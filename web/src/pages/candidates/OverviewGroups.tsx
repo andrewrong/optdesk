@@ -1,11 +1,16 @@
 // The contracts of the overview, one group per company in the order of overview.groups (R-optdesk-374). A group's
 // rows are drawn in the order of its orders and shown or hidden by their flags; no value is compared here.
+// A row's details are those of the row with its id in tiers[].rows; a row without fields there does not open.
+import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { OverviewControls } from '@/pages/candidates/OverviewControls'
+import { RecaptureButton } from '@/pages/candidates/Recapture'
 import { BuyPrice, NONE, VerdictPill, groupAnchor, toneClasses } from '@/pages/candidates/overviewParts'
 import { shownRows, type OverviewView } from '@/pages/candidates/overviewView'
+import { Badges, FieldItem, Hint, type Defs } from '@/pages/candidates/TierRows'
 import { cn } from '@/lib/utils'
 import type {
   Overview,
@@ -13,6 +18,8 @@ import type {
   OverviewPair,
   OverviewRow,
   OverviewTexts,
+  TierRow,
+  TierView,
 } from '@/generated/option_candidates_page.v2'
 
 const leftColumns = new Set(['tier', 'out_reason'])
@@ -28,14 +35,50 @@ function Pair({ pair }: { pair: OverviewPair }) {
   )
 }
 
-function Row({ row, texts }: { row: OverviewRow; texts: OverviewTexts }) {
+function Details({ detail, defs, columns }: { detail: TierRow; defs: Defs; columns: number }) {
   return (
+    <TableRow data-overview-detail={detail.id} className="bg-muted/30 hover:bg-muted/30">
+      <TableCell colSpan={columns} className="whitespace-normal">
+        {/* On a narrow screen the table scrolls sideways; the details stay within the screen. */}
+        <div className="space-y-3 py-1 max-sm:sticky max-sm:left-0 max-sm:w-[calc(100vw-5rem)]">
+          <div className="flex flex-wrap gap-1">
+            <Badges ids={detail.badges} defs={defs} />
+            <Badges ids={detail.notes} defs={defs} />
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+            {(detail.fields ?? []).map((field) => (
+              <FieldItem key={field[0]} field={field} defs={defs} />
+            ))}
+          </div>
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function Row({ row, texts, detail, defs }: { row: OverviewRow; texts: OverviewTexts; detail: TierRow | undefined; defs: Defs }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
     <TableRow
       data-overview-row={row.id}
       data-out-of-range={row.in_range ? undefined : true}
       className={cn(!row.in_range && 'bg-muted/40 text-muted-foreground')}
     >
       <TableCell className="align-top">
+        {detail ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`${row.contract.strike} ${row.contract.expiry}`}
+            className="mr-1 inline-flex cursor-pointer rounded-sm align-middle text-primary focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setOpen(!open)}
+          >
+            <ChevronRight aria-hidden className={cn('size-4 transition-transform', open && 'rotate-90')} />
+          </button>
+        ) : (
+          <span aria-hidden className="mr-1 inline-block size-4 align-middle" />
+        )}
         {row.in_range ? (
           <Badge variant={tierVariants[row.tier.id] ?? 'outline'}>
             {row.tier.glyph} {row.tier.word}
@@ -61,49 +104,80 @@ function Row({ row, texts }: { row: OverviewRow; texts: OverviewTexts }) {
       <TableCell className="num text-right align-top font-semibold">{row.yield ?? NONE}</TableCell>
       <TableCell className="align-top whitespace-normal text-warn">{row.out_reason}</TableCell>
     </TableRow>
+    {detail && open ? <Details detail={detail} defs={defs} columns={texts.columns.length} /> : null}
+    </>
   )
 }
 
-// The head line of a group: the company with its verdict and figures, then the number of rows in each kind of tier.
-function Head({ company, texts }: { company: OverviewCompany; texts: OverviewTexts }) {
+// The head line of a group: the company with its verdict, figures and number of rows in each kind of
+// tier; at the end the puts hidden for being too close to the price and the re-capture button.
+function Head({ company, texts, market }: { company: OverviewCompany; texts: OverviewTexts; market?: 'us' | 'jp' }) {
   const label = (id: string) => texts.group_labels.find((l) => l.id === id)?.label
   const figure = (id: string, value: React.ReactNode) => (
     <span>
       <span className="text-muted-foreground">{label(id)}</span> {value}
     </span>
   )
+  const spotHint = [company.spot_note, company.quote_at ? `期权报价 ${company.quote_at}` : null].filter(Boolean).join('；')
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span className="num text-base font-bold">{company.ticker}</span>
+      {company.stock_url ? (
+        <a href={company.stock_url} className="num text-base font-bold text-primary hover:underline">
+          {company.ticker}
+        </a>
+      ) : (
+        <span className="num text-base font-bold">{company.ticker}</span>
+      )}
       <VerdictPill verdict={company.verdict} />
-      {figure('spot', <span className="num font-semibold">{company.spot}</span>)}
+      <span className="inline-flex items-center gap-1">
+        {figure(
+          'spot',
+          <Hint text={spotHint || null}>
+            <span className="num font-semibold">{company.spot}</span>
+          </Hint>,
+        )}
+        {company.spot_stale ? <span className="text-destructive">现价已过时</span> : null}
+      </span>
       {figure('buy_price', <BuyPrice company={company} />)}
       {company.spot_vs_buy
         ? figure('spot_vs_buy', <span className={cn('num', toneClasses[company.spot_vs_buy.tone])}>{company.spot_vs_buy.text}</span>)
         : null}
       {figure('next_earnings', <span className="num">{company.next_earnings}</span>)}
       {figure('best_yield', <span className="num font-semibold">{company.best_yield ?? NONE}</span>)}
-      <span className="ml-auto flex flex-wrap gap-x-2 text-xs">
+      <span className="flex flex-wrap gap-x-2 text-xs">
         {countKinds.map((kind) => (
           <span key={kind}>{figure(kind, <span className="num">{company.counts[kind]}</span>)}</span>
         ))}
+      </span>
+      <span className="ml-auto flex flex-wrap items-center gap-3">
+        {company.hidden_text ? (
+          <a href={company.all_url} className="text-xs font-semibold text-primary hover:underline">
+            {company.hidden_text}
+          </a>
+        ) : null}
+        {market ? <RecaptureButton market={market} symbol={company.ticker} /> : null}
       </span>
     </div>
   )
 }
 
 export function OverviewGroups({
+  tiers,
   overview,
   market,
   view,
   onChange,
 }: {
+  tiers: TierView
   overview: Overview
   market?: 'us' | 'jp'
   view: OverviewView
   onChange: (view: OverviewView) => void
 }) {
   const { texts } = overview
+  const details = new Map(
+    tiers.tiers.flatMap((tier) => tier.rows).flatMap((row) => (row.fields?.length ? [[row.id, row] as const] : [])),
+  )
   const groups = overview.groups.flatMap((group) => {
     const rows = shownRows(group, view)
     return rows.length > 0 ? [{ group, rows }] : []
@@ -132,12 +206,12 @@ export function OverviewGroups({
                   {company ? (
                     <TableRow data-overview-head className="border-t-2 bg-muted">
                       <TableCell colSpan={texts.columns.length} className="whitespace-normal">
-                        <Head company={company} texts={texts} />
+                        <Head company={company} texts={texts} market={market} />
                       </TableCell>
                     </TableRow>
                   ) : null}
                   {rows.map((row) => (
-                    <Row key={row.id} row={row} texts={texts} />
+                    <Row key={row.id} row={row} texts={texts} detail={details.get(row.id)} defs={tiers} />
                   ))}
                 </TableBody>
               )

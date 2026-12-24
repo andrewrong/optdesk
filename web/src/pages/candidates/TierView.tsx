@@ -1,5 +1,5 @@
 // The short-put tier view (Decisions 10 and 13 of docs/design/candidates-tiers.md): buy hint, the common marks,
-// the legend, the overview when the payload has one, the company cards, the card note, the tiers in payload order, then the idle line. It renders payload texts and computes nothing.
+// the legend, the overview when the payload has one, the company cards when there is no overview, the card note, the tiers in payload order, then the idle line. It renders payload texts and computes nothing.
 import { Info } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -9,6 +9,27 @@ import { CompanyBlock } from '@/pages/candidates/CompanyBlock'
 import { OverviewSection } from '@/pages/candidates/OverviewSection'
 import { TierHead, TierSection } from '@/pages/candidates/TierRows'
 import type { TierView as TierViewPayload } from '@/generated/option_candidates_page.v2'
+
+// The "companies" part: its heading, the column heads and one block or strip per company.
+function Companies({ tiers, market }: { tiers: TierViewPayload; market?: 'us' | 'jp' }) {
+  const by = tiers.by_company
+  return (
+    <>
+      {tiers.heads ? (
+        <div className="flex flex-wrap items-baseline gap-2" data-heads-companies>
+          <h2 className="text-xl font-semibold">{tiers.heads.companies}</h2>
+          <span className="text-xs text-muted-foreground" data-heads-note>
+            {by ? by.heading_note : tiers.heads.companies_note}
+          </span>
+        </div>
+      ) : null}
+      {by ? <TierHead columns={by.columns} fit /> : null}
+      {by
+        ? by.blocks.map((block) => <CompanyBlock key={block.company} block={block} tiers={tiers} market={market} />)
+        : tiers.companies.map((company) => <CompanyStrip key={company.key} company={company} labels={tiers.strip_labels} market={market} />)}
+    </>
+  )
+}
 
 export function TierView({ tiers, market }: { tiers: TierViewPayload; market?: 'us' | 'jp' }) {
   const by = tiers.by_company
@@ -43,19 +64,9 @@ export function TierView({ tiers, market }: { tiers: TierViewPayload; market?: '
           </p>
         ) : null}
         <TierLegend items={by ? by.legend : tiers.legend} />
-        {tiers.overview ? <OverviewSection overview={tiers.overview} market={market} /> : null}
-        {tiers.heads ? (
-          <div className="flex flex-wrap items-baseline gap-2" data-heads-companies>
-            <h2 className="text-xl font-semibold">{tiers.heads.companies}</h2>
-            <span className="text-xs text-muted-foreground" data-heads-note>
-              {by ? by.heading_note : tiers.heads.companies_note}
-            </span>
-          </div>
-        ) : null}
-        {by ? <TierHead columns={by.columns} fit /> : null}
-        {by
-          ? by.blocks.map((block) => <CompanyBlock key={block.company} block={block} tiers={tiers} market={market} />)
-          : tiers.companies.map((company) => <CompanyStrip key={company.key} company={company} labels={tiers.strip_labels} market={market} />)}
+        {tiers.overview ? <OverviewSection tiers={tiers} overview={tiers.overview} market={market} /> : null}
+        {/* The overview holds what the company blocks showed, so they are drawn only without one. */}
+        {tiers.overview ? null : <Companies tiers={tiers} market={market} />}
         {typeof tiers.card_note === 'string' ? (
           <p className="text-sm text-muted-foreground" data-card-note>
             {tiers.card_note}

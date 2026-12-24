@@ -5,10 +5,10 @@ import { flushSync } from 'react-dom'
 import { OverviewCompanies } from '@/pages/candidates/OverviewCompanies'
 import { OverviewGroups } from '@/pages/candidates/OverviewGroups'
 import { initialView, revealing } from '@/pages/candidates/overviewView'
-import type { Overview } from '@/generated/option_candidates_page.v2'
+import type { Overview, TierView } from '@/generated/option_candidates_page.v2'
 
-export function OverviewSection({ overview, market }: { overview: Overview; market?: 'us' | 'jp' }) {
-  const [view, setView] = useState(initialView)
+export function OverviewSection({ tiers, overview, market }: { tiers: TierView; overview: Overview; market?: 'us' | 'jp' }) {
+  const [view, setView] = useState(() => ({ ...initialView, tier: overview.default_tier ?? initialView.tier }))
   const reveal = (key: string) => {
     const group = overview.groups.find((g) => g.key === key)
     const next = group && revealing(group, view)
@@ -18,7 +18,7 @@ export function OverviewSection({ overview, market }: { overview: Overview; mark
   return (
     <>
       <OverviewCompanies overview={overview} market={market} onPick={reveal} />
-      <OverviewGroups overview={overview} market={market} view={view} onChange={setView} />
+      <OverviewGroups tiers={tiers} overview={overview} market={market} view={view} onChange={setView} />
     </>
   )
 }
