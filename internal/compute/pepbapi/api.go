@@ -23,7 +23,7 @@ const (
 
 // Reason codes, stable strings: no_price, price_stale, no_shares, no_income, no_annual,
 // ttm_piece_missing, loss, no_equity, negative_equity, non_usd, share_count_jump,
-// share_count_mismatch; of a percentile and the price points: too_few_days, report_stale.
+// share_count_mismatch, shares_stale, not_a_company, share_count_implausible; of a percentile and the price points: too_few_days, report_stale.
 
 // Point is one stored day of the chart: Text one decimal, Value the same number for the chart.
 type Point struct {
@@ -66,6 +66,9 @@ type Input struct {
 	Today contracts.Day
 	// StaleReportDays overrides the StaleReportDays limit when above zero.
 	StaleReportDays int
+	// Fund says the caller knows the subject is a fund (stored security type ETF); no ratio is formed
+	// for it. The default is a company.
+	Fund bool
 }
 
 // Result is the PE and the PB reading.

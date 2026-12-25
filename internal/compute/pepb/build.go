@@ -67,6 +67,9 @@ func build(stats compute.Stats, in pepbapi.Input) pepbapi.Result {
 	}
 	last := bars[len(bars)-1]
 	pe.Day, pb.Day = contracts.Day(fmtDay(last.d)), contracts.Day(fmtDay(last.d))
+	if in.Fund || commodityTrust(in.Facts) {
+		return pepbapi.Result{PE: missing(pe, "not_a_company"), PB: missing(pb, "not_a_company")}
+	}
 	if daysBetween(last.d, todayT) > pepbapi.StalePriceDays {
 		return pepbapi.Result{PE: missing(pe, "price_stale"), PB: missing(pb, "price_stale")}
 	}
@@ -88,15 +91,7 @@ func build(stats compute.Stats, in pepbapi.Input) pepbapi.Result {
 	var peToday, pbToday dayRes
 	for i, b := range bars {
 		s := snapAt(b.d)
-		common := dayRes{}
-		switch {
-		case jumped && b.d.Before(cut):
-			common.reason = "share_count_jump"
-		case !s.sh.ok:
-			common.reason = "no_shares"
-		case s.sh.mismatch:
-			common.reason = "share_count_mismatch"
-		}
+		common := dayRes{reason: sharesReason(s, jumped && b.d.Before(cut))}
 		common.shares, common.sharesDay = s.sh.count, s.sh.filed
 		pr := common
 		if pr.reason == "" {
@@ -126,6 +121,32 @@ func build(stats compute.Stats, in pepbapi.Input) pepbapi.Result {
 	}
 }
 
+// sharesStale says the cover count was filed more than maxSharesAgeDays before the newest of the
+// reports the ratios rest on; a report that is not stored has a zero filed day.
+func sharesStale(shares, income, equity time.Time) bool {
+	report := income
+	if equity.After(report) {
+		report = equity
+	}
+	return daysBetween(shares, report) > maxSharesAgeDays
+}
+
+// sharesReason is why the share count of a day gives neither ratio, or "". beforeJump says the day
+// lies before the latest jump of the count.
+func sharesReason(s *snap, beforeJump bool) string {
+	switch {
+	case beforeJump:
+		return "share_count_jump"
+	case !s.sh.ok:
+		return "no_shares"
+	case sharesStale(s.sh.filed, s.ttm.filed, s.eq.filed):
+		return "shares_stale"
+	case s.sh.mismatch:
+		return "share_count_mismatch"
+	}
+	return ""
+}
+
 // ratioOf is px (the close) times shares over num, or the reason the input has none.
 func ratioOf(c dayRes, px decimal.Decimal, reason string, num decimal.Decimal, end, filed time.Time) dayRes {
 	if reason != "" {
@@ -134,6 +155,10 @@ func ratioOf(c dayRes, px decimal.Decimal, reason string, num decimal.Decimal, e
 	}
 	c.num, c.basisEnd, c.basisFiled = num, end, filed
 	c.ratio = px.Mul(c.shares).Div(num)
+	// A positive ratio that prints as 0.0 comes from a share count that cannot belong to this price.
+	if c.ratio.Round(1).IsZero() {
+		c.reason = "share_count_implausible"
+	}
 	return c
 }
 
@@ -147,6 +172,12 @@ func finish(stats compute.Stats, r pepbapi.Reading, today dayRes, days []day, st
 	r.Shares, r.SharesFiled = today.shares.Round(0).String(), contracts.Day(fmtDay(today.sharesDay))
 	if today.sharesDay.IsZero() {
 		r.Shares, r.SharesFiled = "", ""
+	}
+	if today.reason == "shares_stale" {
+		r = missing(r, today.reason)
+		r.Text = fmt.Sprintf("%s: share count filed %s is over %d days older than the report",
+			upper(r.Kind), fmtDay(today.sharesDay), maxSharesAgeDays)
+		return r
 	}
 	if today.reason != "" {
 		return missing(r, today.reason)
