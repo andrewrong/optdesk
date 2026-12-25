@@ -33,7 +33,7 @@
         "key": "position",
         "label": "你已经有",
         "value": "",
-        "note": "仓位还没接到这一页。"
+        "note": "这里没有接上账户数据。"
       },
       {
         "key": "pe",
@@ -71,6 +71,29 @@
     "sentence": "",
     "reason": "日本公司的财报还没有接入。",
     "bars": [],
+    "footnote": "",
+    "link": null
+  },
+  "position": {
+    "title": "我有多少，再卖 put 会不会太重？",
+    "sentence": "",
+    "reason": "这里没有接上账户数据。",
+    "bars": [],
+    "footnote": "",
+    "notes": []
+  },
+  "puts": {
+    "title": "想卖 put，卖哪张？",
+    "sentence": "",
+    "reason": "这里没有接上候选数据。",
+    "columns": [
+      "行权价 · 到期",
+      "收到",
+      "年化",
+      "比现价低",
+      "对比买入区"
+    ],
+    "rows": [],
     "footnote": "",
     "link": null
   },

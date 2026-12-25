@@ -25,6 +25,8 @@ export interface CompanyPage {
   price: Price | null;
   cash: Cash | null;
   quarters: Quarters | null;
+  position: Position | null;
+  puts: Puts | null;
   sources: Sources | null;
   gaps: Gap[];
 }
@@ -138,6 +140,39 @@ export interface Bar {
   income_text: Text;
   income_height: Text;
   latest: boolean;
+}
+export interface Position {
+  title: Text;
+  sentence: Optional;
+  reason: Optional;
+  bars: ExposureBar[];
+  footnote: Optional;
+  notes: Text[];
+}
+export interface ExposureBar {
+  key: "now" | "assigned";
+  label: Text;
+  text: Text;
+  stock: Text;
+  added: Optional;
+}
+export interface Puts {
+  title: Text;
+  sentence: Optional;
+  reason: Optional;
+  columns: Text[];
+  rows: PutRow[];
+  footnote: Optional;
+  link: Link | null;
+}
+export interface PutRow {
+  contract: Text;
+  mark: Optional;
+  premium: Text;
+  yield: Optional;
+  below: Optional;
+  zone: Text;
+  tone: "good" | "none";
 }
 export interface Sources {
   title: Text;

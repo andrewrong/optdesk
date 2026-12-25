@@ -106,7 +106,7 @@ func (c *company) summary() *summaryVM {
 		out.Tags = append(out.Tags, tagVM{tagStale, "warn"})
 		out.Sentence += fmt.Sprintf(fmtStale, c.date(c.filed), c.date(c.review.VersionDate))
 	}
-	out.Cards = []cardVM{c.distanceCard(), {Key: "position", Label: cardPosition, Note: textNoPosition}, c.peCard()}
+	out.Cards = []cardVM{c.distanceCard(), c.positionCard(), c.peCard()}
 	return out
 }
 
