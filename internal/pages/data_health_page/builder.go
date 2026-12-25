@@ -51,7 +51,21 @@ func Build(ctx context.Context, in Input) ([]byte, error) {
 	if gap != nil {
 		vm.Gaps = append(vm.Gaps, *gap)
 	}
+	vm.Completion = completionBlock(ctx, in)
 	return json.Marshal(vm)
+}
+
+// completionBlock is the completion block, nil when a source of it cannot be read; the rest of the page stays.
+func completionBlock(ctx context.Context, in Input) *CompletionVM {
+	c, err := CompletionOf(ctx, in)
+	if err != nil {
+		logReadFailure(in, stepCompletion, "", err)
+		return nil
+	}
+	if c == nil {
+		return nil
+	}
+	return &c.Block
 }
 
 var errNoReader = errors.New("data_health_page: no coverage reader")

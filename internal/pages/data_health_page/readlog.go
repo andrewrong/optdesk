@@ -17,6 +17,8 @@ const (
 	stepCells    = "cells"
 	stepNewest   = "newest_observations"
 	stepFailures = "repeated_failures"
+
+	stepCompletion = "completion"
 )
 
 // logReadFailure writes one WARN line; dataset is "" for a read of all datasets. Without a logger it does nothing.

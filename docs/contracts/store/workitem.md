@@ -31,6 +31,10 @@ Indexes: `work_item_open_idx` on next_try_at, over the open rows only; `work_ite
 - `Due(now, limit)` gives open items with next_try_at not after now, the earliest first. A running item is due only
   once its deadline is before now.
 
+`workitempg` also has `Unfinished(ctx, since)`, not part of `Store`: the open items, those given up and those confirmed
+without data from `since` on. The data health page reads it with `ot_ro_pages`. A request of scope `retry` makes the
+scheduler reopen (`Reask`) the given-up and confirmed-none items it names before it runs (`cmd/ot/work_retry.go`).
+
 ## Notice of the items given up (`cmd/ot/given_up.go`)
 
 `ot scheduler` reads the items in the state given_up (`workitempg.OpenGivenUp`) at its start and every 10 minutes and
