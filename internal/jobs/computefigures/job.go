@@ -66,8 +66,8 @@ type manifest struct {
 	Market         []marketSpec        `toml:"market"`
 	Ease           easeSpec            `toml:"ease"`
 	Schedule       scheduleTable       `toml:"schedule"`
-	// LegacySince is the first day the scan of old missing_input readings looks at; empty means defaultLegacySince.
-	LegacySince string `toml:"legacy_since"`
+	// LegacyScanSessions is how many sessions before today the scan of missing_input readings looks back.
+	LegacyScanSessions int `toml:"legacy_scan_sessions"`
 	// Inputs is the [inputs] table: a figure id to the datasets whose keys of the same subject and day it reads.
 	Inputs map[string][]string `toml:"inputs"`
 }
@@ -147,6 +147,9 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 	}
 	if m.ID == "" || len(m.Market) == 0 {
 		return nil, errors.New("computefigures: manifest needs an id and market figures")
+	}
+	if m.LegacyScanSessions <= 0 {
+		return nil, errors.New("computefigures: manifest: legacy_scan_sessions must be positive")
 	}
 	sched, err := scheduleOf(m.Schedule)
 	if err != nil {
