@@ -57,9 +57,10 @@ func dataCheckBlock(ctx context.Context, in Input) (*DataCheckVM, *Gap) {
 	if err != nil {
 		return nil, &Gap{Kind: "gap", Reason: gapDataCheck, Text: zhDataCheckGapText}
 	}
-	vm := &DataCheckVM{Title: zhDataCheckTitle, Note: noteWithReports(zhDataCheckNote, in.ReportLines), Findings: []DataCheckRow{}}
+	vm := &DataCheckVM{Title: zhDataCheckTitle, Findings: []DataCheckRow{}}
 	if run.RunID == 0 && run.CheckDay == "" {
 		vm.NoneText = zhDataCheckNone
+		vm.Note = noteWithReports(zhDataCheckNote, in.ReportLines)
 		return vm, nil
 	}
 	vm.CheckDay = string(run.CheckDay)
@@ -87,6 +88,10 @@ func dataCheckBlock(ctx context.Context, in Input) (*DataCheckVM, *Gap) {
 			Day: string(f.Day), Severity: string(f.Severity), SeverityText: severityText(f.Severity), IsNew: f.IsNew,
 			EvidenceText: evidenceText(f.Evidence), WhyText: ruleWhy(f.Rule)})
 	}
+	// The note names every figure of the run, so the page needs no line of bare numbers.
+	note := zhDataCheckNote + "\n" + fmt.Sprintf(zhDataCheckRunFmt, vm.CheckDay, vm.FinishedAt, vm.RulesUnknown, vm.RulesTotal,
+		vm.Counts.Error, vm.Counts.Warn, vm.Counts.Unknown)
+	vm.Note = noteWithReports(note, in.ReportLines)
 	return vm, nil
 }
 

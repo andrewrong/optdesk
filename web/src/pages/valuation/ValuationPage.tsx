@@ -28,7 +28,10 @@ function Body({ payload }: { payload: Payload }) {
       return (
         <Card>
           <CardHeader>
-            <CardTitle>公司{payload.unvalued_count > 0 ? `，未录入：${payload.unvalued_count}` : ''}</CardTitle>
+            <CardTitle>
+              公司{payload.unvalued_count > 0 ? `，未录入：${payload.unvalued_count}` : ''}
+              {payload.stale_count ? `，${payload.stale_count} 家财报后未复核` : ''}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <ScrollHint />

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,7 @@ type fakeDB struct {
 	rows    map[[8]string]fakeRow
 	order   [][8]string
 	execs   int
+	selects int
 	failed  error
 }
 
@@ -63,8 +65,12 @@ func (f *fakeDB) ExecAll(_ context.Context, stmts []stmt) error {
 
 func (f *fakeDB) Select(_ context.Context, sql string, args []any, scan func(scanner) error) error {
 	f.lastSQL = sql
+	f.selects++
 	if f.failed != nil {
 		return f.failed
+	}
+	if strings.Contains(sql, "max(filed)") {
+		return f.selectLatest(args, scan)
 	}
 	for _, k := range f.order {
 		r := f.rows[k]
@@ -74,6 +80,34 @@ func (f *fakeDB) Select(_ context.Context, sql string, args []any, scan func(sca
 			}
 		}
 	}
+	return nil
+}
+
+// selectLatest is the grouped read: source, subjects, forms, cutoff; one row of subject and filed per subject.
+func (f *fakeDB) selectLatest(args []any, scan func(scanner) error) error {
+	latest := map[string]string{}
+	for _, k := range f.order {
+		r := f.rows[k]
+		if r.source == args[0].(string) && slices.Contains(args[1].([]string), r.subject) &&
+			slices.Contains(args[2].([]string), r.form) && r.filed <= args[3].(string) && r.filed > latest[r.subject] {
+			latest[r.subject] = r.filed
+		}
+	}
+	for subject, filed := range latest {
+		if err := scan(latestScanner{subject, day(filed)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type latestScanner struct {
+	subject string
+	filed   time.Time
+}
+
+func (s latestScanner) Scan(dest ...any) error {
+	*dest[0].(*string), *dest[1].(*time.Time) = s.subject, s.filed
 	return nil
 }
 

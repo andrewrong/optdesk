@@ -14,4 +14,11 @@ const (
 	closeUnavailableTableText = "有些公司读不到收盘价，这些公司的价格区间缺失。"
 
 	storeUnavailableText = "这里读不到估值存档。"
+
+	// staleSuffix follows the MM-DD of the filing in the stale mark of a version date.
+	staleSuffix = " 财报后未复核"
+	// staleUnknownText marks a company with no SEC quarterly report.
+	staleUnknownText = "无法判断是否过期"
+	// filingsUnavailableText is the gap filings_unavailable of the table and the company view.
+	filingsUnavailableText = "读不到财报申报日，没有检查估值是否过期。"
 )

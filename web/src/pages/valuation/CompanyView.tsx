@@ -159,7 +159,8 @@ export function CompanyView({ payload }: { payload: Payload }) {
           </CardHeader>
           <CardContent className="space-y-2">
             <p className="text-sm">
-              {label(TYPE_TEXT, current.type)} {current.version_date} {current.status} {current.trigger} {current.change_memo}
+              {label(TYPE_TEXT, current.type)} {current.version_date} {current.stale_note ? `${current.stale_note} ` : ''}
+              {current.status} {current.trigger} {current.change_memo}
             </p>
             <DetailView detail={current.detail} />
           </CardContent>
