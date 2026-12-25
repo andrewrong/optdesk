@@ -145,9 +145,12 @@ func (structFake) Evaluate(in compute.StructureInput, _ compute.StructureParams)
 		l := compute.StructureLeg{PositionID: p.PositionID, Right: p.Right, Strike: p.Strike, Expiry: p.Expiry,
 			Quantity: p.Quantity, Multiplier: p.Multiplier}
 		for _, q := range in.Quotes {
-			if q.Underlying == p.Underlying && q.Right == p.Right && q.Expiry == p.Expiry {
+			if q.Underlying == p.Underlying && q.Right == p.Right && q.Expiry == p.Expiry && q.Strike == p.Strike {
 				b, _ := strconv.ParseFloat(q.Bid, 64)
 				a, _ := strconv.ParseFloat(q.Ask, 64)
+				if b <= 0 || a <= 0 { // as the real rules: no bid or no ask, no mid
+					continue
+				}
 				l.Mid = strconv.FormatFloat((a+b)/2, 'f', -1, 64)
 			}
 		}

@@ -94,6 +94,7 @@ const (
 	textStressReadFailed = "压力情景暂无数据：读取 book_risk 结果失败"
 	textStressNoData     = "压力情景暂无数据：最近 4 个交易日没有 book_risk 结果"
 	textStressUnknown    = "压力情景未知："
+	textStressNoBid      = "没有买价，按保守价计入："
 
 	// textPartialSuffix marks an account whose stress is computed over part of its holdings; textPartialLoss is a
 	// format: the loss of the counted part; textPartialNote is a format: the account and the holdings left out.

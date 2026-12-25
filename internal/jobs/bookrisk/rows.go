@@ -221,6 +221,9 @@ func aliasFacts(r aliasRun, cur string) (facts map[string]string, total string, 
 	if ex := excludedFact(r.out.Excluded, cur); ex != "" {
 		facts["excluded"] = ex
 	}
+	if nb := noBidFact(r.noBid, cur); nb != "" {
+		facts["no_bid"] = nb
+	}
 	for c, n := range r.out.NotStressed {
 		if c != cur && n > 0 {
 			facts["not_stressed_"+c] = strconv.Itoa(n)
@@ -287,6 +290,36 @@ func excludedFact(ex []strategy.RiskExcluded, cur string) string {
 		}
 		return list[a].Reason < list[b].Reason
 	})
+	b, _ := json.Marshal(list)
+	return string(b)
+}
+
+type noBidJSON struct {
+	Underlying string `json:"underlying"`
+	Count      int64  `json:"count"` // contracts, long and short alike
+}
+
+// noBidFact lists by underlying the contracts of one currency held at a conservative price; "" when there are none.
+func noBidFact(legs []noBidLeg, cur string) string {
+	counts := map[string]*big.Rat{}
+	for _, l := range legs {
+		q, ok := new(big.Rat).SetString(l.quantity)
+		if !ok || l.currency != cur {
+			continue
+		}
+		if counts[l.underlying] == nil {
+			counts[l.underlying] = new(big.Rat)
+		}
+		counts[l.underlying].Add(counts[l.underlying], q.Abs(q))
+	}
+	if len(counts) == 0 {
+		return ""
+	}
+	list := make([]noBidJSON, 0, len(counts))
+	for under, n := range counts {
+		list = append(list, noBidJSON{under, new(big.Int).Quo(n.Num(), n.Denom()).Int64()})
+	}
+	slices.SortFunc(list, func(a, b noBidJSON) int { return strings.Compare(a.Underlying, b.Underlying) })
 	b, _ := json.Marshal(list)
 	return string(b)
 }
