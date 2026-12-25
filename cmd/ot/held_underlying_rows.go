@@ -18,6 +18,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/latestpos"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -191,16 +192,11 @@ func (h *heldRowsJob) positions(ctx context.Context) ([]store.Position, error) {
 	now := h.clk.Now().In(h.zone)
 	var all []store.Position
 	for _, alias := range h.aliases {
-		for back := 0; back <= heldLookbackDays; back++ {
-			rows, err := h.account.Positions(ctx, alias, now.AddDate(0, 0, -back).Format(time.DateOnly))
-			if err != nil {
-				return nil, err
-			}
-			if len(rows) > 0 {
-				all = append(all, rows...)
-				break
-			}
+		_, rows, _, err := latestpos.Find(ctx, h.account, alias, now, latestpos.Days(heldLookbackDays))
+		if err != nil {
+			return nil, err
 		}
+		all = append(all, rows...)
 	}
 	return all, nil
 }
