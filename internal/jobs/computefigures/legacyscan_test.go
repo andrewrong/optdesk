@@ -45,7 +45,7 @@ func (f *fx) MissingReadings(_ context.Context, since contracts.Day) ([]readingk
 	return out, nil
 }
 
-// legacyDays: the legacy days sit between the default since day (2026-11-27) and the day the reconciler runs.
+// The legacy days are sessions before the day the reconciler runs, within the sessions the scan looks back.
 const (
 	legacyDay = contracts.Day("2026-11-30")
 	todayDay  = contracts.Day("2026-12-07")
@@ -156,21 +156,6 @@ func TestLegacyMissingScanLeavesReadingWithoutInput(t *testing.T) {
 	}
 }
 
-func TestLegacyMissingScanHonorsSinceDay(t *testing.T) {
-	t.Parallel()
-	before := contracts.Day("2026-11-26") // the day before the default since day, 2026-11-27
-	f, h := legacyHarness(t, legacyDay)
-	addLegacy(f, ivName, kindUnderlying, "SPY", before)
-	addLegacy(f, ivName, kindUnderlying, "SPY", legacyDay)
-	h.reconcile(t, todayDay)
-	if got := newestOf(t, f, ivName, kindUnderlying, "SPY", before); got.Rev != 1 || got.State != "missing_input" {
-		t.Fatalf("reading before the since day: %+v, want it untouched at rev 1", got)
-	}
-	if got := newestOf(t, f, ivName, kindUnderlying, "SPY", legacyDay); got.Rev != 2 || got.State != "ok" {
-		t.Fatalf("reading after the since day: %+v, want ok at rev 2", got)
-	}
-}
-
 func TestLegacyMissingScanCoversEveryReadingName(t *testing.T) {
 	t.Parallel()
 	f, h := legacyHarness(t, legacyDay)
@@ -218,7 +203,7 @@ func TestLegacyMissingScanLogsCountsAndDayRange(t *testing.T) {
 	if len(logs) != 1 {
 		t.Fatalf("%d scan log lines, want 1: %v", len(logs), logs)
 	}
-	want := map[string]any{"since": "2026-11-27", "selected": 3.0, "recomputed": 2.0, "left": 1.0,
+	want := map[string]any{"since": "2026-11-30", "selected": 3.0, "recomputed": 2.0, "left": 1.0,
 		"earliest": "2026-11-30", "latest": "2026-12-02"}
 	for k, v := range want {
 		if logs[0][k] != v {

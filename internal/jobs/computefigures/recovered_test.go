@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -36,7 +37,7 @@ func TestRecomputedReadingMarksPresent(t *testing.T) {
 		day                      contracts.Day
 	}{
 		{"legacy scan", ivName, kindUnderlying, "SPY", legacyDay},
-		// before the since day of the scan, so only the run of today's key of the same subject reaches it
+		// before the first session the scan looks at, so only the run of today's key of the same subject reaches it
 		{"recompute of an earlier day", "market.vix_term_ratio", kindMarket, "VIXCLS", "2026-11-26"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -116,7 +117,7 @@ func TestCutRunStillHandsOutTheRecoveredKey(t *testing.T) {
 			t.Cleanup(cancel)
 			stores := f.stores()
 			stores.Readings = cutReadings{fx: f, cutDay: tc.day, cut: cancel}
-			h := newRecHarness(t, stores, todayDay)
+			h := newRecHarnessAt(t, stores, sessionOf(todayDay).CloseAt.Add(30*time.Minute), todayDay)
 			k := keyOf(tc.figure, tc.kind, tc.subj)
 			h.job.Run(ctx, todayDay, []contracts.ExpectedKey{k})
 			taker, ok := h.job.(interface {

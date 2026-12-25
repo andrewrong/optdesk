@@ -2,6 +2,8 @@ package computefigures
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -10,8 +12,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
 )
 
-// legacyScan finds, from the database, every reading whose newest rev is missing_input from the since day on and runs
-// its key again through the job's own key run, so an input that arrived after the old run ended gives a new rev.
+// legacyScan finds, from the database, every reading whose newest rev is missing_input from the n-th session before
+// today on and runs its key again through the job's own key run, so an input that arrived after the old run ended gives a new rev.
 // It runs once after a start (the first Run the reconciler gives the job); a scan that could not finish is tried
 // again by the next Run. Idempotence is the selection: a reading that was recomputed is ok, and one whose inputs are
 // still absent or unchanged is skipped by the store, so it gets no new rev and no retry.
@@ -21,14 +23,27 @@ type legacyScan struct {
 	done    bool
 }
 
-// defaultLegacySince is the day the old build began to store readings as missing_input and end their key ok.
-const defaultLegacySince contracts.Day = "2026-11-27"
-
-func (j *job) legacySince() contracts.Day {
-	if j.m.LegacySince != "" {
-		return contracts.Day(j.m.LegacySince)
+// legacySince is the first day the scan looks at: the n-th session of the job's calendar before today, n from job.toml.
+// A calendar that lists fewer sessions gives its oldest one; one that lists none is an error.
+func (j *job) legacySince(ctx context.Context) (contracts.Day, error) {
+	n := j.m.LegacyScanSessions
+	today := contracts.Day(j.clk.Now().UTC().Format(dayLayout))
+	// three calendar days for each session cover the weekends and holidays in between
+	days, err := j.stores.SessionDays.SessionDays(ctx, j.sched.calendar, shiftDay(today, -3*n), shiftDay(today, -1))
+	if err != nil {
+		return "", fmt.Errorf("computefigures: session days: %w", err)
 	}
-	return defaultLegacySince
+	var sessions []contracts.Day
+	for _, d := range days {
+		if d.IsSession {
+			sessions = append(sessions, dayOf(d.SessionDay))
+		}
+	}
+	if len(sessions) == 0 {
+		return "", errors.New("computefigures: the calendar lists no recent session")
+	}
+	slices.Sort(sessions)
+	return sessions[max(0, len(sessions)-n)], nil
 }
 
 // scan runs the scan unless it is done or another Run is in it. It never fails the Run: a failure is logged.
@@ -48,11 +63,15 @@ func (s *legacyScan) scan(ctx context.Context, j *job) {
 
 // scanLegacy reports whether the scan finished (it did not when the store or the context failed).
 func (j *job) scanLegacy(ctx context.Context) bool {
-	since := j.legacySince()
 	lister, ok := j.stores.Readings.(readingkey.MissingReadingLister)
 	if !ok {
 		slog.Warn("computefigures: legacy missing_input scan skipped, the readings store cannot list them")
 		return true
+	}
+	since, err := j.legacySince(ctx)
+	if err != nil {
+		slog.Warn("computefigures: legacy missing_input scan failed", "error", err.Error())
+		return false
 	}
 	rows, err := lister.MissingReadings(ctx, since)
 	if err != nil {
