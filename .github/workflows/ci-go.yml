@@ -72,18 +72,13 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          mod=$(go list -m)
           pkgs=./...
           if [ "$EVENT" = pull_request ]; then
-            changed=$(git diff --name-only "$BASE_SHA"...HEAD)
-            if printf '%s\n' "$changed" | grep -qE '^(go\.mod|go\.sum|\.golangci\.yml|docs/design/modules\.md|contracts/|\.github/)'; then
-              pkgs=./...
-            else
-              printf '%s\n' "$changed" | grep -E '\.go$' | xargs -r -n1 dirname | sort -u | sed "s|^|$mod/|; s|/\.$||" > changed.txt
-              go list -f '{{.ImportPath}} {{join .Deps " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... > deps.txt
-              pkgs=$(awk 'NR==FNR { c[$1]=1; next } { for (i=1;i<=NF;i++) if ($i in c) { print $1; break } }' changed.txt deps.txt | sed "s|^$mod|.|" | sort -u | tr '\n' ' ')
-              rm -f changed.txt deps.txt
-            fi
+            mod=$(go list -m)
+            # --no-renames lists both ends of a move.
+            git diff --no-renames --name-only "$BASE_SHA"...HEAD > "$RUNNER_TEMP/changed.txt"
+            go list -f '{{.ImportPath}} {{join .Deps " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... > "$RUNNER_TEMP/deps.txt"
+            pkgs=$(go run ./scripts/affected -mod "$mod" -deps "$RUNNER_TEMP/deps.txt" < "$RUNNER_TEMP/changed.txt")
           fi
           echo "packages: $pkgs"
           echo "pkgs=$pkgs" >> "$GITHUB_OUTPUT"
