@@ -87,7 +87,10 @@ func risk(in blockapi.RiskIn) blockapi.RiskResult {
 	var out blockapi.RiskResult
 	out.Delta, out.DeltaTotal = lines(delta, "")
 	out.Delta, out.DeltaTotals = deltaCurrencies(delta, out.Delta)
-	out.DollarTotals, out.DollarMissing = dollarDelta(delta, out.Delta, in.Spots)
+	if !rateOK {
+		rate = nil
+	}
+	out.DollarTotals, out.DollarMissing = dollarDelta(delta, out.Delta, in.Spots, rate)
 	out.Vega, out.VegaTotal = lines(vega, "")
 	return out
 }
@@ -131,8 +134,10 @@ func deltaCurrencies(m map[string]*bucket, ls []blockapi.RiskLine) ([]blockapi.R
 // dollarDelta sets Spot and DollarDelta on each Delta line (share Delta x spot, in the currency of the line) and sums
 // them for each of USD and JPY. A line with no readable spot is the gap missing_quote, is left out of the total and is
 // counted in the second result; a line that is a gap already keeps its gap. A currency with lines but no counted one
-// has a gap total.
-func dollarDelta(m map[string]*bucket, ls []blockapi.RiskLine, spots map[string]string) ([]blockapi.RiskTotal, int) {
+// has a gap total. With a rate (JPY per USD, nil is none) a JPY line's dollar Delta is divided by it, the line's
+// Currency becomes USD and it counts in the USD total.
+func dollarDelta(m map[string]*bucket, ls []blockapi.RiskLine, spots map[string]string,
+	rate *big.Rat) ([]blockapi.RiskTotal, int) {
 	sums := map[string]*big.Rat{"USD": new(big.Rat), "JPY": new(big.Rat)}
 	counted, seen := map[string]int{}, map[string]bool{}
 	gaps := map[string]string{}
@@ -149,6 +154,10 @@ func dollarDelta(m map[string]*bucket, ls []blockapi.RiskLine, spots map[string]
 			}
 			continue
 		}
+		convert := cur == instrumentclass.CurrencyJPY && rate != nil
+		if convert {
+			cur, ls[i].Currency = instrumentclass.CurrencyUSD, instrumentclass.CurrencyUSD
+		}
 		seen[cur] = true
 		spot, ok := parse(spots[ls[i].Key])
 		if !ok {
@@ -158,6 +167,9 @@ func dollarDelta(m map[string]*bucket, ls []blockapi.RiskLine, spots map[string]
 		}
 		ls[i].Spot = strings.TrimSpace(spots[ls[i].Key])
 		d := new(big.Rat).Mul(m[ls[i].Key].sum, spot)
+		if convert {
+			d.Quo(d, rate)
+		}
 		ls[i].DollarDelta = total(d, "")
 		sums[cur].Add(sums[cur], d)
 		counted[cur]++

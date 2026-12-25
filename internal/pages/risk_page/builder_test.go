@@ -279,7 +279,7 @@ func TestForeignStockCountedInDelta(t *testing.T) {
 	}}, stk("AAA", 1, "100", "USD"), stk("JJJ", 3, "10", "JPY")), "AAA", "JJJ")
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
-	if d["gap"] != nil || d["total"].(map[string]any)["text"] != "$695.00；¥90" {
+	if d["gap"] != nil || d["total"].(map[string]any)["text"] != "$695.00；计入 1 只，缺 1 只" {
 		t.Fatalf("delta = %v", d)
 	}
 	if len(d["rows"].([]any)) != 2 {
@@ -294,12 +294,13 @@ func TestForeignStockCountedInDelta(t *testing.T) {
 	if v := block(m, "vega"); v["gap"] != nil || len(v["rows"].([]any)) != 1 || v["total"] == nil {
 		t.Fatalf("with a rate the JPY structure counts in vega: %v", v)
 	}
-	if d := block(m, "delta"); d["total"].(map[string]any)["value"] != 695.0 {
+	// the yen Delta of 90 is 0.60 dollars at the rate 150.
+	if d := block(m, "delta"); d["total"].(map[string]any)["value"] != 695.6 {
 		t.Fatalf("delta = %v", d)
 	}
 }
 
-func TestDeltaTotalPerCurrency(t *testing.T) {
+func TestDeltaTotalLeavesYenWithoutRate(t *testing.T) {
 	t.Parallel()
 	c := withSpot(okConfig(compute.StructureResult{Structures: []compute.Structure{
 		structure("AAA", "USD", "2026-12-18", "-30.5", "12.25"),
@@ -315,7 +316,7 @@ func TestDeltaTotalPerCurrency(t *testing.T) {
 		}
 	}
 	tot := d["total"].(map[string]any)
-	if tot["text"] != "$695.00；¥90" || tot["currency"] != "USD" || tot["value"] != 695.0 {
+	if tot["text"] != "$695.00；计入 1 只，缺 1 只" || tot["currency"] != "USD" || tot["value"] != 695.0 {
 		t.Errorf("total = %v", tot)
 	}
 }
@@ -620,7 +621,7 @@ func TestQuotesUseStockInstrumentID(t *testing.T) {
 
 func TestRiskTitleNewNamesAccount(t *testing.T) {
 	t.Parallel()
-	const want = "账户风险"
+	const want = "账户风险（账户 main）"
 	ok, _ := build(t, defaultConfig(), "main")
 	if ok["title"] != want {
 		t.Fatalf("ok page title = %v, want %q", ok["title"], want)
@@ -679,14 +680,15 @@ func TestDeltaGapLineKeepsOtherCurrencyTotal(t *testing.T) {
 		structure("EEE", "EUR", "2026-12-18", "-1", "1"),
 		structure("JJJ", "JPY", "2026-12-18", "-1", "1"),
 	}}, stk("EEE", 1, "100", "EUR"), stk("JJJ", 3, "10", "JPY")), "EEE", "JJJ")
+	c.Fx = fxOf{rate: "150"}
 	m, _ := build(t, c, "main")
 	d := block(m, "delta")
 	if d["gap"] == nil || d["gap"].(map[string]any)["reason"] == "" {
 		t.Fatalf("a gap line must set the block gap: %v", d)
 	}
 	tot, ok := d["total"].(map[string]any)
-	if !ok || tot["currency"] != "JPY" || tot["text"] != "¥90" {
-		t.Fatalf("the JPY total must stay, without the gap USD total in its text: %v", d)
+	if !ok || tot["currency"] != "USD" || tot["text"] != "$0.60；计入 1 只，缺 1 只" {
+		t.Fatalf("the converted yen total must stay beside the EUR gap: %v", d)
 	}
 }
 
@@ -758,7 +760,7 @@ func TestDeltaBlockDollar(t *testing.T) {
 	if name := row["name"].(string); name != "AAA　股数 Delta +69.50" {
 		t.Errorf("name keeps the share Delta: %q", name)
 	}
-	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 || tot["text"] != "$6,255.00" {
+	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 || tot["text"] != "$6,255.00；计入 1 只，缺 0 只" {
 		t.Errorf("total = %v", tot)
 	}
 	if d["title"] != "按标的的美元 Delta（等值股票市值）" {
@@ -784,7 +786,7 @@ func TestDeltaRowsWithMissingSpot(t *testing.T) {
 	if d["gap"] != nil {
 		t.Errorf("a missing spot is not a block gap: %v", d["gap"])
 	}
-	if mean := d["meaning"].(string); !strings.Contains(mean, "1 个标的缺现价未计入合计") {
+	if mean := d["meaning"].(string); !strings.Contains(mean, "缺 1 只：ZZZ（缺现价）") {
 		t.Errorf("meaning = %q", mean)
 	}
 	if tot := d["total"].(map[string]any); tot["value"] != 6255.0 {

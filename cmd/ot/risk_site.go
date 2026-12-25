@@ -54,6 +54,7 @@ func riskConfig(a *app, rd siteReaders) risk_page.Config {
 		Account: rd.noticeAccount, Ledger: rd.optionLedger, Sessions: rd.sessions, Ledgers: rd.ledgers,
 		Figures: pagefig.New, Holdings: pagefig.NewHoldings,
 		Structures: rd.structures, Eod: rd.eod, Terms: rd.terms, Bars: rd.bars,
+		StillHeld: stillHeld(a, rd.noticeAccount, rd.sessions, rd.optionLedger),
 	}
 	// A nil reader stays a nil interface: the page then has no quotes and no rate.
 	if ids, ok := siteReaderOf[market_state_page.StockIDReader](rd, siteMarketStateIDsKey); ok && ids != nil {

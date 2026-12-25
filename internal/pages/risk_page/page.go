@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/strategyresult"
@@ -45,6 +46,8 @@ type Config struct {
 	Fx             bar.FxRateReader // nil gives no JPY rate: the Vega of a JPY structure is then a gap
 	// StrategyResults reads the book_risk rows of the day for the stress block; nil leaves the block out.
 	StrategyResults strategyresult.Reader
+	// StillHeld drops the legs suspected closed before the structures are made; nil holds every ledger leg.
+	StillHeld shared.HeldFilter
 }
 
 // NewPage is the household_risk page of one account; alias "" means the main account.

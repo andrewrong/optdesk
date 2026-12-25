@@ -33,7 +33,7 @@ func TestStressAndDeltaMoneyFormat(t *testing.T) {
 	if cell["text"] != "$6,255.00；每 1% 约 $62.55" {
 		t.Errorf("delta cell text = %v", cell["text"])
 	}
-	if tot := d["total"].(map[string]any); tot["text"] != "$6,255.00" {
+	if tot := d["total"].(map[string]any); tot["text"] != "$6,255.00；计入 1 只，缺 0 只" {
 		t.Errorf("delta total text = %v", tot["text"])
 	}
 }

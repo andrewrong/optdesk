@@ -39,8 +39,12 @@ type stock struct{ symbol, currency, quantity string }
 type loaded struct {
 	in     compute.StructureInput
 	stocks []stock
+	// closes is the newest close of each underlying of an open position or a captured stock.
+	closes map[string]shared.Close
 	at     time.Time // when the capture was taken, zero when unknown
 	ledger time.Time // newest ledger record time, zero when none
+	// gone names the legs suspected closed, which in.Positions no longer holds.
+	gone []string
 }
 
 func (c Config) load(ctx context.Context, alias string, day contracts.Day) (loaded, error) {
@@ -67,12 +71,38 @@ func (c Config) load(ctx context.Context, alias string, day contracts.Day) (load
 	}
 	res := c.Ledgers().Replay(compute.LedgerInput{Alias: alias, Trades: trades, SessionDays: l.in.SessionDays, AsOf: day},
 		compute.LedgerParams{MarkMaxAgeSessions: markMaxAgeSessions})
-	l.in.Positions, l.in.Cycles = res.Positions, res.Cycles
+	l.in.Positions, l.gone = c.StillHeld.Apply(ctx, alias, day, res.Positions)
+	l.in.Cycles = res.Cycles
 	if err := c.capture(ctx, alias, &l); err != nil {
 		return l, err
 	}
-	l.in.Quotes, err = c.quotes(ctx, l.in.Positions, day)
-	return l, err
+	stockID, err := c.stockIDs(ctx, l.in.Positions, l.stocks)
+	if err != nil {
+		return l, err
+	}
+	l.in.Quotes, l.closes, err = c.quotes(ctx, l.in.Positions, stockID, day)
+	if err != nil {
+		return l, err
+	}
+	return l, c.stockCloses(ctx, stockID, &l, day)
+}
+
+// stockCloses adds to l.closes the daily bar close of each captured stock that the quotes gave none, so a stock
+// with no option has a spot too.
+func (c Config) stockCloses(ctx context.Context, stockID map[string]int64, l *loaded, day contracts.Day) error {
+	for _, s := range l.stocks {
+		if _, ok := l.closes[s.symbol]; ok || stockID[s.symbol] == 0 {
+			continue
+		}
+		src, err := shared.SourceOf(ctx, c.Bars, stockID[s.symbol], nil, day)
+		if err != nil {
+			return fmt.Errorf("risk_page: read price bars of %s: %w", s.symbol, err)
+		}
+		if cl, ok := shared.Pick(src, day); ok {
+			l.closes[s.symbol] = cl
+		}
+	}
+	return nil
 }
 
 func (c Config) sessionDays(ctx context.Context, day contracts.Day) ([]contracts.Day, error) {
@@ -133,19 +163,16 @@ func rightLetter(r string) string {
 func (c Config) canQuote() bool { return c.Eod != nil && c.Terms != nil && c.StockIDs != nil }
 
 // quotes reads the newest option_eod row of each contract of the held underlyings and matches it to its
-// terms. The underlying id is the stock instrument id read by name; a symbol with no row or with two rows has
-// no quotes, and so has every symbol when StockIDs is nil.
-func (c Config) quotes(ctx context.Context, ps []compute.LedgerPosition, day contracts.Day) ([]compute.StructureQuote, error) {
+// terms; it also gives the close of each of those underlyings. The underlying id is the stock instrument id of
+// stockID; a symbol it does not have has no quotes.
+func (c Config) quotes(ctx context.Context, ps []compute.LedgerPosition, stockID map[string]int64,
+	day contracts.Day) ([]compute.StructureQuote, map[string]shared.Close, error) {
 	if !c.canQuote() {
-		return nil, nil
-	}
-	stockID, err := c.stockIDs(ctx, ps)
-	if err != nil {
-		return nil, err
+		return nil, map[string]shared.Close{}, nil
 	}
 	d, err := time.Parse(dayLayout, string(day))
 	if err != nil {
-		return nil, fmt.Errorf("risk_page: bad day %q: %w", day, err)
+		return nil, nil, fmt.Errorf("risk_page: bad day %q: %w", day, err)
 	}
 	from := contracts.Day(d.AddDate(0, 0, -quoteLookback).Format(dayLayout))
 	newest := map[int]contracts.OptionEod{}
@@ -161,7 +188,7 @@ func (c Config) quotes(ctx context.Context, ps []compute.LedgerPosition, day con
 		seen[p.Underlying] = true
 		rows, err := c.Eod.OptionEod(ctx, stockID[p.Underlying], from, day)
 		if err != nil {
-			return nil, fmt.Errorf("risk_page: read option_eod: %w", err)
+			return nil, nil, fmt.Errorf("risk_page: read option_eod: %w", err)
 		}
 		ids0[p.Underlying], eodRows[p.Underlying] = stockID[p.Underlying], rows
 		for _, r := range rows {
@@ -177,7 +204,7 @@ func (c Config) quotes(ctx context.Context, ps []compute.LedgerPosition, day con
 	}
 	closes, err := c.closes(ctx, ids0, eodRows, day)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []compute.StructureQuote
 	for lo := 0; lo < len(ids); lo += termsBatch {
@@ -188,39 +215,48 @@ func (c Config) quotes(ctx context.Context, ps []compute.LedgerPosition, day con
 		}
 		terms, err := c.Terms.OptionTerms(ctx, batch)
 		if err != nil {
-			return nil, fmt.Errorf("risk_page: read option terms: %w", err)
+			return nil, nil, fmt.Errorf("risk_page: read option terms: %w", err)
 		}
 		for _, t := range terms {
 			q := quoteOf(under[int(t.InstrumentID)], t, newest[int(t.InstrumentID)])
-			q.UnderlyingClose = closes[q.Underlying]
+			q.UnderlyingClose = closes[q.Underlying].Price
 			out = append(out, q)
 		}
 	}
-	return out, nil
+	return out, closes, nil
 }
 
 // closes is the close of each underlying symbol on day: the stored bar of its instrument id, else the print.
-func (c Config) closes(ctx context.Context, ids map[string]int64, eodRows map[string][]contracts.OptionEod, day contracts.Day) (map[string]string, error) {
-	closes := map[string]string{}
+func (c Config) closes(ctx context.Context, ids map[string]int64, eodRows map[string][]contracts.OptionEod,
+	day contracts.Day) (map[string]shared.Close, error) {
+	closes := map[string]shared.Close{}
 	for sym, id := range ids {
 		src, err := shared.SourceOf(ctx, c.Bars, id, eodRows[sym], day)
 		if err != nil {
 			return nil, fmt.Errorf("risk_page: read price bars of %s: %w", sym, err)
 		}
 		if cl, ok := shared.Pick(src, day); ok {
-			closes[sym] = cl.Price
+			closes[sym] = cl
 		}
 	}
 	return closes, nil
 }
 
-// stockIDs is the instrument id of each symbol with an open position, by name; a name with no row or with two
-// rows is absent.
-func (c Config) stockIDs(ctx context.Context, ps []compute.LedgerPosition) (map[string]int64, error) {
+// stockIDs is the instrument id of each symbol with an open position and of each captured stock, read by name in
+// one call; a name with no row or with two rows is absent, and so is every name when StockIDs is nil.
+func (c Config) stockIDs(ctx context.Context, ps []compute.LedgerPosition, stocks []stock) (map[string]int64, error) {
+	if c.StockIDs == nil {
+		return nil, nil
+	}
 	var names []string
 	for _, p := range ps {
 		if p.Status == "open" && !slices.Contains(names, p.Underlying) {
 			names = append(names, p.Underlying)
+		}
+	}
+	for _, s := range stocks {
+		if !slices.Contains(names, s.symbol) {
+			names = append(names, s.symbol)
 		}
 	}
 	out := map[string]int64{}
