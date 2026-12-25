@@ -75,13 +75,15 @@ const (
 )
 
 // Quarter is one report period of one manager. CIK is the one of the chain that covers the period, "" for none.
-// Accessions are the filings read for it. Result is nil unless Status is StatusFiled.
+// Accessions are the filings read for it, ScaledAccessions those of them whose values were filed in thousands of
+// dollars and turned into dollars. Result is nil unless Status is StatusFiled.
 type Quarter struct {
-	Period     contracts.Day
-	CIK        string
-	Status     Status
-	Accessions []string
-	Result     *masterchangeapi.QuarterResult
+	Period           contracts.Day
+	CIK              string
+	Status           Status
+	Accessions       []string
+	ScaledAccessions []string
+	Result           *masterchangeapi.QuarterResult
 }
 
 // Book is the quarters of one manager, oldest first.
@@ -135,8 +137,16 @@ func buildBook(m Manager, today contracts.Day, periods []contracts.Day, byKey ma
 			q.Accessions = append(q.Accessions, f.Accession)
 		}
 		if holdOwnName(filings, link) {
-			for _, f := range filings {
-				cq.Filings = append(cq.Filings, asFiled(f, link.ManagerPrefix))
+			thousands := unitsOf(filings)
+			for i, f := range filings {
+				out := asFiled(f, link.ManagerPrefix)
+				if thousands[i] {
+					toDollars(out.Rows)
+					if len(out.Rows) > 0 {
+						q.ScaledAccessions = append(q.ScaledAccessions, f.Accession)
+					}
+				}
+				cq.Filings = append(cq.Filings, out)
 			}
 		} else {
 			q.Status = StatusNameMismatch
