@@ -35,6 +35,9 @@ type StockConfig struct {
 	Quotes                openquote.OptionOpenReader
 	Refresh               RefreshState
 	Key                   string
+	// Tiers is the judgement of the candidates page of the short puts of a data day, by instrument id; nil, or a
+	// contract it does not name, gives no judgement and so no advice.
+	Tiers func(ctx context.Context, day contracts.Day) (map[int]ContractTier, error)
 	// Currency is the currency of the rows shown: "JPY" writes the amounts in yen; empty keeps the plain numbers.
 	Currency string
 	// FX reads the USDJPY rate of a yen page: the dollar value is written beside each yen amount; nil leaves the page as is.
@@ -44,6 +47,21 @@ type StockConfig struct {
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 	// LiveSpot is the price the refresh of today pulled for symbol (in memory); nil or false keeps the cached price.
 	LiveSpot func(symbol string) (LiveSpot, bool)
+}
+
+// The tiers of a judged contract, as the candidates page names them.
+const (
+	TierFits  = "fits"
+	TierCheck = "check"
+	TierGrey  = "grey"
+)
+
+// ContractTier is what the candidates page says of one contract: its tier, the words of its reasons, and its
+// annualised yield as that page writes it ("12.3%"; empty when it has none).
+type ContractTier struct {
+	Tier    string
+	Reasons []string
+	Yield   string
 }
 
 // LiveSpot is a price pulled by the live refresh and the time it was pulled.

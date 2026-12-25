@@ -65,10 +65,25 @@ func stockCfg(day contracts.Day, rows []store.Candidate, key string) StockConfig
 	return StockConfig{
 		RunID: "run1", BuildID: "b1", Scope: "stock-options", Zone: time.FixedZone("CST", 8*3600),
 		Candidates: &fakeCands{byDay: map[contracts.Day][]store.Candidate{day: rows}},
-		Eod:        stockEod(), Names: tickerNames(), Key: key,
+		Eod:        stockEod(), Names: tickerNames(), Key: key, Tiers: fitsAll(rows),
 		CurrentPrice: func(context.Context, string) (shared.CurrentPrice, bool, error) {
 			return shared.CurrentPrice{Price: "68", At: time.Date(2026, 11, 10, 6, 0, 0, 0, time.UTC)}, true, nil
 		},
+	}
+}
+
+// fitsAll judges every row of rows as fits, with a yield of 12.3% for a row that has a bid and a stored yield.
+func fitsAll(rows []store.Candidate) func(context.Context, contracts.Day) (map[int]ContractTier, error) {
+	return func(context.Context, contracts.Day) (map[int]ContractTier, error) {
+		out := map[int]ContractTier{}
+		for _, r := range rows {
+			t := ContractTier{Tier: TierFits}
+			if hasBid(r.BidEod) && r.AnnualizedYield != nil {
+				t.Yield = "12.3%"
+			}
+			out[r.InstrumentID] = t
+		}
+		return out, nil
 	}
 }
 
@@ -180,7 +195,7 @@ func TestMatrixFlagsFromGates(t *testing.T) {
 
 func checkFlagTexts(t *testing.T, p stockPayload, byKey map[string]matrixCell) {
 	t.Helper()
-	if c := byKey["c101"]; c.YieldText != "年化 12.3456%" || c.Premium != "权利金 1.20" || c.Delta != "Δ −0.15" || c.Volume != "成交量 250" {
+	if c := byKey["c101"]; c.YieldText != "年化 12.3%" || c.Premium != "权利金 1.20" || c.Delta != "Δ −0.15" || c.Volume != "成交量 250" {
 		t.Errorf("c101 texts = %+v", c)
 	}
 	if byKey["c103"].Volume != "成交量 无" {

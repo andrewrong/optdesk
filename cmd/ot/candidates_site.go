@@ -82,10 +82,8 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 	readers.anew = func() candidateResolvers { return newCandidateResolvers(a, rd, clk.Now) }
 	if a.profile.Name != "demo" {
 		// The tier view: the demo profile has no stored cash or rule parameters, so it builds none.
-		readers.Tiers, readers.Account, readers.Aliases = newTierer(), rd.account, rd.aliasList()
-		readers.Owner, readers.RuleParams = rd.owner, a.deps.newRuleParams()
+		withTierReaders(a, rd, &readers)
 		readers.Valuation = valuationReaderOf(rd)
-		withMarginSources(a, rd, &readers)
 		// The outcome of each JP name with no row needs the stored open rows; without them the page has none.
 		if open != nil {
 			readers.OpenRows, readers.NameOpen, readers.JPNames = open, optioncand.NewNameOpen, jpWatchNames(a)
@@ -96,6 +94,17 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 		log.builtAt = builtAt
 	}
 	return newCandidatesPage(a, "ot-serve", readers).Build(ctx, series, day, builtAt)
+}
+
+// withTierReaders gives r what the tier rule reads: the rule, the accounts, the owner's rule parameters and the
+// margin figures. The candidates page and the stock page share it, so a contract has one judgement.
+func withTierReaders(a *app, rd siteReaders, r *candidateReaders) {
+	r.Tiers, r.Account, r.Aliases = newTierer(), rd.account, rd.aliasList()
+	r.Owner = rd.owner
+	if a.deps.newRuleParams != nil {
+		r.RuleParams = a.deps.newRuleParams()
+	}
+	withMarginSources(a, rd, r)
 }
 
 // siteCandidateCalendar is the calendar of the page, nil without the session days or a calendar.

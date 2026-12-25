@@ -30,18 +30,13 @@ func buildContractRows(rows []stockRow) ([]contractLine, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		ask, iv, yield := gapText, gapText, gapText
+		ask, iv := gapText, gapText
 		if c.Ask != nil {
 			ask = *c.Ask
 		}
 		if c.Iv != nil {
 			if iv, err = percentOne(*c.Iv); err != nil {
 				return nil, "", fmt.Errorf("option_boards: iv of instrument %d: %w", c.InstrumentID, err)
-			}
-		}
-		if c.AnnualizedYield != nil {
-			if yield, err = percentOne(*c.AnnualizedYield); err != nil {
-				return nil, "", fmt.Errorf("option_boards: yield of instrument %d: %w", c.InstrumentID, err)
 			}
 		}
 		delta := gapText
@@ -53,7 +48,11 @@ func buildContractRows(rows []stockRow) ([]contractLine, string, error) {
 			bid, ask, delta, iv, theta, gamma, vega, volume = l.Bid, l.Ask, l.DeltaText(), l.IV, l.Theta, l.Gamma, l.Vega, l.Volume
 		}
 		if !hasBid(bid) {
-			bid, yield = gapText, gapText
+			bid = gapText
+		}
+		yield := r.yield()
+		if yield == "" {
+			yield = gapText
 		}
 		out = append(out, contractLine{
 			Expiry: string(c.Expiry), ExpiryText: text,

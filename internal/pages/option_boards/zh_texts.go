@@ -147,3 +147,20 @@ const (
 	ZhLiveClosedStored = "休市中；已存报价时间 %s"
 	ZhLiveClosedNone   = "休市中；没有已存报价"
 )
+
+// The advice and the yield of a put that is in the money.
+const (
+	zhITMAdvice   = "不建议卖出：行权价高于现价（价内）"
+	zhATMAdvice   = "不建议卖出：行权价等于现价（价内）"
+	zhITMYield    = "价内，不计"
+	zhNoTier      = "没有判定，不给建议"
+	zhCheckAdvice = "待查：%s"
+	zhNoSale      = "不建议卖出：%s"
+	zhReasonJoin  = "、"
+)
+
+// The quote times of a JP stock.
+const (
+	zhQSnapTokyo    = "开盘快照 %s（东京 %s）"
+	zhQRefreshTokyo = "刷新 %s（东京 %s）"
+)
