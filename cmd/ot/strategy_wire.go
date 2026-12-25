@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/candidate"
 	"github.com/andrewrong/optdesk/internal/store/candidatecur"
+	"github.com/andrewrong/optdesk/internal/store/candidaterange"
 	"github.com/andrewrong/optdesk/internal/store/strategyresult"
 	"github.com/andrewrong/optdesk/internal/store/strategyresultpg"
 	"github.com/andrewrong/optdesk/internal/strategy"
@@ -95,8 +96,23 @@ func openOldCandidateStore(ctx context.Context, dsn string) (candidateStore, err
 // resultCandidates is the candidate store of the cutover: the result reader over the old one, and the close of both.
 type resultCandidates struct {
 	store.CandidateReader
-	res resultStore
-	old candidateStore
+	res    resultStore
+	old    candidateStore
+	ranged candidaterange.Reader
+}
+
+// CandidateRange is the range read of the same rows as Candidates, nil when a store under it has none.
+func (r resultCandidates) CandidateRange() candidaterange.Reader { return r.ranged }
+
+// candidateRangeOf is the range reader over both tables; nil when the old store or the result store cannot read by
+// underlyings.
+func candidateRangeOf(res resultStore, old candidateStore) candidaterange.Reader {
+	rr, okRes := res.(candidaterange.ResultReader)
+	or, okOld := old.(candidaterange.Reader)
+	if !okRes || !okOld {
+		return nil
+	}
+	return strategyresultpg.NewRangeReader(rr, or)
 }
 
 func (r resultCandidates) Close() error {
@@ -133,7 +149,8 @@ func openResultCandidateWith(openRes openStrategyResultsFunc, openOld openCandid
 			_ = res.Close()
 			return nil, err
 		}
-		rc := resultCandidates{CandidateReader: strategyresultpg.NewCandidateReader(res, oldReader(old)), res: res, old: old}
+		rc := resultCandidates{CandidateReader: strategyresultpg.NewCandidateReader(res, oldReader(old)), res: res, old: old,
+			ranged: candidateRangeOf(res, old)}
 		if cur, ok := old.(candidatecur.Reader); ok {
 			return resultCandidatesCur{resultCandidates: rc, cur: cur}, nil
 		}

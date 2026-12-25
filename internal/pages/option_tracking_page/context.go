@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -88,7 +90,7 @@ func gather(ctx context.Context, c Config, alias string, day contracts.Day) (tra
 		gs = append(gs, gapNoCandidates)
 	} else if c.Names == nil {
 		gs = append(gs, gapNoNames)
-	} else if in.Events, err = eventsOf(ctx, c.Candidates, c.Names, alias, d); err != nil {
+	} else if in.Events, err = eventsOf(ctx, c, alias, d, openSymbols(in.Positions)); err != nil {
 		return in, closes, gs, err
 	}
 	if c.Account == nil {
@@ -189,6 +191,17 @@ func strikeKey(s string) string {
 
 type contractKey struct{ underlying, expiry, strike, right string }
 
+// openSymbols is the underlying symbol of each open position.
+func openSymbols(positions []compute.LedgerPosition) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range positions {
+		if p.Status == "open" {
+			out[p.Underlying] = true
+		}
+	}
+	return out
+}
+
 // underlyingIDs finds the option_eod underlying ids whose name is the symbol of an open position.
 func underlyingIDs(ctx context.Context, c Config, since contracts.Day, symbols map[string]bool) ([]int64, map[int64]string, error) {
 	latest, err := c.Catalog.OptionEodLatest(ctx, since)
@@ -240,13 +253,12 @@ func termsOf(ctx context.Context, r store.OptionTermsReader, rows []contracts.Op
 }
 
 func quotesOf(ctx context.Context, c Config, d time.Time, positions []compute.LedgerPosition) ([]trackapi.TrackQuote, map[string]shared.Close, error) {
-	symbols := map[string]bool{}
+	symbols := openSymbols(positions)
 	wanted := map[contractKey]bool{}
 	for _, p := range positions {
 		if p.Status != "open" {
 			continue
 		}
-		symbols[p.Underlying] = true
 		wanted[contractKey{p.Underlying, p.Expiry, strikeKey(p.Strike), side(p.Right)}] = true
 	}
 	if len(symbols) == 0 {
@@ -363,34 +375,22 @@ func symbolsOf(ctx context.Context, r store.InstrumentNameReader, ids []int64) (
 }
 
 // eventsOf maps the stored candidate rows of the day and the 7 days before it. The underlying of a
-// row is its symbol, found through the name of its UnderlyingID; a row without a name is left out.
-func eventsOf(ctx context.Context, r store.CandidateReader, names store.InstrumentNameReader, alias string, d time.Time) ([]trackapi.TrackEvent, error) {
-	var rows []store.Candidate
-	var ids []int64
-	seen := map[int64]bool{}
-	for back := 0; back <= eventLookback; back++ {
-		day := dayText(d, back)
-		for _, kind := range eventKinds {
-			got, err := r.Candidates(ctx, day, kind)
-			if err != nil {
-				return nil, fmt.Errorf("option_tracking_page: read %s rows of %s: %w", kind, day, err)
-			}
-			for _, c := range got {
-				if kind == kindHeldCallGuard && c.Alias != alias {
-					continue
-				}
-				rows = append(rows, c)
-				if id := int64(c.UnderlyingID); !seen[id] && id != 0 {
-					seen[id] = true
-					ids = append(ids, id)
-				}
-			}
-		}
+// row is its symbol, found through the name of its UnderlyingID; a row without a name is left out. With a range
+// reader only the rows of the held symbols are read, in one call; else every row of each day and kind. The
+// tracker reads the events of open positions only, so with no held symbol nothing is read.
+func eventsOf(ctx context.Context, c Config, alias string, d time.Time, held map[string]bool) ([]trackapi.TrackEvent, error) {
+	if len(held) == 0 {
+		return nil, nil
 	}
-	symbols, err := symbolsOf(ctx, names, ids)
+	read := everyRow
+	if c.Range != nil {
+		read = heldRows
+	}
+	rows, symbols, err := read(ctx, c, d, held)
 	if err != nil {
 		return nil, err
 	}
+	rows = slices.DeleteFunc(rows, func(r store.Candidate) bool { return r.Kind == kindHeldCallGuard && r.Alias != alias })
 	var out []trackapi.TrackEvent
 	for _, c := range rows {
 		sym, ok := symbols[int64(c.UnderlyingID)]
@@ -406,6 +406,52 @@ func eventsOf(ctx context.Context, r store.CandidateReader, names store.Instrume
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// heldRows reads the rows of every instrument named by a held symbol through the range reader.
+func heldRows(ctx context.Context, c Config, d time.Time, held map[string]bool) ([]store.Candidate, map[int64]string, error) {
+	named, err := c.Range.UnderlyingIDs(ctx, slices.Sorted(maps.Keys(held)))
+	if err != nil {
+		return nil, nil, fmt.Errorf("option_tracking_page: read underlying ids: %w", err)
+	}
+	ids := make([]int, len(named))
+	symbols := make(map[int64]string, len(named))
+	for i, n := range named {
+		ids[i], symbols[n.InstrumentID] = int(n.InstrumentID), n.Name
+	}
+	rows, err := c.Range.CandidatesRange(ctx, dayText(d, eventLookback), dayText(d, 0), eventKinds, ids)
+	if err != nil {
+		return nil, nil, fmt.Errorf("option_tracking_page: read candidate rows: %w", err)
+	}
+	return rows, symbols, nil
+}
+
+// everyRow reads the rows of each day, newest first, and kind, and the names of their underlyings.
+func everyRow(ctx context.Context, c Config, d time.Time, _ map[string]bool) ([]store.Candidate, map[int64]string, error) {
+	var rows []store.Candidate
+	var ids []int64
+	seen := map[int64]bool{}
+	for back := 0; back <= eventLookback; back++ {
+		day := dayText(d, back)
+		for _, kind := range eventKinds {
+			got, err := c.Candidates.Candidates(ctx, day, kind)
+			if err != nil {
+				return nil, nil, fmt.Errorf("option_tracking_page: read %s rows of %s: %w", kind, day, err)
+			}
+			for _, r := range got {
+				rows = append(rows, r)
+				if id := int64(r.UnderlyingID); !seen[id] && id != 0 {
+					seen[id] = true
+					ids = append(ids, id)
+				}
+			}
+		}
+	}
+	symbols, err := symbolsOf(ctx, c.Names, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	return rows, symbols, nil
 }
 
 func heldOf(ctx context.Context, r store.AccountReader, alias string, d time.Time) ([]trackapi.TrackHeld, bool, error) {
