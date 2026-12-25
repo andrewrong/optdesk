@@ -49,6 +49,8 @@ type gapSyncer struct {
 	// checked is the UTC date on which the gaps of other days were last rechecked. Only Sync touches it, and the
 	// ticker calls Sync from one goroutine.
 	checked string
+	// paused is the left-out reason that writes no job gap (WithPausedReason).
+	paused string
 }
 
 // gapNotBackfillable is the reason of a gap of a today-only dataset on a past day: it is recorded, never requested,
@@ -80,8 +82,10 @@ func NewGapSyncer(ops store.OpsLedger, sched store.SchedulerLedger, clk clockwor
 }
 
 // Sync makes the open gaps of day match the ledger: the key gaps of the Close table (one record per dataset
-// and day, the worst kind of its keys), and one preflight_failed gap per job of disabled. A gap that no
-// longer holds is cleared; one already open with the same kind is not written again. On the first call of the process
+// and day, the worst kind of its keys), and one preflight_failed gap, on today,
+// per job of disabled that is not paused. A key gap of day
+// that no longer holds is cleared, as is the job gap of any day of a job not in disabled; one already open with
+// the same kind is not written again. On the first call of the process
 // and then once per UTC day it also clears the expired gaps of other days whose keys were filled since
 // (clearRecovered).
 func (g *gapSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[string]string) error {
@@ -456,8 +460,8 @@ func (g *gapSyncer) applyKeys(ctx context.Context, day contracts.Day, want map[s
 	return nil
 }
 
-// apply writes the wanted gaps that are not open with the same kind and clears the open gaps of day that
-// no longer hold.
+// apply writes the wanted gaps that are not open with the same kind, clears the open key gaps of day that
+// no longer hold and the job gaps of every day of the jobs that are back.
 func (g *gapSyncer) apply(
 	ctx context.Context, day contracts.Day, want, disabled map[string]string, open []store.Gap,
 ) error {
@@ -468,11 +472,7 @@ func (g *gapSyncer) apply(
 			continue
 		}
 		have[[2]string{o.JobID, o.DatasetID}] = o.Reason
-		if o.JobID != "" && o.DatasetID == "" {
-			if _, ok := disabled[o.JobID]; !ok {
-				stale = append(stale, o)
-			}
-		} else if o.JobID == "" {
+		if o.JobID == "" {
 			if _, ok := want[o.DatasetID]; !ok {
 				stale = append(stale, o)
 			}
@@ -485,15 +485,48 @@ func (g *gapSyncer) apply(
 			}
 		}
 	}
-	for _, id := range sortedKeys(disabled) {
-		if _, ok := have[[2]string{id, ""}]; !ok {
-			if err := g.sched.PutGap(ctx, store.Gap{JobID: id, Day: day, Reason: gapPreflightFailed}); err != nil {
-				return err
-			}
-		}
+	if err := g.putJobGaps(ctx, disabled, open); err != nil {
+		return err
 	}
 	for _, s := range stale {
-		if err := g.sched.ClearGap(ctx, store.Gap{JobID: s.JobID, DatasetID: s.DatasetID, Day: day}); err != nil {
+		if err := g.sched.ClearGap(ctx, store.Gap{DatasetID: s.DatasetID, Day: day}); err != nil {
+			return err
+		}
+	}
+	return g.clearJobGaps(ctx, disabled, open)
+}
+
+// putJobGaps writes one preflight_failed gap, on today, for each job of disabled that is not paused and has no open
+// one of any day.
+func (g *gapSyncer) putJobGaps(ctx context.Context, disabled map[string]string, open []store.Gap) error {
+	said := map[string]bool{}
+	for _, o := range open {
+		if o.JobID != "" && o.DatasetID == "" {
+			said[o.JobID] = true
+		}
+	}
+	today := contracts.Day(g.clk.Now().UTC().Format(time.DateOnly))
+	for _, id := range sortedKeys(disabled) {
+		if said[id] || isPaused(g.paused, disabled[id]) {
+			continue
+		}
+		if err := g.sched.PutGap(ctx, store.Gap{JobID: id, Day: today, Reason: gapPreflightFailed}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// clearJobGaps clears the open preflight_failed gaps, of every day, of the jobs that are not in disabled.
+func (g *gapSyncer) clearJobGaps(ctx context.Context, disabled map[string]string, open []store.Gap) error {
+	for _, o := range open {
+		if o.JobID == "" || o.DatasetID != "" {
+			continue
+		}
+		if _, ok := disabled[o.JobID]; ok {
+			continue
+		}
+		if err := g.sched.ClearGap(ctx, store.Gap{JobID: o.JobID, Day: o.Day}); err != nil {
 			return err
 		}
 	}

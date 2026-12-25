@@ -42,6 +42,7 @@ func (g *gapSyncers) Full(ops store.OpsLedger, sl store.SchedulerLedger, clk clo
 	s := g.full(ops, sl, clk)
 	sched.WithGapReader(s, g.reader)
 	sched.WithFinalDatasets(s, finalDataset)
+	sched.WithPausedReason(s, reasonBrokerDown)
 	return faultSyncer{full: s, ops: ops, alert: g.fault}
 }
 
