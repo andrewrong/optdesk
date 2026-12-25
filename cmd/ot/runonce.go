@@ -238,6 +238,8 @@ type wiring struct {
 	held map[string]contracts.Job
 	// dial dials the broker anew; the broker it returns is closed when withWiring returns.
 	dial func(ctx context.Context) (broker.Broker, error)
+	// rebuild builds the job of a family anew over a dialled broker, for the probe of a family that has no case.
+	rebuild func(ctx context.Context, id string, brk broker.Broker) (contracts.Job, string, error)
 	// bars holds bars_refresh and fx_refresh (empty for a deps without them); barsOff is the reason they are left out
 	// of run-once and backfill, barsDSNOff the part of it that only a restart cures; dialHistory dials the history client anew.
 	bars        []contracts.Job
@@ -496,6 +498,7 @@ func wireJobs(
 		return fmt.Errorf("assemble jobs: %w", err)
 	}
 	w.factory = f
+	w.rebuild = rebuilder(a, *jc, f)
 	w.barsDSNOff = cfg.barsOff()
 	w.dial, w.dialHistory = redialers(a, cfg, extra)
 	return use(w)
@@ -514,6 +517,12 @@ func (s *closerSet) addCloser(c io.Closer) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cs = append(s.cs, c)
+}
+
+// Close closes what the set holds, so that one set can hold another.
+func (s *closerSet) Close() error {
+	s.closeAll()
+	return nil
 }
 
 func (s *closerSet) closeAll() {

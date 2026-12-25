@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/jonboulle/clockwork"
 )
@@ -278,6 +279,14 @@ func (g notifyingGaps) Sync(ctx context.Context, day contracts.Day, disabled map
 	g.notifyMorning(ctx)
 	g.notifySlow(ctx)
 	return err
+}
+
+// ClearJobGaps implements sched.JobGapClearer by the syncer inside; clearing says nothing to anyone.
+func (g notifyingGaps) ClearJobGaps(ctx context.Context, disabled map[string]string) error {
+	if c, ok := g.inner.(sched.JobGapClearer); ok {
+		return c.ClearJobGaps(ctx, disabled)
+	}
+	return nil
 }
 
 func (g notifyingGaps) notify(ctx context.Context) {

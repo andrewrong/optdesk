@@ -91,6 +91,7 @@ type turn struct {
 	probe     bool
 	day       contracts.Day
 	slot      []string // the jobs of a slot check; never set with reconcile
+	repause   bool     // probe the paused jobs; one that is back makes this a reconcile turn
 	console   bool     // one turn of the request queue; never set with reconcile or slot
 }
 
@@ -111,6 +112,9 @@ type ticker struct {
 	log   *slog.Logger
 
 	disabled map[string]string // owned by the worker goroutine once Run has started
+	// pausedReason is set before Run (WithPausedReason); paused says that a job of disabled has it.
+	pausedReason string
+	paused       atomic.Bool
 
 	// The last refresh, owned by the worker like disabled; a zero refreshedAt makes the next turn refresh.
 	refreshedAt  time.Time
@@ -270,13 +274,14 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 	// nextTick is the next look at the executable and the left-out jobs; the first one, at firstCheck, also reconciles.
 	firstCheck := start.Add(firstTickDelay)
 	nextTick, mark, lastTurn, skipped := firstCheck, start, start, false
+	nextPaused := start.Add(pausedProbeEvery) // the next look at the paused jobs
 	t.covered.Store(mark.UnixNano())
 	// The first turn reconciles the start day: a process that lives under firstTickDelay still plans
 	// a key that is inside its window and not done, and a start after the close only expires it.
 	t.submit(turn{reconcile: true, reason: reasonStart, day: dayOf(start)})
 	for {
 		now := t.clk.Now()
-		fire, stopTimer := t.timer(now, t.waitFor(now, lastTurn, nextTick, mark, skipped))
+		fire, stopTimer := t.timer(now, t.pausedWait(now, nextPaused, t.waitFor(now, lastTurn, nextTick, mark, skipped), skipped))
 		select {
 		case <-ctx.Done():
 			stopTimer()
@@ -310,10 +315,12 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 		}
 		tn := turn{reconcile: reconcile, reason: reason, probe: tickDue, day: dayOf(now), slot: slot, console: reason == "" && t.turner != nil}
 		tn.req = t.request(mark, now, firstCheck)
+		tn.repause = t.pausedDue(now, nextPaused)
 		if !t.submit(tn) {
-			skipped = reason != ""
+			skipped = reason != "" || tn.repause
 			continue
 		}
+		nextPaused = nextPausedProbe(now, nextPaused, tn.repause || tickDue)
 		if tickDue {
 			for !nextTick.After(now) {
 				nextTick = nextTick.Add(tickEvery)
@@ -415,6 +422,7 @@ func (t *ticker) worker(runCtx, workCtx context.Context, done chan<- struct{}) {
 			return
 		case tn := <-t.tasks:
 			t.runTurn(workCtx, tn)
+			t.paused.Store(t.anyPaused())
 			t.busy.Store(false)
 		}
 	}
@@ -454,14 +462,9 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 	case tn.reconcile:
 		t.probe(ctx)
 	case tn.probe && len(t.disabled) > 0:
-		was := t.disabledCopy()
-		t.probe(ctx)
-		if len(t.disabled) < len(was) { // a job is back: look at what it is missing
-			tn.reconcile, tn.reason, tn.req = true, reasonRetry, shared.Request{}
-			t.wakeAt.Store(nil)
-		} else if !maps.Equal(was, t.disabled) {
-			t.refreshedAt = time.Time{} // write the new reason
-		}
+		t.reprobe(ctx, &tn, t.probe)
+	case tn.repause:
+		t.reprobe(ctx, &tn, t.probePaused)
 	}
 	// A job is enabled only by the probe of a reconcile turn, so that turn covers the change.
 	if tn.reconcile || tn.day != t.refreshedDay || t.refreshedAt.IsZero() || t.clk.Now().Sub(t.refreshedAt) >= refreshEvery {
@@ -503,24 +506,6 @@ func (t *ticker) slotHold(bound time.Duration) (string, time.Time, bool) {
 }
 
 var _ runner.SlotHold = (*ticker)(nil).slotHold
-
-// probe re-probes every left-out job when the reconciler can; a passing job leaves the map.
-func (t *ticker) probe(ctx context.Context) {
-	p, ok := t.rec.(runner.Prober)
-	if !ok {
-		return
-	}
-	for _, id := range slices.Sorted(maps.Keys(t.disabled)) {
-		pctx, cancel := context.WithTimeout(ctx, probeTimeout)
-		reason := p.Probe(pctx, id)
-		cancel()
-		if reason == "" {
-			delete(t.disabled, id)
-		} else {
-			t.disabled[id] = reason
-		}
-	}
-}
 
 // refresh recomputes the schedule of the enabled jobs, publishes it and writes ops.scheduler_job when
 // the job states changed.
@@ -679,6 +664,7 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) (faile
 			cancel()
 		}
 	}
+	t.clearBack(ctx)
 	t.tickHook(ctx)
 	return err != nil
 }

@@ -31,21 +31,30 @@ func init() {
 func ivHistoryFamily(m shared.Market, order int) jobFamily {
 	return jobFamily{
 		id: m.ID, order: order,
-		build: func(ctx context.Context, a *app, jc *jobCtx) (contracts.Job, string, error) {
-			h := ivHistoryClient(ctx, jc)
+		build: func(ctx context.Context, _ *app, jc *jobCtx) (contracts.Job, string, error) {
+			h, reason := ivHistoryClient(ctx, jc), ""
 			if h == nil {
-				if jc.f.d.newHistory != nil && jc.f.compute.Readings != nil {
-					a.log.Warn("job left out", "component", "ot", "job", m.ID, "status", reasonBrokerDown)
+				if !ivHistoryWaitsForBroker(jc) {
+					return nil, "", nil
 				}
-				return nil, "", nil
+				h, reason = unreachableHistory{}, reasonBrokerDown
 			}
 			j, err := jc.f.ivHistoryFor(h, jc.brk, m)
-			return j, "", err
+			return j, reason, err
 		},
 	}
 }
 
-// ivHistoryClient is the history client the job gets, or nil when the job is left out. It is the client that
+// ivHistoryWaitsForBroker tells why there is no history client: true when only the broker is missing, so the job is
+// held for the probe to build anew; false for a missing constructor, reading store or bar line.
+func ivHistoryWaitsForBroker(jc *jobCtx) bool {
+	if jc.f.d.newHistory == nil || jc.f.compute.Readings == nil {
+		return false
+	}
+	return !jc.brokerUp || !jc.cfg.barsWired || jc.cfg.barsOff() == ""
+}
+
+// ivHistoryClient is the history client the job gets, or nil when there is none. It is the client that
 // bars_refresh and fx_refresh hold (one dial for the three jobs); when their step did not run it is dialled here,
 // and closed through the closer set. With the broker down, or a bar line that left bars_refresh on its stand-in
 // client, or without the history constructor or the reading store, there is none.
