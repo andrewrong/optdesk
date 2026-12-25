@@ -21,9 +21,67 @@
     "running": {"type": "array", "items": {"$ref": "#/$defs/Running"}},
     "gateways": {"type": "array", "items": {"$ref": "#/$defs/Gateway"}},
     "data_check": {"oneOf": [{"$ref": "#/$defs/DataCheck"}, {"type": "null"}]},
-    "option_open": {"$ref": "#/$defs/OptionOpen"}
+    "option_open": {"$ref": "#/$defs/OptionOpen"},
+    "completion": {"$ref": "#/$defs/Completion"}
   },
   "$defs": {
+    "Level": {"enum": ["ok", "warn", "down"]},
+    "Completion": {
+      "description": "Whether the data of today is complete: the jobs in six categories, the categories with a problem first, and only the items that are not finished.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "done", "level", "headline", "categories", "repeat_pulls"],
+      "properties": {
+        "total": {"$ref": "#/$defs/Count"},
+        "done": {"$ref": "#/$defs/Count"},
+        "level": {"$ref": "#/$defs/Level"},
+        "headline": {"$ref": "#/$defs/Text"},
+        "categories": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/CompletionCategory"}},
+        "repeat_pulls": {"$ref": "#/$defs/Count"}
+      }
+    },
+    "CompletionCategory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "name", "total", "done", "level", "days", "note", "open"],
+      "properties": {
+        "key": {"enum": ["prices", "options", "macro", "filings", "account", "compute"]},
+        "name": {"$ref": "#/$defs/Text"},
+        "total": {"$ref": "#/$defs/Count"},
+        "done": {"$ref": "#/$defs/Count"},
+        "level": {"$ref": "#/$defs/Level"},
+        "days": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/CompletionDay"}},
+        "note": {"$ref": "#/$defs/Text"},
+        "open": {"type": "array", "items": {"$ref": "#/$defs/CompletionItem"}}
+      }
+    },
+    "CompletionDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["day", "level"],
+      "properties": {
+        "day": {"$ref": "#/$defs/Day"},
+        "level": {"$ref": "#/$defs/Level"}
+      }
+    },
+    "CompletionItem": {
+      "description": "One item that is not finished; job, subject and day name it in the retry post.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job", "subject", "day", "name", "count", "reason", "attempts", "next_try", "retryable", "why_not"],
+      "properties": {
+        "job": {"type": "string", "pattern": "^[a-z0-9_]{1,40}$"},
+        "subject": {"$ref": "#/$defs/Optional"},
+        "day": {"$ref": "#/$defs/Day"},
+        "name": {"$ref": "#/$defs/Text"},
+        "count": {"$ref": "#/$defs/Count"},
+        "reason": {"$ref": "#/$defs/Text"},
+        "attempts": {"$ref": "#/$defs/Count"},
+        "next_try": {"$ref": "#/$defs/Text"},
+        "retryable": {"type": "boolean"},
+        "why_not": {"$ref": "#/$defs/Optional"}
+      }
+    },
     "Text": {"type": "string", "minLength": 1, "maxLength": 600},
     "Optional": {"type": "string", "maxLength": 600},
     "Day": {"type": "string", "format": "date"},

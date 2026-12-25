@@ -27,6 +27,8 @@ type app struct {
 	capture *checkCapture
 	// runPytest runs pytest in dir with env and writes its junit file to junit (`ot check pyside`); nil means exec.
 	runPytest func(dir string, env []string, junit string) error
+	// healthLevel keeps the answer of the data health level address.
+	healthLevel levelCache
 }
 
 // command runs one subcommand with the arguments after its name.

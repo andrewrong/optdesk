@@ -21,6 +21,7 @@ export type RepeatedFailure = {
   class_text: Text;
 };
 export type NullableText = string | null;
+export type Level = "ok" | "warn" | "down";
 
 /**
  * View model of the data health page: the coverage of each dataset over the window, cell by cell, and the repair each cell offers. The builder computes every state, count, age and text; the view computes nothing.
@@ -41,6 +42,7 @@ export interface DataHealthPage {
   gateways?: Gateway[];
   data_check?: DataCheck | null;
   option_open?: OptionOpen;
+  completion?: Completion;
 }
 export interface Form {
   post_path: "/owner-job-console";
@@ -203,4 +205,99 @@ export interface OptionOpenRow {
   returned_n: Count;
   usable_n: Count;
   detail: NullableText;
+}
+/**
+ * Whether the data of today is complete: the jobs in six categories, the categories with a problem first, and only the items that are not finished.
+ */
+export interface Completion {
+  total: Count;
+  done: Count;
+  level: Level;
+  headline: Text;
+  /**
+   * @minItems 6
+   * @maxItems 6
+   */
+  categories: [
+    CompletionCategory,
+    CompletionCategory,
+    CompletionCategory,
+    CompletionCategory,
+    CompletionCategory,
+    CompletionCategory
+  ];
+  repeat_pulls: Count;
+}
+export interface CompletionCategory {
+  key: "prices" | "options" | "macro" | "filings" | "account" | "compute";
+  name: Text;
+  total: Count;
+  done: Count;
+  level: Level;
+  /**
+   * @maxItems 10
+   */
+  days:
+    | []
+    | [CompletionDay]
+    | [CompletionDay, CompletionDay]
+    | [CompletionDay, CompletionDay, CompletionDay]
+    | [CompletionDay, CompletionDay, CompletionDay, CompletionDay]
+    | [CompletionDay, CompletionDay, CompletionDay, CompletionDay, CompletionDay]
+    | [CompletionDay, CompletionDay, CompletionDay, CompletionDay, CompletionDay, CompletionDay]
+    | [CompletionDay, CompletionDay, CompletionDay, CompletionDay, CompletionDay, CompletionDay, CompletionDay]
+    | [
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay
+      ]
+    | [
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay
+      ]
+    | [
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay,
+        CompletionDay
+      ];
+  note: Text;
+  open: CompletionItem[];
+}
+export interface CompletionDay {
+  day: Day;
+  level: Level;
+}
+/**
+ * One item that is not finished; job, subject and day name it in the retry post.
+ */
+export interface CompletionItem {
+  job: string;
+  subject: Optional;
+  day: Day;
+  name: Text;
+  count: Count;
+  reason: Text;
+  attempts: Count;
+  next_try: Text;
+  retryable: boolean;
+  why_not: Optional;
 }

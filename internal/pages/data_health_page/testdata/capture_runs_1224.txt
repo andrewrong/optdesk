@@ -1,0 +1,57 @@
+dataset_id	subject_key	session_day	status	returned_n	usable_n	error_code	reason_code	finished_at
+candidates.option_candidate	cik:0000002488	2026-12-24	done	2160	42			2026-12-25 02:00:54.877935+08
+candidates.option_candidate	cik:0001996810	2026-12-24	done	0	0		empty_before_close	2026-12-25 02:00:54.907512+08
+candidates.option_candidate	cik:0001996810	2026-12-24	done	0	0		expired	2026-12-24 23:12:17.367895+08
+candidates.option_candidate	cik:0001996810	2026-12-24	done	0	0		upstream_missing	2026-12-24 13:14:00.927148+08
+candidates.option_candidate	cik:0001801368	2026-12-24	done	0	0		upstream_partial	2026-12-24 23:12:17.366663+08
+datacheck.run	check	2026-12-24	done	10	10		late	2026-12-25 04:00:37.171956+08
+master.option_contract	WDC	2026-12-24	done	1	1			2026-12-25 03:02:28.902947+08
+master.option_contract	WMT	2026-12-24	done	0	0		empty_before_close	2026-12-25 03:02:29.516884+08
+master.option_contract	WMT	2026-12-24	done	0	0		late	2026-12-25 07:00:54.883418+08
+master.option_contract.gap	WMT	2026-12-24	done	0	17			2026-12-24 21:07:34.292468+08
+master.option_contract.gap	VGT	2026-12-24	done	0	0		empty_before_close	2026-12-24 21:07:15.126355+08
+master.option_contract.gap	VGT	2026-12-24	done	0	0		late	2026-12-25 02:00:32.11654+08
+master.option_contract.jp	9501	2026-12-24	done	0	0		empty_before_close	2026-12-24 15:30:31.924762+08
+master.option_contract.jp	9501	2026-12-24	done	0	0		late	2026-12-24 19:30:33.322397+08
+master.option_list	preopen	2026-12-24	done	161	161		backfill	2026-12-24 13:41:55.566243+08
+master.option_list.jp	preopen	2026-12-24	done	2	2			2026-12-24 08:01:49.903416+08
+master.session_day	XTKS	2026-12-24	done	816	816		backfill	2026-12-24 13:13:37.564762+08
+master.session_hours_notice	XTKS	2026-12-24	done	6	6			2026-12-24 08:01:35.097476+08
+master.session_hours_notice	XNYS	2026-12-24	done	6	6		backfill	2026-12-24 13:13:38.387908+08
+masters.filing	cik:0002026053	2026-12-24	done	3	3			2026-12-24 21:30:59.573718+08
+obs.dividend_expectation	cik:0001996810	2026-12-24	done	35	35		backfill	2026-12-24 13:14:46.082083+08
+obs.earnings_date	edinet:E04498	2026-12-24	done	7	7		backfill	2026-12-24 13:31:42.433039+08
+obs.fundamental_fact	cik:0001996810	2026-12-24	done	482	482			2026-12-24 21:01:19.789371+08
+obs.fx_rate	USDJPY	2026-12-24	done	5	1			2026-12-24 08:01:36.773368+08
+obs.fx_rate	USDJPY@1230	2026-12-24	done	1	1		partial	2026-12-25 01:30:35.161169+08
+obs.macro_event	us_tax	2026-12-24	done	8	8			2026-12-24 19:00:57.362509+08
+obs.macro_event	retail_sales	2026-12-24	done	0	0		empty_before_close	2026-12-25 01:21:41.661589+08
+obs.macro_event	retail_sales	2026-12-24	done	0	0		late	2026-12-25 02:00:48.584637+08
+obs.option_eod	WMT	2026-12-24	done	295	295			2026-12-25 00:45:39.025695+08
+obs.option_eod	NET	2026-12-24	partial	228	100		ordered_stop	2026-12-25 00:14:47.919979+08
+obs.option_eod_index	XSP	2026-12-24	done	80	80			2026-12-25 01:48:04.192008+08
+obs.option_eod_jp	N225	2026-12-24	done	96	96			2026-12-24 14:22:01.978638+08
+obs.option_open	batch-034	2026-12-24	done	91	91			2026-12-24 23:07:35.122619+08
+obs.option_open	batch-038	2026-12-24	done	96	90		partial	2026-12-24 23:12:13.678548+08
+obs.option_open.jp	batch-003	2026-12-24	done	57	24		partial	2026-12-24 08:12:12.06078+08
+obs.price_bar	sym:WDC	2026-12-24	done	4	4			2026-12-25 02:22:13.880649+08
+obs.price_bar	edinet:E40060	2026-12-24	done	4	4		backfill	2026-12-24 14:32:54.225246+08
+obs.price_bar	index:SKEW	2026-12-24	done	4	4		partial	2026-12-25 05:46:53.396492+08
+obs.price_bar	index:N225	2026-12-24	done	0	0	retryable	backfill	2026-12-24 14:35:02.944174+08
+obs.price_bar	index:SKEW	2026-12-24	done	0	0	retryable	expired	2026-12-25 15:30:06.422818+08
+obs.quote_snapshot	1530	2026-12-24	done	1	1			2026-12-25 04:30:34.071038+08
+obs.quote_snapshot	1530	2026-12-24	done	0	0		early	2026-12-24 13:13:29.152022+08
+obs.quote_snapshot	0945	2026-12-24	done	0	0		missed_window	2026-12-24 23:12:53.498799+08
+obs.series_point	T10YIE	2026-12-24	done	1	1			2026-12-25 08:36:30.549421+08
+obs.series_point	WRESBAL	2026-12-24	done	65	65		backfill	2026-12-24 20:34:00.723239+08
+obs.series_point	VXVCLS	2026-12-24	done	0	0		empty_before_close	2026-12-25 14:41:20.642779+08
+plan.option_open_item	us	2026-12-24	done	3772	3772			2026-12-24 21:45:29.279784+08
+plan.option_open_item.jp	jp	2026-12-24	done	254	254			2026-12-24 08:01:34.833787+08
+readings.reading	valuation.question|underlying|9501	2026-12-24	done	1	1			2026-12-24 14:51:13.509761+08
+readings.reading	valuation.question|underlying|WMT	2026-12-24	done	1	1		backfill	2026-12-25 13:08:21.29412+08
+readings.reading	market.iv_ibkr|underlying|XSP	2026-12-24	done	1	0		empty_before_close	2026-12-25 02:11:03.895687+08
+readings.reading	valuation.diagnosis|underlying|TXN	2026-12-24	done	1	1		late	2026-12-25 05:17:23.84349+08
+readings.reading	valuation.question|underlying|WMT	2026-12-24	done	1	1		partial	2026-12-25 05:17:31.650051+08
+recon.run	R6	2026-12-24	done	230	230		late	2026-12-25 02:31:15.552914+08
+strategy.result	wife	2026-12-24	done	2088	695		late	2026-12-25 05:00:59.719852+08
+strategy.result	wife	2026-12-24	done	1012	1007		upstream_missing	2026-12-24 13:12:55.129401+08

@@ -161,3 +161,83 @@ const zhNewestReadFailed = "（最新观测读取失败）"
 
 // zhDataCheckRunFmt words the last data check run: its day, its end, the rules it could not judge and the counts.
 const zhDataCheckRunFmt = "上次检查日 %s，完成时间 %s；无法判断的规则 %d 条（共 %d 条规则）；问题数：错误 %d，缺口 %d，无法判断 %d。"
+
+// The completion block: the names of its six categories.
+const (
+	zhCatPrices  = "股票与汇率"
+	zhCatOptions = "期权报价"
+	zhCatMacro   = "宏观"
+	zhCatFilings = "财报、13F 与日历"
+	zhCatAccount = "账户"
+	zhCatCompute = "计算"
+)
+
+// The completion block: the headline, the note of a category and the next time of an item.
+const (
+	zhHeadlineDone = "今天的数据齐了"
+	zhHeadlineOpen = "有 %d 项数据没齐"
+	zhNoteDone     = "都齐了"
+	zhNoteOpen     = "%d 项没完成"
+	zhNextPlanned  = "按计划时间"
+	zhNextNever    = "不会自动重试"
+	zhNameUnnamed  = "%s 另有 %d 项"
+)
+
+// The completion block: why an item is not finished.
+const (
+	zhWhyGivenUp  = "已放弃"
+	zhWhyRunning  = "正在拉取"
+	zhWhyFailed   = "出错，等待重试"
+	zhWhyPending  = "等待拉取"
+	zhWhyMissing  = "还没拉到"
+	zhWhyPartial  = "只拉到一部分"
+	zhWhyExpired  = "拉取失败"
+	zhWhyUpstream = "在等上游数据"
+	zhWhyWindow   = "期权窗口已过"
+	zhWhyOutage   = "当时来源断线"
+)
+
+// The completion block: why an item cannot be retried.
+const (
+	zhNoRetryListed   = "这项只能按计划运行，不能手动重试"
+	zhNoRetryPast     = "只能取当天的数据，时间已过"
+	zhNoRetrySourceUp = "来源断线，恢复后才能重试"
+	zhNoRetryUnnamed  = "清单里没有这些项的名字，列出的项补齐后才会列出并可重试"
+)
+
+// The completion block: the names of the jobs.
+const (
+	zhJobBars          = "日线"
+	zhJobBarsHistory   = "日线历史"
+	zhJobSpot          = "现价"
+	zhJobFx            = "汇率"
+	zhJobUnderlying    = "标的识别"
+	zhJobOptionEod     = "期权收盘报价"
+	zhJobQuotes        = "报价快照"
+	zhJobIv            = "隐含波动率"
+	zhJobOptionOpen    = "期权开盘报价"
+	zhJobOptionPlan    = "开盘采集清单"
+	zhJobOptionResolve = "期权合约识别"
+	zhJobOptionList    = "期权链清单"
+	zhJobFred          = "宏观序列"
+	zhJobMacroEvents   = "宏观事件"
+	zhJobFundamentals  = "财报数据"
+	zhJobEarnings      = "财报日期"
+	zhJobDividends     = "股息预期"
+	zhJobFilings       = "13F 等文件"
+	zhJobCalendar      = "交易日历"
+	zhJobHours         = "交易时间通知"
+	zhJobAccount       = "账户快照"
+	zhJobStatement     = "账户对账单"
+	zhJobMarks         = "持仓估值"
+	zhJobLedger        = "期权账本"
+	zhJobFigures       = "指标计算"
+	zhJobCandidates    = "期权候选"
+	zhJobRisk          = "组合风险"
+	zhJobCheck         = "数据检查"
+	zhJobRecon         = "日线对账"
+	zhJobOther         = "其他任务"
+)
+
+// The refusal of a retry of an item that is not listed.
+const ZhRetryHasValue = "这一项已经有值，或不在没完成的清单里，不用重拉"

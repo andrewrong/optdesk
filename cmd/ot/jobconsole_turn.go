@@ -169,6 +169,11 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 	if r.Request.Force && r.Request.Scope != passScope {
 		ctx = context.WithValue(ctx, manualRunKey{}, true)
 	}
+	if l := h.workOf(); l != nil && r.Request.Scope == retryScope {
+		if err := l.reopenRetried(ctx, r.Request.JobID, day, r.Request.Subjects); err != nil {
+			h.workWarn("work items not reopened for a retry", err)
+		}
+	}
 	out := h.execute(ctx, r.Request, jobs, bf)
 	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
 		return // the request stays running: Start of the next holder of the fence ends it

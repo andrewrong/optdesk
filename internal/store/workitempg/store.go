@@ -32,6 +32,8 @@ FROM rd.work_item_r1`
 	dueSQL = selectSQL + ` WHERE state IN ('pending', 'running', 'retry') AND next_try_at <= $1
   AND (state <> 'running' OR deadline < $1)
 ORDER BY next_try_at, dataset_id, subject_key, day LIMIT $2`
+	unfinishedSQL = selectSQL + ` WHERE state IN ('pending', 'running', 'retry', 'given_up')
+  OR (state = 'confirmed_none' AND day >= $1) ORDER BY dataset_id, subject_key, day`
 )
 
 type store struct{ pool *pgxpool.Pool }
@@ -154,6 +156,16 @@ func (s *store) Due(ctx context.Context, now time.Time, limit int) ([]workitemap
 	items, err := s.query(ctx, dueSQL, now, limit)
 	if err != nil {
 		return nil, fmt.Errorf("workitempg: due: %w", err)
+	}
+	return items, nil
+}
+
+// Unfinished returns the open items, those given up and those confirmed without data whose day is not before since.
+// It is not part of workitemapi.Store: only the data health page, which reads with the pages role, lists them.
+func (s *store) Unfinished(ctx context.Context, since contracts.Day) ([]workitemapi.Item, error) {
+	items, err := s.query(ctx, unfinishedSQL, string(since))
+	if err != nil {
+		return nil, fmt.Errorf("workitempg: unfinished: %w", err)
 	}
 	return items, nil
 }

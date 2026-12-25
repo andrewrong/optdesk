@@ -25,6 +25,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/gatewaystate"
 	"github.com/andrewrong/optdesk/internal/store/gatewaystatepg"
 	"github.com/andrewrong/optdesk/internal/store/ops"
+	"github.com/andrewrong/optdesk/internal/store/workitempg"
 )
 
 // Design: docs/design/data-health.md#Interface (entry 6).
@@ -39,6 +40,8 @@ const (
 	siteDataHealthKey = "data_health_coverage"
 	// siteDataHealthChecksKey is the key of the finding reader of the data check block.
 	siteDataHealthChecksKey = "data_health_checks"
+	// siteDataHealthWorkKey is the key of the work ledger reader of the completion block.
+	siteDataHealthWorkKey = "data_health_work"
 	// extDataHealth is the name of the openers in the ext deps.
 	extDataHealth = "data_health"
 )
@@ -48,13 +51,24 @@ type dataHealthDeps struct {
 	openCoverage coverage.OpenFunc
 	// openChecks opens the reader of the data check findings; nil gives no reader and no gap.
 	openChecks finding.OpenReaderFunc
+	// openWork opens the reader of the work ledger; nil gives no reader, and the page no completion block.
+	openWork func(ctx context.Context, dsn string) (workReader, error)
+}
+
+// workReader is what the completion block reads of the work ledger.
+type workReader interface {
+	data_health_page.WorkItems
+	Close() error
 }
 
 func init() {
-	extDeps[extDataHealth] = func() any { return dataHealthDeps{openCoverage: ops.OpenCoverage, openChecks: findingpg.OpenReader} }
+	extDeps[extDataHealth] = func() any {
+		return dataHealthDeps{openCoverage: ops.OpenCoverage, openChecks: findingpg.OpenReader, openWork: openWorkReader}
+	}
 	registerPage(pageFamily{name: dataHealthName, route: siteDataHealthRoute, order: 130, build: buildDataHealth, named: dataHealthPageNamed})
 	siteOpeners[siteDataHealthKey] = openDataHealthCoverage
 	siteOpeners[siteDataHealthChecksKey] = openDataHealthChecks
+	siteOpeners[siteDataHealthWorkKey] = openDataHealthWork
 }
 
 // openDataHealthChecks opens the finding reader with the pages line. Without an opener or the line, or when it
@@ -70,6 +84,39 @@ func openDataHealthChecks(ctx context.Context, a *app, track func(io.Closer, err
 	}
 	r, err := d.openChecks(ctx, env[pagesDSNName])
 	if err != nil || r == nil {
+		return nil, true
+	}
+	track(r, nil)
+	return r, true
+}
+
+// openWorkReader opens the work ledger for the page; the pages role may read its view.
+func openWorkReader(ctx context.Context, dsn string) (workReader, error) {
+	st, err := workitempg.Open(ctx, dsn)
+	if err != nil {
+		return nil, err
+	}
+	r, ok := st.(workReader)
+	if !ok {
+		return nil, errors.Join(errors.New("the work ledger cannot list its unfinished items"), st.Close())
+	}
+	return r, nil
+}
+
+// openDataHealthWork opens the work ledger reader with the pages line. Without an opener or the line, or when it
+// cannot be opened, it gives no reader and goes on: the page then has no completion block.
+func openDataHealthWork(ctx context.Context, a *app, track func(io.Closer, error) bool) (any, bool) {
+	d, ok := a.deps.ext[extDataHealth].(dataHealthDeps)
+	if !ok || d.openWork == nil {
+		return nil, true
+	}
+	env, err := a.envFile()
+	if err != nil || env[pagesDSNName] == "" {
+		return nil, true
+	}
+	r, err := d.openWork(ctx, env[pagesDSNName])
+	if err != nil || r == nil {
+		a.log.Warn("work ledger reader not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return nil, true
 	}
 	track(r, nil)
@@ -145,19 +192,27 @@ func buildDataHealth(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 	if err != nil {
 		return nil, err
 	}
-	cov, _ := siteReaderOf[coverage.Reader](rd, siteDataHealthKey)
-	checks, _ := siteReaderOf[finding.Reader](rd, siteDataHealthChecksKey)
 	var form *data_health_page.Form
 	if rd.edit != nil {
 		tok := ownerDummyToken()
 		form = &data_health_page.Form{PostPath: "/" + jobConsolePostRoute, Expires: tok.Expires, MAC: tok.MAC}
 	}
+	in := dataHealthInput(ctx, a, clk.Now().UTC(), day, rd)
+	in.Form = form
+	return data_health_page.Build(ctx, in)
+}
+
+// dataHealthInput is the input of the page over the readers of the site, without the owner's form.
+func dataHealthInput(ctx context.Context, a *app, now time.Time, day contracts.Day, rd siteReaders) data_health_page.Input {
+	cov, _ := siteReaderOf[coverage.Reader](rd, siteDataHealthKey)
+	checks, _ := siteReaderOf[finding.Reader](rd, siteDataHealthChecksKey)
+	work, _ := siteReaderOf[data_health_page.WorkItems](rd, siteDataHealthWorkKey)
 	src, _ := gatewaySourceOf(a)
-	return data_health_page.Build(ctx, data_health_page.Input{OptionOpen: optionReasonReader(rd),
-		Now: clk.Now().UTC(), Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a), Jobs: dataHealthJobs(), Form: form,
+	return data_health_page.Input{OptionOpen: optionReasonReader(rd),
+		Now: now, Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a), Jobs: dataHealthJobs(),
 		Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
-		Gaps: rd.gaps,
-	})
+		Gaps: rd.gaps, Work: work,
+	}
 }
 
 // dataHealthPageNamed gives the page to ot page: the demo profile and a missing line give no reader.
@@ -177,14 +232,8 @@ func dataHealthPageNamed(ctx context.Context, a *app) (pages.Page, func(), error
 			rd, closeFn = r, closeAll
 		}
 	}
-	src, _ := gatewaySourceOf(a)
 	build := func(ctx context.Context, _ store.SeriesReader, day contracts.Day, now time.Time) ([]byte, error) {
-		cov, _ := siteReaderOf[coverage.Reader](rd, siteDataHealthKey)
-		checks, _ := siteReaderOf[finding.Reader](rd, siteDataHealthChecksKey)
-		return data_health_page.Build(ctx, data_health_page.Input{Now: now.UTC(), Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a),
-			Jobs: dataHealthJobs(),
-			Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
-			OptionOpen: optionReasonReader(rd), Gaps: rd.gaps})
+		return data_health_page.Build(ctx, dataHealthInput(ctx, a, now.UTC(), day, rd))
 	}
 	return pages.Page{Meta: pages.Meta{Name: dataHealthName, Schema: "page.data_health_page.v1"}, Build: build}, closeFn, nil
 }
