@@ -51,7 +51,7 @@ func (f jobFactory) optionEodIndex(b broker.Broker, newIndex optioneod.NewOption
 	if err != nil {
 		return nil, fmt.Errorf("build %s job failed: %w", jobOptionEodIndex, err)
 	}
-	return withOptionEodReasons(j, nil, f.reasons)
+	return withOptionEodReasons(f.withHistory(j), nil, f.reasons)
 }
 
 // indexCloses is the IndexCloseReader over the price bar reader and the index id reader.

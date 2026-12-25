@@ -1,0 +1,47 @@
+session_day	subject_key	returned_n	usable_n	error_code	reason_code	e	finished_at
+2026-12-22	AAPL	0	0	retryable		no price of AAPL: quote status 6, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:01:00.658588+08
+2026-12-22	AAPL	0	0	retryable	backfill	broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:55:41.925864+08
+2026-12-22	AAPL	342	276				2026-12-23 03:32:38.44611+08
+2026-12-22	AMD	0	0	retryable		no price of AMD: quote status 6, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:01:36.979846+08
+2026-12-22	AMD	0	0	retryable	backfill	broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:56:10.840926+08
+2026-12-22	AMD	0	0	retryable		no price of AMD: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 03:32:59.409879+08
+2026-12-22	AMD	278	278				2026-12-23 03:38:14.9071+08
+2026-12-22	AVGO	0	0	retryable		no price of AVGO: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:04:23.069359+08
+2026-12-22	AVGO	273	273		backfill		2026-12-23 02:58:49.254788+08
+2026-12-22	GEV	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:18:21.811427+08
+2026-12-22	GEV	442	292		backfill		2026-12-23 03:02:39.149415+08
+2026-12-22	GLW	0	0	retryable		broker: list chains: DeadlineExceeded: context deadline exceeded	2026-12-23 02:19:03.556032+08
+2026-12-22	GLW	144	144		backfill		2026-12-23 03:04:07.403464+08
+2026-12-22	INTU	0	0	retryable		no price of INTU: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:25:38.553074+08
+2026-12-22	INTU	144	144		backfill		2026-12-23 03:05:20.52428+08
+2026-12-22	LLY	0	0	retryable		no price of LLY: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:25:59.590999+08
+2026-12-22	LLY	682	679		backfill		2026-12-23 03:10:18.27193+08
+2026-12-22	LMND	0	0	retryable		no price of LMND: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:26:20.580561+08
+2026-12-22	LMND	127	127		backfill		2026-12-23 03:11:28.273687+08
+2026-12-22	MCD	0	0	retryable		no price of MCD: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:26:41.609877+08
+2026-12-22	MCD	256	256		backfill		2026-12-23 03:13:39.318229+08
+2026-12-22	MP	0	0	retryable		no price of MP: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:32:21.373298+08
+2026-12-22	MP	113	113		backfill		2026-12-23 03:15:09.840717+08
+2026-12-22	MSFT	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:32:52.771566+08
+2026-12-22	MSFT	294	294		backfill		2026-12-23 03:17:38.24783+08
+2026-12-22	MU	0	0	retryable		no price of MU: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:33:13.782409+08
+2026-12-22	MU	394	368		backfill		2026-12-23 03:21:33.595586+08
+2026-12-22	NET	0	0	retryable		no price of NET: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 02:33:34.804816+08
+2026-12-22	NET	200	200		backfill		2026-12-23 03:23:10.293367+08
+2026-12-22	NFLX	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:34:12.031194+08
+2026-12-22	NFLX	173	173		backfill		2026-12-23 03:24:40.53357+08
+2026-12-22	NOK	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:34:35.550751+08
+2026-12-22	NOK	35	35		backfill		2026-12-23 03:25:03.575045+08
+2026-12-22	OXY	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:41:19.798635+08
+2026-12-22	OXY	132	50		backfill		2026-12-23 03:26:11.133163+08
+2026-12-22	PDD	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:41:43.432784+08
+2026-12-22	PDD	0	0	retryable	backfill	broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 03:26:39.20174+08
+2026-12-22	PDD	0	0	retryable		no price of PDD: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 03:33:20.440859+08
+2026-12-22	PDD	158	158				2026-12-23 03:39:41.693959+08
+2026-12-22	TSM	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 02:48:18.260985+08
+2026-12-22	TSM	0	0	retryable	backfill	broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 03:27:04.836406+08
+2026-12-22	TSM	0	0	retryable		no price of TSM: quote status 2, absent Last,Close,UndPrice,Bid,Ask	2026-12-23 03:33:41.426267+08
+2026-12-22	TSM	0	0	retryable		broker: list chains: DeadlineExceeded: the gateway did not answer in time	2026-12-23 03:40:08.601727+08
+2026-12-22	TSM	165	165				2026-12-23 03:42:56.072943+08
+2026-12-22	TXN	0	0	retryable		broker: list chains: DeadlineExceeded: context deadline exceeded	2026-12-23 02:48:55.711063+08
+2026-12-22	TXN	258	258		backfill		2026-12-23 03:29:12.050653+08
