@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -28,6 +29,10 @@ type stockRow struct {
 	Quote quote
 	Live  *livePrices // the prices of the open or refresh row, nil for a close archive quote
 	Zone  *time.Location
+	Tokyo bool          // the stock is a JP stock: its quote times are also Tokyo times
+	ITM   bool          // the strike is at or above the current price
+	ATM   bool          // the strike equals the current price
+	Tier  *ContractTier // the judgement of the candidates page; nil without one
 }
 
 func (r stockRow) ok() bool { return r.C.Status == "ok" }
@@ -133,7 +138,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 		}
 		p.DataTimes = append(p.DataTimes, sourceTime{Source: src, DataTime: zoneTime(spot.At, c.Zone)})
 	}
-	if err := fillTop(&p.Top, rows, spot, live, snapshotOfSpot(rows, spot, live), c.Zone); err != nil {
+	if err := fillTop(&p.Top, rows, spot, live, snapshotOfSpot(rows, spot, live), c.Zone, rows[0].Tokyo); err != nil {
 		return nil, "", err
 	}
 	if ld.Stale {
@@ -144,6 +149,10 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 		p.Stale = &stale
 		gaps = append(gaps, mkGap("stale", gapStale))
 		p.SharedGap = new(gapStale)
+	}
+	markITM(rows, spot)
+	if err := markTiers(ctx, c, rows, ld.Day); err != nil {
+		return nil, "", err
 	}
 	chosen := chosenIndex(rows)
 	matrix, cutNote, err := buildMatrix(rows, chosen)
@@ -161,7 +170,7 @@ func fillCompany(ctx context.Context, c StockConfig, day contracts.Day, p *stock
 	if p.Maps, err = buildMaps(rows, matrix.Expiries, spot, live, yen); err != nil {
 		return nil, "", err
 	}
-	if noYieldAnywhere(matrix.Cells) {
+	if noYieldAnywhere(rows) {
 		p.Matrix.Empty = new(matrixEmptyText(ld.Day))
 		p.Matrix.Cells, p.Matrix.Strikes, p.Matrix.Expiries = []matrixCell{}, []string{}, []matrixExpiry{}
 	}
@@ -208,7 +217,8 @@ func prepareRows(ctx context.Context, c StockConfig, mine []store.Candidate, day
 		if err != nil {
 			return nil, "", fmt.Errorf("option_boards: gates of instrument %d: %w", r.InstrumentID, err)
 		}
-		rows[i] = stockRow{C: r, Gates: gates, Eod: eodTextFor(eod, r.InstrumentID), Quote: qs.of(r.InstrumentID), Live: qs.live(r.InstrumentID), Zone: c.Zone}
+		rows[i] = stockRow{C: r, Gates: gates, Eod: eodTextFor(eod, r.InstrumentID), Quote: qs.of(r.InstrumentID), Live: qs.live(r.InstrumentID), Zone: c.Zone,
+			Tokyo: c.Currency == instrumentclass.CurrencyJPY}
 	}
 	dayNote := ""
 	if n := chainDayNote(eod, dataDay); n != "" {
@@ -226,11 +236,45 @@ func staleOf(ld loaded, zone *time.Location) (staleLabel, error) {
 	return staleLabel{DataTime: zoneTime(ld.ComputedAt, zone), StaleAfter: end, Text: staleDayPrefix + string(ld.Day) + staleDaySuffix}, nil
 }
 
-// chosenIndex is the index of the ok row with the lowest stored Rank, or -1.
+// markITM marks the puts whose strike is at or above the current price, or the stored price of the row without one.
+// A row with no readable price is not marked.
+func markITM(rows []stockRow, spot *shared.CurrentPrice) {
+	for i := range rows {
+		price := rows[i].C.Spot
+		if spot != nil {
+			price = &spot.Price
+		}
+		if price == nil {
+			continue
+		}
+		cmp, err := compareDecimal(rows[i].C.Strike, *price)
+		rows[i].ITM = err == nil && cmp >= 0
+		rows[i].ATM = err == nil && cmp == 0
+	}
+}
+
+// markTiers gives each row the judgement of its contract on the data day; a row without one keeps none.
+func markTiers(ctx context.Context, c StockConfig, rows []stockRow, day contracts.Day) error {
+	if c.Tiers == nil {
+		return nil
+	}
+	tiers, err := c.Tiers(ctx, day)
+	if err != nil {
+		return fmt.Errorf("option_boards: tiers of %s: %w", day, err)
+	}
+	for i := range rows {
+		if t, ok := tiers[rows[i].C.InstrumentID]; ok {
+			rows[i].Tier = &t
+		}
+	}
+	return nil
+}
+
+// chosenIndex is the index of the out-of-the-money ok row with the lowest stored Rank, or -1.
 func chosenIndex(rows []stockRow) int {
 	best := -1
 	for i, r := range rows {
-		if !r.ok() || r.C.Rank == nil {
+		if !r.ok() || r.ITM || r.C.Rank == nil {
 			continue
 		}
 		if best < 0 || *r.C.Rank < *rows[best].C.Rank {

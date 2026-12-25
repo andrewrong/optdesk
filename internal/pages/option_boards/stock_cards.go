@@ -2,6 +2,7 @@ package option_boards
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
@@ -10,14 +11,21 @@ import (
 // The schema limit of the cards.
 const maxStockCards = 10
 
-// buildCards is one card per ok row in the stored order, at most maxStockCards.
+// buildCards is one card per ok or blocked row, at most maxStockCards: the out-of-the-money puts in the stored order,
+// then the in-the-money ones.
 func buildCards(rows []stockRow, day contracts.Day, chosen int, cells []matrixCell, yen yenView) ([]chosenCard, error) {
 	inMatrix := map[string]bool{}
 	for _, c := range cells {
 		inMatrix[c.Key] = true
 	}
 	cards := []chosenCard{}
-	for i, r := range rows {
+	order := make([]int, len(rows))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return itmRank(rows[a]) - itmRank(rows[b]) })
+	for _, i := range order {
+		r := rows[i]
 		if !r.ok() && r.C.Status != "blocked" {
 			continue
 		}
@@ -28,10 +36,6 @@ func buildCards(rows []stockRow, day contracts.Day, chosen int, cells []matrixCe
 		md, err := monthDay(c.Expiry)
 		if err != nil {
 			return nil, err
-		}
-		yt, err := yieldText(c.AnnualizedYield)
-		if err != nil {
-			return nil, fmt.Errorf("option_boards: yield of instrument %d: %w", c.InstrumentID, err)
 		}
 		bid, ask := c.BidEod, gapText
 		if c.Ask != nil {
@@ -53,7 +57,7 @@ func buildCards(rows []stockRow, day contracts.Day, chosen int, cells []matrixCe
 		cards = append(cards, chosenCard{
 			Key: key, Expiry: string(c.Expiry), Strike: c.Strike, Chosen: i == chosen, InMatrix: inMatrix[key],
 			Title: fmt.Sprintf("put %s %s", c.Strike, md), PassTag: r.ok(),
-			YieldLine: fmt.Sprintf(zhX21, yt, c.DTE),
+			YieldLine: fmt.Sprintf(zhX21, r.yieldText(), c.DTE),
 			Ladder:    []pair{{Label: "bid · " + quoteWhen(r), Text: bid}, {Label: "mid", Text: midText(bid, ask)}, {Label: "ask", Text: ask}},
 			Advice:    adviceOf(r),
 			Amounts:   amounts,
@@ -62,6 +66,13 @@ func buildCards(rows []stockRow, day contracts.Day, chosen int, cells []matrixCe
 		})
 	}
 	return cards, nil
+}
+
+func itmRank(r stockRow) int {
+	if r.ITM {
+		return 1
+	}
+	return 0
 }
 
 // buildMaps is one price map per matrix expiry: the cached spot and the break-even and strike of its ok rows.
