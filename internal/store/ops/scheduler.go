@@ -2,7 +2,6 @@ package ops
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -83,10 +82,16 @@ func (f *instanceFence) TryLock(ctx context.Context, build string) (store.Fence,
 	}
 	if !got {
 		_ = conn.Close(context.WithoutCancel(ctx))
-		return nil, retryable(errors.New("ops: the fence is held by another scheduler"))
+		return nil, retryable(heldError{})
 	}
 	return newFence(ctx, conn), nil
 }
+
+// heldError is the cause of a TryLock that found the fence held; Held tells it from a database that is down.
+type heldError struct{}
+
+func (heldError) Error() string { return "ops: the fence is held by another scheduler" }
+func (heldError) Held() bool    { return true }
 
 // fence is a held lock with its connection. A goroutine waits on the connection, which is otherwise idle, and
 // closes lost when the connection fails; the lock lives and dies with that session.

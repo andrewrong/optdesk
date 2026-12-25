@@ -4,6 +4,7 @@ package ops
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -34,8 +35,14 @@ func TestFenceSecondLockRefusedThenFreedOnClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fence.TryLock(ctx, "build-2"); err == nil || kind(t, err) != contracts.Retryable {
+	_, err = fence.TryLock(ctx, "build-2")
+	if err == nil || kind(t, err) != contracts.Retryable {
 		t.Fatalf("second TryLock err = %v, want Retryable", err)
+	}
+	// cmd/ot tells a held lock from a database it cannot reach by this.
+	var held interface{ Held() bool }
+	if !errors.As(err, &held) || !held.Held() {
+		t.Fatalf("second TryLock err = %v, want one that says the fence is held", err)
 	}
 	select {
 	case <-first.Lost():

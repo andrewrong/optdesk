@@ -67,6 +67,15 @@ A job whose broker is down at start (pyside not up, a gateway logged out) is lef
 once; it comes back on the first tick whose probe passes, with no restart. `fred_series` with an
 empty `FRED_API_KEY` is left out until a restart with the key.
 
+## A lost database connection
+
+When the connection that holds the instance fence dies (a restart of the database), the scheduler stops
+its work and reconnects inside the process; it does not exit. `/health` answers 200 `reconnecting` for up
+to 5 minutes, so the keeper does not restart it, and the log has one line at the loss and one at the
+recovery with the seconds it was down. The runs cut by the loss are closed as `ordered_stop` and run again.
+It exits non-zero, and the keeper restarts it, when the database is not back within 5 minutes or another
+session still holds the lock after 60 seconds.
+
 ## Restart procedure
 
 crew has no hook that asks a service before a restart, so the check is by hand:

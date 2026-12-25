@@ -8,6 +8,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -166,10 +167,15 @@ func mergeEnd(ends map[string]*jobEnd, order []string, id string, end jobEnd) []
 }
 
 // consoleCtx is the context of a console run: it outlives nothing of ctx but its cancel, which it tags
-// errConsoleStop, and it is marked as a console key. stop releases it.
+// errConsoleStop (a lost fence stays itself), and it is marked as a console key. stop releases it.
 func consoleCtx(ctx context.Context) (context.Context, func()) {
 	kctx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
-	stopBridge := context.AfterFunc(ctx, func() { cancel(errConsoleStop) })
+	stopBridge := context.AfterFunc(ctx, func() {
+		if cause := context.Cause(ctx); errors.Is(cause, shared.ErrFenceLost) {
+			cancel(cause)
+		}
+		cancel(errConsoleStop) // no effect after the line above: the first cause stays
+	})
 	return context.WithValue(kctx, consoleKey{}, true), func() {
 		stopBridge()
 		cancel(nil)

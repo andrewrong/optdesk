@@ -233,6 +233,9 @@ func (r *listRun) load(ctx context.Context) (guard bool, terr contracts.TypedErr
 		r.names = append(r.names, n)
 	}
 	if len(fresh) > 0 {
+		if terr := fenceLostErr(ctx); terr != nil {
+			return false, terr
+		}
 		if err := d.ListStore.PutListRuns(context.WithoutCancel(ctx), fresh); err != nil {
 			return false, asTyped(err, contracts.Retryable)
 		}
@@ -323,6 +326,9 @@ func (r *listRun) put(ctx context.Context, n *listName) contracts.TypedError {
 	}
 	row := openquote.ListRunRecord{UnderlyingID: n.id, Session: r.day, Expected: n.expected, Listed: n.listed,
 		Reason: n.reason, UpdatedAt: r.j.d.Clock.Now().UTC()}
+	if terr := fenceLostErr(ctx); terr != nil {
+		return terr
+	}
 	if err := r.j.d.ListStore.PutListRuns(context.WithoutCancel(ctx), []openquote.ListRunRecord{row}); err != nil {
 		return asTyped(err, contracts.Retryable)
 	}
@@ -652,8 +658,8 @@ func (r *listRun) ask(ctx context.Context, g listGroup) contracts.TypedError {
 		r.relist[fmt.Sprintf("%d|%s", n.id, g.key())] = true
 	}
 	if outcome != "" {
-		if perr := r.j.d.ListStore.PutLists(context.WithoutCancel(ctx), []openquote.ListRecord{rec}); perr != nil {
-			return asTyped(perr, contracts.Retryable)
+		if terr := r.putList(ctx, rec); terr != nil {
+			return terr
 		}
 	}
 	return r.asked(ctx, n)
@@ -737,6 +743,9 @@ func (r *listRun) putListing(ctx context.Context, n *listName, g listGroup, got 
 	for _, c := range got {
 		rows = append(rows, openquote.ListingRecord{SessionDay: r.day, UnderlyingID: n.id, Expiry: g.expiry, Class: g.class,
 			Right: c.Right, ConID: c.ConID, Strike: c.Strike, Multiplier: c.Multiplier, ListedAt: at})
+	}
+	if terr := fenceLostErr(ctx); terr != nil {
+		return terr
 	}
 	if err := r.j.d.Listing.PutListing(context.WithoutCancel(ctx), rows); err != nil {
 		return asTyped(err, contracts.Retryable)

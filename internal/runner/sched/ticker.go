@@ -153,12 +153,12 @@ func (t *ticker) Run(ctx context.Context) error {
 	workCtx, cancelWork := context.WithCancelCause(context.WithoutCancel(ctx))
 	defer cancelWork(nil)
 	// The console context outlives runCtx like workCtx: the drain below cancels it, a lost fence at once.
-	consoleCtx, cancelConsole := context.WithCancel(context.WithoutCancel(ctx))
-	defer cancelConsole()
+	consoleCtx, cancelConsole := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer cancelConsole(nil)
 	defer t.group.cancel(nil)
 
 	fail := make(chan error, 4)
-	go t.watchFence(runCtx, stop, func() { cancelConsole(); t.group.cancel(nil) }, fail)
+	go t.watchFence(runCtx, stop, func(c error) { cancelWork(c); cancelConsole(c); t.group.cancel(c) }, fail)
 	go t.watchdog(runCtx, fail)
 	workerDone := make(chan struct{})
 	go t.worker(runCtx, workCtx, workerDone)
@@ -180,7 +180,7 @@ func (t *ticker) Run(ctx context.Context) error {
 	stop()
 	if errors.Is(runErr, ErrLoopFrozen) {
 		cancelWork(nil)
-		cancelConsole()
+		cancelConsole(nil)
 		t.group.cancel(nil)
 		return t.finish(runErr)
 	}
@@ -201,8 +201,10 @@ func (t *ticker) Run(ctx context.Context) error {
 			cancelWork(nil)
 			t.group.cancel(nil)
 		}
-		cancelConsole()
-		t.waitDone(allDone, killGrace)
+		cancelConsole(nil)
+		if !t.waitDone(allDone, killGrace) && errors.Is(runErr, ErrFenceLost) {
+			runErr = ErrLoopFrozen // work that will not stop: only the end of the process stops its writes
+		}
 	}
 	return t.finish(runErr)
 }
@@ -227,11 +229,11 @@ func (t *ticker) waitDone(done <-chan struct{}, d time.Duration) bool {
 	}
 }
 
-func (t *ticker) watchFence(ctx context.Context, stop, cancelConsole context.CancelFunc, fail chan<- error) {
+func (t *ticker) watchFence(ctx context.Context, stop context.CancelFunc, cut context.CancelCauseFunc, fail chan<- error) {
 	select {
 	case <-t.fence.Lost():
 		t.held.Store(false)
-		cancelConsole() // no job runs after the fence is lost
+		cut(shared.ErrFenceLost) // no job runs after the fence is lost
 		fail <- ErrFenceLost
 		stop()
 	case <-ctx.Done():

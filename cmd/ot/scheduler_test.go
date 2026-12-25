@@ -432,7 +432,7 @@ func TestSchedulerExitsSeventyFiveOnReplacement(t *testing.T) {
 
 func TestSchedulerExitsNonZeroOnWatchdog(t *testing.T) {
 	t.Parallel()
-	for _, e := range []error{sched.ErrLoopFrozen, sched.ErrFenceLost} {
+	for _, e := range []error{sched.ErrLoopFrozen} { // a lost fence reconnects: scheduler_reconnect_test.go
 		r := newSchedRig(t, fullEnv)
 		r.runErr = e
 		err := <-r.start()

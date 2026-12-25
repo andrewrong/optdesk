@@ -633,6 +633,9 @@ func (r *listRun) writeReasons(ctx context.Context, rs []runview.Reason) error {
 		x.Day, x.Dataset, x.Subject, x.At = r.day, r.j.m.Dataset, r.j.m.Subject, at
 		out[i] = x
 	}
+	if err := fenceLost(ctx); err != nil {
+		return err
+	}
 	return w.ReplaceReasons(context.WithoutCancel(ctx), r.day, r.j.m.Dataset, r.j.m.Subject, out)
 }
 
