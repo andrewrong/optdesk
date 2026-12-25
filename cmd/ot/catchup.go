@@ -149,7 +149,7 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 				if owner != nil {
 					cells = h.dropNotOwned(ctx, cells, owner)
 				}
-				q, _, err := repairGapsFor(ctx, cells, &jobs[i], st, left)
+				q, _, err := repairGapsFor(ctx, cells, &jobs[i], st, left, h.openSubjectsOf(jobs[i].ID))
 				n.requested += q
 				if err != nil {
 					return n, err

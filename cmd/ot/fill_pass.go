@@ -190,6 +190,9 @@ func (h *consoleHost) runFill(ctx context.Context, p *fillPass) (time.Time, erro
 		if err != nil {
 			return wake, err
 		}
+		if err := h.addConfirmed(ctx, set, state.expectedAll(set.subjects), state.valued); err != nil {
+			return wake, err
+		}
 		observed, err := p.history(ctx, set, due)
 		if err != nil {
 			return wake, err
@@ -334,7 +337,8 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 		if err != nil {
 			return left, err
 		}
-		res, err := h.post.Enqueue(ctx, jobrequest.Request{JobID: w.job, Day: string(w.day), Force: force})
+		res, err := h.post.Enqueue(ctx, jobrequest.Request{JobID: w.job, Day: string(w.day), Force: force,
+			Subjects: slices.Sorted(maps.Keys(w.asked))})
 		if err != nil {
 			return left, fmt.Errorf("request %s of %s: %w", w.job, w.day, err)
 		}
@@ -360,8 +364,8 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 
 // force reports whether a want needs a forced run. From the start of the contracts on, the store's gaps override the
 // ledger, but only on the days a contract expects and only for the keys the runner has a contract for, so a set with
-// checkMarks always looks at the marks. Before the start a run skips a key the ledger marks present, also when its days are lost. A forced run re-runs every
-// present key of the job on the day, so it is asked only when a wanted key is marked.
+// checkMarks always looks at the marks. Before the start a run skips a key the ledger marks present, also when its days are lost. A forced run re-runs the
+// present keys the request names and no other, and it is asked only when a wanted key is marked.
 func (h *consoleHost) force(ctx context.Context, w fillWant) (bool, error) {
 	if !w.set.checkMarks && w.day >= w.set.from {
 		return false, nil
@@ -426,14 +430,14 @@ func (h *consoleHost) auditFill(ctx context.Context, p *fillPass, dataset string
 		if !built {
 			continue
 		}
-		if err := p.audit(ctx, set, now); err != nil {
+		if err := h.audit(ctx, p, set, now); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (p *fillPass) audit(ctx context.Context, set fillSet, now time.Time) error {
+func (h *consoleHost) audit(ctx context.Context, p *fillPass, set fillSet, now time.Time) error {
 	rows, err := p.rows(ctx, set, set.subjects)
 	if err != nil {
 		return err
@@ -456,6 +460,9 @@ func (p *fillPass) audit(ctx context.Context, set fillSet, now time.Time) error 
 	}
 	days, err := p.expectedDays(ctx, set, set.subjects, first, last, utcDay(now))
 	if err != nil {
+		return err
+	}
+	if err := h.addConfirmed(ctx, set, days, valued); err != nil {
 		return err
 	}
 	var changed []fillprogress.Progress
@@ -507,6 +514,9 @@ func (h *consoleHost) recordFill(ctx context.Context, p *fillPass, req fillReque
 	subjects := slices.Sorted(maps.Keys(req.asked))
 	state, err := p.load(ctx, req.set, subjects, due, utcDay(now))
 	if err != nil {
+		return err
+	}
+	if err := h.addConfirmed(ctx, req.set, state.expectedAll(subjects), state.valued); err != nil {
 		return err
 	}
 	var changed []fillprogress.Progress

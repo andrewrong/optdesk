@@ -339,7 +339,7 @@ func TestRepairGapsForStopsAtCap(t *testing.T) {
 		cells = append(cells, data_health_page.Cell{Day: d, State: "missing", Repair: data_health_page.RepairButton})
 	}
 	fp := newFakePoster()
-	queued, capped, err := repairGapsFor(t.Context(), cells, job, fp, 2)
+	queued, capped, err := repairGapsFor(t.Context(), cells, job, fp, 2, nil)
 	if err != nil || queued != 2 || !capped {
 		t.Fatalf("%d %v %v", queued, capped, err)
 	}

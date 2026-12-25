@@ -91,6 +91,10 @@ func lineOutcomeBody(l jobrequest.KeyLine) (lt lineText, ok bool) {
 	lt.Present = presentFor(l)
 	switch l.Group {
 	case groupAlreadyPresent:
+		if l.Mark == markNoValue {
+			lt.Outcome, lt.Reason, lt.Text = outNothingFound, reasonNoValue, zhLineConfirmedNoValue
+			break
+		}
 		lt.Outcome, lt.Text = outAlreadyPresent, zhLineAlreadyPresent
 	case groupNotDue:
 		lt.Outcome, lt.Reason = outWaiting, reasonNotDue
@@ -177,6 +181,8 @@ func ranOutcome(l jobrequest.KeyLine, lt lineText) (lineText, bool) {
 // through a re-run.
 func presentFor(l jobrequest.KeyLine) string {
 	switch {
+	case l.Group == groupAlreadyPresent && l.Mark == markNoValue:
+		return presentNoValue
 	case l.Group == groupAlreadyPresent, l.Group == groupRerun, l.Mark == markPresent:
 		return presentNow
 	case l.Mark == markNoValue:

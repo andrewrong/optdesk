@@ -108,7 +108,8 @@ func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds strin
 	missing := 0
 	defer func() { sched.LogCatchup(h.log, ds, missing, requested, max(missing-requested, 0)) }()
 	for _, job := range repairJobsOf(ds) {
-		days := gapDaysOf(&job, p.gapsOfCalendar(ds, job.Calendar, gaps), only, today)
+		jobGaps := p.gapsOfCalendar(ds, job.Calendar, gaps)
+		days := gapDaysOf(&job, jobGaps, only, today)
 		missing += len(days)
 		skipped, budget := 0, limit-requested
 		send, _ := sched.CatchupPlan(days, func(day string) bool {
@@ -120,7 +121,7 @@ func (h *consoleHost) requestGaps(ctx context.Context, p *contractPass, ds strin
 			return false
 		}, budget)
 		for _, day := range send {
-			res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day})
+			res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day, Subjects: gapKeysOf(jobGaps, day)})
 			if err != nil {
 				return requested, false, err
 			}

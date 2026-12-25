@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -89,6 +90,9 @@ func (r *reconciler) backfillWith(
 	}
 	if opt.Job != "" {
 		keys = keysOfJob(keys, p, opt.Job)
+	}
+	if len(opt.Subjects) > 0 {
+		keys = keysOfSubjects(keys, opt.Subjects)
 	}
 	noteTotal(ctx, len(keys))
 	present, byKey, err := r.dayState(ctx, day)
@@ -183,6 +187,17 @@ func keysOfJob(keys []contracts.ExpectedKey, p plan, id string) []contracts.Expe
 	return out
 }
 
+// keysOfSubjects keeps the keys whose subject is named.
+func keysOfSubjects(keys []contracts.ExpectedKey, subjects []string) []contracts.ExpectedKey {
+	var out []contracts.ExpectedKey
+	for _, k := range keys {
+		if slices.Contains(subjects, k.SubjectKey) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
 // mustStop reports whether the call ends before key number i: the turn's context is done, or (after the
 // first key) opt.Hold says a slot start lies inside the key's bound.
 func (r *reconciler) mustStop(ctx context.Context, i int, opt runner.BackfillOptions, job contracts.Job) (bool, string) {
@@ -208,6 +223,10 @@ func (r *reconciler) notReached(res *runner.BackfillResult, keys []contracts.Exp
 func fillLists(res *runner.BackfillResult, k contracts.ExpectedKey, line runner.KeyRun) {
 	switch line.Group {
 	case runner.GroupAlreadyPresent, runner.GroupRerun:
+		if line.Group == runner.GroupAlreadyPresent && store.PresentStatus(line.Mark) == store.StatusNoValue {
+			res.Absent = append(res.Absent, k)
+			return
+		}
 		res.AlreadyPresent = append(res.AlreadyPresent, k)
 	case runner.GroupRan:
 		switch store.PresentStatus(line.Mark) {
@@ -235,8 +254,8 @@ func (r *reconciler) backfillOne(
 	line := runner.KeyRun{Key: k, Mark: mark}
 	var end jobEnd
 	isPresent := present[k] == store.StatusPresent
-	if isPresent && !opt.Force {
-		line.Group = runner.GroupAlreadyPresent
+	if reason, skip := skipKey(present[k], opt); skip {
+		line.Group, line.ReasonCode = runner.GroupAlreadyPresent, reason
 		return line, end, nil
 	}
 
@@ -295,6 +314,20 @@ func (r *reconciler) backfillOne(
 		end.add(rec)
 	}
 	return line, end, err
+}
+
+// skipKey reports whether a key with the mark is left as it is, and the reason its line takes. A present key runs
+// only with Force. A key the source confirmed has no value runs only when the call names keys or forces.
+func skipKey(mark store.PresentStatus, opt runner.BackfillOptions) (reason string, skip bool) {
+	switch {
+	case opt.Force:
+		return "", false
+	case mark == store.StatusPresent:
+		return "", true
+	case mark == store.StatusNoValue && len(opt.Subjects) == 0:
+		return reasonNoValue, true
+	}
+	return "", false
 }
 
 // bareRun re-runs a present key through job.Run under the job's try-lock and a timeout of the job's run

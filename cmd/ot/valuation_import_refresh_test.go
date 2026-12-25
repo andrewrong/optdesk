@@ -94,8 +94,8 @@ func TestImportConfirmQueuesForcedGateRun(t *testing.T) {
 	t.Parallel()
 	h, fp := newRefreshFixture(t, finishedRuns("AAA Inc"), []valueimportapi.RowPlan{insRow("US:AAA", "AAA")})
 	d, code := confirmDoc(t, h, "confirm")
-	want := jobrequest.Request{JobID: "option_candidates", Day: "2026-11-06", Force: true}
-	if code != 200 || len(fp.enqueued) != 1 || fp.enqueued[0] != want {
+	want := jobrequest.Request{JobID: "option_candidates", Day: "2026-11-06", Force: true, Subjects: []string{"AAA Inc"}}
+	if code != 200 || len(fp.enqueued) != 1 || !sameRequest(fp.enqueued[0], want) {
 		t.Fatalf("code %d enqueued %v", code, fp.enqueued)
 	}
 	if got := lastLine(d); got != "option_candidates=inserted" {

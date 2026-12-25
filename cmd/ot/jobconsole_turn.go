@@ -224,7 +224,7 @@ func (h *consoleHost) execute(ctx context.Context, req jobrequest.Request, jobs 
 		}
 		return outcome{state: jobrequest.StateFailed, reason: reasonPlanFailed}
 	}
-	res, err := bf.BackfillWith(ctx, day, datasets, runner.BackfillOptions{Force: req.Force, Job: req.JobID})
+	res, err := bf.BackfillWith(ctx, day, datasets, runner.BackfillOptions{Force: req.Force, Job: req.JobID, Subjects: req.Subjects})
 	out := classify(ctx, res, err)
 	if out.reason == reasonError {
 		h.logFailed(req, err)

@@ -104,7 +104,7 @@ func repairGaps(ctx context.Context, cov coverage.Reader, st jobrequest.Poster, 
 		if slices.Contains(windowEndingJobs, jobs[i].ID) {
 			cells = newestGapOnly(cells, &catchUpCounts{})
 		}
-		if _, _, err := repairGapsFor(ctx, cells, &jobs[i], fp, 0); err != nil {
+		if _, _, err := repairGapsFor(ctx, cells, &jobs[i], fp, 0, nil); err != nil {
 			return fp.first, true, err
 		}
 	}
@@ -113,14 +113,23 @@ func repairGaps(ctx context.Context, cov coverage.Reader, st jobrequest.Poster, 
 
 // repairGapsFor queues one plain request for each gap day of the cells (already filtered by the caller and carrying
 // the job's verdicts), oldest first. limit is the number of new requests still allowed, 0 for no limit; capped is true
-// when a gap day was left because the limit was reached. An existing request is kept and does not count.
+// when a gap day was left because the limit was reached. An existing request is kept and does not count. subjects,
+// when not nil, names what each day's request runs; a day it knows to lack nothing is not requested.
 func repairGapsFor(ctx context.Context, cells []data_health_page.Cell, job *data_health_page.Job, st jobrequest.Poster,
-	limit int) (queued int, capped bool, err error) {
+	limit int, subjects daySubjects) (queued int, capped bool, err error) {
 	for _, day := range data_health_page.GapDays(cells) {
 		if limit > 0 && queued >= limit {
 			return queued, true, nil
 		}
-		res, err := st.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: string(day), Force: false})
+		req := jobrequest.Request{JobID: job.ID, Day: string(day), Force: false}
+		if subjects != nil {
+			named, known := subjects(ctx, day)
+			if known && len(named) == 0 {
+				continue
+			}
+			req.Subjects = named
+		}
+		res, err := st.Enqueue(ctx, req)
 		if err != nil {
 			return queued, false, err
 		}

@@ -70,6 +70,8 @@ const (
 const (
 	// zhLineAlreadyPresent: "the key was present before this run".
 	zhLineAlreadyPresent = "本次运行前键已存在"
+	// zhLineConfirmedNoValue: "the source confirmed there is no value; not run".
+	zhLineConfirmedNoValue = "数据源已确认没有值，本次未运行"
 	// zhLineRunsAtSlot: "runs at its slot".
 	zhLineRunsAtSlot = "到时段运行"
 	// zhLineRunsAtFmt: "runs at HH:MM UTC".

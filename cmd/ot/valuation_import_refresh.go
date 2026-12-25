@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute/valueimportapi"
@@ -100,7 +102,8 @@ func (p importPost) refreshJob(ctx context.Context, openers jobRequestOpeners, j
 		return failedQueue
 	}
 	defer func() { _ = st.Close() }()
-	res, err := st.Enqueue(ctx, jobrequest.Request{JobID: j.id, Day: string(day), Force: true})
+	res, err := st.Enqueue(ctx, jobrequest.Request{JobID: j.id, Day: string(day), Force: true,
+		Subjects: slices.Sorted(maps.Keys(j.issuers))})
 	if err != nil || (res.Outcome != jobrequest.EnqueueCreated && res.Outcome != jobrequest.EnqueueExisting) {
 		return failedQueue
 	}

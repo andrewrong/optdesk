@@ -242,7 +242,7 @@ func TestRunOnceJobWithoutDryRunPostsOneRequest(t *testing.T) {
 		if err := runOnce(a, []string{"--day", "2026-11-05", "--job", job}); err != nil {
 			t.Fatal(err)
 		}
-		if want := []jobrequest.Request{{JobID: job, Day: "2026-11-05"}}; !slices.Equal(p.reqs, want) {
+		if want := []jobrequest.Request{{JobID: job, Day: "2026-11-05"}}; !slices.EqualFunc(p.reqs, want, sameRequest) {
 			t.Errorf("requests %+v, want %+v", p.reqs, want)
 		}
 	}

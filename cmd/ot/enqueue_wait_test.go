@@ -204,7 +204,7 @@ func TestBackfillJobPostsOneRequestWithForce(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []jobrequest.Request{{JobID: "fred_series", Day: "2026-11-04", Force: true}}
-	if !slices.Equal(p.reqs, want) {
+	if !slices.EqualFunc(p.reqs, want, sameRequest) {
 		t.Fatalf("requests %+v, want %+v", p.reqs, want)
 	}
 	if out.String() != "request 1 job=fred_series day=2026-11-04 outcome=created\n" {
@@ -225,7 +225,7 @@ func TestRunOncePostsForceWithFlag(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := []jobrequest.Request{{JobID: "fred_series", Day: "2026-11-04", Force: force}}
-		if !slices.Equal(p.reqs, want) {
+		if !slices.EqualFunc(p.reqs, want, sameRequest) {
 			t.Fatalf("force=%v: requests %+v, want %+v", force, p.reqs, want)
 		}
 	}
