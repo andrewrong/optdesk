@@ -108,9 +108,9 @@ func (r *runState) volSubject(g *volGroup) {
 
 	// edge: implied minus forecast
 	if t, ok := g.by[m.VolEdge]; ok {
-		imp, line, found := r.impliedOf(g.subj.name)
+		imp, line, reason, found := r.impliedOf(g.subj.name)
 		if !found {
-			r.store(t, r.missing(t, compute.NoInput, ""), hash, []input{barIn}, volParams(t.rule, []dayParam{{"forecast_day", forecast.DataDay}}))
+			r.store(t, r.missing(t, reason, ""), hash, []input{barIn}, volParams(t.rule, []dayParam{{"forecast_day", forecast.DataDay}}))
 		} else {
 			f := r.j.figs.Combine(m.VolEdge, []compute.Figure{imp, forecast}, r.day)
 			ivKey := m.IvIbkr + "|" + kindUnderlying + "|" + g.subj.name
@@ -148,12 +148,13 @@ func (r *runState) pastForecast(closes compute.Series) compute.Figure {
 	return r.j.figs.Combine(m.VolForecast, parts, d)
 }
 
-// impliedOf is the ok market.iv_ibkr reading dated the as-of day as a figure, and its row line for the hash.
-func (r *runState) impliedOf(name string) (compute.Figure, string, bool) {
+// impliedOf is the ok market.iv_ibkr reading dated the as-of day as a figure, and its row line for the hash; without
+// one, why there is none.
+func (r *runState) impliedOf(name string) (compute.Figure, string, compute.Reason, bool) {
 	rows, err := r.j.stores.Readings.LatestReadings(r.ctx, r.j.m.IvIbkr, kindUnderlying, name, r.day, r.day)
 	if err != nil {
 		r.failStore(fmt.Errorf("computefigures: %s readings: %w", r.j.m.IvIbkr, err))
-		return compute.Figure{}, "", false
+		return compute.Figure{}, "", compute.NoInput, false
 	}
 	for _, rec := range slices.Backward(rows) {
 		if rec.State != "ok" || rec.Value == nil || dayOf(rec.Day) != r.day {
@@ -164,9 +165,9 @@ func (r *runState) impliedOf(name string) (compute.Figure, string, bool) {
 			continue
 		}
 		return compute.Figure{ID: r.j.m.IvIbkr, Version: rec.Version, Subject: name, Day: r.day, DataDay: r.day,
-			Value: v, Status: compute.StatusOK, Observations: 1}, string(r.day) + "|" + *rec.Value, true
+			Value: v, Status: compute.StatusOK, Observations: 1}, string(r.day) + "|" + *rec.Value, "", true
 	}
-	return compute.Figure{}, "", false
+	return compute.Figure{}, "", noImplied(rows, r.day), false
 }
 
 // dayParam is the day of one part of a combined reading.

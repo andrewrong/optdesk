@@ -31,6 +31,7 @@ type Manifest struct {
 	DailyDays      int // asked otherwise
 	LookbackDays   int
 	Schedule       Schedule
+	floor          floorRule // the placeholder close of a Japanese stock; zero when the manifest names none
 }
 
 type rawManifest struct {
@@ -42,6 +43,8 @@ type rawManifest struct {
 	BackfillDays   int    `toml:"backfill_days"`
 	DailyDays      int    `toml:"daily_days"`
 	LookbackDays   int    `toml:"lookback_days"`
+	FloorIv        string `toml:"jp_stock_floor_iv"`
+	FloorTolerance string `toml:"jp_stock_floor_tolerance"`
 	Schedule       struct {
 		Calendar string `toml:"calendar"`
 		Anchor   string `toml:"anchor"`
@@ -91,6 +94,11 @@ func LoadManifest(data []byte) (Manifest, error) {
 		Schedule: Schedule{Calendar: r.Schedule.Calendar, Anchor: r.Schedule.Anchor},
 	}
 	var err error
+	if r.FloorIv != "" || r.FloorTolerance != "" {
+		if m.floor, err = parseFloor(r.FloorIv, r.FloorTolerance); err != nil {
+			return Manifest{}, err
+		}
+	}
 	if r.Schedule.Offset != "" {
 		if m.Schedule.Offset, err = time.ParseDuration(r.Schedule.Offset); err != nil {
 			return Manifest{}, refuse("schedule.offset", "is not a duration")

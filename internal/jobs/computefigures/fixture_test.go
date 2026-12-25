@@ -108,7 +108,7 @@ func (f *fx) LatestReadings(_ context.Context, name, kind, subj string, from, to
 		if r.Name != name || r.SubjectKind != kind || r.Subject != subj || d < from || d > to {
 			continue
 		}
-		if old, ok := newest[d]; !ok || r.Rev > old.Rev {
+		if old, ok := newest[d]; !ok || r.Version > old.Version || (r.Version == old.Version && r.Rev > old.Rev) {
 			newest[d] = r
 		}
 	}

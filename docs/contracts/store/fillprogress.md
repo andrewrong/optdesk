@@ -17,7 +17,7 @@ It also uses it for the macro series and the implied volatility (R-optdesk-389):
   revisions and is all that fills the series without a row: WALCL and WDTGAL are on the 14 days, so an older hole of
   these two needs a repair request by hand; the others are on the 460.
 - readings.reading, keys `market.iv_ibkr|underlying|<name>`: the names each instance of `iv_history` plans, on the
-  sessions of its market. The stored days are read in one query as `readings.iv_ibkr` of package presence.
+  sessions of its market. The stored days are read in one query as `readings.iv_ibkr` of package presence, and the days stored `missing_input` `bad_input` as `presence.IvIbkrNoValue`: the source answered them.
 
 - For obs.series_point a day stored with status no_value (read as `presence.SeriesNoValue`) is answered by the source:
   it counts like a day with a value, it is no gap.
