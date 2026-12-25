@@ -276,8 +276,15 @@ func TestYoungListingWithEmptyAdjustedAskedOncePerWeek(t *testing.T) {
 	}
 }
 
-const noData162 = "broker: bars: Unknown: broker error 162: Historical Market Data Service error message:" +
+const noData162 = "broker error 162: Historical Market Data Service error message:" +
 	"HMDS query returned no data"
+
+// noDataErr is the answer of the broker client that says there is no data.
+type noDataErr struct{}
+
+func (noDataErr) Error() string             { return "broker: bars: Unknown: " + noData162 }
+func (noDataErr) Kind() contracts.ErrorKind { return contracts.Retryable }
+func (noDataErr) NoDataText() string        { return noData162 }
 
 type textErr struct {
 	text string
@@ -296,7 +303,7 @@ func TestDeepenNoDataEndsWithoutError(t *testing.T) {
 		case q.End == dayOf(-401):
 			return []broker.Bar{mkbar(dayOf(-1000), "5.0000"), mkbar(q.End, "6.0000")}, nil
 		}
-		return nil, textErr{noData162, contracts.Permanent}
+		return nil, noDataErr{}
 	}}
 	st := &memBars{rows: storedFor(101, 400, 1)}
 	j := deepenJob(t, h, st, 1, nil)
@@ -333,5 +340,22 @@ func TestDeepenOtherErrorStillFails(t *testing.T) {
 	res := j.Run(context.Background(), runDay, allKeys(1))
 	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
 		t.Fatalf("result %+v", res)
+	}
+}
+
+// covers: A4
+func TestBarsFailureIsNotNoData(t *testing.T) {
+	t.Parallel()
+	h := &fakeHistory{answer: func(q broker.BarQuery) ([]broker.Bar, error) {
+		if q.End == "" {
+			return []broker.Bar{mkbar(string(runDay), "10.0000")}, nil
+		}
+		return nil, textErr{"broker: bars: Unknown: broker error 162: Historical Market Data Service error message:" +
+			"No market data permissions", contracts.Retryable}
+	}}
+	st := &memBars{rows: storedFor(101, 400, 1)}
+	res := deepenJob(t, h, st, 1, nil).Run(context.Background(), runDay, allKeys(1))
+	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
+		t.Fatalf("want a Retryable failure, got %+v", res)
 	}
 }

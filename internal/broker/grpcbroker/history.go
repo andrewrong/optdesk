@@ -50,7 +50,10 @@ func (c *historyClient) Close() error { return c.conn.Close() }
 
 // Bars asks for the daily bars of one contract. An unset or unknown kind and an End that is neither
 // YYYY-MM-DD nor empty fail before any call; RESOURCE_EXHAUSTED (pacing) and an UNKNOWN
-// status that carries broker error 162 or "no data" are Retryable. A bar whose
+// status that carries broker error 162 or "no data" are Retryable. Of those, only error 162
+// with the words "query returned no data" says that there is no data: its error also has the
+// method NoDataText() string, the text of IBKR, which a caller finds with errors.As. Any other
+// means the bars were not fetched. A bar whose
 // day is not YYYY-MM-DD or whose price or volume is not a decimal is a Permanent error.
 func (c *historyClient) Bars(ctx context.Context, q broker.BarQuery) ([]broker.Bar, error) {
 	kind, ok := barKindOf[q.Kind]
@@ -74,8 +77,11 @@ func (c *historyClient) Bars(ctx context.Context, q broker.BarQuery) ([]broker.B
 			return nil, &brokerError{kind: contracts.Retryable, text: "broker: bars: " + codes.ResourceExhausted.String(), err: err}
 		}
 		wrapped := wrapErr(ctx, "bars", err)
-		if be, ok := errors.AsType[*brokerError](wrapped); ok && isNoData(err) {
+		if be, ok := errors.AsType[*brokerError](wrapped); ok && isRetryableAnswer(err) {
 			be.kind = contracts.Retryable
+			if text, ok := noDataText(err); ok {
+				return nil, &noDataError{brokerError: be, text: text}
+			}
 		}
 		return nil, wrapped
 	}
@@ -92,15 +98,40 @@ func (c *historyClient) Bars(ctx context.Context, q broker.BarQuery) ([]broker.B
 
 var brokerError162 = regexp.MustCompile(`\b162\b`)
 
-// isNoData reports whether err is the UNKNOWN status pyside sends for broker error 162 ("HMDS query
-// returned no data"): a later attempt can succeed, so Bars types it Retryable.
-func isNoData(err error) bool {
+// noDataSentence is what IBKR writes when a history query has no data ("HMDS query returned no data").
+const noDataSentence = "query returned no data"
+
+// noDataError is the Retryable error of an answer that says there is no data.
+type noDataError struct {
+	*brokerError
+	text string
+}
+
+// NoDataText is the message of the answer, as IBKR wrote it.
+func (e *noDataError) NoDataText() string { return e.text }
+
+// unknownMessage is the message of an UNKNOWN status, which is how pyside sends an error of IBKR.
+func unknownMessage(err error) (string, bool) {
 	st, ok := status.FromError(err)
 	if !ok || st.Code() != codes.Unknown {
-		return false
+		return "", false
 	}
-	m := st.Message()
-	return brokerError162.MatchString(m) || strings.Contains(strings.ToLower(m), "no data")
+	return st.Message(), true
+}
+
+// isRetryableAnswer reports an error 162 or a "no data" answer: a later attempt can succeed.
+func isRetryableAnswer(err error) bool {
+	m, ok := unknownMessage(err)
+	return ok && (brokerError162.MatchString(m) || strings.Contains(strings.ToLower(m), "no data"))
+}
+
+// noDataText gives the message of an error 162 that says the query returned no data.
+func noDataText(err error) (string, bool) {
+	m, ok := unknownMessage(err)
+	if !ok || !brokerError162.MatchString(m) || !strings.Contains(m, noDataSentence) {
+		return "", false
+	}
+	return m, true
 }
 
 func isDay(s string) bool {

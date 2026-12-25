@@ -2,6 +2,7 @@ package ivhistory
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -242,12 +243,22 @@ func TestUnknownKeyIsPermanent(t *testing.T) {
 	}
 }
 
-const noData162 = "broker: bars: Unknown: broker error 162: Historical Market Data Service error message:" +
+const noData162 = "broker error 162: Historical Market Data Service error message:" +
 	"HMDS query returned no data: X.T@SMART Option_Implied_Volatility"
+
+// noDataErr is the answer of the broker client that says there is no data.
+type noDataErr struct{ text string }
+
+func (e noDataErr) Error() string           { return "broker: bars: Unknown: " + e.text }
+func (noDataErr) Kind() contracts.ErrorKind { return contracts.Retryable }
+func (e noDataErr) NoDataText() string      { return e.text }
 
 func noDataFor(sym string, errText string) *fakeHistory {
 	return &fakeHistory{answer: func(q broker.BarQuery) ([]broker.Bar, error) {
 		if q.Contract.Symbol == sym {
+			if errText == noData162 {
+				return nil, noDataErr{errText}
+			}
 			return nil, newErr(contracts.Permanent, "%s", errText)
 		}
 		return []broker.Bar{bar("2026-11-09", "0.28")}, nil
@@ -283,7 +294,7 @@ func TestNoDataRerunStoresNothingNew(t *testing.T) {
 	j.Run(context.Background(), runDay, keysOf("XXX"))
 	first := len(st.rows)
 	res := j.Run(context.Background(), runDay, keysOf("XXX"))
-	if first != 1 || len(st.rows) != first || res.Err != nil {
+	if first != 1 || len(st.rows) != first || (res.Err != nil && res.Err.Kind() != contracts.NoValue) {
 		t.Fatalf("rows %d then %d, result %+v", first, len(st.rows), res)
 	}
 }
@@ -295,6 +306,59 @@ func TestOtherBrokerErrorStaysFailed(t *testing.T) {
 	res := j.Run(context.Background(), runDay, keysOf("XXX"))
 	if res.Err == nil || res.Err.Kind() != contracts.Permanent || len(st.rows) != 0 {
 		t.Fatalf("result %+v rows %d", res, len(st.rows))
+	}
+}
+
+// covers: A3
+func TestIvFailureIsNotNoValue(t *testing.T) {
+	t.Parallel()
+	for name, text := range map[string]string{
+		"no permission": "broker error 162: Historical Market Data Service error message:No market data permissions",
+		"cancelled":     "broker error 162: Historical Market Data Service error message:API historical data query cancelled",
+	} {
+		h := &fakeHistory{answer: func(broker.BarQuery) ([]broker.Bar, error) {
+			return nil, newErr(contracts.Retryable, "%s", text)
+		}}
+		st := &memReadings{}
+		res := build(t, h, st, "AAA").Run(context.Background(), runDay, keysOf("AAA"))
+		if res.Err == nil || res.Err.Kind() != contracts.Retryable || res.Returned != 0 || len(st.rows) != 0 {
+			t.Fatalf("%s: result %+v rows %+v", name, res, st.rows)
+		}
+	}
+}
+
+// covers: A5
+func TestIvNoDataKeepsBrokerText(t *testing.T) {
+	t.Parallel()
+	st := &memReadings{}
+	j := build(t, noDataFor("XXX", noData162), st, "XXX")
+	res := j.Run(context.Background(), runDay, keysOf("XXX"))
+	if res.Err == nil || res.Err.Kind() != contracts.NoValue || res.Returned != 1 || len(st.rows) != 1 {
+		t.Fatalf("result %+v rows %+v", res, st.rows)
+	}
+	// the runner writes this into the run record of a no_value run
+	var reason interface {
+		error
+		ReasonCode() string
+	}
+	if !errors.As(res.Err, &reason) || reason.ReasonCode() != noData162 {
+		t.Fatalf("run reason of %v, want %q", res.Err, noData162)
+	}
+}
+
+// A day whose market is not closed yet was not asked, so "no data" for the days before it says nothing of it.
+func TestIvNoDataBeforeCloseDoesNotEndDay(t *testing.T) {
+	t.Parallel()
+	st := &memReadings{}
+	e := entry("XXX")
+	e.Contract.Currency = "USD"
+	j, err := New(noDataFor("XXX", noData162), st, st, []jobs.WatchEntry{e}, text, nyClock{nyAt(t, "2026-11-24 15:00")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := j.Run(context.Background(), "2026-11-24", keysOf("XXX"))
+	if res.Err != nil || len(st.rows) != 0 {
+		t.Fatalf("result %+v rows %+v", res, st.rows)
 	}
 }
 
