@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -86,7 +85,7 @@ func underlyingRows() []underlying.Row {
 const underlyingsEnv = "OT_PG_DSN_SETTINGS=sentinel-dsn\n"
 
 // underlyingsSite is the site over a fake store; withEdit turns the write side on. The returned buffer is the log.
-func underlyingsSite(t *testing.T, withEdit bool) (http.Handler, *fakeUnderlyingStore, *bytes.Buffer) {
+func underlyingsSite(t *testing.T, withEdit bool) (http.Handler, *fakeUnderlyingStore, *lockedBuffer) {
 	t.Helper()
 	a, logs := testApp(t, underlyingsEnv)
 	a.deps.newRuleParams = newDeps().newRuleParams

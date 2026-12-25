@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -272,7 +271,7 @@ func (l *putLedger) state(id string) store.JobState {
 // TestJPSlotDroppedWhenXTKSRunsOut runs the real ticker. It is the one test of the package that sets the
 // default logger, which the ticker logs through, so it does not run in parallel.
 func TestJPSlotDroppedWhenXTKSRunsOut(t *testing.T) {
-	var buf bytes.Buffer
+	var buf lockedBuffer
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })

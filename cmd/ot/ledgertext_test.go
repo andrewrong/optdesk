@@ -64,14 +64,14 @@ func ledgerRows(t *testing.T) []store.FlexTradeRow {
 
 // ledgerApp is an app whose ledger store holds rows of alias a; the replay is the real rule and no mark reader
 // is wired, so the open positions print no_mark.
-func ledgerApp(t *testing.T, rows []store.FlexTradeRow) (*app, *bytes.Buffer) {
+func ledgerApp(t *testing.T, rows []store.FlexTradeRow) (*app, *lockedBuffer) {
 	t.Helper()
 	a, _ := testApp(t, ledgerDSNLine)
 	a.deps.newClock = func() clock.Clock { return fakeClock{time.Date(2026, 4, 1, 2, 0, 0, 0, time.UTC)} }
 	a.deps.newOptionLedger = optionledger.New
 	st := &ledgerFakeStore{aliases: []string{"a"}, rows: map[string][]store.FlexTradeRow{"a": rows}}
 	a.deps.openOptionLedgerStore = func(context.Context, string) (store.OptionLedgerStore, error) { return st, nil }
-	return a, a.stdout.(*bytes.Buffer)
+	return a, a.stdout.(*lockedBuffer)
 }
 
 func runLedger(t *testing.T, args ...string) string {

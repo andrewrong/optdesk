@@ -45,7 +45,7 @@ func (l *notifyLedger) Close() error { l.mu.Lock(); l.closed++; l.mu.Unlock(); r
 type notifyRig struct {
 	a     *app
 	out   *bytes.Buffer
-	errb  *bytes.Buffer
+	errb  *lockedBuffer
 	sl    *notifyLedger
 	fence *fakeInstFence
 	sent  *[]string
