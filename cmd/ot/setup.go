@@ -26,8 +26,8 @@ func runSetup(a *app, args []string) error {
 	if err := a.deps.setup(context.Background(), cfg); err != nil {
 		return fmt.Errorf("setup pg failed; the error text is withheld because it may hold %s", store.AdminDSNEnv)
 	}
-	if a.getenv("CREW_SECRETS") != "" && a.getenv("CREW_SERVICE") != "" {
-		reportServiceEnv(a, cfg.Home)
+	if svcPath := a.serviceEnvPath(); svcPath != "" {
+		reportServiceEnv(a, cfg.Home, svcPath)
 	}
 	a.log.Info("setup pg done", "component", "ot", "status", "ok")
 	return nil
@@ -40,12 +40,11 @@ const pgDSNPrefix = "OT_PG_DSN_"
 // that the file lacks or holds with another value. It does not go through the logger (its whitelist drops these
 // attributes), never prints a value, writes nothing to either file, and a read error is printed as a line with
 // the path and the error text, never failing the command (the roles are already set up).
-func reportServiceEnv(a *app, home string) {
+func reportServiceEnv(a *app, home, svcPath string) {
 	read := a.deps.readEnv
 	if read == nil {
 		read = defaultReadEnv
 	}
-	svcPath := a.getenv("CREW_SECRETS") + string(os.PathSeparator) + a.getenv("CREW_SERVICE") + ".env"
 	homePath := home + string(os.PathSeparator) + ".env"
 	homeEnv, err := read(homePath)
 	if err != nil {
