@@ -1,0 +1,7 @@
+series_id	observation_date	value	unit
+DGS3MO	2026-12-15	4.39	percent
+DGS3MO	2026-12-16	4.39	percent
+DGS3MO	2026-12-17	4.4	percent
+DGS3MO	2026-12-18	4.42	percent
+DGS3MO	2026-12-21	4.45	percent
+DGS3MO	2026-12-22	4.45	percent

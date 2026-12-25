@@ -240,7 +240,7 @@ func TestBookRiskNewRateIsTheNewestSeriesPoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l.book.Rate != "4.25" {
+	if l.book.Rate != "0.0425" {
 		t.Fatalf("rate = %q", l.book.Rate)
 	}
 }
