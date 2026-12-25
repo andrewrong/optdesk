@@ -146,6 +146,8 @@ type siteReaders struct {
 	// days is the reader of obs.option_day behind the coverage column of option_tracking_page, opened with the pages
 	// line (nil: no opener or the demo profile; the column is the gap no_reader).
 	days optionday.DayReader
+	// chains keeps the option chains read through days for the life of the process (nil: the demo profile).
+	chains *chainCache
 
 	// hours is the reader of the hours notices of the home overview, opened with the pages line (nil: the demo
 	// profile or a failed open; the overview then shows no notice).
@@ -332,6 +334,7 @@ func openSiteReaders(ctx context.Context, a *app) (siteReaders, func(), error) {
 	rd := siteReaders{
 		macroEvents: events,
 		hours:       openHoursReader(ctx, dsn, track),
+		chains:      newChainCache(a.log),
 		days:        days, bars: bars, fx: fx, dividends: dividends, marks: openMarkReader(ctx, a, dsn, track),
 		series: ser, eod: eod, quotes: quotes, catalog: catalog, terms: terms, names: names, view: view,
 		cands: opt.cands, noticeAccount: opt.account, earnings: opt.earn, owner: owner, underlying: under, jobReq: jobReq, jobRuns: jobRuns,
