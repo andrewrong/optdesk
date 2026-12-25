@@ -685,3 +685,6 @@ const (
 	zhOvQuoteTime      = "报价时间"
 	zhOvQuote          = "报价"
 )
+
+// zhQuoteBetween separates the quote lines of two share classes on the company page.
+const zhQuoteBetween = "；"

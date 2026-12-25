@@ -5,7 +5,9 @@ import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/company_page'
 import { CashBlock } from './CashBlock'
 import { HealthBlock } from './HealthBlock'
+import { PositionBlock } from './PositionBlock'
 import { PriceBlock } from './PriceBlock'
+import { PutsBlock } from './PutsBlock'
 import { QuartersBlock } from './QuartersBlock'
 import { BlockLink } from './Section'
 import { SummaryBlock } from './SummaryBlock'
@@ -27,7 +29,7 @@ function SourcesBlock({ sources }: { sources: Sources }) {
 }
 
 export function CompanyPage({ payload }: { payload: Payload }) {
-  const { header, summary, health, price, cash, quarters, sources } = payload
+  const { header, summary, health, price, cash, quarters, position, puts, sources } = payload
   return (
     <div className="mx-auto flex max-w-240 flex-col gap-4 tabular-nums">
       {header === null ? (
@@ -59,6 +61,8 @@ export function CompanyPage({ payload }: { payload: Payload }) {
       {price === null ? null : <PriceBlock price={price} />}
       {cash === null ? null : <CashBlock cash={cash} />}
       {quarters === null ? null : <QuartersBlock quarters={quarters} />}
+      {position === null ? null : <PositionBlock position={position} />}
+      {puts === null ? null : <PutsBlock puts={puts} />}
       {sources === null ? null : <SourcesBlock sources={sources} />}
     </div>
   )

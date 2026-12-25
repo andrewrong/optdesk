@@ -4,16 +4,59 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 )
 
 // What the fill pass (fill_pass.go) reads: the progress rows, the stored days and the session calendar.
+
+// addConfirmed adds to valued the days of days that the ledger confirms have no value: marked no_value and not open
+// (noValueOpen). The source answered them, so they are no gap and are not asked again. A set with contracts is left to
+// its noValue view: its ledger days are the days of the runs, not of the values. The noValue view of another set holds
+// only the rows stored without a value, so the ledger counts for it too.
+func (h *consoleHost) addConfirmed(ctx context.Context, set fillSet, days, valued map[string][]contracts.Day) error {
+	if set.contracts != nil || h.ledger == nil {
+		return nil
+	}
+	lacking := map[contracts.Day][]string{}
+	for subject, expected := range days {
+		for _, d := range expected {
+			if _, found := slices.BinarySearch(valued[subject], d); !found {
+				lacking[d] = append(lacking[d], subject)
+			}
+		}
+	}
+	for _, day := range slices.Sorted(maps.Keys(lacking)) {
+		present, err := h.ledger.Present(ctx, day)
+		if err != nil {
+			return fmt.Errorf("read the marks of %s: %w", day, err)
+		}
+		var runs []store.Run
+		for _, subject := range lacking[day] {
+			k := contracts.ExpectedKey{DatasetID: set.dataset, SubjectKey: subject}
+			if present[k] != store.StatusNoValue {
+				continue
+			}
+			if runs == nil {
+				if runs, err = h.ledger.Runs(ctx, day); err != nil {
+					return fmt.Errorf("read the runs of %s: %w", day, err)
+				}
+			}
+			if !noValueOpen(newestRunOf(runs, k)) {
+				i, _ := slices.BinarySearch(valued[subject], day)
+				valued[subject] = slices.Insert(valued[subject], i, day)
+			}
+		}
+	}
+	return nil
+}
 
 // fillState is what one pass reads of a set.
 type fillState struct {
@@ -27,6 +70,15 @@ type fillState struct {
 func (s fillState) expected(subject string) []contracts.Day {
 	i, _ := slices.BinarySearch(s.days[subject], s.start[subject])
 	return s.days[subject][i:]
+}
+
+// expectedAll is expected of each of the subjects.
+func (s fillState) expectedAll(subjects []string) map[string][]contracts.Day {
+	out := map[string][]contracts.Day{}
+	for _, subject := range subjects {
+		out[subject] = s.expected(subject)
+	}
+	return out
 }
 
 // load reads the progress rows of the subjects, the days that have a value and the expected days up to due.
@@ -59,9 +111,11 @@ func (p *fillPass) load(ctx context.Context, set fillSet, subjects []string, due
 		first = min(first, start)
 	}
 	if set.contracts == nil {
-		st.days, err = p.expectedDays(ctx, set, subjects, first, due, today)
+		if st.days, err = p.expectedDays(ctx, set, subjects, first, due, today); err != nil {
+			return st, err
+		}
 	}
-	return st, err
+	return st, nil
 }
 
 // expectedDays are the days up to to each subject should have: the days of its contract from the start of the

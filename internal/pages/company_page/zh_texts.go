@@ -39,7 +39,6 @@ const (
 	fmtStillShort    = "还差 %s"
 	fmtAlreadyBelow  = "已低 %s"
 	fmtCardBuyNote   = "现价 %s，买入区 %s–%s"
-	textNoPosition   = "仓位还没接到这一页。"
 	fmtTimes         = "%s 倍"
 	fmtPENote        = "最近 4 季净利 %s（%s 到 %s），按 %s收盘价"
 	fmtPEBasis       = "财报截至 %s，按 %s收盘价"
@@ -239,4 +238,60 @@ const (
 	fullStop    = "。"
 	whatRevenue = "营收"
 	whatIncome  = "净利"
+)
+
+const (
+	titlePosition      = "我有多少，再卖 put 会不会太重？"
+	labelNow           = "现在"
+	labelAssigned      = "put 全部被指派后"
+	fmtShareNow        = "现在占净值 %s。"
+	fmtShareOnePut     = "已卖的 %s 份 %s put 如果被指派，会升到 %s。"
+	fmtShareManyPuts   = "已卖的 %s 份 put 如果全部被指派，会升到 %s。"
+	textSharesNoPut    = "没有已卖出的 put。"
+	fmtBarEnd          = "条的最右端是 %s。深蓝是股票，浅蓝是被指派后新增的部分。"
+	fmtCardShares      = "%s 股，占净值 %s"
+	textCardNoShares   = "没有持股"
+	fmtLeftOut         = "%d 个账户没有算进来。"
+	fmtLeftNoRate      = "%d 个账户没有算进来，其中有账户缺汇率。"
+	fmtUnread          = "%d 个账户的持仓读不出来，没有算进来。"
+	fmtClosedLegs      = "疑似已平仓 %d 条，没有算进指派后的比例：%s。"
+	closedLegSeparator = "、"
+)
+
+const (
+	textNoHoldingReader = "这里没有接上账户数据。"
+	textNoAccountData   = "没有账户数据，算不出占全家净值的比例。"
+	textAccountsRead    = "读取账户数据失败。"
+	textNoHoldingRate   = "缺汇率，算不出占全家净值的比例。"
+	textNoHoldingQuote  = "缺这家公司股票的价格，算不出市值。"
+)
+
+const (
+	titlePuts          = "想卖 put，卖哪张？"
+	textPutsNoReader   = "这里没有接上候选数据。"
+	textPutsRead       = "读取候选合约失败。"
+	textPutsNone       = "没有候选：最近几天的扫描里没有这家公司的 put。"
+	fmtPutsNoneFit     = "没有适合的合约（扫描到 %d 张）。"
+	textPutsNoZone     = "没有买入区，按年化从高到低列出适合的合约。"
+	textPutsNoneInZone = "没有落在买入区里的合约。下面是年化最高的适合合约，被指派会用高于买入区的价格接货。"
+	fmtPutsFirst       = "真想接股票，选 %s：被指派就在买入区里，年化 %s。"
+	fmtPutsDearer      = "%s 年化更高，代价是可能用高于买入区的价格接货。"
+	textAnd            = " 和 "
+	fmtContract        = "%s · %s"
+	textInZone         = "在区内"
+	fmtOverZone        = "高 %s"
+	markCrossing       = "跨财报"
+	fmtPutsQuote       = "报价：%s。"
+	textPutsNoReport   = "下次财报日期未知。"
+	fmtPutsCrossing    = "标“跨财报”的合约，下次财报 %s 在到期日之前。"
+	fmtPutsBefore      = "%d 张都在下次财报 %s之前到期。"
+	fmtAllPuts         = "看全部 %d 张"
+)
+
+const (
+	headContract = "行权价 · 到期"
+	headPremium  = "收到"
+	headYield    = "年化"
+	headBelow    = "比现价低"
+	headZone     = "对比买入区"
 )

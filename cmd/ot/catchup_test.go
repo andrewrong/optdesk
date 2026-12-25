@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -153,12 +154,13 @@ func TestCatchUpPassStopsAtCap(t *testing.T) {
 			t.Fatalf("third pass enqueued %+v", e)
 		}
 	}
-	seen := map[jobrequest.Request]bool{}
+	seen := map[string]bool{}
 	for _, e := range r.post.enqueued {
-		if seen[e] {
+		if id := fmt.Sprint(e); seen[id] {
 			t.Fatalf("request %+v enqueued twice", e)
+		} else {
+			seen[id] = true
 		}
-		seen[e] = true
 	}
 }
 

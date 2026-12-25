@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +32,7 @@ func (s *Store) Close() error {
 }
 
 const viewColumns = `id, job_id, to_char(session_day, 'YYYY-MM-DD'), force, requested_at, state, started_at,
-	finished_at, reason, hold_job, hold_at, withdrawn_at, keys, scope`
+	finished_at, reason, hold_job, hold_at, withdrawn_at, keys, scope, subjects`
 
 func scanRow(r pgx.Row) (jobrequest.Row, error) {
 	var (
@@ -38,13 +40,17 @@ func scanRow(r pgx.Row) (jobrequest.Row, error) {
 		state                        string
 		started, finished, hold, wdr *time.Time
 		keys                         []byte
+		subjects                     string
 	)
 	err := r.Scan(&row.ID, &row.Request.JobID, &row.Request.Day, &row.Request.Force, &row.RequestedAt, &state,
-		&started, &finished, &row.Reason, &row.HoldJob, &hold, &wdr, &keys, &row.Request.Scope)
+		&started, &finished, &row.Reason, &row.HoldJob, &hold, &wdr, &keys, &row.Request.Scope, &subjects)
 	if err != nil {
 		return jobrequest.Row{}, err
 	}
 	row.State = jobrequest.State(state)
+	if subjects != "" {
+		row.Request.Subjects = strings.Split(subjects, "\n")
+	}
 	row.StartedAt, row.FinishedAt, row.HoldAt, row.WithdrawnAt = orZero(started), orZero(finished), orZero(hold), orZero(wdr)
 	if row.Lines, err = decodeKeys(keys); err != nil {
 		return jobrequest.Row{}, err
@@ -93,19 +99,27 @@ func (s *Store) Get(ctx context.Context, id int64) (jobrequest.Row, bool, error)
 	return rows[0], true, nil
 }
 
+// storedSubjects is the subjects column of a list: one subject per line, sorted and without repeats, so that the
+// same list is the same text.
+func storedSubjects(subjects []string) string {
+	sorted := slices.Clone(subjects)
+	slices.Sort(sorted)
+	return strings.Join(slices.Compact(sorted), "\n")
+}
+
 // Queued returns up to limit queued requests, oldest first; a withdrawn one shows its WithdrawnAt.
 func (s *Store) Queued(ctx context.Context, limit int) ([]jobrequest.Row, error) {
 	return s.selectRows(ctx, `WHERE state = 'queued' ORDER BY id LIMIT $1`, limit)
 }
 
-const insertRequest = `INSERT INTO settings.job_request (job_id, session_day, force, scope) VALUES ($1, $2::date, $3, $4)
-	ON CONFLICT DO NOTHING RETURNING id`
+const insertRequest = `INSERT INTO settings.job_request (job_id, session_day, force, scope, subjects)
+	VALUES ($1, $2::date, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id`
 
-// Enqueue stores the request unless an open one of the same job, day, force and scope exists.
+// Enqueue stores the request unless an open one of the same job, day, force, scope and subjects exists.
 func (s *Store) Enqueue(ctx context.Context, r jobrequest.Request) (jobrequest.Enqueued, error) {
 	for attempt := range 2 {
 		var id int64
-		err := s.pool.QueryRow(ctx, insertRequest, r.JobID, r.Day, r.Force, r.Scope).Scan(&id)
+		err := s.pool.QueryRow(ctx, insertRequest, r.JobID, r.Day, r.Force, r.Scope, storedSubjects(r.Subjects)).Scan(&id)
 		if err == nil {
 			row, _, err := s.Get(ctx, id)
 			if err != nil {
@@ -140,7 +154,7 @@ func (s *Store) Enqueue(ctx context.Context, r jobrequest.Request) (jobrequest.E
 	return jobrequest.Enqueued{Outcome: jobrequest.EnqueueBusy}, nil
 }
 
-// readOpen reads the open row of the request's job, day, force and scope with its withdrawal in one transaction.
+// readOpen reads the open row of the request's job, day, force, scope and subjects with its withdrawal in one transaction.
 func (s *Store) readOpen(ctx context.Context, r jobrequest.Request) (jobrequest.Row, bool, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -148,8 +162,8 @@ func (s *Store) readOpen(ctx context.Context, r jobrequest.Request) (jobrequest.
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	row, err := scanRow(tx.QueryRow(ctx, `SELECT `+viewColumns+` FROM rd.job_request_r1
-		WHERE job_id = $1 AND session_day = $2::date AND force = $3 AND scope = $4 AND state IN ('queued', 'running')`,
-		r.JobID, r.Day, r.Force, r.Scope))
+		WHERE job_id = $1 AND session_day = $2::date AND force = $3 AND scope = $4 AND subjects = $5
+		AND state IN ('queued', 'running')`, r.JobID, r.Day, r.Force, r.Scope, storedSubjects(r.Subjects)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return jobrequest.Row{}, false, nil
 	}

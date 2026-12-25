@@ -15,6 +15,8 @@ type pageVM struct {
 	Price         *priceVM    `json:"price"`
 	Cash          *cashVM     `json:"cash"`
 	Quarters      *quartersVM `json:"quarters"`
+	Position      *positionVM `json:"position"`
+	Puts          *putsVM     `json:"puts"`
 	Sources       *sourcesVM  `json:"sources"`
 	Gaps          []gapVM     `json:"gaps"`
 }
@@ -161,4 +163,43 @@ type sourcesVM struct {
 	Title string   `json:"title"`
 	Lines []string `json:"lines"`
 	Link  *linkVM  `json:"link"`
+}
+
+// exposureBarVM is one bar of the family share; Stock and Added are percentages of the bar, as text.
+type exposureBarVM struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Text  string `json:"text"`
+	Stock string `json:"stock"`
+	Added string `json:"added"`
+}
+
+type positionVM struct {
+	Title    string          `json:"title"`
+	Sentence string          `json:"sentence"`
+	Reason   string          `json:"reason"`
+	Bars     []exposureBarVM `json:"bars"`
+	Footnote string          `json:"footnote"`
+	Notes    []string        `json:"notes"`
+}
+
+// putRowVM is one short put; Tone says whether the zone text is good.
+type putRowVM struct {
+	Contract string `json:"contract"`
+	Mark     string `json:"mark"`
+	Premium  string `json:"premium"`
+	Yield    string `json:"yield"`
+	Below    string `json:"below"`
+	Zone     string `json:"zone"`
+	Tone     string `json:"tone"`
+}
+
+type putsVM struct {
+	Title    string     `json:"title"`
+	Sentence string     `json:"sentence"`
+	Reason   string     `json:"reason"`
+	Columns  []string   `json:"columns"`
+	Rows     []putRowVM `json:"rows"`
+	Footnote string     `json:"footnote"`
+	Link     *linkVM    `json:"link"`
 }

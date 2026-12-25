@@ -1,0 +1,25 @@
+id	job_id	session_day	force	requested_at	finished_at	subject	mark	attempt
+3318	iv_history_jp	2026-06-25	f	2026-12-25 13:06:00.634013+08	2026-12-25 13:12:32.480374+08	market.iv_ibkr|underlying|6981	no_value	10
+3322	iv_history_jp	2026-09-09	f	2026-12-25 13:06:00.748984+08	2026-12-25 13:16:31.821554+08	market.iv_ibkr|underlying|9501	no_value	10
+3336	iv_history_jp	2026-06-25	f	2026-12-25 13:18:00.471445+08	2026-12-25 13:25:00.77248+08	market.iv_ibkr|underlying|6981	no_value	11
+3340	iv_history_jp	2026-09-09	f	2026-12-25 13:18:00.574049+08	2026-12-25 13:28:36.227709+08	market.iv_ibkr|underlying|9501	no_value	11
+3352	iv_history_jp	2026-06-25	f	2026-12-25 13:52:00.661488+08	2026-12-25 14:00:24.325888+08	market.iv_ibkr|underlying|6981	no_value	12
+3356	iv_history_jp	2026-09-09	f	2026-12-25 13:52:00.84996+08	2026-12-25 14:04:00.766839+08	market.iv_ibkr|underlying|9501	no_value	12
+3368	iv_history_jp	2026-06-25	f	2026-12-25 14:15:00.51957+08	2026-12-25 14:22:50.840841+08	market.iv_ibkr|underlying|6981		13
+3372	iv_history_jp	2026-09-09	f	2026-12-25 14:15:00.631174+08	2026-12-25 14:26:10.749489+08	market.iv_ibkr|underlying|9501	no_value	13
+3386	iv_history_jp	2026-06-25	f	2026-12-25 14:30:43.437048+08	2026-12-25 14:38:06.457063+08	market.iv_ibkr|underlying|6981	no_value	14
+3390	iv_history_jp	2026-09-09	f	2026-12-25 14:30:43.543149+08	2026-12-25 14:41:56.708146+08	market.iv_ibkr|underlying|9501	no_value	14
+3397	iv_history_jp	2026-06-25	f	2026-12-25 15:20:30.378212+08	2026-12-25 15:22:20.897152+08	market.iv_ibkr|underlying|6981		15
+3401	iv_history_jp	2026-09-09	f	2026-12-25 15:20:30.484691+08	2026-12-25 15:26:46.58618+08	market.iv_ibkr|underlying|9501		15
+3405	iv_history_jp	2026-06-25	f	2026-12-25 15:26:25.489172+08	2026-12-25 15:30:17.846789+08	market.iv_ibkr|underlying|6981		16
+3422	iv_history_jp	2026-06-25	f	2026-12-25 15:32:44.971051+08	2026-12-25 15:41:45.46339+08	market.iv_ibkr|underlying|6981	no_value	17
+3425	iv_history_jp	2026-09-09	f	2026-12-25 15:32:45.046321+08	2026-12-25 15:44:45.415625+08	market.iv_ibkr|underlying|9501	no_value	16
+3439	iv_history_jp	2026-06-25	f	2026-12-25 15:50:04.427604+08	2026-12-25 15:59:04.71092+08	market.iv_ibkr|underlying|6981	no_value	18
+3442	iv_history_jp	2026-09-09	f	2026-12-25 15:50:04.502903+08	2026-12-25 16:01:20.727284+08	market.iv_ibkr|underlying|9501	no_value	17
+3454	iv_history_jp	2026-06-25	f	2026-12-25 16:00:00.558569+08	2026-12-25 16:12:08.516262+08	market.iv_ibkr|underlying|6981	no_value	19
+3469	iv_history_jp	2026-06-25	f	2026-12-25 16:25:36.846611+08	2026-12-25 16:34:30.98951+08	market.iv_ibkr|underlying|6981	no_value	20
+3473	iv_history_jp	2026-09-09	f	2026-12-25 16:25:36.945497+08	2026-12-25 16:38:37.122912+08	market.iv_ibkr|underlying|9501	no_value	18
+3485	iv_history_jp	2026-06-25	f	2026-12-25 16:40:41.713366+08	2026-12-25 16:49:41.901441+08	market.iv_ibkr|underlying|6981	no_value	21
+3489	iv_history_jp	2026-09-09	f	2026-12-25 16:40:41.836786+08	2026-12-25 16:54:31.795035+08	market.iv_ibkr|underlying|9501		19
+3503	iv_history_jp	2026-06-25	f	2026-12-25 17:02:36.85426+08	2026-12-25 17:07:07.146683+08	market.iv_ibkr|underlying|6981	no_value	22
+3505	iv_history_jp	2026-09-09	f	2026-12-25 17:02:36.909918+08	2026-12-25 17:08:07.397512+08	market.iv_ibkr|underlying|9501	no_value	20

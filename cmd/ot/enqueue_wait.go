@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -191,11 +192,16 @@ func enqueueOnce(ctx context.Context, st jobrequest.Poster, r jobrequest.Request
 	}
 	for _, row := range recent {
 		open := row.State == jobrequest.StateQueued || row.State == jobrequest.StateRunning
-		if open && row.Request == r && row.WithdrawnAt.IsZero() {
+		if open && sameRequest(row.Request, r) && row.WithdrawnAt.IsZero() {
 			return jobrequest.Enqueued{Row: row, Outcome: jobrequest.EnqueueExisting}, nil
 		}
 	}
 	return st.Enqueue(ctx, r)
+}
+
+// sameRequest reports whether a and b ask for the same run.
+func sameRequest(a, b jobrequest.Request) bool {
+	return a.JobID == b.JobID && a.Day == b.Day && a.Force == b.Force && a.Scope == b.Scope && slices.Equal(a.Subjects, b.Subjects)
 }
 
 // openTwinWindow is how many recent requests enqueueOnce reads to find an open twin.

@@ -33,12 +33,13 @@ func init() {
 
 // buildCompanyPage builds company_page per request; the company is the query parameter c. No option reader is
 // passed: the page reads no option chain.
-func buildCompanyPage(ctx context.Context, _ *app, clk clock.Clock, dayFlag string, rd siteReaders) ([]byte, error) {
+func buildCompanyPage(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd siteReaders) ([]byte, error) {
 	day, err := dayOrDefault(clk, dayFlag)
 	if err != nil {
 		return nil, err
 	}
 	in := companyPageInput(rd, day, clk.Now().UTC())
+	withCompanyOwn(a, clk, rd, &in)
 	in.Key = queryOf(ctx).Get(companyQuartersQuery)
 	return company_page.Build(ctx, in)
 }

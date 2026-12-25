@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -27,14 +28,14 @@ type fakePoster struct {
 	getErr    error
 	outcome   jobrequest.EnqueueOutcome // forced outcome when set
 	known     map[int64]bool
-	open      map[jobrequest.Request]int64
+	open      map[string]int64
 	enqueued  []jobrequest.Request
 	withdrawn []int64
 	next      int64
 }
 
 func newFakePoster() *fakePoster {
-	return &fakePoster{known: map[int64]bool{7: true}, open: map[jobrequest.Request]int64{}, next: 100}
+	return &fakePoster{known: map[int64]bool{7: true}, open: map[string]int64{}, next: 100}
 }
 
 func (f *fakePoster) Recent(context.Context, int) ([]jobrequest.Row, error) { return nil, f.getErr }
@@ -56,11 +57,11 @@ func (f *fakePoster) Enqueue(_ context.Context, r jobrequest.Request) (jobreques
 	if f.outcome != 0 {
 		return jobrequest.Enqueued{Row: jobrequest.Row{ID: 5}, Outcome: f.outcome}, nil
 	}
-	if id, ok := f.open[r]; ok {
+	if id, ok := f.open[fmt.Sprint(r)]; ok {
 		return jobrequest.Enqueued{Row: jobrequest.Row{ID: id}, Outcome: jobrequest.EnqueueExisting}, nil
 	}
 	f.next++
-	f.open[r] = f.next
+	f.open[fmt.Sprint(r)] = f.next
 	return jobrequest.Enqueued{Row: jobrequest.Row{ID: f.next}, Outcome: jobrequest.EnqueueCreated}, nil
 }
 

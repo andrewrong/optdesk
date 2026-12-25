@@ -5,7 +5,7 @@
   "description": "View model of one company: what answers whether it is worth buying, block by block in the order of the design. A block without data says why. Every figure and text is written by the builder; the view computes nothing.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "schema_version", "run_id", "built_at", "company", "choices", "header", "summary", "health", "price", "cash", "quarters", "sources", "gaps"],
+  "required": ["schema", "schema_version", "run_id", "built_at", "company", "choices", "header", "summary", "health", "price", "cash", "quarters", "position", "puts", "sources", "gaps"],
   "properties": {
     "schema": {"const": "company_page", "type": "string"},
     "schema_version": {"const": 1, "type": "integer"},
@@ -19,6 +19,8 @@
     "price": {"oneOf": [{"$ref": "#/$defs/Price"}, {"type": "null"}]},
     "cash": {"oneOf": [{"$ref": "#/$defs/Cash"}, {"type": "null"}]},
     "quarters": {"oneOf": [{"$ref": "#/$defs/Quarters"}, {"type": "null"}]},
+    "position": {"oneOf": [{"$ref": "#/$defs/Position"}, {"type": "null"}]},
+    "puts": {"oneOf": [{"$ref": "#/$defs/Puts"}, {"type": "null"}]},
     "sources": {"oneOf": [{"$ref": "#/$defs/Sources"}, {"type": "null"}]},
     "gaps": {"type": "array", "items": {"$ref": "#/$defs/Gap"}}
   },
@@ -44,6 +46,10 @@
     "Cash": {"type": "object", "additionalProperties": false, "required": ["title", "sentence", "reason", "rows", "footnote", "note"], "properties": {"title": {"$ref": "#/$defs/Text"}, "sentence": {"$ref": "#/$defs/Optional"}, "reason": {"$ref": "#/$defs/Optional"}, "rows": {"type": "array", "items": {"$ref": "#/$defs/CashRow"}}, "footnote": {"$ref": "#/$defs/Optional"}, "note": {"$ref": "#/$defs/Optional"}}},
     "Bar": {"type": "object", "additionalProperties": false, "required": ["label", "revenue_text", "revenue_height", "income_text", "income_height", "latest"], "properties": {"label": {"$ref": "#/$defs/Text"}, "revenue_text": {"$ref": "#/$defs/Text"}, "revenue_height": {"$ref": "#/$defs/Text"}, "income_text": {"$ref": "#/$defs/Text"}, "income_height": {"$ref": "#/$defs/Text"}, "latest": {"type": "boolean"}}},
     "Quarters": {"type": "object", "additionalProperties": false, "required": ["title", "sentence", "reason", "bars", "footnote", "link"], "properties": {"title": {"$ref": "#/$defs/Text"}, "sentence": {"$ref": "#/$defs/Optional"}, "reason": {"$ref": "#/$defs/Optional"}, "bars": {"type": "array", "items": {"$ref": "#/$defs/Bar"}}, "footnote": {"$ref": "#/$defs/Optional"}, "link": {"oneOf": [{"$ref": "#/$defs/Link"}, {"type": "null"}]}}},
+    "ExposureBar": {"type": "object", "additionalProperties": false, "required": ["key", "label", "text", "stock", "added"], "properties": {"key": {"type": "string", "enum": ["now", "assigned"]}, "label": {"$ref": "#/$defs/Text"}, "text": {"$ref": "#/$defs/Text"}, "stock": {"$ref": "#/$defs/Text"}, "added": {"$ref": "#/$defs/Optional"}}},
+    "Position": {"type": "object", "additionalProperties": false, "required": ["title", "sentence", "reason", "bars", "footnote", "notes"], "properties": {"title": {"$ref": "#/$defs/Text"}, "sentence": {"$ref": "#/$defs/Optional"}, "reason": {"$ref": "#/$defs/Optional"}, "bars": {"type": "array", "items": {"$ref": "#/$defs/ExposureBar"}}, "footnote": {"$ref": "#/$defs/Optional"}, "notes": {"type": "array", "items": {"$ref": "#/$defs/Text"}}}},
+    "PutRow": {"type": "object", "additionalProperties": false, "required": ["contract", "mark", "premium", "yield", "below", "zone", "tone"], "properties": {"contract": {"$ref": "#/$defs/Text"}, "mark": {"$ref": "#/$defs/Optional"}, "premium": {"$ref": "#/$defs/Text"}, "yield": {"$ref": "#/$defs/Optional"}, "below": {"$ref": "#/$defs/Optional"}, "zone": {"$ref": "#/$defs/Text"}, "tone": {"type": "string", "enum": ["good", "none"]}}},
+    "Puts": {"type": "object", "additionalProperties": false, "required": ["title", "sentence", "reason", "columns", "rows", "footnote", "link"], "properties": {"title": {"$ref": "#/$defs/Text"}, "sentence": {"$ref": "#/$defs/Optional"}, "reason": {"$ref": "#/$defs/Optional"}, "columns": {"type": "array", "items": {"$ref": "#/$defs/Text"}}, "rows": {"type": "array", "items": {"$ref": "#/$defs/PutRow"}}, "footnote": {"$ref": "#/$defs/Optional"}, "link": {"oneOf": [{"$ref": "#/$defs/Link"}, {"type": "null"}]}}},
     "Sources": {"type": "object", "additionalProperties": false, "required": ["title", "lines", "link"], "properties": {"title": {"$ref": "#/$defs/Text"}, "lines": {"type": "array", "items": {"$ref": "#/$defs/Text"}}, "link": {"oneOf": [{"$ref": "#/$defs/Link"}, {"type": "null"}]}}}
   }
 }

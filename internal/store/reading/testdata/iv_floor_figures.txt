@@ -1,0 +1,7 @@
+name	subject	day	state	value
+market.ivp_ibkr	6981	2026-12-24	ok	0.757937000000
+market.ivr_ibkr	6981	2026-12-24	ok	0.575638000000
+market.vol_edge	6981	2026-12-24	ok	-0.094446000000
+market.ivp_ibkr	9501	2026-12-24	ok	0.714286000000
+market.ivr_ibkr	9501	2026-12-24	ok	0.000000000000
+market.vol_edge	9501	2026-12-24	ok	-0.247958000000

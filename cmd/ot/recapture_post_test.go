@@ -25,7 +25,7 @@ func TestRecapturePostEnqueuesUnderlying(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 	want := []jobrequest.Request{{JobID: "option_recapture", Day: "2026-11-06", Scope: "AAPL"}}
-	if len(fp.enqueued) != 1 || fp.enqueued[0] != want[0] {
+	if len(fp.enqueued) != 1 || !sameRequest(fp.enqueued[0], want[0]) {
 		t.Fatalf("enqueued %+v, want %+v", fp.enqueued, want)
 	}
 	// the same click again is the same open request: nothing new is stored.
@@ -44,7 +44,7 @@ func TestRecapturePostEnqueuesMarket(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 	want := jobrequest.Request{JobID: "option_recapture_jp", Day: "2026-11-06"}
-	if len(fp.enqueued) != 1 || fp.enqueued[0] != want {
+	if len(fp.enqueued) != 1 || !sameRequest(fp.enqueued[0], want) {
 		t.Fatalf("enqueued %+v, want %+v", fp.enqueued, want)
 	}
 }

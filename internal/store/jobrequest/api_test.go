@@ -2,6 +2,7 @@ package jobrequest_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ type fakePoster struct{ fakeReader }
 
 func (p fakePoster) Enqueue(_ context.Context, req jobrequest.Request) (jobrequest.Enqueued, error) {
 	for _, r := range p.q.rows {
-		if r.Request == req && (r.State == jobrequest.StateQueued || r.State == jobrequest.StateRunning) {
+		if reflect.DeepEqual(r.Request, req) && (r.State == jobrequest.StateQueued || r.State == jobrequest.StateRunning) {
 			if p.q.withdrawn[r.ID] {
 				return jobrequest.Enqueued{Row: r, Outcome: jobrequest.EnqueueWithdrawing}, nil
 			}
