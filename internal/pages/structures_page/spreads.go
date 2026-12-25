@@ -141,7 +141,7 @@ func buildSpreads(ctx context.Context, c Config, alias string, day contracts.Day
 		vm.gapPage("failed", spreadsNoReader)
 		return json.Marshal(vm)
 	}
-	in, _, err := c.load(ctx, alias, day)
+	in, _, _, closed, err := c.loadIDs(ctx, alias, day)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,11 @@ func buildSpreads(ctx context.Context, c Config, alias string, day contracts.Day
 		vm.Sentence = spreadsSentenceHead + strconv.Itoa(len(vm.Groups[0].Structures)) + spreadsSentenceMid +
 			strconv.Itoa(singles) + spreadsSentenceTail
 	}
-	note := clip(spreadsNote + spreadsLegHeads)
+	note := spreadsNote + spreadsLegHeads
+	if line := shared.ClosedNote(closed); line != "" {
+		note = line + "; " + note // first, so that the length limit never cuts it off
+	}
+	note = clip(note)
 	vm.Note = &note
 	if gaps > 0 || len(res.Other) > 0 {
 		vm.RunStatus = "partial"

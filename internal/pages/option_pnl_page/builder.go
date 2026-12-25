@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute/optionattrapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -140,6 +141,7 @@ func buildAccounts(ctx context.Context, c Config, r store.SeriesReader, day cont
 		aliases = aliases[:maxAccounts]
 	}
 	seen := map[string]bool{}
+	var closed []string
 	for i, alias := range aliases {
 		g, err := gather(ctx, c, alias, day, r)
 		if err != nil {
@@ -154,7 +156,7 @@ func buildAccounts(ctx context.Context, c Config, r store.SeriesReader, day cont
 			vm.Accounts = append(vm.Accounts, gapAccount(alias, gp))
 			continue
 		}
-		a, err := buildAccount(c, alias, i, g, day)
+		a, gone, err := buildAccount(ctx, c, alias, i, g, day)
 		if err != nil {
 			return err
 		}
@@ -165,17 +167,22 @@ func buildAccounts(ctx context.Context, c Config, r store.SeriesReader, day cont
 			vm.Notes = append(vm.Notes, alias+": "+strconv.Itoa(g.longs)+longsTail)
 		}
 		vm.Accounts = append(vm.Accounts, a)
+		closed = append(closed, gone...)
+	}
+	if note := shared.ClosedNote(closed); note != "" {
+		vm.Notes = append(vm.Notes, fit(note))
 	}
 	return nil
 }
 
 // buildAccount attributes the lots of one alias and writes its books, cards and ledger. The books, the
-// cards, roll and the sample note use the card lots only; the ledger uses every ended lot.
-func buildAccount(c Config, alias string, idx int, g gathered, day contracts.Day) (accountView, error) {
-	a := accountView{Alias: alias, Books: []bookView{}, Lots: []lotView{}}
+// cards, roll and the sample note use the card lots only; the ledger uses every ended lot. closed names the
+// legs suspected closed that the cash due leaves out.
+func buildAccount(ctx context.Context, c Config, alias string, idx int, g gathered, day contracts.Day) (a accountView, closed []string, err error) {
+	a = accountView{Alias: alias, Books: []bookView{}, Lots: []lotView{}}
 	d, err := time.Parse(dayLayout, string(day))
 	if err != nil {
-		return a, fmt.Errorf("option_pnl_page: build day %q: %w", day, err)
+		return a, nil, fmt.Errorf("option_pnl_page: build day %q: %w", day, err)
 	}
 	all := make([]outcome, 0, len(g.lots))
 	var cards []outcome
@@ -184,7 +191,7 @@ func buildAccount(c Config, alias string, idx int, g gathered, day contracts.Day
 	for _, l := range g.lots {
 		o, err := attribute(c, l, g.rates)
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		all = append(all, o)
 		if l.pos.Status != statusOpen {
@@ -208,7 +215,7 @@ func buildAccount(c Config, alias string, idx int, g gathered, day contracts.Day
 	for n, o := range cards {
 		card, err := lotCard(c, fmt.Sprintf("a%dl%d", idx, n), alias, o, roll(o, cards))
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		a.Lots = append(a.Lots, card)
 	}
@@ -219,10 +226,10 @@ func buildAccount(c Config, alias string, idx int, g gathered, day contracts.Day
 		a.SampleNote = counts + sampleEnuf
 	}
 	a.Ledger = buildLedger(c, idx, d, all)
-	if a.CashDue, err = cashDueLines(c, idx, g.lots); err != nil {
-		return a, err
+	if a.CashDue, closed, err = cashDueLines(ctx, c, alias, day, idx, g.lots); err != nil {
+		return a, nil, err
 	}
-	return a, nil
+	return a, closed, nil
 }
 
 func safeID(s string, limit int) string {

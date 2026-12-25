@@ -55,6 +55,8 @@ type Config struct {
 	CurrentPrice func(ctx context.Context, symbol string) (shared.CurrentPrice, bool, error)
 	// Candidates gives the judgment of the candidate page on the day a short leg was opened; nil gives the detail no such block.
 	Candidates store.CandidateReader
+	// StillHeld drops the legs suspected closed before the structures are made; nil holds every ledger leg.
+	StillHeld shared.HeldFilter
 }
 
 // NewListPage is the structures_list page of alias.

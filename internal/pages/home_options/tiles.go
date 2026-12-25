@@ -22,8 +22,17 @@ const (
 	reasonQuote    = "missing_quote"
 
 	captionSep     = "; "
+	maxNoteRunes   = 200
 	unitStructures = "structures" // the schema's unit word; the count is of opening batches (see the captions)
 )
+
+// clip cuts s to the schema's limit of a note.
+func clip(s string) string {
+	if r := []rune(s); len(r) > maxNoteRunes {
+		return string(r[:maxNoteRunes-1]) + "…"
+	}
+	return s
+}
 
 // countFigure is the CountFigure of the schema.
 type countFigure struct {
@@ -52,6 +61,9 @@ func place(k *card, c Config, f figures, asOf string, rp replayed, d time.Time) 
 		k.Notes = append(k.Notes, noteMerged)
 	}
 	k.Gaps = append(k.Gaps, gapsOf(inc, f.pairs)...)
+	if note := shared.ClosedNote(rp.closed); note != "" {
+		k.Notes = append(k.Notes, clip(note))
+	}
 
 	k.Tiles.Sold = tile{
 		Label:   labelSold,
@@ -59,7 +71,7 @@ func place(k *card, c Config, f figures, asOf string, rp replayed, d time.Time) 
 		Caption: base + captionSep + fmt.Sprintf(textSoldYtd, month.SoldBatches, ytd.SoldBatches),
 	}
 	k.Tiles.PremiumMon = closedTile(ytd, month, base)
-	k.Tiles.OpenPremium = openTile(inc, base)
+	k.Tiles.OpenPremium = openTile(f.open, base)
 	k.Tiles.MaxLoss = lossTile(f, base)
 	k.Say, k.Series = sayNoSold, series(d, inc)
 	if f.income.Windows[1].KeptShare != "" || ytd.ClosedPremium != "0.0000" {

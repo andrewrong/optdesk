@@ -120,7 +120,7 @@ func buildList(ctx context.Context, c Config, alias string, day contracts.Day, a
 		vm.RunStatus, vm.Sentence, vm.Note = "failed", cannotReadText, new(noReaderNote)
 		return json.Marshal(vm)
 	}
-	in, closes, ids, err := c.loadIDs(ctx, alias, day)
+	in, closes, ids, closed, err := c.loadIDs(ctx, alias, day)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func buildList(ctx context.Context, c Config, alias string, day contracts.Day, a
 	mainCells.exDiv, mainCells.earnings = exDiv, in.Earnings
 	gaps := fillRows(&vm, res, mainCells, alias)
 	if alias == c.Aliases[0] {
-		more, err := c.addAccounts(ctx, &vm, alias, len(res.Structures)+len(res.Other), day, base)
+		more, err := c.addAccounts(ctx, &vm, alias, len(res.Structures)+len(res.Other), day, base, &closed)
 		if err != nil {
 			return nil, err
 		}
@@ -155,7 +155,21 @@ func buildList(ctx context.Context, c Config, alias string, day contracts.Day, a
 	if line := closeNote(res, closes); line != "" {
 		vm.Note = new(joinNote(vm.Note, line))
 	}
+	addClosedNote(&vm, closed)
 	return json.Marshal(vm)
+}
+
+// addClosedNote writes the line about the legs suspected closed. It goes first, so that the length limit of the
+// note never cuts it off.
+func addClosedNote(vm *viewModel, closed []string) {
+	line := shared.ClosedNote(closed)
+	if line == "" {
+		return
+	}
+	if vm.Note != nil {
+		line += "; " + *vm.Note
+	}
+	vm.Note = new(clip(line))
 }
 
 // closeNote is the line that names the price and day behind each distance of the page: one entry per

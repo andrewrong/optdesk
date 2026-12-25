@@ -161,7 +161,8 @@ func structuresConfig(a *app, rd siteReaders, aliases []string, buildID string, 
 		Ledger: rd.ledger, Account: rd.account, Eod: rd.eod, Sessions: rd.sessions, Terms: rd.terms,
 		Ledgers: rd.ledgers, Structures: rd.structures, Bars: rd.bars, Dividends: rd.dividends,
 		StockIDs: structuresStockIDs(rd), CurrentPrice: currentPriceFunc(price), Notices: structuresNotices(a, rd),
-		Underlying: rd.underlying, Earnings: rd.earnings, Candidates: rd.cands}
+		Underlying: rd.underlying, Earnings: rd.earnings, Candidates: rd.cands,
+		StillHeld: stillHeld(a, rd.account, rd.sessions, rd.ledger)}
 }
 
 // resultStockIDs is the stock-id reader of the result page, the same reader as the structures pages use; a nil

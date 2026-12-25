@@ -37,42 +37,45 @@ const (
 // load reads everything Evaluate needs through the readers of c, and the picked close of each held
 // underlying that has one. Ledger and Sessions are not nil.
 func (c Config) load(ctx context.Context, alias string, day contracts.Day) (compute.StructureInput, map[string]shared.Close, error) {
-	in, closes, _, err := c.loadIDs(ctx, alias, day)
+	in, closes, _, _, err := c.loadIDs(ctx, alias, day)
 	return in, closes, err
 }
 
-// loadIDs is load that also gives the instrument id of each held underlying it found (absent: none).
+// loadIDs is load that also gives the instrument id of each held underlying it found (absent: none) and the
+// names of the legs suspected closed, which in.Positions no longer holds.
 func (c Config) loadIDs(ctx context.Context, alias string, day contracts.Day) (compute.StructureInput,
-	map[string]shared.Close, map[string]int64, error) {
+	map[string]shared.Close, map[string]int64, []string, error) {
 	in := compute.StructureInput{Alias: alias, AsOf: day}
 	if c.Ledgers == nil || c.Structures == nil {
-		return in, nil, nil, errors.New("structures_page: no rule constructors")
+		return in, nil, nil, nil, errors.New("structures_page: no rule constructors")
 	}
 	trades, err := c.trades(ctx, alias)
 	if err != nil {
-		return in, nil, nil, err
+		return in, nil, nil, nil, err
 	}
 	in.SessionDays, err = c.sessionDays(ctx, day)
 	if err != nil {
-		return in, nil, nil, err
+		return in, nil, nil, nil, err
 	}
 	res := c.Ledgers().Replay(compute.LedgerInput{Alias: alias, Trades: trades, SessionDays: in.SessionDays, AsOf: day},
 		compute.LedgerParams{MarkMaxAgeSessions: markMaxAgeSessions})
-	in.Positions, in.Cycles = res.Positions, res.Cycles
+	var closed []string
+	in.Positions, closed = c.StillHeld.Apply(ctx, alias, day, res.Positions)
+	in.Cycles = res.Cycles
 	if err := c.capture(ctx, alias, &in); err != nil {
-		return in, nil, nil, err
+		return in, nil, nil, nil, err
 	}
 	stocks, err := c.stockIDs(ctx, in.Positions)
 	if err != nil {
-		return in, nil, nil, err
+		return in, nil, nil, nil, err
 	}
 	var closes map[string]shared.Close
 	in.Quotes, closes, err = c.quotes(ctx, in.Positions, stocks, day)
 	if err != nil {
-		return in, closes, stocks, err
+		return in, closes, stocks, closed, err
 	}
 	in.Earnings, err = c.earnings(ctx, in.Positions, day)
-	return in, closes, stocks, err
+	return in, closes, stocks, closed, err
 }
 
 // structureParams are the parameters of Evaluate; the numbers are those of optionstruct (Decision 13 and the
