@@ -103,7 +103,7 @@
         "key": "c102",
         "expiry": "2026-11-20",
         "strike": "62",
-        "yield_text": "年化 12.3456%",
+        "yield_text": "年化 12.3%",
         "premium": "权利金 1.20",
         "delta": "Δ −0.15",
         "volume": "成交量 10",
@@ -125,7 +125,7 @@
         "key": "c101",
         "expiry": "2026-11-13",
         "strike": "65",
-        "yield_text": "年化 12.3456%",
+        "yield_text": "年化 12.3%",
         "premium": "权利金 1.20",
         "delta": "Δ −0.15",
         "volume": "成交量 250",
@@ -147,7 +147,7 @@
         "key": "c103",
         "expiry": "2026-11-13",
         "strike": "60",
-        "yield_text": "年化 12.3456%",
+        "yield_text": "年化 12.3%",
         "premium": "权利金 1.20",
         "delta": "Δ −0.15",
         "volume": "成交量 无",
@@ -179,7 +179,7 @@
       "in_matrix": true,
       "title": "put 62 11-20",
       "pass_tag": true,
-      "yield_line": "年化 12.3456% · 10 天",
+      "yield_line": "年化 12.3% · 10 天",
       "ladder": [
         {
           "label": "bid · 收盘 11-09",
@@ -210,7 +210,7 @@
       "in_matrix": true,
       "title": "put 65 11-13",
       "pass_tag": true,
-      "yield_line": "年化 12.3456% · 3 天",
+      "yield_line": "年化 12.3% · 3 天",
       "ladder": [
         {
           "label": "bid · 收盘 11-09",
@@ -241,7 +241,7 @@
       "in_matrix": true,
       "title": "put 60 11-13",
       "pass_tag": false,
-      "yield_line": "年化 12.3456% · 3 天",
+      "yield_line": "年化 12.3% · 3 天",
       "ladder": [
         {
           "label": "bid · 收盘 11-10",

@@ -17,26 +17,27 @@ func quoteWhen(r stockRow) string {
 	if q.Source == sourceArchive || q.at.IsZero() {
 		return fmt.Sprintf(zhQClose, shortDay(q.eodDay))
 	}
-	return openWhen(q, r.Zone)
+	return openWhen(q, r.Zone, r.Tokyo)
 }
 
-func openWhen(q quote, zone *time.Location) string {
+// openWhen is the source and received time of an open or refresh quote in zone, with the same instant at the
+// exchange: Tokyo for a JP stock, else New York. Without that zone's data the second time is left out.
+func openWhen(q quote, zone *time.Location, tokyo bool) string {
 	local := q.at.In(zone).Format("15:04")
-	snap, withNY := zhQSnapshot, true
-	if q.Source == sourceRefresh {
-		snap = zhQRefresh
+	name, snap, refresh := "America/New_York", zhQSnapshot, zhQRefresh
+	if tokyo {
+		name, snap, refresh = "Asia/Tokyo", zhQSnapTokyo, zhQRefreshTokyo
 	}
-	ny, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		withNY = false
-	}
-	if !withNY {
-		if q.Source == sourceRefresh {
-			return fmt.Sprintf(zhQRefreshNo, local)
-		}
+	exchange, err := time.LoadLocation(name)
+	switch {
+	case err != nil && q.Source == sourceRefresh:
+		return fmt.Sprintf(zhQRefreshNo, local)
+	case err != nil:
 		return fmt.Sprintf(zhQSnapNoNY, local)
+	case q.Source == sourceRefresh:
+		snap = refresh
 	}
-	return fmt.Sprintf(snap, local, q.at.In(ny).Format("15:04"))
+	return fmt.Sprintf(snap, local, q.at.In(exchange).Format("15:04"))
 }
 
 // shortDay is "MM-DD" of a "YYYY-MM-DD" text; any other text is shown as it is.
@@ -64,11 +65,25 @@ func midText(bid, ask string) string {
 	return out
 }
 
-// adviceOf is the advice line of a card: the reason of a blocked row, else the sale advice that names the source of
-// the quote it rests on.
+// adviceOf is the advice line of a card: no sale of an in-the-money put or of a blocked row, else what the tier of
+// the candidates page says; only a fits contract gets the sale advice, which names the source of its quote.
 func adviceOf(r stockRow) string {
+	if r.ATM {
+		return zhATMAdvice
+	}
+	if r.ITM {
+		return zhITMAdvice
+	}
 	if !r.ok() {
 		return fmt.Sprintf(zhQBlocked, blockReason(r))
+	}
+	switch {
+	case r.Tier == nil:
+		return zhNoTier
+	case r.Tier.Tier == TierCheck:
+		return fmt.Sprintf(zhCheckAdvice, strings.Join(r.Tier.Reasons, zhReasonJoin))
+	case r.Tier.Tier != TierFits:
+		return fmt.Sprintf(zhNoSale, strings.Join(r.Tier.Reasons, zhReasonJoin))
 	}
 	src := zhQCloseWord
 	if r.Live != nil {
