@@ -15,9 +15,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
-	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
@@ -91,25 +89,20 @@ func schedulerCmd(a *app, args []string) error {
 	ctx, stop := a.deps.notifyContext(context.Background())
 	defer stop()
 	fw := a.deps.newFwClock()
-	fence, err := lockFence(ctx, a, fw, cfg)
+	inst, fence, err := lockFence(ctx, a, fw, cfg)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = fence.Close() }() // the ticker closes it on drain too; Close is safe twice
-	cfg.scheduler = true                 // the one place a job left out is recorded as not_wired
-	err = withWiring(ctx, a, a.deps.newClock(), cfg, nil, func(w wiring) error {
-		if err := closeRunningAtStart(ctx, a, fw, w.ledger, cfg.runnerDSN); err != nil {
-			return err
-		}
-		return runScheduler(ctx, a, fw, cfg, fence, ln, sender, w, alertsDSN, rules)
-	})
+	cfg.scheduler = true // the one place a job left out is recorded as not_wired
+	health := &healthGate{ln: ln, clk: fw}
+	defer health.close()
+	p := &schedProcess{exe: &exeIdentity{read: execIdentity}, a: a, fw: fw, cfg: cfg, health: health, sender: sender, alertsDSN: alertsDSN, rules: rules}
+	err = p.run(ctx, inst, fence)
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, sched.ErrExecutableChanged):
 		return &exitError{code: exitReplaced, err: errors.New("scheduler stopped: another build replaced it")}
-	case errors.Is(err, sched.ErrFenceLost):
-		return errors.New("scheduler stopped: the instance fence was lost")
 	case errors.Is(err, sched.ErrLoopFrozen):
 		return errors.New("scheduler stopped: the loop froze")
 	}
@@ -127,11 +120,16 @@ const reasonOrderedStop = "ordered_stop"
 // and 5). It runs with the fence held and before the ticker is built; an error stops the start. No error text holds
 // a DSN. The reason is ordered_stop when the previous process recorded another build, crashed otherwise.
 func closeRunningAtStart(ctx context.Context, a *app, clk clockwork.Clock, ledger store.OpsLedger, dsn string) error {
+	return closeRunning(ctx, a, clk, ledger, func() string { return closeReason(ctx, a, dsn) })
+}
+
+// closeRunning is closeRunningAtStart with the reason given by why, asked once the ledger is known to close.
+func closeRunning(ctx context.Context, a *app, clk clockwork.Clock, ledger store.OpsLedger, why func() string) error {
 	rc, ok := ledger.(store.RunCloser)
 	if !ok {
 		return errors.New("the ledger cannot close running runs: scheduler not started")
 	}
-	reason := closeReason(ctx, a, dsn)
+	reason := why()
 	n, err := rc.CloseRunning(ctx, clk.Now(), reason)
 	if err != nil {
 		return errors.New("close running runs at start failed: scheduler not started")
@@ -162,37 +160,36 @@ func closeReason(ctx context.Context, a *app, dsn string) string {
 
 // lockFence takes the instance fence before anything else is opened. It retries every lockEvery of the clock
 // for lockWait while another scheduler holds it. No error text holds a DSN.
-func lockFence(ctx context.Context, a *app, clk clockwork.Clock, cfg runOnceConfig) (store.Fence, error) {
+func lockFence(ctx context.Context, a *app, clk clockwork.Clock, cfg runOnceConfig) (store.InstanceFence, store.Fence, error) {
 	inst, err := a.deps.openFence(ctx, cfg.runnerDSN)
 	if err != nil {
-		return nil, causefDSN(err, cfg.runnerDSN, "open instance fence with %s failed", store.DSNEnvRunner)
+		return nil, nil, causefDSN(err, cfg.runnerDSN, "open instance fence with %s failed", store.DSNEnvRunner)
 	}
 	start := clk.Now()
 	for {
 		fence, err := inst.TryLock(ctx, buildIDOf(version))
 		if err == nil {
-			return fence, nil
+			return inst, fence, nil
 		}
 		if clk.Since(start) >= lockWait {
-			return nil, fmt.Errorf("the scheduler lock is held or cannot be taken after %s: is another ot scheduler running?", lockWait)
+			return nil, nil, fmt.Errorf("the scheduler lock is held or cannot be taken after %s: is another ot scheduler running?", lockWait)
 		}
 		t := clk.NewTimer(lockEvery)
 		select {
 		case <-ctx.Done():
 			t.Stop()
-			return nil, errors.New("scheduler stopped before it took the lock")
+			return nil, nil, errors.New("scheduler stopped before it took the lock")
 		case <-t.Chan():
 		}
 	}
 }
 
-// runScheduler builds the scheduler over the open stores and runs it until it stops.
+// runScheduler builds the scheduler over the open stores and runs it until it stops. ctx is the one of the
+// session and ends on a lost fence; runCtx is the one of the process, which the ticker gets.
 //
 //nolint:funlen // one flat sequence of opens and builds, each with its fail line; splitting it would hide the close order
-func runScheduler(
-	ctx context.Context, a *app, fw clockwork.Clock, cfg runOnceConfig, fence store.Fence, ln net.Listener, sender notify.Sender, w wiring,
-	alertsDSN string, rules compute.AlertRules,
-) error {
+func runScheduler(ctx, runCtx context.Context, proc *schedProcess, fence store.Fence, w wiring, running func(runner.Scheduler) error) error {
+	a, fw, cfg, sender, alertsDSN, rules := proc.a, proc.fw, proc.cfg, proc.sender, proc.alertsDSN, proc.rules
 	d := a.deps
 	sl, err := d.openSchedulerLedger(ctx, cfg.runnerDSN)
 	if err != nil {
@@ -285,13 +282,13 @@ func runScheduler(
 		cancel()
 	}
 	defer startGatewayLoop(ctx, fw, gaps)() // after the host has started: a pass may request jobs through it
-	s := d.newScheduler(fence, sl, w.ledger, w.cal, fw, rec, gaps, w.jobs, disabled, execIdentity)
+	s := d.newScheduler(fence, sl, w.ledger, w.cal, fw, rec, gaps, w.jobs, disabled, proc.exe.forTicker())
 
-	srv := &http.Server{Handler: healthHandler(s, fw), ReadHeaderTimeout: 5 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	defer func() { _ = srv.Close() }()
+	if err := running(s); err != nil {
+		return err
+	}
 	a.log.Info("scheduler running", "component", "ot", "status", "ok")
-	err = s.Run(ctx)
+	err = s.Run(runCtx)
 	switch {
 	case err == nil, errors.Is(err, sched.ErrExecutableChanged), errors.Is(err, sched.ErrFenceLost), errors.Is(err, sched.ErrLoopFrozen):
 		return err

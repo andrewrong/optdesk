@@ -61,7 +61,10 @@ func TestDrainCancelsWorkerWithOrderedStop(t *testing.T) {
 				case got = <-done:
 					finished = true
 				default:
-					h.clk.Advance(time.Second)
+					// A lost fence cancels at once; moving the clock could pass the kill grace before the work returns.
+					if !errors.Is(tc.want, ErrFenceLost) {
+						h.clk.Advance(time.Second)
+					}
 					runtime.Gosched()
 				}
 			}

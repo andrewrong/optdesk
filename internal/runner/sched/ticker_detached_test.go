@@ -152,7 +152,7 @@ func TestDrainGivesOneGraceToAllRuns(t *testing.T) {
 }
 
 // TestLostFenceCancelsGroupAtOnce (new): a lost fence cancels a spawned run with no grace of the
-// clock, and not with the ordered-stop cause.
+// clock, with the lost-fence cause and not the ordered-stop one.
 func TestLostFenceCancelsGroupAtOnce(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -165,7 +165,7 @@ func TestLostFenceCancelsGroupAtOnce(t *testing.T) {
 		t.Fatalf("Run = %v, want ErrFenceLost", err)
 	}
 	e := rec.ends["A"]
-	if !e.ended.Load() || !errors.Is(e.cancelCause(), context.Canceled) || errors.Is(e.cancelCause(), shared.ErrOrderedStop) {
-		t.Fatalf("run A: ended=%v cause=%v, want a plain cancel", e.ended.Load(), e.cancelCause())
+	if !e.ended.Load() || !errors.Is(e.cancelCause(), shared.ErrFenceLost) || errors.Is(e.cancelCause(), shared.ErrOrderedStop) {
+		t.Fatalf("run A: ended=%v cause=%v, want the lost fence", e.ended.Load(), e.cancelCause())
 	}
 }
