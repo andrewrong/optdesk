@@ -44,7 +44,7 @@ type Config struct {
 	Structures     compute.NewOptionStructuresFunc
 	StockIDs       StockIDReader    // nil gives no quotes, as a nil Eod
 	Fx             bar.FxRateReader // nil gives no JPY rate: the Vega of a JPY structure is then a gap
-	// StrategyResults reads the book_risk rows of the day for the stress block; nil leaves the block out.
+	// StrategyResults reads the book_risk rows of recent session days for the stress block; nil leaves the block out.
 	StrategyResults strategyresult.Reader
 	// StillHeld drops the legs suspected closed before the structures are made; nil holds every ledger leg.
 	StillHeld shared.HeldFilter

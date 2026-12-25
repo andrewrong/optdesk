@@ -16,6 +16,7 @@ const (
 	bookRiskStrategy = "book_risk"
 	householdKey     = "household"
 	maxReasonRunes   = 150
+	stressSessions   = 4 // session days searched for book_risk results, the newest included
 )
 
 type stressMoney struct {
@@ -55,16 +56,28 @@ type pointFact struct {
 	AssignmentCash string `json:"assignment_cash"`
 }
 
-// stressBlock is nil without a reader; otherwise it reads the book_risk rows of day: one row per configured account and the household, in USD. A reader
+// latestResults is the book_risk rows of the newest of the last stressSessions sessions (ascending) that has any; a
+// read error ends the search, so that older results never hide a failure.
+func latestResults(ctx context.Context, r strategyresult.Reader, sessions []contracts.Day) ([]strategyresult.Row, error) {
+	for i := len(sessions) - 1; i >= 0 && i >= len(sessions)-stressSessions; i-- {
+		rows, err := r.Results(ctx, sessions[i], bookRiskStrategy)
+		if err != nil || len(rows) > 0 {
+			return rows, err
+		}
+	}
+	return nil, nil
+}
+
+// stressBlock is nil without a reader; otherwise it shows the latestResults of sessions: one row per configured account and the household, in USD. A reader
 // error, no rows or only unknown rows give the block a gap, never an error of Build.
-func stressBlock(ctx context.Context, c Config, day contracts.Day) *stressJSON {
+func stressBlock(ctx context.Context, c Config, sessions []contracts.Day) *stressJSON {
 	if c.StrategyResults == nil {
 		return nil
 	}
 	b := &stressJSON{Title: titleStress, Meaning: meaningStress, RangeText: textStressRange,
 		Heads: []string{headStressName, headStressLoss, headStressMove, headStressAssign, headStressRatio, headStressDay},
 		Rows:  []stressRow{}, Notes: []string{}}
-	rows, err := c.StrategyResults.Results(ctx, day, bookRiskStrategy)
+	rows, err := latestResults(ctx, c.StrategyResults, sessions)
 	if err != nil {
 		b.Gap = &gapJSON{Reason: "missing_input", Text: textStressReadFailed}
 		return b
