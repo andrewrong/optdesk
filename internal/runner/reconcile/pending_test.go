@@ -252,18 +252,16 @@ func (j growingJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.Ex
 	return keys, hash, err
 }
 
-// A check that finds a new key says which job and key it waits for.
-func TestCheckReportsTheNewKeyItWaitsFor(t *testing.T) {
+// A key that a job plans after its first run is run by the check that the runs ask for.
+func TestNewKeyIsRunByTheCheckTheRunsAskFor(t *testing.T) {
 	t.Parallel()
 	job := growingJob{orderedJob{fakeJob: &fakeJob{id: "growing", keys: []contracts.ExpectedKey{keyA}}, closeAfter: 24 * time.Hour}}
 	led := bfSetup("2026-11-03")
 	clk := clockwork.NewFakeClockAt(utc("2026-11-04T18:00:00Z"))
-	ctx, walk := shared.WithWalk(context.Background())
-	if err := forceRec(led, clk, job).Reconcile(ctx, bfDay); err != nil {
-		t.Fatal(err)
-	}
-	want := shared.Waiting{Job: "growing", Day: bfDay, Dataset: keyC.DatasetID, Key: keyC.SubjectKey, Reason: "retry"}
-	if got, ok := walk.Waiting(); !ok || got != want {
-		t.Fatalf("waiting = %+v %v, want %+v", got, ok, want)
+	rec := forceRec(led, clk, job)
+	passAt(t, rec, clk, "2026-11-04T18:00:00Z")
+	wokenAt(t, rec, clk, "2026-11-04T18:00:01Z")
+	if got := led.present[bfDay][keyC]; got != store.StatusPresent {
+		t.Fatalf("keyC = %q after the next check, want present", got)
 	}
 }

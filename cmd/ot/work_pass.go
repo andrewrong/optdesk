@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
 
@@ -43,6 +44,14 @@ func (h *consoleHost) workOf() *workLedger {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.work
+}
+
+// settleKey tells the runner that the ledger has ended the item of a key without a value (reconcile.Settle).
+func (h *consoleHost) settleKey(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) error {
+	h.mu.Lock()
+	rec := h.bf
+	h.mu.Unlock()
+	return reconcile.Settle(ctx, rec, day, key)
 }
 
 // wakeAt brings the next pass forward to at.

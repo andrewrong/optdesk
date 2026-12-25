@@ -176,6 +176,13 @@ func (s *valuationState) fail(kind contracts.ErrorKind, err error) {
 	}
 }
 
+// failMissing fails the key as one that waits for an input (contracts.MissingInputError).
+func (s *valuationState) failMissing(err error) {
+	if e := (&typedError{kind: contracts.Retryable, err: err, missing: true}); outranks(e, s.err) {
+		s.err = e
+	}
+}
+
 // valuationCompany is the facts of one company, read once per run and shared by its three keys, and what they give.
 type valuationCompany struct {
 	rowsHash string
@@ -254,7 +261,8 @@ func (s *valuationState) one(name, sym string, e jobs.WatchEntry, co *valuationC
 	case state != "":
 		s.fail(contracts.NoValue, fmt.Errorf("%s: %s is %s: %w", what, inputName(need.key), state, errMissingInput))
 	default:
-		s.fail(contracts.Retryable, fmt.Errorf("%s is waiting on %s: %w", what, inputName(need.key), errMissingInput))
+		err := fmt.Errorf("%s is waiting on %s: %w", what, inputName(need.key), errMissingInput)
+		s.failMissing(err)
 	}
 }
 

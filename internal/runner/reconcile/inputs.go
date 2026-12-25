@@ -27,6 +27,23 @@ type inputDeclarer interface {
 	Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey
 }
 
+// inputGater is the optional method of an inputDeclarer whose runs do not wait for all its inputs: Gates gives those
+// without which the figure of key is not run. The others only wake it.
+type inputGater interface {
+	Gates(key contracts.ExpectedKey) []contracts.ExpectedKey
+}
+
+// gatesOf are the inputs of key that hold back a run of it.
+func gatesOf(job contracts.Job, key contracts.ExpectedKey) []contracts.ExpectedKey {
+	if g, ok := job.(inputGater); ok {
+		return g.Gates(key)
+	}
+	if d, ok := job.(inputDeclarer); ok {
+		return d.Inputs(key)
+	}
+	return nil
+}
+
 // waitingRun is the Run RunKey returns for a key that waits for an input.
 func waitingRun(day contracts.Day, key contracts.ExpectedKey) store.Run {
 	return store.Run{Day: day, Key: key, Status: store.RunDone, ReasonCode: reasonInputWaiting}
@@ -47,6 +64,7 @@ func (k *keyRunner) preflight(
 			return store.Run{}, true, err
 		}
 		if wait {
+			k.board().setMissing(day, key, true)
 			return waitingRun(day, key), true, nil
 		}
 	}
@@ -60,11 +78,7 @@ func (k *keyRunner) preflight(
 // inputVerdict reads the state of the input keys of key: why is input_unfillable:<dataset> when one of them can
 // never be filled (it wins over waiting), wait is true when one is not marked yet.
 func (k *keyRunner) inputVerdict(ctx context.Context, job contracts.Job, day contracts.Day, key contracts.ExpectedKey) (why string, wait bool, err error) {
-	d, ok := job.(inputDeclarer)
-	if !ok {
-		return "", false, nil
-	}
-	inputs := d.Inputs(key)
+	inputs := gatesOf(job, key)
 	if len(inputs) == 0 {
 		return "", false, nil
 	}

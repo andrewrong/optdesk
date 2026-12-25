@@ -69,8 +69,6 @@ type manifest struct {
 	Schedule       scheduleTable       `toml:"schedule"`
 	// LegacyScanSessions is how many sessions before today the scan of missing_input readings looks back.
 	LegacyScanSessions int `toml:"legacy_scan_sessions"`
-	// Inputs is the [inputs] table: a figure id to the datasets whose keys of the same subject and day it reads.
-	Inputs map[string][]string `toml:"inputs"`
 }
 
 type job struct {

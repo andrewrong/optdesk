@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"log/slog"
 	"slices"
 	"sync"
 	"time"
@@ -97,8 +96,13 @@ func (r *reconciler) noteWake(ctx context.Context, w *wakeCalc, day contracts.Da
 			if closeAt.After(now) {
 				entry(closeAt, wakeWindowClose)
 			}
-			at, starts, ok := r.retryAt(byKey[k], closeAt, dueAt)
-			left := waitsForInput(p, present, job, k)
+			held, err := r.closedHeld(ctx, day, k, byKey[k], closeAt)
+			if err != nil {
+				return err
+			}
+			at, starts, ok := r.retryAt(byKey[k], closeAt, dueAt, held)
+			// A key whose last run lacked its input data is left to that data, unless the check has to close it.
+			left := r.leftToData(p, present, day, job, k, starts || !ok)
 			if ok && starts && !left {
 				// The same gate that reconcileKeys asks before it starts a key: a key left to its upstream is woken by
 				// the upstream's own wake-up, and started by its end.
@@ -114,7 +118,7 @@ func (r *reconciler) noteWake(ctx context.Context, w *wakeCalc, day contracts.Da
 			}
 			switch {
 			case left:
-				w.add(waitEntry{job: job.ID(), key: k, on: waitsOn(p, job, k)})
+				w.add(waitEntry{job: job.ID(), key: k, on: waitsOn(p, job, k), keys: inputsOf(p, job, k)})
 			case ok:
 				entry(at, wakeForRetry)
 			}
@@ -132,25 +136,14 @@ type newKey struct {
 	key contracts.ExpectedKey
 }
 
-// newKeys finds a key that the day has a missing key that p, made before the runs, does not have: a job may plan
-// keys only once another one has run, so another check has to start them. failed reports that a Plan failed here.
-func (r *reconciler) newKeys(ctx context.Context, day contracts.Day, p plan, sess daySessions) (more newKey, failed bool, err error) {
-	// A Plan that fails has been logged by the plan of this pass, or is by that of the next.
-	after, err := r.planLogged(ctx, day, sess, slog.New(slog.DiscardHandler))
-	if err != nil {
-		return newKey{}, false, err
-	}
+// askAfterData asks for another check of the day when its runs marked a key, more than the before marks: a job
+// may plan keys only once another one has run, and one check plans a job of a day once only.
+func (r *reconciler) askAfterData(ctx context.Context, day contracts.Day, before int) error {
 	present, err := r.presentOn(ctx, day)
-	if err != nil {
-		return newKey{}, false, err
+	if err == nil && len(present) > before {
+		r.board.replan(day)
 	}
-	for _, k := range after.keys {
-		_, planned := p.job[k]
-		if _, marked := present[k]; !planned && !marked {
-			return newKey{job: after.job[k].ID(), key: k}, len(after.failed) > 0, nil
-		}
-	}
-	return newKey{}, len(after.failed) > 0, nil
+	return err
 }
 
 // planFailedOpen reports whether a job whose Plan failed can still make its window of the day: its keys are not
@@ -198,7 +191,7 @@ func (r *reconciler) repeatsAt(job contracts.Job, at time.Time, sess daySessions
 // retryAt is when a later Reconcile can do something for a missing key with these runs, ok false when none
 // can before its window closes, or ever once it has closed. starts is set when that something is a new run,
 // which the gate of the job's upstreams still has to allow.
-func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time) (at time.Time, starts, ok bool) {
+func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time, held bool) (at time.Time, starts, ok bool) {
 	now := r.clk.Now()
 	soon := now.Add(wakeRetry)
 	running := slices.ContainsFunc(runs, func(run store.Run) bool { return run.Status == store.RunRunning })
@@ -206,7 +199,7 @@ func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time) (at tim
 		return soon, false, true
 	}
 	closed := !closeAt.IsZero() && !now.Before(closeAt)
-	if closed && len(runs) > 0 {
+	if closed && len(runs) > 0 && !held {
 		if _, _, ok := closeRow(runs, closeAt, dueAt); ok {
 			return soon, false, true // the next pass closes it
 		}
@@ -230,13 +223,50 @@ func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time) (at tim
 	return time.Time{}, false, false
 }
 
-// waitsForInput reports whether an input key of k, planned on the day, is not marked: k cannot run before it
+// closedHeld reports whether k is closed in the ledger while the store still holds it open (a missing key with a
+// mark): there is nothing left to close, and only new data moves it on.
+func (r *reconciler) closedHeld(
+	ctx context.Context, day contracts.Day, k contracts.ExpectedKey, runs []store.Run, closeAt time.Time,
+) (bool, error) {
+	if len(runs) == 0 || closeAt.IsZero() || r.clk.Now().Before(closeAt) {
+		return false, nil
+	}
+	marks, err := r.ledger.Present(ctx, day)
+	if err != nil {
+		return false, err
+	}
+	_, marked := marks[k]
+	return marked, nil
+}
+
+// waitsForInput reports whether an input that gates k, planned on the day, is not marked: k cannot run before it
 // is, and what the input waits for wakes the check.
 func waitsForInput(p plan, present map[contracts.ExpectedKey]store.PresentStatus, job contracts.Job, k contracts.ExpectedKey) bool {
-	d, ok := job.(inputDeclarer)
-	if !ok {
-		return false
-	}
-	_, wait := inputsState(d.Inputs(k), p.keys, present, func(contracts.ExpectedKey) string { return "" })
+	_, wait := inputsState(gatesOf(job, k), p.keys, present, func(contracts.ExpectedKey) string { return "" })
 	return wait
+}
+
+// leftToData reports whether k waits for its input data and no retry time: an input that gates it is not marked, or
+// its last run lacked data that can still arrive, unless the check has to close it (mayLeave false).
+func (r *reconciler) leftToData(
+	p plan, present map[contracts.ExpectedKey]store.PresentStatus, day contracts.Day, job contracts.Job,
+	k contracts.ExpectedKey, mayLeave bool,
+) bool {
+	return waitsForInput(p, present, job, k) ||
+		(mayLeave && r.board.isMissing(day, k) && r.canArrive(p, present, day, job, k))
+}
+
+// canArrive reports whether something can still wake k, which lacked its input data: an input it declares is planned
+// and not marked, or was marked since the last look. A job that declares none for k is woken by others.
+func (r *reconciler) canArrive(
+	p plan, present map[contracts.ExpectedKey]store.PresentStatus, day contracts.Day, job contracts.Job, k contracts.ExpectedKey,
+) bool {
+	d, ok := job.(inputDeclarer)
+	if !ok || len(d.Inputs(k)) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(inputsOf(p, job, k), func(in contracts.ExpectedKey) bool {
+		_, marked := present[in]
+		return !marked || r.board.hasArrived(day, in)
+	})
 }

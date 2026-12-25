@@ -59,27 +59,47 @@ func (j *job) Rules() runner.JobRules {
 		Offset: j.sched.offset, After: after, RunBound: j.sched.runBound, RestartSensitive: j.sched.restartSensitive}
 }
 
-// Inputs gives the keys the figure of key reads: for each dataset of its [inputs] entry in job.toml, the key of the
-// same subject. The reconciler ignores one the plan of the day does not have, and never runs key while one is
-// unfillable or not marked yet.
+// Inputs gives the keys the figure of key reads, as its family in job.toml declares them. The reconciler ignores one
+// the plan of the day does not have, and never runs key while one is unfillable or not marked yet.
 func (j *job) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
 	name, _, subj, ok := parseReadingKey(key)
 	if !ok {
 		return nil
 	}
-	var out []contracts.ExpectedKey
-	for _, ds := range j.m.Inputs[name] {
-		sub := subj
-		if ds == tablePriceBar {
-			// the bars of obs.price_bar are keyed by the producer's own scheme, not by the name of the underlying
-			if j.barKey == nil {
-				continue
-			}
-			sub = j.barKey(subj)
-		}
-		out = append(out, contracts.ExpectedKey{DatasetID: ds, SubjectKey: sub})
+	return j.planned(j.declared(name, subj))
+}
+
+// Gates are the inputs without which the figure of key is not run.
+func (j *job) Gates(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	name, _, subj, ok := parseReadingKey(key)
+	if !ok {
+		return nil
 	}
-	return out
+	f := j.family(name)
+	gates := slices.DeleteFunc(slices.Clone(f.Inputs), func(in inputSpec) bool { return !slices.Contains(f.Gates, in.Dataset) })
+	return j.planned(j.keysOf(gates, name, subj))
+}
+
+// planned drops the inputs no producer plans: the bars of obs.price_bar are keyed by the producer's own scheme, which
+// only WithBarKeys tells.
+func (j *job) planned(inputs []contracts.ExpectedKey) []contracts.ExpectedKey {
+	if j.barKey != nil {
+		return inputs
+	}
+	return slices.DeleteFunc(inputs, func(k contracts.ExpectedKey) bool { return k.DatasetID == tablePriceBar })
+}
+
+// Inputs of a valuation figure are the facts of the issuer of its company, not of the symbol.
+func (v *valuationJob) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	name, _, subj, ok := parseReadingKey(key)
+	if !ok || !valuationIsKey(key) {
+		return v.job.Inputs(key)
+	}
+	e, known := v.valuationEntries()[subj]
+	if !known {
+		return nil
+	}
+	return v.declared(name, e.Issuer)
 }
 
 // WithBarKeys tells a compute_figures job (or the valuation job that wraps one) the key under which the producer of

@@ -50,6 +50,11 @@ func (g gatedJob) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
 	return nil
 }
 
+// Gates are the inputs that hold back a run of the job.
+func (g gatedJob) Gates(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	return gatesOf(g.Job, key)
+}
+
 // Run runs the keys the ledger allows, one by one, and answers for the others from the ledger. The result carries
 // the first error, a Retryable one before any other.
 func (g gatedJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
@@ -106,10 +111,15 @@ func (g gatedJob) runKey(ctx context.Context, day contracts.Day, key contracts.E
 type ledgerError struct {
 	kind contracts.ErrorKind
 	text string
+	// waits is set for a run held back until the source has the data: the ledger's pass asks again.
+	waits bool
 }
 
 func (e ledgerError) Error() string             { return e.text }
 func (e ledgerError) Kind() contracts.ErrorKind { return e.kind }
+
+// MissingInput makes the runner leave a held back key without a retry time (contracts.MissingInputError).
+func (e ledgerError) MissingInput() bool { return e.waits }
 
 // admit judges a run of key for day and marks the items it runs as running. A run is allowed when an open item it
 // fetches may run now, when it is the planned refresh of the day not yet done, or when the owner forced it.
@@ -211,7 +221,7 @@ func blockedResult(set workSet, contracted bool, view *subjectView, covered []co
 	case !contracted:
 		return &contracts.JobResult{}
 	case len(covered) > 0 || len(view.pulls) > 0 || (set.history && len(view.valued) == 0):
-		return &contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: " + set.job + " waits"}}
+		return &contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: " + set.job + " waits", waits: true}}
 	}
 	return &contracts.JobResult{Err: ledgerError{kind: contracts.NoValue, text: "work ledger: no value to ask for"}}
 }
@@ -298,6 +308,13 @@ func (l *workLedger) settle(ctx context.Context, a admission, res contracts.JobR
 			return err
 		}
 		changed = append(changed, judged...)
+		// A new stock whose history is given up gets no item for a day: its key of the run's day ends with it.
+		if len(view.valued) == 0 && slices.ContainsFunc(judged, settledWithoutValue) {
+			key := contracts.ExpectedKey{DatasetID: a.set.dataset, SubjectKey: a.subject}
+			if err := l.host.settleKey(ctx, a.day, key); err != nil {
+				return err
+			}
+		}
 	}
 	for _, it := range changed {
 		if it.NextTryAt.After(now) {

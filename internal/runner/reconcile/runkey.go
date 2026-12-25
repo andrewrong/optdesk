@@ -156,11 +156,11 @@ func (k *keyRunner) RunKey(
 		return rec, err
 	}
 	k.logFinished(wctx, job, key, attempt, now, rec, res.Err)
-	k.recordAttempt(wctx, day, key, rec)
+	k.noteRun(wctx, day, key, rec)
 	if status == "" {
 		return rec, nil
 	}
-	return rec, k.ops.MarkPresent(wctx, day, key, status)
+	return rec, k.markKey(wctx, day, key, status)
 }
 
 // logFinished writes the one Info line of a run whose final row is recorded. It carries
@@ -494,7 +494,7 @@ func (r *reconciler) upstreamState(ctx context.Context, dc *dayCtx, id string, e
 	var keys []contracts.ExpectedKey
 	if d == dc.day {
 		keys = dc.keysOf(id)
-	} else if ks, _, err := job.Plan(ctx, d); err == nil {
+	} else if ks, _, err := planOf(ctx, job, d); err == nil {
 		keys = ks
 	}
 	if len(keys) == 0 {

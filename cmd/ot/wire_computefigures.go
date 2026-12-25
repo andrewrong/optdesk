@@ -153,6 +153,11 @@ func (e easeJoined) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
 	return nil
 }
 
+// Gates are those of the valuation job.
+func (e easeJoined) Gates(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	return gatesOf(e.scheduledJob, key)
+}
+
 // easeOnly returns the keys only the ease job plans for day, and the plan hash of the ease job.
 func (e easeJoined) easeOnly(ctx context.Context, day contracts.Day, have []contracts.ExpectedKey) (extra []contracts.ExpectedKey, hash string, err error) {
 	keys, hash, err := e.ease.Plan(ctx, day)

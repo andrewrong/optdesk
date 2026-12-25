@@ -194,7 +194,8 @@ func (j lateKeysJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.E
 	return j.fakeJob.Plan(ctx, day)
 }
 
-// A key that the runs of a pass bring up is checked 15 minutes later, and its day is not done.
+// A key that the runs of a pass bring up is run by the next check, which the runs ask for at once, also when the
+// cursor has passed its day.
 func TestReconcileNextWakeKeysAfterRuns(t *testing.T) {
 	t.Parallel()
 	// covers: A2
@@ -204,12 +205,11 @@ func TestReconcileNextWakeKeysAfterRuns(t *testing.T) {
 	clk := clockwork.NewFakeClockAt(utc("2026-11-04T12:00:00Z"))
 	rec := forceRec(led, clk, up, pull)
 	at, why := passAt(t, rec, clk, "2026-11-04T18:00:00Z")
-	wantWake(t, at, why, "2026-11-04T18:15:00Z", "retry")
-	if led.cursor.Day != "2026-11-03" {
-		t.Fatalf("cursor = %q, want it held before %q", led.cursor.Day, bfDay)
-	}
-	at, why = passAt(t, rec, clk, "2026-11-04T18:15:00Z")
 	wantWake(t, at, why, "", "")
+	if !rec.Woken() {
+		t.Fatal("no next check asked for after the runs stored data")
+	}
+	wokenAt(t, rec, clk, "2026-11-04T18:00:01Z")
 	if got := led.present[bfDay][keyC]; got != store.StatusPresent {
 		t.Fatalf("keyC = %q after the next pass, want present", got)
 	}
