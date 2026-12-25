@@ -36,6 +36,7 @@ func TestPageRegistryRoutes(t *testing.T) {
 		{"company-quarters", "company_quarters_page", 180},
 		{"company-data", "company_data_page", 190},
 		{"company", "company_page", 195},
+		{"today", "today_page", 210},
 		{"settings", "", 0},
 	}
 	for _, w := range want {
@@ -58,7 +59,7 @@ func TestPageRegistryRoutes(t *testing.T) {
 		"household_risk,positions_page,spread_legs_page,home_page,market_state_page,data_health_page,base_data_page," +
 		"strategy_replay_page,valuation_params,valuation_table,valuation_company,valuation_form,valuation_import_page,company_quarters_page,company_data_page," +
 		"company_page," +
-		"glossary_page"
+		"glossary_page,today_page"
 	if strings.Join(got, ",") != wantNames {
 		t.Errorf("registered names %v", got)
 	}
@@ -104,7 +105,7 @@ func TestUnknownPageText(t *testing.T) {
 		`household_risk, macro_page, ` +
 		`market_state_page, ` +
 		`option_candidates_page, option_notices_page, option_pnl_page, option_tracking_page, positions_page, ` +
-		`spread_legs_page, strategy_replay_page, ` +
+		`spread_legs_page, strategy_replay_page, today_page, ` +
 		`valuation_company, valuation_form, valuation_import_page, valuation_params, valuation_table`
 	if err == nil || err.Error() != want {
 		t.Fatalf("err %v, want %s", err, want)

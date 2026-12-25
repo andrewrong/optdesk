@@ -30,6 +30,7 @@ var serveRouteAllow = map[string]string{
 	"positions_page":        otherRoute,
 	"price_lines_page":      otherRoute,
 	"strategy_replay_page":  otherRoute,
+	"today_page":            otherRoute,
 	"valuation_import_page": otherRoute,
 	"valuation_page":        otherRoute,
 	"valuation_params_page": otherRoute,

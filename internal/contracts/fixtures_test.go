@@ -26,6 +26,7 @@ var fixtureSchema = map[string]string{
 	"structures-list":       "page.structures_list.v1.json",
 	"strategy-replay-page":  "page.strategy_replay_page.v1.json",
 	"valuation-import-page": "page.valuation_import_page.v1.json",
+	"today-page":            "page.today_page.v1.json",
 }
 
 // expectedFailure names a fixture that must fail, by the instance location
@@ -90,6 +91,7 @@ func validateFixture(t *testing.T, s *jsonschema.Schema, path string) error {
 // resolvesByID reports whether the schema refs others by $id, which only compilePageV2 resolves.
 func resolvesByID(schemaFile string) bool {
 	byID := schemaFile == baseDataPageV1 || schemaFile == "page.company_page.v1.json"
+	byID = byID || schemaFile == "page.today_page.v1.json"
 	return byID || strings.HasSuffix(schemaFile, ".v2.json") || strings.HasSuffix(schemaFile, ".v3.json")
 }
 

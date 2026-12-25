@@ -43,6 +43,7 @@
     "v3/options-summary/ok.json",
     "v3/options-summary/README.md",
     "v3/options-summary/stale.json",
-    "valuation-import-page/preview.json"
+    "valuation-import-page/preview.json",
+    "today-page/ok.json"
   ]
 }

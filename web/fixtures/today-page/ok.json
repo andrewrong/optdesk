@@ -1,0 +1,1018 @@
+{
+  "schema": "today_page",
+  "schema_version": 1,
+  "run_id": "today",
+  "built_at": "2026-12-25T09:00:00+08:00",
+  "title": "今天",
+  "date_text": "12 月 25 日 周五 · 美股休市，12 月 28 日开盘",
+  "summary": {
+    "sentence": "股市这周反弹了 2.9%，但利率也在升：10 年期美债一周升 0.18 个百分点到 5.02%。你估过值的 33 家公司里 13 家偏贵，只有台积电离买入区近。",
+    "cards": [
+      {
+        "key": "macro",
+        "label": "宏观",
+        "value": "利率在升",
+        "note": "信用和资金面都正常，没有恐慌",
+        "tone": "none"
+      },
+      {
+        "key": "company",
+        "label": "公司",
+        "value": "13 家偏贵",
+        "note": "已估值的 33 家里，过了你定的减仓线",
+        "tone": "warn"
+      },
+      {
+        "key": "account",
+        "label": "我的账户",
+        "value": "2 件事",
+        "note": "都是三周内到期的期权",
+        "tone": "none"
+      }
+    ]
+  },
+  "macro": {
+    "environment": {
+      "title": "大环境在帮忙还是添乱？",
+      "sentence": "好坏都有。信用利差在收窄，说明市场不怕违约；但长期利率升到 5% 以上，会压低股票的合理价。",
+      "reason": "",
+      "rows": [
+        {
+          "key": "treasury",
+          "label": "10 年期美债",
+          "value": "5.02%",
+          "change": "一周 +0.18 个百分点",
+          "effect": "hurt",
+          "text": "利率越高，未来的利润折到今天越不值钱，高估值公司最受影响。"
+        },
+        {
+          "key": "high_yield",
+          "label": "高收益债利差",
+          "value": "3.55%",
+          "change": "一周 −0.34 个百分点",
+          "effect": "help",
+          "text": "低于 2000 年以来四分之三的日子，公司借钱不难。"
+        },
+        {
+          "key": "vix",
+          "label": "VIX",
+          "value": "14.7",
+          "change": "是三个月期的 0.82 倍",
+          "effect": "flat",
+          "text": "低于 1 倍，说明市场不觉得眼前比以后更危险。"
+        },
+        {
+          "key": "sp500",
+          "label": "标普 500 离高点",
+          "value": "低 5.6%",
+          "change": "高点在 10 月 6 日",
+          "effect": "flat",
+          "text": "和它自己近 60 个交易日的最高收盘比，不是当天涨跌。现在正好在 200 日均线附近，方向还没走出来。"
+        },
+        {
+          "key": "overnight",
+          "label": "隔夜借钱利率",
+          "value": "4.19%",
+          "change": "比准备金利率高 0.04",
+          "effect": "help",
+          "text": "银行体系不缺钱。"
+        }
+      ],
+      "link": {
+        "label": "看市场页",
+        "path": "/market-state"
+      }
+    },
+    "sectors": {
+      "title": "最近一个月，钱在往哪里走？",
+      "sentence": "最近一个月，通信、科技、半导体跑赢大盘；必需消费和医疗落后。它持续了多久、有没有拐头，看下一张图。",
+      "reason": "",
+      "rows": [
+        {
+          "name": "通信",
+          "text": "+9.9",
+          "up": true,
+          "width": "49.3"
+        },
+        {
+          "name": "科技",
+          "text": "+3.5",
+          "up": true,
+          "width": "17.7"
+        },
+        {
+          "name": "半导体",
+          "text": "+2.1",
+          "up": true,
+          "width": "10.8"
+        },
+        {
+          "name": "工业",
+          "text": "+2.0",
+          "up": true,
+          "width": "10.1"
+        },
+        {
+          "name": "能源",
+          "text": "−0.2",
+          "up": false,
+          "width": "1.1"
+        },
+        {
+          "name": "公用事业",
+          "text": "−2.3",
+          "up": false,
+          "width": "11.7"
+        },
+        {
+          "name": "金融",
+          "text": "−3.0",
+          "up": false,
+          "width": "15.0"
+        },
+        {
+          "name": "医疗",
+          "text": "−4.7",
+          "up": false,
+          "width": "23.7"
+        },
+        {
+          "name": "必需消费",
+          "text": "−6.2",
+          "up": false,
+          "width": "30.8"
+        }
+      ],
+      "footnote": "近 21 个交易日的涨跌幅减去标普 500 的，单位：百分点。到 12 月 24 日。这里列 9 个，全部 12 个在市场页。"
+    },
+    "trend": {
+      "title": "趋势在怎么转？",
+      "sentence": "11 月中旬换了方向：之前钱躲在必需消费、公用事业和医疗，之后转向通信和科技。通信最稳；科技刚转强，但这周又落后；半导体一周大涨一周大跌，还没走出方向。",
+      "reason": "",
+      "heads": [
+        "10 月初",
+        "11 月中",
+        "本周"
+      ],
+      "rows": [
+        {
+          "name": "科技",
+          "cells": [
+            {
+              "title": "10-09 当周 -1.7",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "10-16 当周 -5.7",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "10-23 当周 +0.3",
+              "band": "flat"
+            },
+            {
+              "title": "10-30 当周 -1.5",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "11-06 当周 -5.5",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "11-13 当周 +0.8",
+              "band": "flat"
+            },
+            {
+              "title": "11-20 当周 -3.9",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "11-27 当周 +1.9",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-04 当周 +0.4",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 +0.2",
+              "band": "flat"
+            },
+            {
+              "title": "12-18 当周 +4.7",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "12-24 当周 -2.3",
+              "band": "weak_1_3"
+            }
+          ],
+          "state": "由弱转强",
+          "tone": "up",
+          "near": "+2.9"
+        },
+        {
+          "name": "通信",
+          "cells": [
+            {
+              "title": "10-09 当周 -1.1",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "10-16 当周 +1.9",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-23 当周 -3.9",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "10-30 当周 -4.8",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "11-06 当周 +7.6",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-13 当周 +1.1",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-20 当周 +0.6",
+              "band": "flat"
+            },
+            {
+              "title": "11-27 当周 +1.9",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-04 当周 +0.5",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 +5.9",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "12-18 当周 -0.4",
+              "band": "flat"
+            },
+            {
+              "title": "12-24 当周 +1.6",
+              "band": "strong_1_3"
+            }
+          ],
+          "state": "持续走强",
+          "tone": "up",
+          "near": "+8.0"
+        },
+        {
+          "name": "能源",
+          "cells": [
+            {
+              "title": "10-09 当周 +2.4",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-16 当周 +6.8",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +2.0",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +1.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 -9.3",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "11-13 当周 +2.8",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-20 当周 +1.7",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-27 当周 -3.7",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-04 当周 +2.0",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-11 当周 -3.4",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-18 当周 -1.0",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-24 当周 +1.7",
+              "band": "strong_1_3"
+            }
+          ],
+          "state": "方向不明",
+          "tone": "none",
+          "near": "−0.9"
+        },
+        {
+          "name": "工业",
+          "cells": [
+            {
+              "title": "10-09 当周 -1.6",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "10-16 当周 +1.1",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-23 当周 -1.4",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "10-30 当周 +2.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 -0.1",
+              "band": "flat"
+            },
+            {
+              "title": "11-13 当周 +1.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-20 当周 +1.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-27 当周 +0.3",
+              "band": "flat"
+            },
+            {
+              "title": "12-04 当周 +3.1",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "12-11 当周 -1.0",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-18 当周 -1.6",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-24 当周 +0.5",
+              "band": "flat"
+            }
+          ],
+          "state": "方向不明",
+          "tone": "none",
+          "near": "+0.9"
+        },
+        {
+          "name": "房地产",
+          "cells": [
+            {
+              "title": "10-09 当周 +0.8",
+              "band": "flat"
+            },
+            {
+              "title": "10-16 当周 +3.3",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +1.4",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +2.0",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 +4.6",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-13 当周 -1.8",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "11-20 当周 +4.3",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-27 当周 -1.6",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-04 当周 +0.5",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 +1.3",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-18 当周 -1.5",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-24 当周 +0.1",
+              "band": "flat"
+            }
+          ],
+          "state": "方向不明",
+          "tone": "none",
+          "near": "+0.6"
+        },
+        {
+          "name": "半导体",
+          "cells": [
+            {
+              "title": "10-09 当周 -5.5",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "10-16 当周 -8.6",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "10-23 当周 -1.9",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "10-30 当周 -0.3",
+              "band": "flat"
+            },
+            {
+              "title": "11-06 当周 -8.5",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "11-13 当周 +2.3",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-20 当周 -9.3",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "11-27 当周 +4.4",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "12-04 当周 +0.2",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 +0.0",
+              "band": "flat"
+            },
+            {
+              "title": "12-18 当周 +7.1",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "12-24 当周 -6.4",
+              "band": "weak_3_up"
+            }
+          ],
+          "state": "方向不明",
+          "tone": "none",
+          "near": "+0.3"
+        },
+        {
+          "name": "材料",
+          "cells": [
+            {
+              "title": "10-09 当周 +0.0",
+              "band": "flat"
+            },
+            {
+              "title": "10-16 当周 +5.0",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +1.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +3.3",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-06 当周 +1.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-13 当周 -2.1",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "11-20 当周 +1.1",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-27 当周 +2.3",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-04 当周 +0.9",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 -2.1",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-18 当周 -4.9",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-24 当周 -0.2",
+              "band": "flat"
+            }
+          ],
+          "state": "由强转弱",
+          "tone": "down",
+          "near": "−6.3"
+        },
+        {
+          "name": "必需消费",
+          "cells": [
+            {
+              "title": "10-09 当周 +2.4",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-16 当周 +7.0",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +1.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +1.9",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 +3.4",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-13 当周 -0.1",
+              "band": "flat"
+            },
+            {
+              "title": "11-20 当周 +6.5",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-27 当周 -3.1",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-04 当周 -0.0",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 -0.5",
+              "band": "flat"
+            },
+            {
+              "title": "12-18 当周 -3.3",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-24 当周 -2.0",
+              "band": "weak_1_3"
+            }
+          ],
+          "state": "由强转弱",
+          "tone": "down",
+          "near": "−5.6"
+        },
+        {
+          "name": "金融",
+          "cells": [
+            {
+              "title": "10-09 当周 +1.2",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-16 当周 +3.4",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +1.1",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +1.7",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 +3.9",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-13 当周 +0.1",
+              "band": "flat"
+            },
+            {
+              "title": "11-20 当周 +1.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-27 当周 -0.8",
+              "band": "flat"
+            },
+            {
+              "title": "12-04 当周 -1.2",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-11 当周 -0.7",
+              "band": "flat"
+            },
+            {
+              "title": "12-18 当周 -2.0",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-24 当周 +0.4",
+              "band": "flat"
+            }
+          ],
+          "state": "由强转弱",
+          "tone": "down",
+          "near": "−3.5"
+        },
+        {
+          "name": "医疗",
+          "cells": [
+            {
+              "title": "10-09 当周 +1.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-16 当周 +5.4",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +1.9",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +3.7",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-06 当周 +2.7",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-13 当周 -0.4",
+              "band": "flat"
+            },
+            {
+              "title": "11-20 当周 +2.4",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-27 当周 -1.7",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-04 当周 +0.7",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 -0.1",
+              "band": "flat"
+            },
+            {
+              "title": "12-18 当周 -3.9",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-24 当周 +0.2",
+              "band": "flat"
+            }
+          ],
+          "state": "由强转弱",
+          "tone": "down",
+          "near": "−3.1"
+        },
+        {
+          "name": "可选消费",
+          "cells": [
+            {
+              "title": "10-09 当周 +1.4",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-16 当周 +1.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-23 当周 +1.0",
+              "band": "flat"
+            },
+            {
+              "title": "10-30 当周 +2.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 +4.6",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-13 当周 -0.6",
+              "band": "flat"
+            },
+            {
+              "title": "11-20 当周 +2.3",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-27 当周 +1.1",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-04 当周 +0.0",
+              "band": "flat"
+            },
+            {
+              "title": "12-11 当周 -0.8",
+              "band": "flat"
+            },
+            {
+              "title": "12-18 当周 -1.1",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-24 当周 -0.7",
+              "band": "flat"
+            }
+          ],
+          "state": "由强转弱",
+          "tone": "down",
+          "near": "−2.5"
+        },
+        {
+          "name": "公用事业",
+          "cells": [
+            {
+              "title": "10-09 当周 +2.8",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-16 当周 +3.9",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "10-23 当周 +1.3",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "10-30 当周 +2.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-06 当周 +2.0",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "11-13 当周 -0.5",
+              "band": "flat"
+            },
+            {
+              "title": "11-20 当周 +5.5",
+              "band": "strong_3_up"
+            },
+            {
+              "title": "11-27 当周 -3.1",
+              "band": "weak_3_up"
+            },
+            {
+              "title": "12-04 当周 +1.6",
+              "band": "strong_1_3"
+            },
+            {
+              "title": "12-11 当周 -2.7",
+              "band": "weak_1_3"
+            },
+            {
+              "title": "12-18 当周 -0.4",
+              "band": "flat"
+            },
+            {
+              "title": "12-24 当周 -0.1",
+              "band": "flat"
+            }
+          ],
+          "state": "由强转弱",
+          "tone": "down",
+          "near": "−1.7"
+        }
+      ],
+      "legend": [
+        {
+          "band": "strong_3_up",
+          "text": "强 3 以上"
+        },
+        {
+          "band": "strong_1_3",
+          "text": "强 1–3"
+        },
+        {
+          "band": "flat",
+          "text": "差不多"
+        },
+        {
+          "band": "weak_1_3",
+          "text": "弱 1–3"
+        },
+        {
+          "band": "weak_3_up",
+          "text": "弱 3 以上"
+        }
+      ],
+      "footnote": "每格是那一周的涨跌幅减去标普 500 的，单位：百分点。判断方法：近 4 周和之前 8 周比；近 4 周相差不到 1 个百分点，算方向不明。截至 12 月 24 日。",
+      "link": {
+        "label": "看市场页",
+        "path": "/market-state"
+      }
+    }
+  },
+  "company": {
+    "changes": {
+      "title": "哪几家公司有变化？",
+      "sentence": "五家值得看一眼：两家涨得猛，一家有新财报，两家快发财报。",
+      "reason": "",
+      "rows": [
+        {
+          "key": "mp",
+          "name": "MP",
+          "move": "+25.3%",
+          "tone": "up",
+          "what": "5 天涨了四分之一",
+          "note": "还没有估值，不知道现在贵不贵。",
+          "path": "/company?c=mp"
+        },
+        {
+          "key": "mitsubishi",
+          "name": "三菱重工",
+          "move": "+11.6%",
+          "tone": "up",
+          "what": "5 天涨了一成多，2 月 3 日发财报",
+          "note": "已高出合理区 2,700–3,300，离减仓线 3,750 还有 9%。",
+          "path": "/company?c=mitsubishi"
+        },
+        {
+          "key": "nvidia",
+          "name": "英伟达",
+          "move": "+3.0%",
+          "tone": "up",
+          "what": "12 月 9 日出了新财报，营收同比多 103%",
+          "note": "估值还是 11 月 10 日的，需要重估。",
+          "path": "/company?c=nvidia"
+        },
+        {
+          "key": "tsm",
+          "name": "台积电",
+          "move": "−2.5%",
+          "tone": "down",
+          "what": "1 月 14 日发财报",
+          "note": "离买入区最近，再跌 6% 就进区。",
+          "path": "/company?c=tsm"
+        },
+        {
+          "key": "microsoft",
+          "name": "微软",
+          "move": "+6.3%",
+          "tone": "up",
+          "what": "1 月 27 日发财报",
+          "note": "在合理区 410–481 内。",
+          "path": "/company?c=microsoft"
+        }
+      ],
+      "footnote": "百分比是最近 5 个交易日的涨跌。"
+    },
+    "nearest": {
+      "title": "谁离买入区最近？",
+      "sentence": "台积电。其余都要再跌 12% 以上，不用急。",
+      "reason": "",
+      "rows": [
+        {
+          "key": "tsm",
+          "name": "台积电",
+          "price": "348.22，买入区上沿 328",
+          "distance": "再跌 5.9%",
+          "width": "24"
+        },
+        {
+          "key": "tmobile",
+          "name": "T-Mobile",
+          "price": "172.89，买入区上沿 151",
+          "distance": "再跌 12.4%",
+          "width": "50"
+        },
+        {
+          "key": "netflix",
+          "name": "奈飞",
+          "price": "65.59，买入区上沿 56",
+          "distance": "再跌 15.0%",
+          "width": "60"
+        },
+        {
+          "key": "shinetsu",
+          "name": "信越化学",
+          "price": "5,513 日元，买入区上沿 4,520",
+          "distance": "再跌 18.0%",
+          "width": "72"
+        }
+      ],
+      "footnote": "条越短，离买入区越近。",
+      "link": {
+        "label": "看全部公司",
+        "path": "/company"
+      }
+    }
+  },
+  "account": {
+    "title": "有什么要处理？",
+    "sentence": "两笔期权快到期；卖出的 put 如果全部被指派，现金加短债还差 $28,000。",
+    "reason": "",
+    "items": [
+      {
+        "tag": "要决定",
+        "tone": "act",
+        "title": "微软 460 put，1 月 15 日到期",
+        "detail": "现价只高出行权价 1.4%，被指派要付 $46,000。想接股票就不动；不想接就移仓。"
+      },
+      {
+        "tag": "要决定",
+        "tone": "act",
+        "title": "MP 46 call，1 月 8 日到期",
+        "detail": "还差 10.6% 到行权价。可以买回，或放着到期。"
+      }
+    ],
+    "link": {
+      "label": "看我的仓位",
+      "path": "/household"
+    }
+  },
+  "coming": {
+    "title": "未来几周留意什么？",
+    "sentence": "先看非农和 CPI：利率已经在升，这两个数偏高会让它继续升。",
+    "reason": "",
+    "rows": [
+      {
+        "date": "1 月 8 日",
+        "text": "非农就业",
+        "note": ""
+      },
+      {
+        "date": "1 月 13 日",
+        "text": "CPI",
+        "note": ""
+      },
+      {
+        "date": "1 月 14 日",
+        "text": "台积电财报、PPI",
+        "note": ""
+      },
+      {
+        "date": "1 月 22 日",
+        "text": "日本央行议息",
+        "note": "；影响日元和你的日股"
+      },
+      {
+        "date": "1 月 27 日",
+        "text": "微软、特斯拉财报",
+        "note": ""
+      }
+    ]
+  },
+  "data": {
+    "title": "数据到什么时候",
+    "lines": [
+      "股价和 VIX：12-24。",
+      "美债利率：12-22。",
+      "信用利差、标普 500：12-23。"
+    ]
+  }
+}

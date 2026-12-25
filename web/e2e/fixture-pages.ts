@@ -11,6 +11,7 @@ export const fixturePage: Record<string, string> = {
   'macro-summary': 'home',
   'positions-page': 'positions',
   'structures-list': 'structure',
+  'today-page': 'today',
 }
 
 // The pages that have neither a fixture nor an entry in `pending`.

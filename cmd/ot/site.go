@@ -497,7 +497,7 @@ func siteHandler(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHan
 
 // sitePages serves every route of the site but /health.
 func sitePages(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHandler pages.NewHandlerFunc, assets http.Handler) http.Handler {
-	candidates := newCandidateVersioner(a, clk, dayFlag, rd)
+	versioned := versionedPages(a, clk, dayFlag, rd)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/")
 		var id int64
@@ -544,8 +544,8 @@ func sitePages(a *app, clk clock.Clock, dayFlag string, rd siteReaders, newHandl
 			http.Redirect(w, r, "/"+siteHomeRoute, http.StatusFound)
 		case isAsset:
 			assets.ServeHTTP(w, r)
-		case path == siteCandidatesRoute:
-			candidates.serve(w, r, build, newHandler)
+		case versioned[path] != nil:
+			versioned[path].serve(w, r, build, newHandler)
 		default:
 			vm, err := build(r.Context())
 			if err != nil {
