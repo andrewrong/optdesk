@@ -16,12 +16,12 @@
     }
   ],
   "run_status": "partial",
-  "title": "账户风险",
+  "title": "账户风险（账户 main）",
   "sentence": "Delta 和 Vega 来自最新采集；贝塔加权 Delta、波动率区间和标准风险指标尚未建成：没有任务存储贝塔、基准指数价格或风险指标。",
   "vega_title": "按到期日的 Vega",
   "delta": {
     "title": "按标的的美元 Delta（等值股票市值）",
-    "meaning": "美元 Delta = 股数 Delta × 标的现价：标的涨 1% 约赚/亏 美元 Delta 的 1%；标的名后为股数 Delta。",
+    "meaning": "美元 Delta = 股数 Delta × 标的现价：标的涨 1% 约赚/亏 美元 Delta 的 1%；标的名后为股数 Delta。；计入 2 只：AAA、BBB；缺 0 只",
     "heads": [
       "标的",
       "美元 Delta"
@@ -48,7 +48,7 @@
     ],
     "total": {
       "value": 1094.96,
-      "text": "$1,094.96",
+      "text": "$1,094.96；计入 2 只，缺 0 只",
       "unit": "usd_signed",
       "currency": "USD"
     },

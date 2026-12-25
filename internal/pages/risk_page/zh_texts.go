@@ -2,8 +2,9 @@ package risk_page
 
 // Chinese texts of the page; this file is the one door for them (cmd/ot/english_test.go).
 const (
-	// pageTitle names the risk of one account; the family total is on the household page.
-	pageTitle = "账户风险"
+	// pageTitle is a format: the alias of the account whose risk the page shows; the family total is on the
+	// household page.
+	pageTitle = "账户风险（账户 %s）"
 
 	// textNoQuoteStructures is a format: the count of structures left out for lack of a quote.
 	textNoQuoteStructures = "%d 个期权组合因缺报价未计入 Delta 和 Vega；Delta 和 Vega 为其余组合之和"
@@ -56,11 +57,19 @@ const (
 	// textShareDelta joins the underlying and its share Delta in a row name; textShareGap stands for an unreadable one.
 	textShareDelta = "　股数 Delta "
 	textShareGap   = "无法计算"
-	// textMissingSpot is a format: the count of underlyings left out of the dollar Delta for lack of a spot.
-	textMissingSpot = "%d 个标的缺现价未计入合计"
-
-	// textTotalSeparator joins the Delta totals of the currencies in the total cell.
+	// textTotalSeparator joins the parts of a stress figure text.
 	textTotalSeparator = "；"
+
+	// The coverage of the Delta total: the underlyings (stocks) it counts and misses.
+	textCoverageCounts = "计入 %d 只，缺 %d 只"
+	textCounted        = "计入 %d 只"
+	textMissing        = "缺 %d 只"
+	textCodesInNotes   = "，代码见页末说明"
+	// why an underlying is missing; textOldClose is a format: the day of its newest close.
+	textNoSpot      = "（缺现价）"
+	textOldClose    = "（缺现价，最新收盘 %s）"
+	textNoFx        = "（缺汇率）"
+	textNotComputed = "（无法计算）"
 )
 
 // Texts of the stress block (FINRA 4210 ladder of the book_risk job).

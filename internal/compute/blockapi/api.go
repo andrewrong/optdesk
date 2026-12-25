@@ -168,7 +168,7 @@ type GreekIn struct {
 // A Delta line has the currency of its name (its stock and structures; "" is USD) and the Delta total is one for each
 // currency (USD, JPY), never a sum over currencies.
 // UsdJpy is the rate in JPY per USD, decimal text; empty or not positive is no rate, and then the Vega of a JPY GreekIn
-// is the gap unsupported_currency.
+// is the gap unsupported_currency and a JPY line's dollar Delta stays in yen.
 type RiskIn struct {
 	Currency string
 	UsdJpy   string
@@ -207,8 +207,9 @@ type RiskResult struct {
 	// meaningful figure. DeltaTotals is the per-currency field to read.
 	DeltaTotal compute.FigureValue
 	VegaTotal  compute.FigureValue
-	// DollarTotals is the dollar Delta total of each currency, in the order of DeltaTotals; a line with no spot is left
-	// out of it. DollarMissing counts the Delta lines left out for lack of a spot.
+	// DollarTotals is the dollar Delta total of each currency, USD first; a line with no spot is left out of it.
+	// With a UsdJpy rate the JPY lines are converted: their Currency is USD and they count in the USD total.
+	// DollarMissing counts the Delta lines left out for lack of a spot.
 	DollarTotals  []RiskTotal
 	DollarMissing int
 }

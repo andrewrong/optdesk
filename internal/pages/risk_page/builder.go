@@ -65,13 +65,10 @@ func build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 	}
 	risk := c.Holdings().Risk(in)
 	p := assemble(c, alias, at, risk, len(res.Other) > 0)
+	_, old := spotsOf(l)
+	writeCoverage(&p, risk.Delta, old)
 	p.Stress = stressBlock(ctx, c, day)
-	if skipped > 0 {
-		p.Notes = append(p.Notes, textNoExpiry)
-	}
-	if noQuote > 0 {
-		p.Notes = append(p.Notes, fmt.Sprintf(textNoQuoteStructures, noQuote))
-	}
+	p.Notes = append(p.Notes, leftOutNotes(skipped, noQuote, l.gone)...)
 	captured, err := capturedAt(c, l)
 	if err != nil {
 		return nil, err
@@ -85,6 +82,21 @@ func build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 		Text: textStaleLabel + string(l.in.HeldDay),
 	}
 	return json.Marshal(p)
+}
+
+// leftOutNotes say which structures and legs are not in Delta and Vega.
+func leftOutNotes(skipped, noQuote int, closed []string) []string {
+	var notes []string
+	if skipped > 0 {
+		notes = append(notes, textNoExpiry)
+	}
+	if noQuote > 0 {
+		notes = append(notes, fmt.Sprintf(textNoQuoteStructures, noQuote))
+	}
+	if note := shared.ClosedNote(closed); note != "" {
+		notes = append(notes, note)
+	}
+	return notes
 }
 
 // capturedAt is when the capture was taken, in the owner's zone; the start of its day when the time is unknown.
@@ -104,7 +116,7 @@ func capturedAt(c Config, l loaded) (time.Time, error) {
 func assemble(c Config, alias string, at time.Time, risk blockapi.RiskResult, other bool) pageJSON {
 	p := base(c, alias, at)
 	p.RunStatus = "partial"
-	p.Title, p.Sentence, p.VegaTitle = pageTitle, pageSentence, vegaTitle
+	p.Title, p.Sentence, p.VegaTitle = titleOf(p.Scope), pageSentence, vegaTitle
 	p.Delta = deltaBlock(risk)
 	p.Vega = vegaBlock(risk)
 	p.BetaDelta = betaGap(gapJSON{Reason: "not_built", Text: textNotBuiltBeta})
@@ -140,15 +152,7 @@ func riskInput(ctx context.Context, c Config, l loaded, res compute.StructureRes
 			in.UsdJpy = rate.Rate
 		}
 	}
-	for _, q := range l.in.Quotes {
-		if q.UnderlyingClose == "" {
-			continue
-		}
-		if in.Spots == nil {
-			in.Spots = map[string]string{}
-		}
-		in.Spots[q.Underlying] = q.UnderlyingClose
-	}
+	in.Spots, _ = spotsOf(l)
 	for _, s := range l.stocks {
 		in.Stocks = append(in.Stocks, blockapi.HoldingIn{Underlying: s.symbol, SecType: instrumentclass.SecTypeStock, Currency: s.currency,
 			Quantity: s.quantity, Multiplier: "1"})
@@ -187,26 +191,16 @@ func deltaBlock(r blockapi.RiskResult) deltaJSON {
 		}
 		b.Rows = append(b.Rows, deltaRow{Name: ln.Key + textShareDelta + shareText(ln.Value), Delta: cell})
 	}
-	var texts []string
+	// the total is in dollars: yen that no rate converted is never added to it.
 	for _, t := range r.DollarTotals {
-		cell, ok := dollarCell(t.Value, t.Currency, false)
-		if !ok {
-			if gap == nil && t.Value.Gap != "missing_quote" {
-				gap = riskGap(t.Value)
-			}
+		if t.Currency != currency {
 			continue
 		}
-		texts = append(texts, cell.Text)
-		if b.Total == nil {
-			c := cell
-			b.Total = &c
+		if cell, ok := dollarCell(t.Value, t.Currency, false); ok {
+			b.Total = &cell
+		} else if gap == nil && t.Value.Gap != "missing_quote" {
+			gap = riskGap(t.Value)
 		}
-	}
-	if b.Total != nil {
-		b.Total.Text = strings.Join(texts, textTotalSeparator)
-	}
-	if r.DollarMissing > 0 {
-		b.Meaning += textMeaningJoin + fmt.Sprintf(textMissingSpot, r.DollarMissing)
 	}
 	b.Gap = gap
 	return b
@@ -360,12 +354,15 @@ func base(c Config, alias string, at time.Time) pageJSON {
 	}
 }
 
+// titleOf names the account of the page in its header.
+func titleOf(scope string) string { return fmt.Sprintf(pageTitle, scope) }
+
 // gapPage is the page of an alias that has nothing to show: every block is the one gap.
 func gapPage(c Config, alias string, at time.Time, reason, text string) pageJSON {
 	p := base(c, alias, at)
 	g := gapJSON{Reason: reason, Text: text}
 	p.RunStatus = "failed"
-	p.Title, p.Sentence, p.VegaTitle = pageTitle, text, vegaTitle
+	p.Title, p.Sentence, p.VegaTitle = titleOf(p.Scope), text, vegaTitle
 	p.Delta = deltaJSON{Title: titleDelta, Meaning: meaningDelta, Heads: []string{headName, headDelta}, Rows: []deltaRow{}, Gap: &g}
 	p.Vega = vegaJSON{Meaning: meaningVega, Heads: []string{headExpiry, headVega}, Rows: []vegaRow{}, Gap: &g}
 	p.BetaDelta, p.Sigma, p.StandardMetrics = betaGap(g), sigmaGap(g), metricsGap(g)
