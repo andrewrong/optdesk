@@ -35,6 +35,15 @@ type ComputeStores struct {
 	// IndexIDs is optional and declared for the rv20 step, which no code uses yet: it maps the index names of
 	// the manifest to instrument ids.
 	IndexIDs IndexIDReader
+	// Marks is optional: what the runner has marked for the keys of a day. An input key marked no_value is
+	// confirmed absent or given up, so a figure that lacks it is stored missing and not retried; without Marks
+	// every lacking input is waited for.
+	Marks InputMarks
+}
+
+// InputMarks reads the marks of the keys of a day. A store.OpsLedger is one.
+type InputMarks interface {
+	Present(ctx context.Context, day contracts.Day) (map[contracts.ExpectedKey]store.PresentStatus, error)
 }
 
 // TechDeps is what the tech step of the compute_figures job needs. With Classify nil, or PriceBars or IndexIDs

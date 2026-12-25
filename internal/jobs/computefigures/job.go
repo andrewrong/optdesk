@@ -65,6 +65,7 @@ type manifest struct {
 	TechIndices    []string            `toml:"tech_indices"`
 	Market         []marketSpec        `toml:"market"`
 	Ease           easeSpec            `toml:"ease"`
+	Family         []familySpec        `toml:"family"`
 	Schedule       scheduleTable       `toml:"schedule"`
 	// LegacyScanSessions is how many sessions before today the scan of missing_input readings looks back.
 	LegacyScanSessions int `toml:"legacy_scan_sessions"`
@@ -86,6 +87,8 @@ type job struct {
 	rule   map[string]compute.Rule
 	rv     *rvDirty
 	legacy *legacyScan
+	// discarded are the computed missing answers that yielded to a stored ok.
+	discarded *discarded
 	// recovered collects the keys for TakeRecovered.
 	recovered *recoveredKeys
 	// scope is set for the instance of one market (WithMarket); nil: the job of every market.
@@ -156,7 +159,7 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 		return nil, err
 	}
 	j := &job{m: m, sched: sched, stores: stores, figs: figs, rules: rules, units: units, ops: ops, ease: ease, clk: clk,
-		rule: map[string]compute.Rule{}, rv: &rvDirty{}, legacy: &legacyScan{},
+		rule: map[string]compute.Rule{}, rv: &rvDirty{}, legacy: &legacyScan{}, discarded: &discarded{},
 		recovered: &recoveredKeys{}}
 	if err := j.findRules(); err != nil {
 		return nil, err
@@ -302,6 +305,8 @@ type target struct {
 	spec marketSpec
 	// awaitBar: a missing or older-than-the-day newest close means the bar has not arrived, so nothing is stored.
 	awaitBar bool
+	// needs are the inputs the figure requires, set once they are read.
+	needs []need
 }
 
 // Run runs the steps in order: IV30, the HV30 and the vol step (only with PriceBars), the RV20 of the indices, the market
@@ -379,6 +384,8 @@ func (r *runState) result() contracts.JobResult {
 		res.Err = r.firstErr
 	case r.missingErr != nil:
 		res.Err = r.missingErr
+	case r.settledErr != nil:
+		res.Err = r.settledErr
 	}
 	return res
 }
