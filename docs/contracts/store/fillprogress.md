@@ -34,8 +34,8 @@ A request for these two is forced whenever the run ledger marks a wanted key pre
 | start_day | first day with data; NULL until data has arrived. Earlier days are never requested |
 | done_through | last expected day up to which nothing is left to fill |
 | gap_from | first expected day after done_through without a value |
-| empty_tries, empty_day | days on which the source answered and gap_from stayed empty, and the latest of them (UTC) |
-| empty_through | last day that every one of those counted answers covered; only days up to it can be skipped |
+| empty_runs | the empty answers of the days after done_through, one record `{from, through, tries, day, at}` for each run of days answered alike: tries counts the UTC days on which the source answered them without a value, day is the latest of them, at the time of the latest answer |
+| empty_tries, empty_day, empty_through | tries, day and last day of the record that holds gap_from. A row stored without empty_runs has only these, and they are read as the record from gap_from to empty_through, answered at last_try_at |
 | skipped | days the source confirmed it does not have; never requested, never a hole |
 | tried_through | last day a failed request asked for (or the day before new days that failed alone); next_try_at holds days up to it |
 | new_tried_through, new_next_try_at, new_fail_count | the backoff of days after tried_through that failed on their own, apart from the gap |
@@ -52,9 +52,14 @@ The caller passes the expected days (ascending, only up to the day that is due) 
    gap_from and that day (`Answered`); or every expected day before it is skipped. A failed request settles nothing,
    so a later day that arrives first does not become the start.
 2. After a successful request the caller calls `Answered`; after a failed one `Failed`, both with the ranges asked,
-   then stores the row; `Answered` also takes the days that have a value once the answer is stored. `Plan` passes a
-   gap (adds its days up to empty_through to skipped) when empty_tries is at least 2 for the same gap_from and a
-   later day has a value. Days that joined the gap later stay requested. Without a later value it never passes.
+   then stores the row; `Answered` also takes the days that have a value once the answer is stored. Every day asked
+   that still has no value counts the UTC day of the answer once, in every gap the answer covers, not only the first.
+   `Plan` passes (adds to skipped) every day without a value that was answered empty on at least 2 UTC days and has a
+   later day with a value, in all gaps at once. Days that joined a gap later count on their own. Without a later
+   value it never passes.
+   A day answered empty is not asked again at once. With a later value it waits for the next UTC day. Without one
+   (it may only not be published yet) it waits until 4 hours have passed since the latest answer. Days that have no
+   answer yet are requested as usual. These waits do not change the backoff of failures (rule 3).
 3. After failure 1, 2, 3 the wait is 1 hour, 4 hours, 1 day, then 7 days each time. It holds only days up to
    tried_through, so a day that becomes due is requested as usual. After a failure, days after tried_through are new:
    `Plan` never joins them into a range with the days up to it, and their failure counts in new_fail_count, not in the
@@ -70,10 +75,10 @@ The caller passes the expected days (ascending, only up to the day that is due) 
    that had failed on its own as new days keeps that count and time.
 4. `Audit` takes expected days and values of [start_day, done_through]. At the first expected day that has no value
    and is not in skipped, done_through moves back to the expected day before it (NULL if none) and the empty count and
-   backoff are cleared. It needs the same start_day, done_through and skipped as stored.
+   backoff are cleared, with all of empty_runs. It needs the same start_day, done_through and skipped as stored.
 
 5. A gap with empty_tries of at least 5 and no value from gap_from on is long empty (a halt or a delisting; `LongEmpty`):
    `Plan` requests it only when 7 UTC days have passed since last_try_at. A value from gap_from on ends this. The caller
    logs one WARN line when a gap becomes long empty.
 
-The numbers 2, 5 and 7 and the waits are trial values.
+The numbers 2, 4 (hours), 5 and 7 and the waits are trial values.

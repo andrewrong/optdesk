@@ -59,10 +59,12 @@ func TestPlanLongEmptyRecovers(t *testing.T) {
 	p := askEmpty(t, 7)
 	p, ranges := fillprogress.Plan(p, through(8), days(1, 2), noon(8))
 	wantRanges(t, ranges)
-	// The 9th gets a value: trading resumed. The confirmed empty day is passed and the rest is asked at once.
+	// The 9th gets a value: trading resumed. The days answered empty on two days or more (3 to 6) are passed and the
+	// rest is asked at once.
 	p, ranges = fillprogress.Plan(p, through(10), days(1, 2, 9), noon(10))
-	wantRanges(t, ranges, span(4, 8), span(10, 10))
+	wantRanges(t, ranges, span(7, 8), span(10, 10))
 	p = fillprogress.Answered(p, ranges, days(1, 2, 9), noon(10))
+	// 7 has its second empty day now; 8 and 10 have one.
 	_, ranges = fillprogress.Plan(p, through(11), days(1, 2, 9), noon(11))
-	wantRanges(t, ranges, span(4, 8), span(10, 11))
+	wantRanges(t, ranges, span(8, 8), span(10, 11))
 }

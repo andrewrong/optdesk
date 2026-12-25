@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"strings"
+	"errors"
 	"time"
 	_ "time/tzdata" // America/New_York must load on a host without zoneinfo
 
@@ -37,21 +37,36 @@ func grow[E any](s *[]E) *E {
 	return &(*s)[len(*s)-1]
 }
 
-// isNoData reports a broker answer of "no data" (error 162). The code is only in the error text of Bars.
-func isNoData(err error) bool { return strings.Contains(err.Error(), "broker error 162") }
+// noDataAnswer is the broker's answer that there is no data; any other error of Bars means they were not fetched.
+type noDataAnswer interface {
+	error
+	NoDataText() string
+}
+
+// noValueError ends a key that the broker confirmed to have no data. Its reason, which the runner writes into the
+// run record, is the text of the broker.
+type noValueError struct{ text string }
+
+func (e noValueError) Error() string           { return "ivhistory: " + e.text }
+func (noValueError) Kind() contracts.ErrorKind { return contracts.NoValue }
+func (e noValueError) ReasonCode() string      { return e.text }
 
 func isOk(r contracts.ReadingRecord) bool { return string(r.State) == stateOk }
 
-// keyRun is what runKey leaves for one key: the rows to write, the stored readings it saw and its failure.
+// keyRun is what runKey leaves for one key: the rows to write, the stored readings it saw, its failure and, when
+// the broker said there is no data for the day, the text of that answer.
 type keyRun struct {
 	rows []contracts.ReadingRecord
 	have map[string]contracts.ReadingRecord
 	err  contracts.TypedError
+
+	noData string
 }
 
 // Run pulls the bars of the names of keys and stores the readings of all of them in one UpsertReadings call.
 // A key's failure does not stop the others; the result carries the first failure, a Retryable one before a
-// Permanent one. Returned is the number of keys that hold a reading of the day (ok or missing) and Usable those
+// Permanent one. A call of one key whose day the broker confirmed to have no data ends with a NoValue error after
+// its write. Returned is the number of keys that hold a reading of the day (ok or missing) and Usable those
 // whose reading of the day is ok. A failed write fails the keys that had rows in it.
 func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	up, ok := j.w.(readingkey.ReadingUpserter)
@@ -93,6 +108,10 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 			kr.have[r.Day.Format(dayLayout)] = r
 		}
 		res.Returned++
+		// A NoValue error marks every key of its call, so only a call of one key ends with it.
+		if len(keys) == 1 && kr.noData != "" {
+			res.Err = noValueError{text: kr.noData}
+		}
 		if today, ok := kr.have[string(day)]; ok && isOk(today) {
 			res.Usable++
 		}
@@ -137,29 +156,52 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 	if last != day || dayTime.Before(j.clk.Now().UTC().Truncate(24*time.Hour)) {
 		q.End = string(last)
 	}
-	bars, err := j.h.Bars(ctx, q)
-	if err != nil && !isNoData(err) {
+	bars, noData, err := j.ask(ctx, q)
+	if err != nil {
 		return keyRun{err: asTyped(err, contracts.Retryable)}
 	}
 	now := j.clk.Now().UTC()
 	runID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(string(day)+"|"+j.m.ID+"|"+cutoff)).String()
-	var rows []contracts.ReadingRecord
-	arrived := false
-	for _, b := range bars {
-		d, err := time.Parse(dayLayout, b.Day)
-		if err != nil {
-			return keyRun{err: newErr(contracts.Permanent, "bad bar day")}
-		}
-		if b.Day > string(last) {
-			continue
-		}
-		arrived = arrived || b.Day == string(last)
-		rows = j.add(rows, have, j.reading(name, d, b.Close, now, runID))
+	rows, arrived, terr := j.barReadings(name, bars, have, string(last), now, runID)
+	if terr != nil {
+		return keyRun{err: terr}
 	}
 	if !arrived && last == day {
 		rows = j.add(rows, have, j.missing(name, dayTime, "", reasonNoIn, now, runID))
 	}
-	return keyRun{rows: rows, have: have}
+	kr := keyRun{rows: rows, have: have}
+	// Only a day that was asked for and holds no ok reading is confirmed empty.
+	if noData != nil && last == day && !isOk(have[string(day)]) {
+		kr.noData = noData.NoDataText()
+	}
+	return kr
+}
+
+// ask gets the bars of q. An answer that there is no data is no error: it gives no bars and the answer itself.
+func (j *job) ask(ctx context.Context, q broker.BarQuery) ([]broker.Bar, noDataAnswer, error) {
+	bars, err := j.h.Bars(ctx, q)
+	if noData, ok := errors.AsType[noDataAnswer](err); ok {
+		return nil, noData, nil
+	}
+	return bars, nil, err
+}
+
+// barReadings gives the rows to write for the bars up to the day last; arrived reports a bar of that day.
+func (j *job) barReadings(
+	name string, bars []broker.Bar, have map[string]contracts.ReadingRecord, last string, now time.Time, runID string,
+) (rows []contracts.ReadingRecord, arrived bool, terr contracts.TypedError) {
+	for _, b := range bars {
+		d, err := time.Parse(dayLayout, b.Day)
+		if err != nil {
+			return nil, false, newErr(contracts.Permanent, "bad bar day")
+		}
+		if b.Day > last {
+			continue
+		}
+		arrived = arrived || b.Day == last
+		rows = j.add(rows, have, j.reading(name, d, b.Close, now, runID))
+	}
+	return rows, arrived, nil
 }
 
 // closeOf is the zone and the local close hour and minute of the market of a name; ok is false for a market
