@@ -120,7 +120,7 @@ type RiskFunds struct{ Currency, NetLiquidation, Available, ExcessLiquidity stri
 type RiskBook struct {
 	Alias, Currency string
 	RunDay          contracts.Day
-	Rate            string
+	Rate            string // continuously compounded, a decimal fraction (0.0445), not percent; "" when unknown
 	Holdings        []RiskHolding
 	Funds           *RiskFunds
 	HasCapture      bool                    // false for an alias with no capture: its STOCK rows are unknown unless the ledger carries them

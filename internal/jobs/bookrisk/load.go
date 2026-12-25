@@ -474,7 +474,8 @@ func (j *job) funds(ctx context.Context, alias string, day contracts.Day, days [
 	return nil, nil
 }
 
-// rate is the newest DGS3MO point of the last two weeks as stored (percent text); empty without a reader or a point.
+// rate is the newest DGS3MO point of the last two weeks as a decimal fraction (the series is stored in percent);
+// empty without a reader or a point.
 func (j *job) rate(ctx context.Context, day contracts.Day) (string, error) {
 	if j.st.Series == nil {
 		return "", nil
@@ -494,9 +495,20 @@ func (j *job) rate(ctx context.Context, day contracts.Day) (string, error) {
 		if p.Value == nil || od < bestDay {
 			continue
 		}
-		bestDay, text = od, strconv.FormatFloat(*p.Value, 'f', -1, 64)
+		bestDay, text = od, fraction(*p.Value)
 	}
 	return text, nil
+}
+
+// fraction is a percent value divided by 100, computed exactly in decimal.
+func fraction(percent float64) string {
+	r, ok := new(big.Rat).SetString(decimal(&percent))
+	if !ok {
+		return ""
+	}
+	r.Quo(r, big.NewRat(100, 1))
+	digits, _ := r.FloatPrec()
+	return r.FloatString(digits)
 }
 
 // stockPrice is a usable price of a share and the session day it is of.
