@@ -39,16 +39,27 @@ func deltaText(d *string) string {
 	return "Δ " + signedText(*d)
 }
 
-// yieldText is the gap word or the gap word.
-func yieldText(y *string) (string, error) {
-	if y == nil {
-		return zhX37, nil
+// yieldText is the yield of the row's card and cell: the one of the candidates page, none of an in-the-money put.
+func (r stockRow) yieldText() string {
+	switch y := r.yield(); y {
+	case zhITMYield:
+		return y
+	case "":
+		return zhX37
+	default:
+		return zhX38 + y
 	}
-	pct, err := shiftPercent(*y)
-	if err != nil {
-		return "", err
+}
+
+// yield is the figure behind yieldText, "" when there is none.
+func (r stockRow) yield() string {
+	switch {
+	case r.ITM:
+		return zhITMYield
+	case r.Tier == nil:
+		return ""
 	}
-	return zhX38 + pct, nil
+	return r.Tier.Yield
 }
 
 // hasBid is false for the empty stored bid and for the gap text: such a row has no premium and no yield.
@@ -86,18 +97,6 @@ func buildMatrix(rows []stockRow, chosen int) (matrixBlock, string, error) {
 			cut++
 			continue
 		}
-		bid := c.BidEod
-		if r.Live != nil {
-			bid = r.Live.Bid
-		}
-		yield := c.AnnualizedYield
-		if !hasBid(bid) {
-			yield = nil
-		}
-		yt, err := yieldText(yield)
-		if err != nil {
-			return m, "", fmt.Errorf("option_boards: yield of instrument %d: %w", c.InstrumentID, err)
-		}
 		if !haveExp {
 			expiries[c.Expiry] = c.DTE
 		}
@@ -110,7 +109,7 @@ func buildMatrix(rows []stockRow, chosen int) (matrixBlock, string, error) {
 		}
 		cell := matrixCell{
 			Key: cellKey(c.InstrumentID), Expiry: string(c.Expiry), Strike: c.Strike,
-			YieldText: yt, Premium: premium, Delta: delta, Volume: volume,
+			YieldText: r.yieldText(), Premium: premium, Delta: delta, Volume: volume,
 			Shade: "none", Star: c.RankInUnderlying != nil && *c.RankInUnderlying == 1,
 			Out: false, Thin: quoteGate != gatePass, Earnings: events == gateBlock, Chosen: i == chosen, Quote: r.Quote,
 		}
@@ -150,16 +149,16 @@ func matrixEmptyText(day contracts.Day) string {
 	return "No bid or spot price stored for " + string(day) + ", so no annualised yield to show"
 }
 
-// noYieldAnywhere is true when cells is non-empty and every cell reads
-// the gap word.
-func noYieldAnywhere(cells []matrixCell) bool {
-	if len(cells) == 0 {
-		return false
-	}
-	for _, c := range cells {
-		if c.YieldText != zhX37 {
+// noYieldAnywhere is true when there are rows and none stores both a bid and a yield: the day has no price to judge.
+func noYieldAnywhere(rows []stockRow) bool {
+	for _, r := range rows {
+		bid := r.C.BidEod
+		if r.Live != nil {
+			bid = r.Live.Bid
+		}
+		if hasBid(bid) && r.C.AnnualizedYield != nil {
 			return false
 		}
 	}
-	return true
+	return len(rows) > 0
 }

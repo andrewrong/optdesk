@@ -14,6 +14,7 @@ var gzipTypes = map[string]bool{
 	"application/json":       true,
 	"text/css":               true,
 	"application/javascript": true,
+	"text/javascript":        true,
 }
 
 // gzipHandler wraps h: it always sets Vary: Accept-Encoding and compresses the response with gzip when the

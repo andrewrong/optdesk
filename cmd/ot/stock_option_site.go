@@ -43,10 +43,14 @@ func stockBuild(ctx context.Context, a *app, clk clock.Clock, dayFlag string, rd
 		syms = stockSymbols(ctx, jp, rd, day, key)
 	}
 	cfg := stockConfig(a, rd, key, sitePrice(a, rd, clk.Now))
-	cfg.Candidates = rd.live.candidates(cands)
+	// The tiers are of the stored rows, as on the candidates page, not of the live overlay.
+	currency := ""
 	if market == "JP" {
-		cfg.Currency = instrumentclass.CurrencyJPY
+		currency = instrumentclass.CurrencyJPY
 	}
+	cfg.Tiers = stockTiers(a, rd, cands, currency, clk.Now().UTC())
+	cfg.Candidates = rd.live.candidates(cands)
+	cfg.Currency = currency
 	cfg.Refresh = rd.live.stateIn(ctx, syms, market)
 	cfg.LiveSpot = rd.live.liveSpot
 	return option_boards.NewStockPage(cfg).Build(ctx, nil, day, clk.Now().UTC())
