@@ -25,15 +25,7 @@ var (
 // Recapture asks the planned contracts of the day again (see Recapturer).
 func (p *pull) Recapture(ctx context.Context, day contracts.Day, symbol string) (contracts.JobResult, []string) {
 	return p.recapture(ctx, day, symbol, func(c context.Context, b batch) ([]contracts.OptionOpen, contracts.TypedError) {
-		rows, _, _, _, terr := p.runKeyOsi(c, b)
-		return rows, terr
-	})
-}
-
-// Recapture is the re-capture of the JP pull: the same steps over its own key run.
-func (p *jpPull) Recapture(ctx context.Context, day contracts.Day, symbol string) (contracts.JobResult, []string) {
-	return p.recapture(ctx, day, symbol, func(c context.Context, b batch) ([]contracts.OptionOpen, contracts.TypedError) {
-		rows, _, terr := p.runKey(c, b)
+		rows, _, _, terr := p.runKey(c, b)
 		return rows, terr
 	})
 }

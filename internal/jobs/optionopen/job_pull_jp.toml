@@ -10,8 +10,12 @@ max_per_key = 120
 budget_minutes = 8
 stop_after = "0930"
 heartbeat_seconds = 30
-min_ok_share = 0.5
-retry_classes = ["around_spot", "puts", "held"]
+# A stock whose answered contracts (a bid or an ask, no quote at all, or not listed) reach this share of its expected
+# ones is done. The unanswered contracts of a stock under it are asked extra_rounds times more, then the key ends.
+answered_share = 0.95
+extra_rounds = 1
+# A contract with no field at all and no quote at this slot in this many trading days is one nobody quotes.
+history_days = 5
 # The TSE lunch break, HH:MM as HHMM: the refresh asks nothing inside it (the calendar knows only open and close).
 # Read through optionopen.JPLunchBreak().
 lunch_break = ["1130", "1230"]

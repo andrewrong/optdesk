@@ -7,6 +7,8 @@ Revision: 1
 
 Source: owner asks optdesk-6202, optdesk-6204, optdesk-6205 and optdesk-6206 (2026-11-25), his words final; the read-only audit `state/optdesk-drafts/designs/option-open-audit/audit-2026-11-25.md` (origin/main 4b28845e). Amends `option-open-pull.md` Decision 5 (triggers (b) and (c) of the early end of a mark) and `## Capacity` (max_new), and `option-open-delta-band.md` Decision 4 (`ceil_total` 2050). Read on origin/main at 4b28845e: `internal/jobs/optionopen/{band.go,listed.go,core.go,pull.go,list.go,list_run.go,manifest.go,job_*.toml}`, `cmd/ot/wire_optionopen.go`, `pyside/src/optdesk/ibkr/{pacing.py,server.py,ibgateway.py,lister.py}`, `internal/broker/{api.go,grpcbroker/dial.go}`. Status: draft.
 
+Amended 2026-12-25 (R-optdesk-435): `min_ok_share`, `retry_classes` and the manifest value `missing_rate_max` of the open pull are removed. Where this document describes them, it is superseded by `answered_share`, `extra_rounds` and `history_days` of `job_pull.toml` and `job_pull_jp.toml`: a stock whose answered share reaches `answered_share` is done, the unanswered contracts of a stock under it are asked `extra_rounds` times more, and `history_days` says when a silent contract is one nobody quotes.
+
 ## Frame
 
 Facts of the audit, re-read in the code:
@@ -71,7 +73,7 @@ The resolve jobs ask the candidates of a name with `parallel` workers (manifest 
 | `stopAfterTimeouts` 2, details timeout 20 s, pause 30 s | listed.go, pacing.py | kept: they stop work on a hung gateway, they cap no work |
 | `DEFAULT_STARTS_PER_SECOND` 40, `DEFAULT_LINES` 70 | pacing.py | kept: IBKR's 50 and 100 with margin |
 | `retry_days` 7, `spot_move` 0.05, `lookahead_days` 4 | resolve manifests | kept: staleness rules of the marks and the window, not limits of work |
-| `min_ok_share` 0.5 | job_pull.toml | kept: a check of the result, not a limit |
+| `min_ok_share` 0.5 | job_pull.toml | removed 2026-12-25: superseded by `answered_share` |
 
 ### Decision 7 (owner decision 2026-12-05): the per-expiry request first, the single request as fallback
 

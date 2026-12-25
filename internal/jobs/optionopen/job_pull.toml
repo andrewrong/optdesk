@@ -10,10 +10,12 @@ max_per_key = 120
 budget_minutes = 8
 stop_after = "1030"
 heartbeat_seconds = 30
-min_ok_share = 0.5
-# Largest share of the expected contracts (the plan items in the collection scope) that may be missing for the key to be present.
-missing_rate_max = 0.01
-retry_classes = ["around_spot", "puts", "held"]
+# A stock whose answered contracts (a bid or an ask, no quote at all, or not listed) reach this share of its expected
+# ones is done. The unanswered contracts of a stock under it are asked extra_rounds times more, then the key ends.
+answered_share = 0.95
+extra_rounds = 1
+# A contract with no field at all and no quote at this slot in this many trading days is one nobody quotes.
+history_days = 5
 
 # The slot "0945" is a name kept from history (stored rows, pages and golden files key on it).
 # The run time is session_open + offset: 09:35 ET on an ordinary day.

@@ -82,16 +82,16 @@ func TestPullResumeAsksOnlyMissingItems(t *testing.T) {
 		return qs, nil
 	}
 	res := runAll(t, newPull(t, s, b))
-	if asked(b) != 3 {
-		t.Errorf("asked %d contracts, want the 3 with no final row", asked(b))
+	if asked(b) != 6 {
+		t.Errorf("asked %d contracts, want the 3 with no final row, twice", asked(b))
 	}
 	for _, c := range b.optCalls[0] {
 		if c.ConID < 10070 {
 			t.Errorf("asked a stored item %d", c.ConID)
 		}
 	}
-	if res.Returned != 10 || res.Usable != 6 || res.Err != nil {
-		t.Errorf("returned %d usable %d err %v: the 6 stored ok rows count toward the share", res.Returned, res.Usable, res.Err)
+	if res.Returned != 10 || res.Usable != 6 || res.Err == nil || !strings.Contains(res.Err.Error(), "S1 7/10") {
+		t.Errorf("returned %d usable %d err %v: the 7 stored answered rows count toward the share", res.Returned, res.Usable, res.Err)
 	}
 }
 
@@ -183,17 +183,26 @@ func TestResumeAddedRow(t *testing.T) {
 	if !strings.Contains(log1.String(), "added="+strconv.Itoa(added)) {
 		t.Errorf("first run log lacks added=%d: %s", added, log1.String())
 	}
-	// One added row is lost: the re-run asks that contract and nothing else; the other added rows are final.
-	lost := gapID(1, 85)
-	delete(s.stored, sessDay.Format(time.DateOnly)+"|0945|"+strconv.Itoa(lost))
+	// One added row and one planned row are lost, so the stock is under the share: the re-run asks those two contracts
+	// and nothing else; the other added rows are final.
+	lost, lostPlan := gapID(1, 85), 0
+	for id := range askedIDs(b1) {
+		if isPlanItem(s, id) {
+			lostPlan = id
+			break
+		}
+	}
+	for _, id := range []int{lost, lostPlan} {
+		delete(s.stored, sessDay.Format(time.DateOnly)+"|0945|"+strconv.Itoa(id))
+	}
 	var log2 bytes.Buffer
 	b2 := newFake(90)
 	second := run(s, b2, &log2)
 	if second.Err != nil {
 		t.Fatal(second.Err)
 	}
-	if got := askedIDs(b2); len(got) != 1 || !got[lost] {
-		t.Errorf("re-run asked %v, want only the contract of the missing row %d", got, lost)
+	if got := askedIDs(b2); len(got) != 2 || !got[lost] || !got[lostPlan] {
+		t.Errorf("re-run asked %v, want only the contracts of the missing rows %d and %d", got, lost, lostPlan)
 	}
 	if !strings.Contains(log2.String(), "added="+strconv.Itoa(added)+" ") {
 		t.Errorf("re-run counts the added rows once as added=%d: %s", added, log2.String())
