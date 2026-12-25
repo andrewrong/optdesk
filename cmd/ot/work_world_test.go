@@ -24,7 +24,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
-	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
@@ -171,7 +170,6 @@ type wlWorld struct {
 	readings *ivwStore
 	source   *swSource
 	history  *wlHistory
-	progress *fwProgress
 	queue    *fwQueue
 	ledger   swLedger
 	asked    *wlAsked
@@ -201,7 +199,7 @@ func newWL(t *testing.T, skip func(subject string, day contracts.Day) bool) *wlW
 		readings: &ivwStore{rows: map[contracts.Day]contracts.ReadingRecord{}},
 		source:   &swSource{value: 1, lacks: map[contracts.Day]bool{}},
 		history:  &wlHistory{clk: clk, asked: asked, lacks: map[contracts.Day]bool{}},
-		progress: newFWProgress(), queue: &fwQueue{cgPoster{clk: clk}}, ledger: swLedger{newOpsMem(fwDue)},
+		queue:    &fwQueue{cgPoster{clk: clk}}, ledger: swLedger{newOpsMem(fwDue)},
 		asked: asked, log: &lockedBuffer{}, cal: fwCalendar{}}
 	cs, err := fredseries.Contracts()
 	if err != nil {
@@ -250,18 +248,15 @@ func (w *wlWorld) start(t *testing.T) {
 	cal := jobshared.UnionCalendar(w.cal)
 	w.host = newConsoleHost(w.queue, &jcLog{}, w.ledger, w.clk, log, w.queue, nil)
 	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{
-		extFillPass: fillPassDeps{
-			openProgress: func(context.Context, string) (fillprogress.Store, error) { return w.progress, nil },
-			openSource:   func(context.Context, *app, string) (observationSource, func()) { return w.series, func() {} },
-		},
-		extWorkLedger: workLedgerDeps{openWork: func(context.Context, string) (workitem.Store, error) {
-			if w.real != nil {
-				return keptOpen{w.real}, nil
-			}
-			return w.items, nil
-		}},
+		extWorkLedger: workLedgerDeps{
+			openSource: func(context.Context, *app, string) (observationSource, func()) { return w.series, func() {} },
+			openWork: func(context.Context, string) (workitem.Store, error) {
+				if w.real != nil {
+					return keptOpen{w.real}, nil
+				}
+				return w.items, nil
+			}},
 	}}}
-	t.Cleanup(startFillPass(t.Context(), a, w.host, cal, "dsn"))
 	wrap, stop := startWorkLedger(t.Context(), a, w.host, cal, "dsn")
 	t.Cleanup(stop)
 	current := wrap([]contracts.Job{fred, iv})
@@ -315,7 +310,7 @@ func (w *wlWorld) run(t *testing.T, job string, day contracts.Day, dataset, subj
 }
 
 // requestLines is "job day subjects" of every request of the two jobs from the n-th on; the other datasets of the
-// fill pass have no data in this world.
+// ledger have no data in this world.
 func (w *wlWorld) requestLines(n int) []string {
 	out := []string{}
 	for _, r := range w.queue.requests()[n:] {

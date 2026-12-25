@@ -124,6 +124,7 @@ func (r *runState) yfinanceKey(
 			if a.Pair == pair && string(a.Day) > last && a.Day <= r.day {
 				r.j.log.Info("bars_refresh yfinance event: full pull", "key", key, "kind", a.Kind, "day", string(a.Day))
 				full = true
+				reportRefetch(ctx, a.Day)
 				break
 			}
 		}

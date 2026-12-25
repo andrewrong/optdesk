@@ -8,7 +8,6 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
-	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
@@ -125,29 +124,6 @@ func TestFredDailyRefreshRunsOnce(t *testing.T) {
 	}
 	if got := revised(); got != 2 {
 		t.Fatalf("value %v, want the points untouched", got)
-	}
-}
-
-func TestTakeoverKeepsSkippedDays(t *testing.T) {
-	t.Parallel()
-	// covers: A7
-	w := newWL(t, wlWithout("DGS10", wlHole))
-	if err := w.progress.Put(t.Context(), []fillprogress.Progress{{DatasetID: swDataset, SubjectKey: "DGS10",
-		StartDay: "2026-01-02", DoneThrough: fwDue, Skipped: []contracts.Day{wlHole}}}); err != nil {
-		t.Fatal(err)
-	}
-	w.start(t)
-	w.turn(t)
-	w.clk.Advance(48 * time.Hour)
-	w.turn(t)
-
-	if it := w.items.of(swDataset, "DGS10", wlHole); it.State != workitem.StateConfirmedNone {
-		t.Fatalf("item %+v, want confirmed none", it)
-	}
-	for _, r := range w.requestLines(0) {
-		if strings.Contains(r, "DGS10") {
-			t.Fatalf("the skipped day was requested: %v", r)
-		}
 	}
 }
 

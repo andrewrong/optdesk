@@ -2,7 +2,7 @@
 
 One row per (dataset_id, subject_key, day) says what is left to do for that item: a finished item is not touched
 again, an unfinished one is retried by its count, and a restart reads only this ledger. `ot scheduler` uses it for
-`fred_series` and `iv_history` (every market).
+`fred_series`, `iv_history`, `bars_refresh` (both for every market) and `fx_refresh`.
 
 Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
 holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
@@ -63,14 +63,25 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
 
 - Items: dataset `obs.series_point` (the series with a contract; a day is listed once its maximum publish lag has
   passed) and `readings.reading` (the implied volatility; the sessions of each market). A stored value needs no item:
-  one is added only for an expected day without a value and without an answer. A day the old fill progress had skipped
-  is added as confirmed_none.
+  one is added only for an expected day without a value and without an answer.
+- Daily bars (`obs.price_bar`, the sessions of each market) and the rate (`obs.fx_rate`, the sessions of any market)
+  are expected from the start of their completeness contracts. A run of missing days of one subject is one request, at
+  most 400 days for the bars and 14 for the rate.
+- Decision, reduced coverage: a hole before that start gets no item and is not looked for, also when it lies after
+  the first stored day. The removed fill pass looked from the first stored day.
+- `obs.price_bar.history`: a subject of the bars without any stored day from that start gets one item, dated the start,
+  and no item for a day until it has one; its run pulls the whole history. Such a subject expects no day before its
+  first stored one (it was listed then). A split, dividend or restatement that makes
+  `bars_refresh` pull a history again adds an item dated by the event; it is for runs of that day or later, and is done
+  once such a run has ended without an error.
+- `obs.fx_rate.refresh`, one item per run day: the daily run of `fx_refresh` runs once also when `fx_intraday` has
+  stored a rate of the day. `fx_intraday` and the spot prices are not in the ledger.
 - `fred_series.refresh`, one item per series and run day: the planned daily refresh runs once, also across restarts.
   A series without a contract has only this.
-- Gate: every run of the two jobs is judged (scheduled, check after a restart, catch-up, recovery). A run that no
+- Gate: every run of these jobs is judged (scheduled, check after a restart, catch-up, recovery). A run that no
   open item allows and that is no pending refresh does not reach the source and logs a WARN. A request the owner
   forced is not held back; the pass's own requests carry the scope `work`, which is stored with the request, so one
-  that waits over a restart is still judged. The job stores its data before the items are written; an item left running whose value is
+  that waits over a restart is still judged. Each job stores its data before the items are written; an item left running whose value is
   stored becomes done at the next pass.
 - Outcomes: a value is done; an answer without the day is "no data"; a broker error that says UNAVAILABLE is a
   disconnected source; any other error is a failure.

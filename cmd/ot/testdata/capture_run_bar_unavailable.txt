@@ -1,0 +1,2 @@
+dataset_id	subject_key	session_day	returned_n	usable_n	error_code	reason_code	e	finished_at
+obs.price_bar	index:SKEW	2026-12-24	0	0	retryable	expired	broker: bars: Unavailable	2026-12-25 15:30:06.422818+08

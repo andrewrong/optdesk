@@ -8,18 +8,18 @@ import (
 	"github.com/jonboulle/clockwork"
 
 	"github.com/andrewrong/optdesk/internal/clock"
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
-	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 	"github.com/andrewrong/optdesk/internal/store/observationmem"
+	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
-// The scheduler turns the fill pass on: its console asks for the bars and the rate of a world without any row.
-func TestFillPassWired(t *testing.T) {
+// The scheduler turns the work ledger on: its console asks for the bars and the rate of a world without any row.
+func TestBarsAndRateLedgerWired(t *testing.T) {
 	t.Parallel()
-	// covers: A7
-	prod := depsOf[fillPassDeps](newDeps(), extFillPass)
-	if prod.openProgress == nil || prod.openSource == nil {
+	prod := depsOf[workLedgerDeps](newDeps(), extWorkLedger)
+	if prod.openWork == nil || prod.openSource == nil {
 		t.Fatalf("production deps %+v", prod)
 	}
 	r, _ := consoleSchedRig(t, &jcQueue{log: &jcLog{}}, nil)
@@ -32,12 +32,12 @@ func TestFillPassWired(t *testing.T) {
 	}
 	o.Poster = func(context.Context, string) (jobrequest.Poster, error) { return post, nil }
 	r.a.deps.ext[jobConsoleExtKey] = o
-	progress := newFWProgress()
+	items := &wlItems{items: map[workitem.Key]workitem.Item{}}
 	var dsn string
-	r.a.deps.ext[extFillPass] = fillPassDeps{
-		openProgress: func(_ context.Context, got string) (fillprogress.Store, error) {
+	r.a.deps.ext[extWorkLedger] = workLedgerDeps{
+		openWork: func(_ context.Context, got string) (workitem.Store, error) {
 			dsn = got
-			return progress, nil
+			return items, nil
 		},
 		openSource: func(context.Context, *app, string) (observationSource, func()) {
 			return observationmem.NewMemory(nil), func() {}
@@ -54,6 +54,11 @@ func TestFillPassWired(t *testing.T) {
 	if !ok || rec.host == nil {
 		t.Fatalf("no console host in %T", r.sched.rec)
 	}
+	// The rig builds no bars or rate job: stand-ins plan the keys the real ones do.
+	jobs, bf, _ := rec.host.current()
+	bar := []contracts.ExpectedKey{{DatasetID: barsDataset, SubjectKey: fwKey}}
+	rec.host.set(append(slices.Clone(jobs), cuJob{id: "bars_refresh", keys: bar}, cuJob{id: "bars_refresh_jp", keys: bar},
+		cuJob{id: "fx_refresh", keys: []contracts.ExpectedKey{{DatasetID: fxDataset, SubjectKey: "USDJPY"}}}), bf)
 	if _, err := rec.host.ConsoleTurn(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +71,7 @@ func TestFillPassWired(t *testing.T) {
 			t.Errorf("%s not asked: %v", job, asked)
 		}
 	}
-	if dsn != "run-dsn" || len(progress.rows) == 0 {
-		t.Errorf("progress opened with %q, %d rows", dsn, len(progress.rows))
+	if dsn != "run-dsn" || len(items.items) == 0 {
+		t.Errorf("ledger opened with %q, %d items", dsn, len(items.items))
 	}
 }

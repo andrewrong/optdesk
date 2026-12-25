@@ -19,22 +19,20 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/jobs/fxrefresh"
-	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
-	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 	"github.com/andrewrong/optdesk/internal/store/observation"
 )
 
-// The world of the fill pass tests: a weekday calendar that closes at 21:00 UTC, a source that has a value for every
-// session, the stored rows, the progress rows, the request queue and the real bars and fx jobs behind it.
+// Fakes shared by the console and ledger tests: a weekday calendar that closes at 21:00 UTC, a source that has a value for every
+// session, the stored rows, the request queue and the real bars and fx jobs behind it.
 
 const (
-	fwKey   = "cik:0000000001" // the one stock with a progress row in most tests
+	fwKey   = "cik:0000000001" // the first watched stock
 	fwConID = 101
 )
 
@@ -242,45 +240,6 @@ func leftPad(s string) string {
 	return s
 }
 
-// fwProgress is the progress store in memory.
-type fwProgress struct {
-	mu    sync.Mutex
-	rows  map[string]fillprogress.Progress
-	lists int
-}
-
-func newFWProgress() *fwProgress { return &fwProgress{rows: map[string]fillprogress.Progress{}} }
-
-func (p *fwProgress) List(_ context.Context, ds string) ([]fillprogress.Progress, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.lists++
-	out := []fillprogress.Progress{}
-	for _, k := range slices.Sorted(maps.Keys(p.rows)) {
-		if p.rows[k].DatasetID == ds {
-			out = append(out, p.rows[k])
-		}
-	}
-	return out, nil
-}
-
-func (p *fwProgress) Put(_ context.Context, rows []fillprogress.Progress) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, r := range rows {
-		p.rows[r.DatasetID+"|"+r.SubjectKey] = r
-	}
-	return nil
-}
-
-func (p *fwProgress) Close() error { return nil }
-
-func (p *fwProgress) of(ds, subject string) fillprogress.Progress {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.rows[ds+"|"+subject]
-}
-
 // fwQueue is the request queue seen by the poster and by the console.
 type fwQueue struct{ cgPoster }
 
@@ -404,10 +363,6 @@ func (b fwBackfill) BackfillWith(ctx context.Context, day contracts.Day, _ []str
 		if !b.w.wanted[k.SubjectKey] || b.w.has(ctx, k, day) {
 			continue
 		}
-		if b.w.held[k.SubjectKey] { // another run holds the job: the key is not run
-			res.Keys = append(res.Keys, runner.KeyRun{Key: k, Group: runner.GroupLeaseHeld, ReasonCode: reasonJobRunning})
-			continue
-		}
 		run := runner.KeyRun{Key: k, Group: runner.GroupRan}
 		if r := job.Run(ctx, day, []contracts.ExpectedKey{k}); r.Err != nil {
 			run.ErrorCode = string(r.Err.Kind())
@@ -418,17 +373,13 @@ func (b fwBackfill) BackfillWith(ctx context.Context, day contracts.Day, _ []str
 }
 
 type fwWorld struct {
-	clk      *clockwork.FakeClock
-	store    *fwStore
-	progress *fwProgress
-	queue    *fwQueue
-	source   *fwSource
-	host     *consoleHost
-	wanted   map[string]bool // the subjects the test is about
-	held     map[string]bool // the subjects whose key is left lease_held
-	sets     []fillSet
-	opts     []runner.BackfillOptions // of every request the console ran
-	yfinance bool
+	clk    *clockwork.FakeClock
+	store  *fwStore
+	queue  *fwQueue
+	source *fwSource
+	host   *consoleHost
+	wanted map[string]bool          // the subjects the test is about
+	opts   []runner.BackfillOptions // of every request the console ran
 }
 
 func (w *fwWorld) has(ctx context.Context, k contracts.ExpectedKey, day contracts.Day) bool {
@@ -436,32 +387,15 @@ func (w *fwWorld) has(ctx context.Context, k contracts.ExpectedKey, day contract
 	return slices.ContainsFunc(rows, func(r completeness.Stored) bool { return r.Key.Subject == k.SubjectKey })
 }
 
-// newFW is a world whose fill sets are the bars of the subjects (and the rate, for subject USDJPY).
-func newFW(t *testing.T, yfinance bool, subjects ...string) *fwWorld {
+// newFW is a console over the real bars and fx jobs, whose backfiller runs the keys of subjects.
+func newFW(t *testing.T, subjects ...string) *fwWorld {
 	t.Helper()
 	clk := clockwork.NewFakeClockAt(fwNow)
-	w := &fwWorld{clk: clk, store: newFWStore(), progress: newFWProgress(), wanted: map[string]bool{},
-		source: &fwSource{clk: clk}, yfinance: yfinance}
+	w := &fwWorld{clk: clk, store: newFWStore(), wanted: map[string]bool{}, source: &fwSource{clk: clk}}
 	w.queue = &fwQueue{cgPoster{clk: clk}}
-	var bars []string
 	for _, s := range subjects {
 		w.wanted[s] = true
-		if s == "USDJPY" {
-			w.sets = append(w.sets, fillSet{dataset: fxDataset, calendar: fxCalendarID(), subjects: []string{s}})
-			continue
-		}
-		bars = append(bars, s)
 	}
-	if len(bars) > 0 {
-		w.sets = append(w.sets, fillSet{dataset: barsDataset, calendar: calUS, subjects: bars})
-	}
-	w.restart(t)
-	return w
-}
-
-// restart builds a new host and fill pass over the same stores, as a new process does.
-func (w *fwWorld) restart(t *testing.T) {
-	t.Helper()
 	var entries []jobs.WatchEntry
 	for i := range 60 {
 		id := int64(fwConID + i)
@@ -472,12 +406,6 @@ func (w *fwWorld) restart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cal := jobshared.UnionCalendar(fwCalendar{})
-	if w.yfinance {
-		if bars, err = barsrefresh.WithFallback(bars, w.source, cal); err != nil {
-			t.Fatal(err)
-		}
-	}
 	fx, err := fxrefresh.New(w.source, w.source, w.store, w.store, w.clk)
 	if err != nil {
 		t.Fatal(err)
@@ -485,7 +413,7 @@ func (w *fwWorld) restart(t *testing.T) {
 	byID := map[string]contracts.Job{bars.ID(): bars, fx.ID(): fx}
 	w.host = newConsoleHost(w.queue, &jcLog{}, fwLedger{}, w.clk, slog.New(slog.DiscardHandler), w.queue, nil)
 	w.host.set([]contracts.Job{bars, fx}, fwBackfill{w: w, jobs: byID})
-	w.host.setFillPass(newFillPass(w.progress, w.store, cal, w.sets))
+	return w
 }
 
 // turn takes n turns of the console.
@@ -498,15 +426,8 @@ func (w *fwWorld) turn(t *testing.T, n int) {
 	}
 }
 
-// requests is "job day" of every request made, oldest first.
-func (w *fwWorld) requests() []string {
-	var out []string
-	for _, r := range w.queue.requests() {
-		out = append(out, r.JobID+" "+r.Day)
-	}
-	return out
-}
+// refusedErr is a permanent answer of a source, so that the job does not pause and retry by itself.
+type refusedErr struct{}
 
-func (w *fwWorld) setDone(ds, subject string, start, done contracts.Day) {
-	_ = w.progress.Put(context.Background(), []fillprogress.Progress{{DatasetID: ds, SubjectKey: subject, StartDay: start, DoneThrough: done}})
-}
+func (refusedErr) Error() string             { return "refused" }
+func (refusedErr) Kind() contracts.ErrorKind { return contracts.Permanent }

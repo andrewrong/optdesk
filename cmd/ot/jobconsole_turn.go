@@ -56,7 +56,6 @@ func (h *consoleHost) turn(ctx context.Context) (bool, error) {
 func (h *consoleHost) claimNext(ctx context.Context) (took bool, run runner.ConsoleRun) {
 	took, run = h.claimQueued(ctx)
 	if run == nil {
-		h.fillTurn(ctx)
 		h.workTurn(ctx)
 		if h.catchUpDue() {
 			h.catchUpPass(ctx)
@@ -94,7 +93,6 @@ func (h *consoleHost) claimQueued(ctx context.Context) (took bool, run runner.Co
 		if !h.finish(ctx, r.ID, jobrequest.StateWithdrawn, reasonWithdrawn, nil) {
 			return took, nil
 		}
-		h.fillFinished(ctx, r.ID, outcome{state: jobrequest.StateWithdrawn})
 		took = true
 	}
 	holder := h.lockHolderOf()
@@ -176,7 +174,6 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 		return // the request stays running: Start of the next holder of the fence ends it
 	}
 	written := h.finish(ctx, r.ID, out.state, out.reason, out.lines)
-	h.fillFinished(ctx, r.ID, out) // also when the end is not written: the job has run
 	if !written {
 		return
 	}
