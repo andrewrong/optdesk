@@ -18,17 +18,10 @@ type GapView interface {
 	Dataset(ctx context.Context, dataset string, from, to completeness.ObservationDay) (gapview.Result, bool, error)
 }
 
-// gapCells rebuilds the cells of a dataset from the store: keys are the expected keys of the day, a pending or
+// gapCells rebuilds the cells of a dataset from the store's answer: keys are the expected keys of the day, a pending or
 // overdue gap is missing, an abandoned one (source_absent evidence past the lag) is no_value, the rest is ok.
-// It returns the days that hold an overdue gap and the data date the store holds. ok is false when the dataset has no contract.
-func gapCells(ctx context.Context, in Input, dataset string, cells []Cell) (overdue map[contracts.Day]bool, dataDate contracts.Day, ok bool, err error) {
-	if in.Gaps == nil || len(cells) == 0 {
-		return nil, "", false, nil
-	}
-	res, ok, err := in.Gaps.Dataset(ctx, dataset, completeness.ObservationDay(cells[0].Day), completeness.ObservationDay(in.Today))
-	if err != nil || !ok {
-		return nil, "", false, err
-	}
+// It returns the days that hold an overdue gap.
+func gapCells(res gapview.Result, cells []Cell) (overdue map[contracts.Day]bool) {
 	overdue = map[contracts.Day]bool{}
 	expected := map[contracts.Day]int{}
 	for _, k := range res.Expected {
@@ -45,7 +38,7 @@ func gapCells(ctx context.Context, in Input, dataset string, cells []Cell) (over
 			overdue[c.Day] = true
 		}
 	}
-	return overdue, contracts.Day(res.DataDate), true, nil
+	return overdue
 }
 
 func hasState(gs []completeness.Gap, s completeness.GapState) bool {
