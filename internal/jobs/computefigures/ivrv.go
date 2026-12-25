@@ -54,7 +54,7 @@ func (r *runState) runIvRv20(names []string) {
 func (r *runState) ivRv20One(t target) {
 	name, rule := t.subj.name, t.rule
 	seriesID := r.j.m.IvRv20Series[name]
-	from := shiftDay(r.day, -lookbackDays(rule))
+	from := shiftDay(r.day, -r.j.windowDays(rule.ID, tableSeriesPoint))
 	sr, err := r.readSeries(seriesID, from, r.day)
 	if err != nil {
 		r.failStore(err)
@@ -81,10 +81,32 @@ func (r *runState) ivRv20One(t target) {
 		}
 		lines = append(lines, "rv20|"+string(d)+"|"+string(rec.State)+"|"+val+"|"+tagParam(rec, "data_day"))
 	}
+	t.needs = r.ivRv20Needs(t, seriesID, series, byDay, rows)
+	lines = append(lines, "input|"+seriesID+"|"+r.j.m.Rv20+"|"+name)
+	hash := r.j.inputHash(lines, rule.ID)
+	if r.unchanged(t, hash) {
+		return
+	}
 	f := r.ivRv20Figure(t, series, byDay)
 	in := []input{{table: tableSeriesPoint, keys: []string{seriesID}},
 		{table: tableReadings, keys: []string{r.j.m.Rv20 + "|" + kindUnderlying + "|" + name}}}
-	r.store(t, f, hashLines(lines), in, withSource(volParams(rule, nil), sourceTag([]seriesRead{sr})))
+	r.store(t, f, hash, in, withSource(volParams(rule, nil), sourceTag([]seriesRead{sr})))
+}
+
+// ivRv20Needs are the series and the rv20 reading of its newest day.
+func (r *runState) ivRv20Needs(t target, seriesID string, series compute.Series,
+	byDay map[contracts.Day]contracts.ReadingRecord, rows []contracts.ReadingRecord,
+) []need {
+	rec, found := byDay[newestClose(series)]
+	rv := held{lacking: !found || rec.State != "ok"}
+	for _, row := range rows {
+		if dayOf(row.Day) == r.day && row.ReasonCode != nil && *row.ReasonCode == reasonCode(compute.BadInput) {
+			rv.unreliable = true
+		}
+	}
+	got := map[string]held{datasetReadings + "|" + r.j.m.Rv20 + "|" + kindUnderlying + "|" + t.subj.name: rv}
+	haveSeries(got, seriesID, series, r.oldestAccepted(t))
+	return r.needs(t, got)
 }
 
 // ivRv20Figure joins the series point and the rv20 reading of the newest day that has both.

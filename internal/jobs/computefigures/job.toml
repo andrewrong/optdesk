@@ -32,6 +32,62 @@ XTKS = ["N225"]
 [inputs]
 "market.hv30_own" = ["obs.price_bar"]
 
+# What each figure family requires, and how far back it reads. One entry per family; a figure in no family fails the
+# tests. The job takes from here which inputs a figure waits for, and its read window. In a key, {subject} is the
+# subject of the figure, {bars} the key bars_refresh plans its bars under ({bars:NDX}: those of another subject) and
+# {series} the FRED series of the figure ([[market]], [ease] or iv_rv20_series). window names the lookback in
+# calendar days the code holds (windowsByName); without one it comes from the figure's rule.
+[[family]]
+name = "iv_stats"
+figures = ["market.ivr_ibkr", "market.ivp_ibkr"]
+inputs = [{ dataset = "readings.reading", key = "market.iv_ibkr|underlying|{subject}" }]
+
+[[family]]
+name = "hv30"
+figures = ["market.hv30_own"]
+inputs = [{ dataset = "obs.price_bar", key = "{bars}", window = "hv" }]
+
+[[family]]
+name = "volatility"
+figures = ["market.rv20", "market.rv60", "market.rv120", "market.vol_forecast", "market.vol_forecast_err"]
+inputs = [{ dataset = "obs.price_bar", key = "{bars}", window = "volatility" }]
+
+[[family]]
+name = "vol_edge"
+figures = ["market.vol_edge"]
+inputs = [
+  { dataset = "obs.price_bar", key = "{bars}", window = "volatility" },
+  { dataset = "readings.reading", key = "market.iv_ibkr|underlying|{subject}" },
+]
+
+[[family]]
+name = "implied_comparison"
+figures = ["market.iv_rv20"]
+inputs = [
+  { dataset = "obs.series_point", key = "{series}" },
+  { dataset = "readings.reading", key = "market.rv20|underlying|{subject}" },
+]
+
+[[family]]
+name = "market_series"
+figures = ["market.vix_term_ratio", "market.vix_pctile_3y", "market.vxn_pctile_3y", "market.rvx_pctile_3y",
+  "market.sp500_pctile_3y", "market.sp500_vs_200d", "macro.ease"]
+inputs = [{ dataset = "obs.series_point", key = "{series}" }]
+
+[[family]]
+name = "technicals"
+figures = ["market.tech_state"]
+inputs = [
+  { dataset = "obs.price_bar", key = "{bars:NDX}", window = "technicals" },
+  { dataset = "obs.price_bar", key = "{bars:SPX}", window = "technicals" },
+]
+
+[[family]]
+name = "valuation"
+figures = ["valuation.buy_band", "valuation.question", "valuation.diagnosis"]
+# the facts of the issuer of the watched company; the subject here is the issuer
+inputs = [{ dataset = "obs.fundamental_fact", key = "{subject}" }]
+
 [[market]]
 id = "market.vix_term_ratio"
 method = "ratio"

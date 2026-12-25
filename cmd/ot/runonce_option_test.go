@@ -670,3 +670,17 @@ func TestWithWiringQuotesReader(t *testing.T) {
 		t.Error("the writer of quote_snapshot is not the store opened with the quote snapshot DSN")
 	}
 }
+
+// The job learns that an input is confirmed absent from the marks of the runner's ledger: without them it would
+// wait for every lacking input.
+func TestRunOnceGivesComputeFiguresTheLedgerMarks(t *testing.T) {
+	t.Parallel()
+	// covers: A5
+	r := newRig(t, fullEnv)
+	if err := runWired(r.a, []string{"--day", "2026-11-04"}); err != nil {
+		t.Fatal(err)
+	}
+	if r.compute.Marks == nil {
+		t.Fatal("compute_figures has no reader of input marks")
+	}
+}

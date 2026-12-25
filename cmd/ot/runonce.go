@@ -427,7 +427,7 @@ func withWiring(
 	return wireJobs(ctx, a, cfg, use, brk, brokerUp, &extra, d.newCalendar(sd),
 		jobFactory{d: d, capture: a.capture, clk: clk, src: src, ser: a.capture.seriesStore(ser),
 			eod: eod, snap: snap, quotes: quotes, inst: a.capture.instruments(instr),
-			compute: withInstruments(cs, instr), loader: loader,
+			compute: withMarks(withInstruments(cs, instr), ledger), loader: loader,
 			calendarSocket: cfg.calendarSocketPath(), log: a.log,
 			events: events, earn: earn, jp: jp}, ledger)
 }
@@ -690,5 +690,12 @@ func withInstruments(cs computefigures.ComputeStores, in store.InstrumentReader)
 	if in != nil {
 		cs.Instruments = in
 	}
+	return cs
+}
+
+// withMarks gives the stores of compute_figures the ledger's marks, which tell an input that is confirmed absent
+// from one still to come.
+func withMarks(cs computefigures.ComputeStores, ledger store.OpsLedger) computefigures.ComputeStores {
+	cs.Marks = ledger
 	return cs
 }
