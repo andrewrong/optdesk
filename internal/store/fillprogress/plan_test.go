@@ -103,6 +103,8 @@ func TestPlanNewSubjectFullThenRealStart(t *testing.T) {
 	// The start follows once the source answered empty for them on two days.
 	p = fillprogress.Answered(p, got, days(4), later)
 	p, got = fillprogress.Plan(p, days(1, 2, 3, 4), days(4), later)
+	wantRanges(t, got)
+	p, got = fillprogress.Plan(p, days(1, 2, 3, 4), days(4), later.AddDate(0, 0, 1))
 	wantRanges(t, got, span(1, 3))
 	p = fillprogress.Answered(p, got, days(4), later.AddDate(0, 0, 1))
 	p, got = fillprogress.Plan(p, days(1, 2, 3, 4), days(4), later.AddDate(0, 0, 1))
@@ -124,15 +126,15 @@ func TestPlanEmptyAnswerNeedsTwoDays(t *testing.T) {
 
 	p, _ := ask(fillprogress.Progress{}, later, at)
 	p, got := ask(p, later, at.Add(time.Hour)) // the same day does not count twice
-	wantRanges(t, got, span(2, 3), span(7, 7))
+	wantRanges(t, got)
 	if p.DoneThrough != day(1) || p.EmptyTries != 1 {
 		t.Fatalf("after one day: %+v, want done through 1 and 1 empty try", p)
 	}
 	p, got = ask(p, later, at.AddDate(0, 0, 1))
-	wantRanges(t, got, span(7, 7))
-	if p.DoneThrough != day(4) || p.GapFrom != day(7) || p.EmptyTries != 0 ||
-		!reflect.DeepEqual(p.Skipped, days(2, 3)) {
-		t.Fatalf("after two days: %+v, want 2 and 3 skipped and gap from 7 not yet asked", p)
+	wantRanges(t, got)
+	if p.DoneThrough != day(8) || p.GapFrom != "" || p.EmptyTries != 0 ||
+		!reflect.DeepEqual(p.Skipped, days(2, 3, 7)) {
+		t.Fatalf("after two days: %+v, want 2, 3 and 7 skipped", p)
 	}
 
 	// A day that joins the gap later and was never answered empty is not passed with it: 2 and 3 are empty on two
@@ -141,7 +143,7 @@ func TestPlanEmptyAnswerNeedsTwoDays(t *testing.T) {
 	expected = days(1, 2, 3)
 	p, _ = ask(fillprogress.Progress{}, days(1), at)
 	p, got = ask(p, days(1), at.AddDate(0, 0, 1))
-	wantRanges(t, got, span(2, 3))
+	wantRanges(t, got)
 	p, got = fillprogress.Plan(p, days(1, 2, 3, 4), days(1), third)
 	wantRanges(t, got, span(2, 4))
 	p = fillprogress.Failed(p, got, third, "source down")
@@ -159,7 +161,8 @@ func TestPlanEmptyAnswerNeedsTwoDays(t *testing.T) {
 	// Without any later value the progress stays, however often the source answers empty.
 	p, _ = ask(fillprogress.Progress{}, days(1), at)
 	p, _ = ask(p, days(1), at.AddDate(0, 0, 1))
-	p, got = ask(p, days(1), at.AddDate(0, 0, 2))
+	p, _ = ask(p, days(1), at.AddDate(0, 0, 2))
+	p, got = fillprogress.Plan(p, expected, days(1), at.AddDate(0, 0, 2).Add(4*time.Hour))
 	wantRanges(t, got, span(2, 8))
 	if p.DoneThrough != day(1) || len(p.Skipped) != 0 {
 		t.Fatalf("no later value: %+v, want done through 1 and nothing skipped", p)

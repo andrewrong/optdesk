@@ -20,7 +20,7 @@ import (
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	return pgtest.NewDatabase(t, []string{"ot_owner", "ot_ro_pages", "ot_runner", "ot_w_fundamental"},
-		"0114_fill_progress.sql")
+		"0114_fill_progress.sql", "0117_fill_progress_empty_runs.sql")
 }
 
 func open(t *testing.T, name, role string) fillprogressapi.Store {
@@ -49,6 +49,10 @@ func TestFillProgressRoundTripPG(t *testing.T) {
 		Skipped: []contracts.Day{"2026-12-02"}, TriedThrough: "2026-12-08", LastTryAt: at,
 		NextTryAt: at.Add(time.Hour), FailCount: 2, NewTriedThrough: "2026-12-10",
 		NewNextTryAt: at.Add(2 * time.Hour), NewFailCount: 1, LastError: "source down", UpdatedAt: at,
+		EmptyRuns: []fillprogressapi.EmptyRun{
+			{From: "2026-12-04", Through: "2026-12-07", Tries: 1, Day: "2026-12-09", At: at},
+			{From: "2026-12-09", Through: "2026-12-09", Tries: 2, Day: "2026-12-10", At: at.Add(time.Minute)},
+		},
 	}
 	bare := fillprogressapi.Progress{DatasetID: "obs.price_bar", SubjectKey: "a", UpdatedAt: at}
 	other := fillprogressapi.Progress{DatasetID: "obs.fx_rate", SubjectKey: "a", UpdatedAt: at}
@@ -117,5 +121,28 @@ func TestFillProgressGrantsPG(t *testing.T) {
 		if c.allowed && err != nil || !c.allowed && !denied {
 			t.Errorf("%s: %s: err = %v, allowed = %v", c.role, c.query, err, c.allowed)
 		}
+	}
+}
+
+// A row written before the column has no records of empty answers and reads with the columns it has.
+func TestFillProgressOldRowPG(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	conn, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, "ot_runner"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(ctx) })
+	_, err = conn.Exec(ctx, `INSERT INTO ops.fill_progress (dataset_id, subject_key, gap_from, empty_tries, empty_day,
+  empty_through, updated_at) VALUES ('d', 's', '2026-12-04', 1, '2026-12-09', '2026-12-07', '2026-12-10T12:00:00Z')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := open(t, name, "ot_runner").List(ctx, "d")
+	want := []fillprogressapi.Progress{{DatasetID: "d", SubjectKey: "s", GapFrom: "2026-12-04", EmptyTries: 1,
+		EmptyDay: "2026-12-09", EmptyThrough: "2026-12-07", UpdatedAt: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("list = %+v, %v", got, err)
 	}
 }

@@ -36,13 +36,20 @@ func Plan(p Progress, expected, valued []contracts.Day, now time.Time) (Progress
 		}
 	}
 	open := daysFrom(expected, p.StartDay, p.DoneThrough)
+	p.EmptyRuns = emptyRuns(p)
+	if confirmed := confirmedEmpty(p.EmptyRuns, open, have, skipped, last); len(confirmed) > 0 {
+		p.Skipped = append(slices.Clone(p.Skipped), confirmed...)
+		slices.Sort(p.Skipped)
+		for _, d := range confirmed {
+			skipped[d] = true
+		}
+	}
 	missing := func(d contracts.Day) bool { return !have[d] && !skipped[d] }
-	prevGap, tries := p.GapFrom, p.EmptyTries
+	prevGap := p.GapFrom
 	p.GapFrom = ""
 	var ranges []Range
 	joins := false // the previous expected day is in the last range
-	for i := 0; i < len(open); i++ {
-		d := open[i]
+	for _, d := range open {
 		if !missing(d) {
 			if p.GapFrom == "" {
 				p.DoneThrough = d
@@ -51,20 +58,9 @@ func Plan(p Progress, expected, valued []contracts.Day, now time.Time) (Progress
 			continue
 		}
 		if p.GapFrom == "" {
-			// Only days that had the empty answers themselves are passed, not those that joined the gap later.
-			skip := d == prevGap && tries >= emptyTriesToSkip
-			end := i
-			for end+1 < len(open) && missing(open[end+1]) && (!skip || open[end+1] <= p.EmptyThrough) {
-				end++
-			}
-			if skip && last > open[end] {
-				p.Skipped = append(slices.Clone(p.Skipped), open[i:end+1]...)
-				p.DoneThrough, i = open[end], end
-				continue
-			}
 			p = setGap(p, d, prevGap)
 		}
-		if held(p, d, now) || waitsWeek(p, valued, now) {
+		if held(p, d, now) || waitsWeek(mirror(p), valued, now) || waitsAfterEmpty(p.EmptyRuns, d, last, now) {
 			joins = false
 			continue
 		}
@@ -77,11 +73,26 @@ func Plan(p Progress, expected, valued []contracts.Day, now time.Time) (Progress
 	if p.GapFrom == "" {
 		p = clearFailures(setGap(p, "", prevGap))
 	}
+	p.EmptyRuns = after(p.EmptyRuns, p.DoneThrough)
+	p = mirror(p)
 	p.UpdatedAt = now
 	return p, ranges
 }
 
-// setGap records d (empty: none) as the first gap. When it is not prevGap, the empty count, the failure count and the
+// confirmedEmpty are the days of open that are passed: without a value, answered empty on emptyTriesToSkip days and
+// followed by a value (last is the newest day with one).
+func confirmedEmpty(runs []EmptyRun, open []contracts.Day, have, skipped map[contracts.Day]bool, last contracts.Day,
+) []contracts.Day {
+	var out []contracts.Day
+	for _, d := range open {
+		if run, ok := runOf(runs, d); ok && run.Tries >= emptyTriesToSkip && d < last && !have[d] && !skipped[d] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// setGap records d (empty: none) as the first gap. When it is not prevGap, the failure count and the
 // next try of the old gap are dropped. A new gap that failed on its own keeps that backoff. When the new gap lies
 // within the days the old gap asked for, TriedThrough stays with no next try: it holds nothing and still bounds the
 // new days' backoff from below.
@@ -90,7 +101,6 @@ func setGap(p Progress, d, prevGap contracts.Day) Progress {
 	if d == prevGap {
 		return p
 	}
-	p.EmptyTries, p.EmptyDay, p.EmptyThrough = 0, "", ""
 	switch {
 	case d <= p.TriedThrough:
 		p.FailCount, p.NextTryAt = 0, time.Time{}
@@ -174,11 +184,14 @@ func daysFrom(expected []contracts.Day, start, done contracts.Day) []contracts.D
 }
 
 // Answered records that the source answered the request for asked at at, with or without values; valued are the
-// days that have a valid value once the answer is stored. An answer that covers GapFrom ends the backoff, and the UTC
-// day of at counts once as a day with an empty answer (Plan resets the count if values arrived). An answer for other
-// days only ends the new days' backoff and leaves the gap's backoff and count as they are.
+// days that have a valid value once the answer is stored. Every day of asked without a value counts the UTC day of at
+// once as a day with an empty answer (EmptyRuns). An answer that covers GapFrom ends the backoff. An answer for other
+// days only ends the new days' backoff and leaves the gap's backoff as it is.
 func Answered(p Progress, asked []Range, valued []contracts.Day, at time.Time) Progress {
+	runs := emptyRuns(p) // before LastTryAt moves: it dates the record of an old row
 	p.LastTryAt, p.UpdatedAt = at, at
+	p.EmptyRuns = countEmpty(runs, asked, valued, at)
+	p = mirror(p)
 	if !covers(asked, p.GapFrom) {
 		p.NewTriedThrough, p.NewNextTryAt, p.NewFailCount = "", time.Time{}, 0
 		return p
@@ -190,14 +203,6 @@ func Answered(p Progress, asked []Range, valued []contracts.Day, at time.Time) P
 		if slices.ContainsFunc(asked, func(r Range) bool { return r.From <= p.GapFrom && first <= r.To }) {
 			p.StartDay = first
 		}
-	}
-	day := contracts.Day(at.UTC().Format(time.DateOnly))
-	if day != p.EmptyDay {
-		through := askedThrough(asked, p.GapFrom)
-		if p.EmptyTries > 0 {
-			through = min(through, p.EmptyThrough)
-		}
-		p.EmptyTries, p.EmptyDay, p.EmptyThrough = p.EmptyTries+1, day, through
 	}
 	return p
 }
@@ -279,12 +284,6 @@ func clearFailures(p Progress) Progress {
 
 func covers(ranges []Range, d contracts.Day) bool {
 	return slices.ContainsFunc(ranges, func(r Range) bool { return r.From <= d && d <= r.To })
-}
-
-// askedThrough returns the last day of the range that holds d; ranges must cover d.
-func askedThrough(ranges []Range, d contracts.Day) contracts.Day {
-	i := slices.IndexFunc(ranges, func(r Range) bool { return r.From <= d && d <= r.To })
-	return ranges[i].To
 }
 
 func daySet(days []contracts.Day) map[contracts.Day]bool {
