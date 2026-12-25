@@ -53,8 +53,8 @@ func wantFilled(t *testing.T, w *swWorld, ids ...string) {
 		t.Fatalf("requests %v, want none", got)
 	}
 	for _, id := range ids {
-		if p := w.progress.of(swDataset, id); p.GapFrom != "" || p.DoneThrough < "2026-12-01" {
-			t.Fatalf("progress of %s %+v", id, p)
+		if it := w.items.of(swDataset, id, "2026-01-19"); it.State != "" {
+			t.Fatalf("an item of the holiday of %s: %+v", id, it)
 		}
 	}
 }

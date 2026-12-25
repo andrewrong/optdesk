@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
 func TestFillPassSeriesHoleOneRequest(t *testing.T) {
@@ -28,9 +29,7 @@ func TestFillPassSeriesHoleOneRequest(t *testing.T) {
 			if got, want := w.store.days(id, "2026-09-01", "2026-10-30"), fwDays("2026-09-01", "2026-10-30"); !slices.Equal(got, want) {
 				t.Fatalf("stored days %v, want %v", got, want)
 			}
-			if p := w.progress.of(swDataset, id); p.GapFrom != "" || p.DoneThrough < "2026-10-30" {
-				t.Fatalf("progress %+v", p)
-			}
+			wantDone(t, w, swDataset, id, "2026-10-16", workitem.StateDone)
 		})
 	}
 }
@@ -46,8 +45,8 @@ func TestFillPassMonthlyNotYetPublished(t *testing.T) {
 	if got := w.requests("fred_series"); len(got) != 0 {
 		t.Fatalf("requests %v before October is due", got)
 	}
-	if p := w.progress.of(swDataset, id); p.DoneThrough != "2026-09-01" || p.GapFrom != "" {
-		t.Fatalf("progress %+v", p)
+	if it := w.items.of(swDataset, id, "2026-10-01"); it.State != "" {
+		t.Fatalf("an item before October is due: %+v", it)
 	}
 
 	w.clk.Advance(7 * 24 * time.Hour) // 12-31
@@ -68,10 +67,7 @@ func TestFillPassSeriesDayTheSourceLacks(t *testing.T) {
 		w.turn(t)
 		w.clk.Advance(24 * time.Hour)
 	}
-	p := w.progress.of(swDataset, "DGS10")
-	if !slices.Equal(p.Skipped, []contracts.Day{holiday}) || p.GapFrom != "" {
-		t.Fatalf("progress %+v, requests %v", p, w.requests("fred_series"))
-	}
+	wantDone(t, w, swDataset, "DGS10", holiday, workitem.StateConfirmedNone)
 	asked := len(w.requests("fred_series"))
 	w.turn(t)
 	w.clk.Advance(24 * time.Hour)
@@ -104,9 +100,7 @@ func TestFillPassSeriesMonthOnAWeekend(t *testing.T) {
 			if got := w.store.days(id, "2026-08-01", "2026-08-01"); len(got) != 1 {
 				t.Fatalf("August not stored")
 			}
-			if p := w.progress.of(swDataset, id); p.GapFrom != "" || p.DoneThrough != "2026-09-01" {
-				t.Fatalf("progress %+v", p)
-			}
+			wantDone(t, w, swDataset, id, "2026-08-01", workitem.StateDone)
 		})
 	}
 }

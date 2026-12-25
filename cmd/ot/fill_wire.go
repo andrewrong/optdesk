@@ -50,11 +50,7 @@ func startFillPass(ctx context.Context, a *app, host *consoleHost, cal clock.Cal
 		a.log.Warn("fill pass not started: progress store not opened", "component", "ot", "status", "failed", "err", causeText(err))
 		return closeSource
 	}
-	sets := fillSets(cs, ids)
-	if series, ok := seriesFillSet(a); ok {
-		sets = append(sets, series)
-	}
-	host.setFillPass(newFillPass(progress, src, cal, append(sets, ivFillSets()...)))
+	host.setFillPass(newFillPass(progress, src, cal, fillSets(cs, ids)))
 	return func() {
 		_ = progress.Close()
 		closeSource()
@@ -79,8 +75,8 @@ func fillSets(cs []completeness.Contract, calendars []string) []fillSet {
 }
 
 // seriesFillSet is the set of the macro series that have a contract (the daily, weekly and monthly ones of
-// fred_series). The others keep no progress: the daily run of fred_series refetches them, and the catch-up pass does
-// not ask that job at all.
+// fred_series), as the work ledger reads it (work_ledger.go). The others have no items: only the daily refresh fetches
+// them.
 func seriesFillSet(a *app) (fillSet, bool) {
 	cs, err := fredContracts()
 	if err != nil || len(cs) == 0 {
@@ -89,7 +85,7 @@ func seriesFillSet(a *app) (fillSet, bool) {
 	}
 	set := fillSet{dataset: cs[0].Dataset, calendar: calUS, from: contracts.Day(cs[0].Expected.Start),
 		job: jobFredSeries, contracts: cs, published: true,
-		checkMarks: true, noValue: presence.SeriesNoValue, paced: true}
+		checkMarks: true, noValue: presence.SeriesNoValue}
 	for _, c := range cs {
 		for _, s := range c.Expected.Subjects {
 			set.subjects = append(set.subjects, s.ID)
@@ -98,14 +94,14 @@ func seriesFillSet(a *app) (fillSet, bool) {
 	return set, true
 }
 
-// The implied volatility of the fill pass: the keys of iv_history in the ledger dataset of all readings, and the name
+// The implied volatility of the work ledger: the keys of iv_history in the ledger dataset of all readings, and the name
 // package presence reads their days under.
 const (
 	readingsDataset = "readings.reading"
 	ivView          = "readings.iv_ibkr"
 )
 
-// ivFillSets are one set for each market instance of iv_history, over the stocks the instance plans.
+// ivFillSets are one set of the work ledger for each market instance of iv_history, over the stocks the instance plans.
 func ivFillSets() []fillSet {
 	var out []fillSet
 	for _, m := range marketsOf(jobIvHistory) {

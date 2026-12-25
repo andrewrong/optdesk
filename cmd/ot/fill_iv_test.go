@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/ivhistory"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
+	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
 const (
@@ -120,7 +121,5 @@ func TestFillPassIVHoleOneRequest(t *testing.T) {
 	if got, want := readings.okDays(), fwDays("2026-09-01", fwDue); !slices.Equal(got, want) {
 		t.Fatalf("readings of %v, want %v", got, want)
 	}
-	if p := w.progress.of(ivwData, ivwKey); p.GapFrom != "" || p.DoneThrough != fwDue {
-		t.Fatalf("progress %+v", p)
-	}
+	wantDone(t, w, ivwData, ivwKey, "2026-10-16", workitem.StateDone)
 }

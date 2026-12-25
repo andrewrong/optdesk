@@ -56,6 +56,7 @@ func (h *consoleHost) claimNext(ctx context.Context) (took bool, run runner.Cons
 	took, run = h.claimQueued(ctx)
 	if run == nil {
 		h.fillTurn(ctx)
+		h.workTurn(ctx)
 		if h.catchUpDue() {
 			h.catchUpPass(ctx)
 		}
@@ -162,6 +163,9 @@ func (h *consoleHost) finish(ctx context.Context, id int64, s jobrequest.State, 
 // runClaimed runs a claimed request, writes its end and, after a run or re-run of a key, syncs the key gaps.
 func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []contracts.Job, bf runner.ForceBackfiller) {
 	day := contracts.Day(r.Request.Day)
+	if r.Request.Force && r.Request.Scope != passScope {
+		ctx = context.WithValue(ctx, manualRunKey{}, true)
+	}
 	out := h.execute(ctx, r.Request, jobs, bf)
 	written := h.finish(ctx, r.ID, out.state, out.reason, out.lines)
 	h.fillFinished(ctx, r.ID, out) // also when the end is not written: the job has run

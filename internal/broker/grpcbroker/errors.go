@@ -15,11 +15,15 @@ type brokerError struct {
 	kind contracts.ErrorKind
 	text string
 	err  error
+	down bool
 }
 
 func (e *brokerError) Error() string             { return e.text }
 func (e *brokerError) Kind() contracts.ErrorKind { return e.kind }
 func (e *brokerError) Unwrap() error             { return e.err }
+
+// SourceDown reports that the gateway answered UNAVAILABLE: it is disconnected, and the call says nothing of the data.
+func (e *brokerError) SourceDown() bool { return e.down }
 
 // permanent is a Permanent error made by this package, before or after a call.
 func permanent(text string) error {
@@ -55,5 +59,5 @@ func wrapErr(ctx context.Context, op string, err error) error {
 	if st.Code() != codes.Unavailable && st.Message() != "" {
 		text += ": " + st.Message()
 	}
-	return &brokerError{kind: kindOf(st.Code()), text: text, err: ctx.Err()}
+	return &brokerError{kind: kindOf(st.Code()), text: text, err: ctx.Err(), down: st.Code() == codes.Unavailable}
 }

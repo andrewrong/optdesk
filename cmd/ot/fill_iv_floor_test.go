@@ -7,8 +7,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 )
 
-// Days stored without a value because the source answered with a placeholder are no gap: the fill pass asks nothing
-// for them.
+// Days stored without a value because the source answered with a placeholder are no gap: the work ledger asks
+// nothing for them.
 func TestFillPassIVFloorDaysAreNotAsked(t *testing.T) {
 	t.Parallel()
 	// covers: A3
@@ -37,7 +37,7 @@ func TestFillPassIVFloorDaysAreNotAsked(t *testing.T) {
 	if got := w.requests("iv_history"); len(got) != 0 {
 		t.Fatalf("requests %v, want none", got)
 	}
-	if p := w.progress.of(ivwData, ivwKey); p.GapFrom != "" || p.DoneThrough != fwDue {
-		t.Fatalf("progress %+v", p)
+	if it := w.items.of(ivwData, ivwKey, floor[0]); it.State != "" {
+		t.Fatalf("an item of a day answered without a value: %+v", it)
 	}
 }
