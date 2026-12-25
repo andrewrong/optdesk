@@ -66,6 +66,10 @@ type Facts struct {
 	Outcome       Outcome
 	// Reply is what the source said, verbatim.
 	Reply string
+	// InputHash is set for a computed item: the hash of its inputs now, FormulaVersion the version of its formula.
+	// HasValue then says that what the item computes is there for these inputs.
+	InputHash      string
+	FormulaVersion int
 }
 
 // Verdict is the judgement of Decide.
@@ -80,6 +84,9 @@ type Verdict struct {
 
 // Decide judges an item.
 func Decide(it Item, f Facts) Verdict {
+	if f.InputHash != "" {
+		it, f = byInputs(it, f)
+	}
 	if f.HasValue {
 		it.State, it.NextTryAt, it.Deadline = StateDone, time.Time{}, time.Time{}
 	}
@@ -107,6 +114,21 @@ func Decide(it Item, f Facts) Verdict {
 	case StateRunning, StateGivenUp:
 	}
 	return Verdict{Item: it}
+}
+
+// byInputs applies the rule of a computed item: it is done for the inputs it was computed from, and the same ones
+// never run it again; other inputs reopen a finished item, due now.
+func byInputs(it Item, f Facts) (Item, Facts) {
+	if it.InputHash == f.InputHash && it.FormulaVersion == f.FormulaVersion {
+		f.HasValue = true
+	}
+	switch {
+	case f.HasValue:
+		it.InputHash, it.FormulaVersion = f.InputHash, f.FormulaVersion
+	case !open(it.State):
+		it.State, it.Attempts, it.NextTryAt = StatePending, 0, f.Now
+	}
+	return it, f
 }
 
 // open says the state is one with something left to do.

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
+	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
 // The pass of the work ledger: it asks, by name, for the subjects that have an item that may run. It runs at the start
@@ -31,6 +33,8 @@ type workWant struct {
 	subjects []string
 	// rerun forces the run: day has its value already and is asked for an older day or a history pull.
 	rerun bool
+	// items are the computed items the request is for.
+	items []workitem.Item
 }
 
 // setWork turns the work ledger on.
@@ -100,7 +104,14 @@ func (h *consoleHost) workTurn(ctx context.Context) {
 func (l *workLedger) pass(ctx context.Context) (time.Time, error) {
 	now := l.host.clk.Now().UTC()
 	var wake time.Time
-	var wants []workWant
+	l.forgetPlans()
+	// The computed items do not hold back the fetching: a failed read of them is tried again at the next pass.
+	wants, err := l.computeWants(ctx)
+	if err != nil {
+		l.host.workWarn("computed items not asked", err)
+		wants = nil
+		wake = now.Add(catchUpEvery)
+	}
 	for _, declared := range l.sets {
 		set, built, err := l.host.resolve(ctx, declared, utcDay(now))
 		if err != nil {
@@ -138,11 +149,13 @@ func (l *workLedger) pass(ctx context.Context) (time.Time, error) {
 				rerun: rerun[day]})
 		}
 	}
-	left, err := l.send(ctx, wants)
+	asked, left, err := l.send(ctx, wants)
 	if left {
 		wake = earliest(wake, now.Add(catchUpEvery))
 	}
-	return wake, err
+	// A queued request is an attempt, also when others are left or a later one failed.
+	at, markErr := l.markAsked(ctx, asked)
+	return earliest(wake, at), errors.Join(err, markErr)
 }
 
 // daysToAsk are the subjects of the set to ask for by the day of the request, and the days whose run is forced
@@ -207,8 +220,9 @@ func runEnds(view *subjectView, span int) []contracts.Day {
 	return out
 }
 
-// send makes the passCap newest requests, so that new days do not wait for old holes, and queues them oldest first. left says that some remain.
-func (l *workLedger) send(ctx context.Context, wants []workWant) (left bool, err error) {
+// send makes the passCap newest requests, so that new days do not wait for old holes, and queues them oldest first. asked
+// are the computed items of the requests that are queued, left says that some requests remain.
+func (l *workLedger) send(ctx context.Context, wants []workWant) (asked []workitem.Item, left bool, err error) {
 	h := l.host
 	slices.SortFunc(wants, func(a, b workWant) int { return cmp.Or(cmp.Compare(b.day, a.day), cmp.Compare(a.job, b.job)) })
 	if len(wants) > passCap {
@@ -218,19 +232,21 @@ func (l *workLedger) send(ctx context.Context, wants []workWant) (left bool, err
 	for _, w := range wants {
 		force, err := h.force(ctx, w)
 		if err != nil {
-			return left, err
+			return asked, left, err
 		}
 		res, err := h.post.Enqueue(ctx, jobrequest.Request{JobID: w.job, Day: string(w.day), Force: force || w.rerun, Scope: passScope,
 			Subjects: w.subjects})
 		if err != nil {
-			return left, fmt.Errorf("request %s of %s: %w", w.job, w.day, err)
+			return asked, left, fmt.Errorf("request %s of %s: %w", w.job, w.day, err)
 		}
 		if res.Outcome != jobrequest.EnqueueCreated && res.Outcome != jobrequest.EnqueueExisting {
 			left = true
+			continue
 		}
+		asked = append(asked, w.items...)
 	}
 	if h.log != nil && len(wants) > 0 {
 		h.log.Info("work ledger pass", "component", "ot", "requested", len(wants), "left", left)
 	}
-	return left, nil
+	return asked, left, nil
 }

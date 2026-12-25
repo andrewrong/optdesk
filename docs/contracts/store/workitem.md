@@ -2,7 +2,7 @@
 
 One row per (dataset_id, subject_key, day) says what is left to do for that item: a finished item is not touched
 again, an unfinished one is retried by its count, and a restart reads only this ledger. `ot scheduler` uses it for
-`fred_series`, `iv_history`, `bars_refresh` (both for every market) and `fx_refresh`.
+`fred_series`, `iv_history`, `bars_refresh` (both for every market), `fx_refresh` and `compute_figures` (every market).
 
 Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
 holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
@@ -21,6 +21,8 @@ ot_ro_pages and ot_runner read the view.
 | source_reply | what the source said last, verbatim |
 | first_none_at | the time of the first explicit answer "no data" |
 | last_none_at | the time of the latest one; a failure or an outage leaves it |
+| input_hash | the hash of the inputs a computed item was computed from; NULL for every other item |
+| formula_version | the version of the formula of that computation; NULL with input_hash |
 
 Indexes: `work_item_open_idx` on next_try_at, over the open rows only; `work_item_day_idx` on day.
 
@@ -67,6 +69,10 @@ and what the source said. An outcome applies to open items only, and its verdict
 6. `Reask(item, now)`, asking once more by hand: confirmed_none or given_up becomes pending, due now, with attempts 0
    and no first_none_at or last_none_at. Other items are unchanged.
 
+A computed item (`Facts.InputHash` set) is judged by its inputs first: the same hash and formula version as stored, or
+a value that is there for them, make it done and record them, so the same inputs never run it again; other inputs
+reopen a finished item, due now.
+
 A running time-out is not counted as a failure, so a restart costs an item nothing.
 
 All the waits are trial values, written in one place (`internal/store/workitem/decide.go`).
@@ -100,3 +106,21 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
 - Pass: at the start, at the earliest next time, after each close, at the latest every hour, and when the gateway's
   history is back. It names only the subjects with an item that may run. A series gap on a day without a session
   is asked for with the next session, forced when that day has its value already.
+
+## Computed items (`cmd/ot/work_compute.go`, `work_wake.go`)
+
+- Items: dataset `readings.reading`, subject `name|subject_kind|subject`, day the as-of day; one for every figure
+  `compute_figures` evaluates, in every market.
+- Gate: the job asks the ledger before it computes a figure (`computefigures.WithInputLedger`, put on the context of
+  every run, so scheduled runs, backfills, restarts, wakes and requests all pass it). The inputs it was computed from
+  already are not computed again; a run that asks for them by key logs a WARN.
+- First start: a figure without an item whose day has a reading with a value is taken over, done with the hash of its
+  inputs now, without computing.
+- Wake: after a run of a job of the ledger, the values of the subject of the last 30 days are compared with those
+  before it (bars by their close, `presence.PriceBarCloses`). A new, changed or removed value sets the items that
+  read it, directly or through another figure, back to pending, from its day to today. A missing item is added for
+  each day of a changed value that is before today. Equal values wake nothing. The 30 days are a trial value.
+- Pass: it asks `compute_figures` for the due items by day. Each queued request counts as an attempt, unless the
+  item was written meanwhile: an item it does not compute waits 1 hour, 4 hours, 1 day and is then given up. An item no job plans any more is done.
+- The cell catch-up asks `compute_figures` for no day while the ledger is on; the manual repair and forced runs stay.
+  A forced run by hand computes a figure only when its inputs differ.

@@ -25,7 +25,7 @@ var at = time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	return pgtest.NewDatabase(t, []string{"ot_owner", "ot_ro_pages", "ot_runner", "ot_w_fundamental"},
-		"0118_work_item.sql")
+		"0118_work_item.sql", "0122_work_item_input.sql")
 }
 
 func open(t *testing.T, name string) workitemapi.Store {

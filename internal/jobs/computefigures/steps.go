@@ -263,7 +263,7 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 		p := prev[n-1]
 		if p.State == rec.State && p.RowsSha256 == rec.RowsSha256 && sameReason(p.ReasonCode, rec.ReasonCode) &&
 			tagParam(p, paramInputState) == tagParam(rec, paramInputState) {
-			r.counted(t, rec)
+			r.computed(t, rec, rowsHash)
 			return
 		}
 		// A correction of a figure is a newer version of it: a recompute writes over that one, or it stays hidden.
@@ -273,7 +273,9 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 			slog.Warn("computefigures: the earlier ok is kept against a missing reading", "name", rec.Name,
 				"subject", rec.Subject, "day", string(r.day))
 			r.j.discarded.put(discardedKey(rec.Name, rec.SubjectKind, rec.Subject, r.day), rowsHash)
-			r.usable++
+			if r.note(t, rowsHash) {
+				r.usable++
+			}
 			return
 		}
 	}
@@ -281,7 +283,23 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 		r.failStore(fmt.Errorf("computefigures: insert readings: %w", err))
 		return
 	}
-	r.counted(t, rec)
+	r.computed(t, rec, rowsHash)
+}
+
+// computed records in the work ledger that the stored reading rec of t comes from the inputs of hash, and counts it.
+func (r *runState) computed(t target, rec contracts.ReadingRecord, hash string) {
+	if r.note(t, hash) {
+		r.counted(t, rec)
+	}
+}
+
+// note tells the work ledger of a computation; false when it cannot be recorded, which fails the run.
+func (r *runState) note(t target, hash string) bool {
+	if err := noteComputed(r.ctx, r.day, t.rule.ID, t.subj.kind, t.subj.name, hash, t.rule.Version); err != nil {
+		r.failStore(err)
+		return false
+	}
+	return true
 }
 
 // counted accounts for a key whose reading is stored: an ok reading is usable. A missing_input reading is stored

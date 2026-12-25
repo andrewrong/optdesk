@@ -48,6 +48,11 @@ type Item struct {
 	FirstNoneAt time.Time
 	// LastNoneAt is the time of the latest one; a failure or an outage leaves it.
 	LastNoneAt time.Time
+	// InputHash is the hash of the inputs a computed item was last computed from, "" for an item that is not
+	// computed or never was.
+	InputHash string
+	// FormulaVersion is the version of the formula of that computation, 0 when there is none.
+	FormulaVersion int
 }
 
 // Store reads and writes the items.
