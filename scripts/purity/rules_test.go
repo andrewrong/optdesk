@@ -33,6 +33,10 @@ var (
 // table has one row for each package that held a purity_test.go. A new package is one line.
 var table = []row{
 	// compute
+	{"internal/compute/cashvalue", rule{
+		Match:  matchEnds,
+		Banned: []string{"math", "os", "net/http", "database/sql", "internal/store", "internal/compute/valuation"},
+		Float:  floatIdent, Clock: clockNowSleep}},
 	{"internal/compute/optioncand", rule{
 		Banned: []string{"os", "net/http", "database/sql", "internal/store", "internal/notify", "internal/jobs"},
 		Float:  floatIdent, Clock: clockNowSleep}},
