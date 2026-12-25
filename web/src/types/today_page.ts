@@ -36,7 +36,7 @@ export const validate = strictValidate<Payload>(
       changes: obj({ ...head, rows: arr(fields('key', 'name', 'move', 'tone', 'what', 'note', 'path')), footnote: null }),
       nearest: obj({ ...head, rows: arr(fields('key', 'name', 'price', 'distance', 'width')), footnote: null, link }),
     }),
-    account: obj({ ...head, items: arr(fields('tag', 'tone', 'title', 'detail')), link }),
+    account: obj({ ...head, items: arr(fields('tag', 'tone', 'title', 'detail', 'action')), link }),
     coming: obj({ ...head, rows: arr(fields('date', 'text', 'note')) }),
     data: fields('title', 'lines'),
   }),

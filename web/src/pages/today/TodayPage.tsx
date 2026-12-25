@@ -29,18 +29,25 @@ function AccountCard({ account }: { account: Account }) {
     <Card name="account" head={account}>
       <ul>
         {account.items.map((i, n) => (
-          <li key={`${n} ${i.title}`} className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border py-3.5">
-            <div className="shrink-0 basis-[5.5rem]">
-              <span
-                className={`rounded-md px-[0.5625rem] py-[0.1875rem] text-[0.8125rem] font-semibold whitespace-nowrap ${i.tone === 'act' ? 'bg-down/10 text-down' : 'bg-warn/10 text-warn'}`}
-              >
-                {i.tag}
-              </span>
-            </div>
-            <div className="flex grow basis-[18.75rem] flex-col gap-[0.1875rem]">
-              <b className="text-[1rem] leading-[1.4375rem]">{i.title}</b>
-              <span className="text-[0.90625rem] leading-[1.375rem] text-muted-foreground">{i.detail}</span>
-            </div>
+          <li key={`${n} ${i.title}`}>
+            <a href={account.link.path} className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border py-3.5">
+              <div className="shrink-0 basis-[5.5rem]">
+                <span
+                  className={`rounded-md px-[0.5625rem] py-[0.1875rem] text-[0.8125rem] font-semibold whitespace-nowrap ${i.tone === 'act' ? 'bg-down/10 text-down' : 'bg-warn/10 text-warn'}`}
+                >
+                  {i.tag}
+                </span>
+              </div>
+              <div className="flex grow basis-[18.75rem] flex-col gap-[0.1875rem]">
+                <b className="text-[1rem] leading-[1.4375rem]">{i.title}</b>
+                <span className="text-[0.90625rem] leading-[1.375rem] text-muted-foreground">{i.detail}</span>
+              </div>
+              {i.action ? (
+                <div data-action className="grow basis-[13.125rem] text-[0.90625rem] leading-[1.375rem] text-foreground">
+                  {i.action}
+                </div>
+              ) : null}
+            </a>
           </li>
         ))}
       </ul>

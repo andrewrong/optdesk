@@ -14,9 +14,10 @@ type NavLink = { label: string; path: string; prefix?: boolean; icon?: LucideIco
 type NavSection = { label: string; links: readonly NavLink[] }
 type NavGroup = { label: string; items: readonly (NavLink | NavSection)[] }
 
-// The top bar (Decisions 1 and 5 of docs/design/nav-groups.md): Home and five menus, in order. The desktop bar and the
+// The top bar (Decisions 1 and 5 of docs/design/nav-groups.md): Home, Today and five menus, in order. The desktop bar and the
 // phone sheet both read this list; a new page adds one link to one group. Fixed shell text: no payload field is read.
 const HOME: NavLink = { label: '首页', path: '/home' }
+const TOP_LINKS: readonly NavLink[] = [HOME, { label: '今天', path: '/today' }]
 const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: '市场',
@@ -126,8 +127,6 @@ export function TopNav() {
       </DropdownMenuItem>
     )
   }
-  const homeActive = isActive(HOME)
-
   return (
     <nav aria-label="Main navigation" className="p-2">
       <Sheet>
@@ -141,7 +140,7 @@ export function TopNav() {
             <SheetTitle>菜单</SheetTitle>
           </SheetHeader>
           <ul className="flex flex-col gap-1 px-2 pb-4">
-            {sheetLink(HOME, false)}
+            {TOP_LINKS.map((link) => sheetLink(link, false))}
             {NAV_GROUPS.flatMap((group) => [
               <li key={group.label} className="px-2 pt-2 text-sm font-medium text-muted-foreground">
                 {group.label}
@@ -161,11 +160,13 @@ export function TopNav() {
         </SheetContent>
       </Sheet>
       <div className="hidden md:flex gap-1">
-        <Button asChild variant={homeActive ? 'secondary' : 'ghost'} className="shrink-0">
-          <a href={HOME.path} aria-current={homeActive ? 'page' : undefined}>
-            {HOME.label}
-          </a>
-        </Button>
+        {TOP_LINKS.map((link) => (
+          <Button key={link.path} asChild variant={isActive(link) ? 'secondary' : 'ghost'} className="shrink-0">
+            <a href={link.path} aria-current={isActive(link) ? 'page' : undefined}>
+              {link.label}
+            </a>
+          </Button>
+        ))}
         {NAV_GROUPS.map((group) => (
           <DropdownMenu key={group.label}>
             <DropdownMenuTrigger asChild>
