@@ -72,6 +72,8 @@
     {"path": "page.valuation_page.v1.company.json", "sha256": "9eec0d9f1de664f7fbac0286e4ed2e04f7e61d9c4265babd24f040c0fa873c9e"},
     {"path": "page.valuation_page.v1.hkcn.json", "sha256": "2db8e98654b3b33bba28831a55957f6f9bae16852959606ef37e802db1f0cb96"},
     {"path": "page.valuation_page.v1.form.json", "sha256": "29ba07caae5e556cae4b178062dea944b488decc01f2744ff2cd3d9d2ed2ebb5"},
+    {"path": "page.company_page.v1.ok.json", "sha256": "c7a8f59a52654fca06967ab1e0f55704844d616b9cf9618711d321767b5d3eb4"},
+    {"path": "page.company_page.v1.gap.json", "sha256": "f2617ffb592300ae94d8d45bbd01c8a6d10abbc96658695c6e994bf7b72554b8"},
     {"path": "page.company_quarters_page.v1.ok.json", "sha256": "bd14b1180976cc42a3751beda8381901ce4bb32ac000cebdc19a55915b8578c6"},
     {"path": "page.company_quarters_page.v1.gap.json", "sha256": "c97969f6725f064c1c96a33a153e002a9c60d90beff54ce137c4d75271d58b34"},
     {"path": "page.company_data_page.v1.ok.json", "sha256": "2b90994a2508c9aa8257b2bea83151421472b890c11683e9897d52e79db05624"},
