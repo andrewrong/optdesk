@@ -56,10 +56,15 @@ type fillSet struct {
 	published bool
 	// view is the name the stored days are read under; empty: dataset.
 	view string
+	// noValue is the name the days stored without a value are read under: the source answered them, so they are no
+	// gap; empty: the dataset has none.
+	noValue string
 	// planned takes the subjects from the keys job plans now, not from a list fixed at the start.
 	planned bool
 	// checkMarks forces a run over a marked key on any day: the store's gaps never override the ledger for these keys.
 	checkMarks bool
+	// paced asks for new values at the pace of the stored observations (fill_pace.go).
+	paced bool
 }
 
 // fillRequest is a request the pass waits for: the ranges it asked, by subject.
@@ -77,7 +82,9 @@ type fillPass struct {
 
 	// run serializes the pass and the end of a request: a request can end while a pass runs.
 	run     sync.Mutex
-	pending map[int64]fillRequest // by request id; guarded by run
+	pending map[int64]fillRequest     // by request id; guarded by run
+	newest  map[paceKey]contracts.Day // the newest observation of the paced subjects; guarded by run
+	asks    map[paceKey]askCount      // the asks for new values of the day; guarded by run
 
 	mu     sync.Mutex
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by mu
@@ -106,7 +113,8 @@ func (p *fillPass) setNext(at time.Time) {
 }
 
 func newFillPass(store fillprogress.Store, obs observation.Store, cal clock.Calendar, sets []fillSet) *fillPass {
-	return &fillPass{store: store, obs: obs, cal: cal, sets: sets, pending: map[int64]fillRequest{}}
+	return &fillPass{store: store, obs: obs, cal: cal, sets: sets, pending: map[int64]fillRequest{},
+		newest: map[paceKey]contracts.Day{}, asks: map[paceKey]askCount{}}
 }
 
 // setFillPass turns the fill pass on.
@@ -182,13 +190,21 @@ func (h *consoleHost) runFill(ctx context.Context, p *fillPass) (time.Time, erro
 		if err != nil {
 			return wake, err
 		}
+		observed, err := p.history(ctx, set, due)
+		if err != nil {
+			return wake, err
+		}
 		var changed []fillprogress.Progress
 		byDay := map[contracts.Day]map[string][]fillprogress.Range{}
 		for _, subject := range set.subjects {
 			next, ranges := fillprogress.Plan(state.rows[subject], state.expected(subject), state.valued[subject], now)
 			changed = append(changed, next)
 			wake = earliest(wake, nextTry(next, now))
-			for _, r := range p.pieces(set.dataset, state.expected(subject), ranges) {
+			reachable := state.expected(subject)
+			if set.paced {
+				reachable = p.askable(set, subject, observed[subject], reachable, utcDay(now))
+			}
+			for _, r := range p.pieces(set.dataset, reachable, ranges) {
 				day, err := p.requestDay(ctx, set, r.To)
 				if err != nil {
 					return wake, err
@@ -312,6 +328,7 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 		wants, left = wants[:fillCap], true
 	}
 	slices.Reverse(wants)
+	today, counted := utcDay(h.clk.Now()), map[paceKey]bool{}
 	for _, w := range wants {
 		force, err := h.force(ctx, w)
 		if err != nil {
@@ -324,6 +341,9 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 		if res.Outcome != jobrequest.EnqueueCreated && res.Outcome != jobrequest.EnqueueExisting {
 			left = true
 			continue
+		}
+		if res.Outcome == jobrequest.EnqueueCreated {
+			p.countAsk(w.set.dataset, w.asked, today, counted)
 		}
 		req, ok := p.pending[res.Row.ID]
 		if !ok {
@@ -430,7 +450,7 @@ func (p *fillPass) audit(ctx context.Context, set fillSet, now time.Time) error 
 	if first == "" {
 		return nil // nothing is done yet
 	}
-	valued, err := p.valued(ctx, set.viewName(), first, last)
+	valued, err := p.valued(ctx, set, first, last)
 	if err != nil {
 		return err
 	}
@@ -501,6 +521,9 @@ func (h *consoleHost) recordFill(ctx context.Context, p *fillPass, req fillReque
 		}
 		// Else the job did not run the key (lease_held, input waiting): the row stays and the days are asked again.
 		next, _ := fillprogress.Plan(row, state.expected(subject), valued, now)
+		if fillprogress.LongEmpty(next, valued) && !fillprogress.LongEmpty(state.rows[subject], valued) && h.log != nil {
+			h.log.Warn("no data, asking weekly", "component", "ot", "dataset", req.set.dataset, "subject", subject, "from", next.GapFrom)
+		}
 		if at := nextTry(next, now); !at.IsZero() {
 			p.wakeAt(at)
 		}
