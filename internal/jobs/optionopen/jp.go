@@ -265,111 +265,23 @@ func NewPullJP(d PullDeps) (contracts.Job, error) {
 	if pl.reader = slotReader(d); pl.reader == nil {
 		return nil, errors.New("optionopen: pull: neither the reader nor the writer reads the stored rows of a slot")
 	}
-	return &jpPull{pull: pl, params: m.params, rules: r}, nil
+	pl.params, pl.fill = m.params, false // the JP pull fills no con id and relists no gap
+	pl.adjust = func(ts []Target) {
+		for i := range ts {
+			if r.isIndex(ts[i].Symbol) {
+				ts[i].Under.SecType, ts[i].Under.Exchange = secOf(instrumentclass.KindIndex), r.Chain.Exchange
+			}
+		}
+	}
+	return &jpPull{pull: pl}, nil
 }
 
 // jpPull is the pull with the JP plan parameters: at the open the core chooses the strikes again with DTE 14 to
 // 90, not the US 20 to 45, and an index name is sent as the index of OSE.JPN.
-type jpPull struct {
-	*pull
-	params PlanParams
-	rules  jpRules
-}
+type jpPull struct{ *pull }
 
 // Rules is the rules of the pull, reading the JP plan job of the same day.
 func (p *jpPull) Rules() runner.JobRules { return p.rulesAfter("option_open_plan_jp") }
-
-// Run is pull.Run with runKey of jpPull.
-func (p *jpPull) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
-	return p.fault(day, keys, p.run(ctx, day, keys))
-}
-
-func (p *jpPull) run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
-	bs, terr := p.runPlan(ctx, day)
-	if terr != nil {
-		return contracts.JobResult{Err: terr}
-	}
-	byKey := map[string]batch{}
-	for _, b := range bs {
-		byKey[b.subject] = b
-	}
-	var res contracts.JobResult
-	planned, ok, unread, partial, outside, noQuote, added, empty := 0, 0, 0, 0, 0, 0, 0, 0
-	same := sameRows{partial: true, empty: true}
-	for _, k := range keys {
-		b, found := byKey[k.SubjectKey]
-		if !found {
-			return withErr(res, newErr(contracts.Permanent, "unknown key %q", k.SubjectKey))
-		}
-		for _, it := range b.items {
-			if !it.Deferred {
-				planned++
-			}
-		}
-		rows, prior, terr := p.runKey(ctx, b)
-		if terr != nil {
-			return withErr(res, terr)
-		}
-		now := countOKPartial(rows)
-		res.Returned += len(rows)
-		rows, extra := splitAdded(b.items, rows)
-		now.empty = countEmpty(rows)
-		same.compare(prior, now)
-		empty += now.empty
-		added += extra
-		outside += outsideBand(rows)
-		for _, r := range rows {
-			switch {
-			case r.Status == stOK:
-				ok++
-			case r.Status == stPartial:
-				partial++
-			case isNoQuoteRow(r):
-				noQuote++
-			case r.Status == stDisconnected, r.Status == stError, r.Status == stDeadline, r.Status == stDeferred && r.ErrorCode != nil && !r.OutsideBand:
-				unread++
-			}
-		}
-		res.Usable = ok
-	}
-	return postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, empty, same)
-}
-
-// runKey is pull.runKey with the JP parameters of the core.
-func (p *jpPull) runKey(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, contracts.TypedError) {
-	chain := newChainCache(p.d.Contracts)
-	final, ask, prior, err := p.resume(ctx, b.items, chain)
-	if err != nil {
-		return nil, prior.counts, asTyped(err, contracts.Retryable)
-	}
-	if b.fresh {
-		final, ask = nil, b.items
-	}
-	if len(ask) == 0 {
-		return final, prior.counts, nil
-	}
-	ts, err := p.targets(ctx, ask, chain, nil) // the JP pull fills no con id
-	if err != nil {
-		return nil, prior.counts, asTyped(err, contracts.Retryable)
-	}
-	for i := range ts {
-		if p.rules.isIndex(ts[i].Symbol) {
-			ts[i].Under.SecType, ts[i].Under.Exchange = secOf(instrumentclass.KindIndex), p.rules.Chain.Exchange
-		}
-	}
-	done, storedAdded := finalIDs(b.items, final)
-	c := &Core{
-		B: p.d.Broker, Clk: p.d.Clock, Params: p.params, Slot: p.m.Slot, Chunk: p.m.Chunk, Retry: p.retry,
-		Budget: time.Duration(p.m.BudgetMinutes) * time.Minute, Beat: time.Duration(p.m.HeartbeatSeconds) * time.Second,
-		Log: p.d.Log, Contracts: chain, Instruments: p.d.Instruments, Done: done, StoredAdded: storedAdded,
-	}
-	r := c.Pull(ctx, ts)
-	c.logger().Info(r.Summary.String(), "key", b.subject)
-	if err := keepStoredPartial(prior.partial, p.d.Writer.InsertOptionOpen)(ctx, r.Rows); err != nil {
-		return nil, prior.counts, asTyped(err, contracts.Retryable)
-	}
-	return append(final, r.Rows...), prior.counts, nil
-}
 
 // newPullFrom is the body of NewPull for a manifest given.
 func newPullFrom(data []byte, d PullDeps) (contracts.Job, error) {
@@ -384,9 +296,10 @@ func newPullFrom(data []byte, d PullDeps) (contracts.Job, error) {
 	if err != nil {
 		return nil, errors.New("optionopen: pull manifest: zone is unknown")
 	}
-	p := &pull{m: m, d: d, loc: loc, retry: map[Class]bool{}}
-	if m.ID == "" || len(m.Slot) != 4 || m.Chunk < 1 || m.MaxPerKey < 1 || m.BudgetMinutes < 1 || m.MinOKShare < 0 || m.MinOKShare > 1 {
-		return nil, errors.New("optionopen: pull manifest: id, slot, chunk, max_per_key, budget_minutes and min_ok_share are out of range")
+	p := &pull{m: m, d: d, loc: loc}
+	if !m.inRange() {
+		return nil, errors.New("optionopen: pull manifest: id, slot, chunk, max_per_key, budget_minutes, " +
+			"answered_share, extra_rounds and history_days are out of range")
 	}
 	if p.stop, err = hhmm(m.StopAfter); err != nil {
 		return nil, errors.New("optionopen: pull manifest: stop_after must be HHMM")
@@ -396,9 +309,6 @@ func newPullFrom(data []byte, d PullDeps) (contracts.Job, error) {
 	}
 	if p.runBound, err = time.ParseDuration(m.Schedule.RunBound); err != nil {
 		return nil, errors.New("optionopen: pull manifest: schedule.run_bound is not a duration")
-	}
-	for _, c := range m.RetryClasses {
-		p.retry[Class(c)] = true
 	}
 	return p, nil
 }

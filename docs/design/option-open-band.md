@@ -9,6 +9,8 @@ Source: owner product goal (sells puts at the US open) and the finding of 2026-1
 
 摘要（中文）：11 月 20 日大跌（AMD -9.8%）。option_open 开盘时用实时现价重算价带，计划里落在新价带之外的合约被标 OutsideBand、不询价；但收尾检查仍把它们算进"计划数"，于是一批只有 8/52 成功就判失败，重试也没用（再问一次，价带还是丢掉它们，91 毫秒结束），option_open 永远"结束不了"。更糟的是产品面：下跌时卖方想卖的 put（行权价低于新现价）根本不在昨日收盘价算出的计划里，开盘快照里这只股票只剩约 4 个合约，候选页恰好在最需要的日子里最薄。本设计两点：(a) 价带外的条目单独计数，不进分母；(b) 现价跑出已存价带时，只从已存合约表中为新价带补选行权价并询价，总数不再有每股 60 条的上限（2026-11-24 起，看跌按 delta -0.40 到 -0.10 选，见 option-open-delta-band.md；上限与测试由 option-open-delta-band.md 管）；已存合约表里没有的行权价开盘时不解析、不写标记（见 ## Left out）。
 
+Amended 2026-12-25 (R-optdesk-435): `min_ok_share`, `retry_classes` and the manifest value `missing_rate_max` of the open pull are removed. Where this document describes them, it is superseded by `answered_share`, `extra_rounds` and `history_days` of `job_pull.toml` and `job_pull_jp.toml`: a stock whose answered share reaches `answered_share` is done, the unanswered contracts of a stock under it are asked `extra_rounds` times more, and `history_days` says when a silent contract is one nobody quotes.
+
 ## Frame
 
 Today (facts):

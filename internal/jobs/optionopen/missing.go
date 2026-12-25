@@ -19,9 +19,9 @@ type keyScope struct {
 	missing             []string // scopes, contract:<osi>, sorted
 }
 
-// scopeOf counts the expected contracts of a batch: its plan items that are not deferred by the plan, whose row the
-// live band did not drop and the broker did not answer with no quote at all. A contract is collected when its row is
-// ok. rows are the plan rows of the batch; osi names the contracts the pull built, by instrument id.
+// scopeOf counts the expected contracts of a batch: its plan items that are not deferred by the plan and whose row the
+// live band did not drop. A contract is collected when the broker answered it (answeredRow). rows are the plan rows of
+// the batch; osi names the contracts the pull built, by instrument id.
 func scopeOf(items []contracts.OptionOpenItem, rows []contracts.OptionOpen, osi map[int]string) keyScope {
 	byID := make(map[int]contracts.OptionOpen, len(rows))
 	for _, r := range rows {
@@ -29,15 +29,12 @@ func scopeOf(items []contracts.OptionOpenItem, rows []contracts.OptionOpen, osi 
 	}
 	var sc keyScope
 	for _, it := range items {
-		if it.Deferred {
-			continue
-		}
 		r, has := byID[it.InstrumentID]
-		if has && (r.OutsideBand || isNoQuoteRow(r)) {
+		if !expectedItem(it, r) {
 			continue
 		}
 		sc.expected++
-		if has && r.Status == stOK {
+		if has && answeredRow(r) {
 			sc.collected++
 			continue
 		}

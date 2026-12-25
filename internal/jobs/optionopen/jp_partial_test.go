@@ -2,8 +2,6 @@ package optionopen
 
 import (
 	"context"
-	"maps"
-	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -18,79 +16,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// jpSixPartial answers a bid only (partial) for the strikes below 90 while partial is set, else ok; the strikes in
-// okAlso answer ok even then.
-func jpSixPartial(
-	cutoff string, partial *bool, okAlso map[string]bool, mu *sync.Mutex,
-) func(b *fakeBroker) func(int, []broker.Contract) ([]broker.Quote, error) {
-	return func(b *fakeBroker) func(int, []broker.Contract) ([]broker.Quote, error) {
-		return func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
-			qs := okQuotes(b.clk, cs)
-			mu.Lock()
-			defer mu.Unlock()
-			for i := range qs {
-				if !*partial || cs[i].Strike < cutoff || okAlso[cs[i].Strike] {
-					continue
-				}
-				bid := qs[i].Bid
-				qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusOK, Bid: bid, ReceivedAt: b.clk.Now()}
-			}
-			return qs, nil
-		}
-	}
-}
-
-func TestJPPartialUnderShareRetries(t *testing.T) {
-	t.Parallel()
-	var mu sync.Mutex
-	partial := true
-	j, keys, s, _ := jpRerun(t, jpSixPartial("90", &partial, nil, &mu))
-	res := j.Run(context.Background(), "2026-11-11", keys)
-	if res.Err == nil || res.Err.Kind() != contracts.Retryable || res.Usable != 4 || res.Returned != 10 {
-		t.Errorf("err %v usable %d returned %d, want Retryable with the 10 rows written", res.Err, res.Usable, res.Returned)
-	}
-	if s.total() != 10 {
-		t.Errorf("written %d rows, want 10", s.total())
-	}
-	before := map[string]contracts.OptionOpen{}
-	maps.Copy(before, s.stored)
-	res = j.Run(context.Background(), "2026-11-11", keys)
-	if res.Err == nil || res.Err.Kind() != contracts.Permanent {
-		t.Fatalf("second attempt: %v, want Permanent", res.Err)
-	}
-	msg := res.Err.Error()
-	if strings.Contains(msg, "slow broker") || !strings.Contains(msg, "ok=4 partial=6") ||
-		!strings.Contains(msg, "planned") || !strings.Contains(msg, "did not change") {
-		t.Errorf("error text %q", msg)
-	}
-	if len(s.stored) != len(before) {
-		t.Fatalf("stored %d rows, want %d", len(s.stored), len(before))
-	}
-	for k, r := range s.stored {
-		if !reflect.DeepEqual(r, before[k]) {
-			t.Errorf("row %s was rewritten", k)
-		}
-	}
-}
-
-func TestJPPartialChangedStaysRetryable(t *testing.T) {
-	t.Parallel()
-	var mu sync.Mutex
-	partial := true
-	okAlso := map[string]bool{}
-	j, keys, _, _ := jpRerun(t, jpSixPartial("88", &partial, okAlso, &mu))
-	if res := j.Run(context.Background(), "2026-11-11", keys); res.Err == nil || res.Err.Kind() != contracts.Retryable {
-		t.Fatalf("first attempt: %v, want Retryable", res.Err)
-	}
-	mu.Lock()
-	okAlso["95"] = true // one more row becomes ok
-	mu.Unlock()
-	res := j.Run(context.Background(), "2026-11-11", keys)
-	if res.Err == nil || res.Err.Kind() != contracts.Retryable || res.Usable != 3 {
-		t.Errorf("second attempt: err %v usable %d, want Retryable with 3 ok", res.Err, res.Usable)
-	}
-}
-
 func TestJPNoDataUnderSharePermanent(t *testing.T) {
 	t.Parallel()
 	j, keys, _, _ := jpRerun(t, func(b *fakeBroker) func(int, []broker.Contract) ([]broker.Quote, error) {
@@ -102,10 +27,9 @@ func TestJPNoDataUnderSharePermanent(t *testing.T) {
 			return qs, nil
 		}
 	})
-	j.Run(context.Background(), "2026-11-11", keys) // unanswered rows are retried once
 	res := j.Run(context.Background(), "2026-11-11", keys)
-	if res.Err == nil || res.Err.Kind() != contracts.Permanent || !strings.Contains(res.Err.Error(), "0 of 10 planned items ok, under the share 0.50") {
-		t.Errorf("err %v, want Permanent 0 of 10 planned items ok", res.Err)
+	if res.Err == nil || res.Err.Kind() != contracts.Permanent || !strings.Contains(res.Err.Error(), "S1 0/10") {
+		t.Errorf("err %v, want Permanent naming S1 0/10", res.Err)
 	}
 }
 
@@ -147,9 +71,8 @@ func TestJPRerunAsksOnlyNonFinalItems(t *testing.T) {
 			var round []string
 			for i := range qs {
 				round = append(round, cs[i].Strike)
-				if partial && cs[i].Strike < "90" { // the 4 strikes 89 to 86 answer a bid only: partial
-					bid := qs[i].Bid
-					qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusOK, Bid: bid, ReceivedAt: b.clk.Now()}
+				if partial && cs[i].Strike < "90" { // the gateway is lost for the 4 strikes 89 to 86
+					qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusDisconnected, ReceivedAt: b.clk.Now()}
 				}
 			}
 			asked = append(asked, round)

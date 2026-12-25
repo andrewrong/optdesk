@@ -62,8 +62,6 @@ type Core struct {
 	Params PlanParams // the band parameters of the plan
 	Slot   string
 	Chunk  int
-	// Retry is the set of classes whose timeout is asked once more.
-	Retry map[Class]bool
 	// Budget bounds a run; an item not asked when it is spent ends deferred. Zero means no bound.
 	Budget time.Duration
 	// Beat is the interval of the heartbeat line; the clock is read after each broker call. Zero means none.
@@ -458,29 +456,12 @@ type answer struct {
 	cut    bool // the call was cut by the cancel of the context: no row
 }
 
-// group asks the targets of one (stock, expiry) group, retries the timeouts of the retry classes once, samples the
+// group asks the targets of one (stock, expiry) group, samples the
 // spot again at the end of the group and writes the rows. It returns the spot at the end of the group, which is
 // the start of the next one.
 func (c *Core) group(ctx context.Context, st *runState, g []Target, start float64, startTs *time.Time, retry bool) (float64, *time.Time) {
 	requested := c.Clk.Now()
 	as := c.ask(ctx, st, g)
-	var again []int
-	for i, a := range as {
-		if ctx.Err() == nil && a.q != nil && c.Retry[g[i].class()] && retryable(a) && !st.dead && !c.budgetSpent(st) {
-			again = append(again, i)
-		}
-	}
-	if len(again) > 0 {
-		sub := make([]Target, len(again))
-		for k, i := range again {
-			sub[k] = g[i]
-		}
-		for k, a := range c.ask(ctx, st, sub) {
-			if better(a, as[again[k]]) {
-				as[again[k]] = a
-			}
-		}
-	}
 	end, endTs := c.endSpot(ctx, st, g, start, startTs, retry)
 	skew := start > 0 && end > 0 && math.Abs(end/start-1) >= skewMove
 	n := len(st.rows)
@@ -517,26 +498,42 @@ func clearSpot(rows []contracts.OptionOpen, spot float64) {
 	}
 }
 
-// retryable is a timeout, or a partial that ended at the timeout.
-func retryable(a answer) bool {
-	return a.q.Status == broker.StatusTimeout || (a.q.Status == broker.StatusPartial && a.status == stPartial)
-}
-
-// better is whether the answer of the retry replaces the first one: a quote with data beats a timeout, and an ok
-// beats a partial.
-func better(retry, first answer) bool {
-	rank := func(a answer) int {
-		switch a.status {
-		case stOK:
-			return 3
-		case stPartial:
-			return 2
-		case stDeadline:
-			return 0
-		}
-		return 1
+// again asks the targets of an extra round, by stock and expiry, and writes their rows: no band and no spot read, a row
+// keeps the underlying price of the row it replaces in prev. start is the start of the first round, for the budget.
+func (c *Core) again(ctx context.Context, start time.Time, targets []Target, prev map[int]contracts.OptionOpen) Result {
+	st := &runState{start: start, lastBeat: c.Clk.Now(), progress: map[int64]*StockProgress{}}
+	type group struct {
+		under  int
+		expiry time.Time
 	}
-	return rank(retry) > rank(first)
+	groups := map[group][]Target{}
+	var order []group
+	for _, t := range targets {
+		k := group{t.Item.UnderlyingID, t.Expiry}
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], t)
+	}
+	for _, k := range order {
+		if st.err != nil || ctx.Err() != nil {
+			break
+		}
+		g := groups[k]
+		requested := c.Clk.Now()
+		as := c.ask(ctx, st, g)
+		old := prev[g[0].Item.InstrumentID]
+		var price float64
+		if old.UnderlyingPrice != nil {
+			price = *old.UnderlyingPrice
+		}
+		n := len(st.rows)
+		c.addGroup(ctx, st, g, as, requested, groupEnd{old.Skew, price, old.UnderlyingEventTs})
+		clearSpot(st.rows[n:], price)
+		c.flush(ctx, st, false)
+	}
+	c.flush(ctx, st, true)
+	return Result{Rows: st.rows, Err: st.err, QuoteTime: st.quote, WriteTime: st.write}
 }
 
 // ask sends the targets in chunks, one call in flight. A whole call that fails ends its chunk, and for a
