@@ -41,7 +41,8 @@ const (
 type loaded struct {
 	book        strategy.RiskBook
 	notInLedger []strategy.RiskExcluded
-	empty       bool // no ledger row and no capture: the alias has no book
+	noBid       []noBidLeg // legs held at the price of noBidMark
+	empty       bool       // no ledger row and no capture: the alias has no book
 }
 
 // termKey names a contract by its underlying, right, expiry and strike without trailing zeros.
@@ -124,7 +125,8 @@ func (j *job) load(ctx context.Context, alias string, day contracts.Day) (loaded
 	if funds != nil && funds.Currency != "" {
 		book.Currency = funds.Currency
 	}
-	book.Holdings = append(book.Holdings, j.optionHoldings(sr, quotes, terms, day)...)
+	options, noBid := j.optionHoldings(sr, quotes, terms, day, sessionsOld(days, day))
+	book.Holdings, l.noBid = append(book.Holdings, options...), noBid
 	stocks, err := j.stockHoldings(ctx, alias, day, days, in, cp, quotes)
 	if err != nil {
 		return l, err
@@ -341,12 +343,13 @@ func newestSpot(qs []compute.StructureQuote, symbol string, day contracts.Day) (
 	return spot, at, spot != ""
 }
 
-// optionHoldings is one holding per leg of the structures; its mark is the leg's mid and its spot and days those of
-// the quote of the contract. A leg of a cash-settled European option, or of an underlying of an index class, is
+// optionHoldings is one holding per leg of the structures; its mark is the leg's mid (or the price of noBidMark)
+// and its spot and days those of the quote of the contract. A leg of a cash-settled European option, or of an underlying of an index class, is
 // cash settled (design Decision 6).
 func (j *job) optionHoldings(sr compute.StructureResult, qs []compute.StructureQuote, terms map[termKey]store.OptionTerms,
-	day contracts.Day) []strategy.RiskHolding {
+	day contracts.Day, old func(contracts.Day) int) ([]strategy.RiskHolding, []noBidLeg) {
 	var out []strategy.RiskHolding
+	var noBid []noBidLeg
 	for _, s := range append(append([]compute.Structure(nil), sr.Structures...), sr.Other...) {
 		class := j.classOf(s.Underlying)
 		for _, l := range s.Legs {
@@ -358,11 +361,42 @@ func (j *job) optionHoldings(sr compute.StructureResult, qs []compute.StructureQ
 					class == classHigh || class == classOther}
 			if q := newestQuote(qs, s.Underlying, l.Right, l.Expiry, l.Strike, day); q != nil {
 				h.Spot, h.SpotDay, h.MarkDay = q.UnderlyingClose, q.Day, q.Day
+				if price, ok := j.noBidMark(*q, l.Quantity, old); ok && !h.MarkUsable {
+					h.Mark, h.MarkUsable = price, true
+					// an expired leg or one with no spot is still left out, so it is not counted at any price
+					if spot, ok := new(big.Rat).SetString(q.UnderlyingClose); ok && spot.Sign() > 0 && l.Expiry > string(day) {
+						noBid = append(noBid, noBidLeg{s.Underlying, s.Currency, l.Quantity})
+					}
+				}
 			}
 			out = append(out, h)
 		}
 	}
-	return out
+	return out, noBid
+}
+
+// noBidLeg is one leg counted at a conservative price for want of a bid.
+type noBidLeg struct{ underlying, currency, quantity string }
+
+// noBidMark is the conservative price of a leg whose contract has no bid (absent or zero) and an ask above zero and
+// at most no_bid_max_ask, quoted within max_mark_age_sessions: 0 for a long leg, the ask for a short one. ok is false
+// otherwise.
+func (j *job) noBidMark(q compute.StructureQuote, quantity string, old func(contracts.Day) int) (string, bool) {
+	if bid, ok := new(big.Rat).SetString(q.Bid); q.Bid != "" && (!ok || bid.Sign() != 0) {
+		return "", false
+	}
+	ask, ok := new(big.Rat).SetString(q.Ask)
+	if !ok || ask.Sign() <= 0 || ask.Cmp(j.noBidMaxAsk) > 0 || old(q.Day) > j.m.Params.MaxMarkAgeSessions {
+		return "", false
+	}
+	qty, ok := new(big.Rat).SetString(quantity)
+	switch {
+	case !ok || qty.Sign() == 0:
+		return "", false
+	case qty.Sign() < 0:
+		return q.Ask, true
+	}
+	return "0", true
 }
 
 // stockHoldings are the STOCK rows of the capture; an alias with no capture has the share lines its ledger

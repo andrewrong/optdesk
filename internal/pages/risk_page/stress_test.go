@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -162,5 +164,25 @@ func TestStressPartialAccount(t *testing.T) {
 		if !containsText(fmt.Sprint(s["notes"]), want) {
 			t.Errorf("notes lack %q: %v", want, s["notes"])
 		}
+	}
+}
+
+func TestStressNotesNoBid(t *testing.T) {
+	// covers: A6
+	t.Parallel()
+	c := defaultConfig()
+	c.Aliases = []string{"mine", "wife"}
+	withNoBid := func(noBid string) string {
+		return strings.TrimSuffix(mainFacts, "}") + `,"no_bid":` + strconv.Quote(noBid) + "}"
+	}
+	c.StrategyResults = fakeResults{rows: []strategyresult.Row{
+		bookRow("mine:USD", "ok", withNoBid(`[{"underlying":"LMND","count":1},{"underlying":"NVO","count":1}]`)),
+		bookRow("wife:USD", "ok", withNoBid(`[{"underlying":"CPSH","count":2},{"underlying":"LMND","count":1}]`)),
+		bookRow("household:USD", "ok", `{"worst_loss_USD":"2400.00"}`),
+	}}
+	m, _ := build(t, c, "mine")
+	notes, _ := stressOf(t, m)["notes"].([]any)
+	if want := "没有买价，按保守价计入：CPSH、LMND、NVO"; len(notes) != 1 || notes[0] != want {
+		t.Fatalf("notes = %v, want %q", notes, want)
 	}
 }
