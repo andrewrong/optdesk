@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -191,7 +190,7 @@ type jcRig struct {
 	bf   *jcBackfill
 	led  *jcLedger
 	fc   *clockwork.FakeClock
-	out  *bytes.Buffer
+	out  *lockedBuffer
 	host *consoleHost
 }
 
@@ -203,7 +202,7 @@ func newJCRig(t *testing.T, ids ...string) *jcRig {
 	l := &jcLog{}
 	led := &jcLedger{log: l, keys: map[contracts.Day][]contracts.ExpectedKey{jcDay: jcKey}}
 	r := &jcRig{t: t, log: l, q: &jcQueue{log: l}, bf: &jcBackfill{log: l}, led: led,
-		fc: clockwork.NewFakeClockAt(time.Date(2026, 11, 12, 15, 0, 0, 0, time.UTC)), out: &bytes.Buffer{}}
+		fc: clockwork.NewFakeClockAt(time.Date(2026, 11, 12, 15, 0, 0, 0, time.UTC)), out: &lockedBuffer{}}
 	r.host = newConsoleHost(r.q, l, led, r.fc, slog.New(slog.NewTextHandler(r.out, nil)), nil, nil)
 	var jobs []contracts.Job
 	for _, id := range ids {

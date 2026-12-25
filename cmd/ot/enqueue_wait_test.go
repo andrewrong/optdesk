@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -73,7 +72,7 @@ func (p *enqPoster) jobs() []string {
 
 // enqueueApp is an app whose request store is p, with a fake clock for --wait; the app clock is
 // 2026-11-06 02:00 UTC: 2026-11-05 in New York and 2026-11-06 in Tokyo.
-func enqueueApp(t *testing.T, p *enqPoster) (*app, *bytes.Buffer, *clockwork.FakeClock) {
+func enqueueApp(t *testing.T, p *enqPoster) (*app, *lockedBuffer, *clockwork.FakeClock) {
 	t.Helper()
 	a, _ := testApp(t, "OT_PG_DSN_SETTINGS=settings-dsn\n")
 	fc := clockwork.NewFakeClock()
@@ -81,7 +80,7 @@ func enqueueApp(t *testing.T, p *enqPoster) (*app, *bytes.Buffer, *clockwork.Fak
 	a.deps.ext = map[string]any{jobConsoleExtKey: jobRequestOpeners{
 		Poster: func(_ context.Context, dsn string) (jobrequest.Poster, error) { p.dsn = dsn; return p, nil },
 	}}
-	var out bytes.Buffer
+	var out lockedBuffer
 	a.stdout = &out
 	return a, &out, fc
 }

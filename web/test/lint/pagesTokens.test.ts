@@ -1,16 +1,26 @@
 // @vitest-environment node
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const root = new URL('../../', import.meta.url).pathname
 
+// Starting ESLint (loading the config and the plugins) can take longer than the default 5 s on a busy
+// machine, so the whole file shares one instance, started in beforeAll, and gets a longer limit.
+const slowLintMs = 60_000
+let eslint: ESLint
+
 async function messages(source: string, filePath: string): Promise<string[]> {
-  const eslint = new ESLint({ cwd: root })
   const [result] = await eslint.lintText(source, { filePath: `${root}${filePath}` })
   return (result?.messages ?? []).map((m) => m.message)
 }
 
-describe('page styling lint', () => {
+describe('page styling lint', { timeout: slowLintMs }, () => {
+  beforeAll(async () => {
+    eslint = new ESLint({ cwd: root })
+    // The config and the parser load on first use, so lint one page file here.
+    await messages('export {}\n', 'src/pages/sample/warmup.ts')
+  }, slowLintMs)
+
   // covers: A1
   it('reports a hex colour and an arbitrary pixel class in a page', async () => {
     const source = `export const Sample = () => <div className="h-[360px]" style={{ color: '#4e79a7' }} />\n`
@@ -36,7 +46,6 @@ describe('page styling lint', () => {
   })
 
   it('lints the real pages tree clean', async () => {
-    const eslint = new ESLint({ cwd: root })
     const results = await eslint.lintFiles(['src/pages/**/*.{ts,tsx}'])
     const bad = results.flatMap((r) => r.messages.filter((m) => m.message.startsWith('[theme-token]')).map((m) => `${r.filePath}:${m.line}`))
     expect(bad).toEqual([])

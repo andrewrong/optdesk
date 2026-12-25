@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"path/filepath"
@@ -158,7 +157,7 @@ func (namedJob) Run(context.Context, contracts.Day, []contracts.ExpectedKey) con
 type rig struct {
 	a          *app
 	ev         *events
-	log        *bytes.Buffer
+	log        *lockedBuffer
 	fail       map[string]error // step name -> error; "reconcile" fails Reconcile
 	dsn        map[string]string
 	socket     string
