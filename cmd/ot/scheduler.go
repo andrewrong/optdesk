@@ -284,6 +284,8 @@ func runScheduler(ctx, runCtx context.Context, proc *schedProcess, fence store.F
 	defer startGatewayLoop(ctx, fw, gaps)() // after the host has started: a pass may request jobs through it
 	s := d.newScheduler(fence, sl, w.ledger, w.cal, fw, rec, gaps, w.jobs, disabled, proc.exe.forTicker())
 
+	sched.WithPausedReason(s, reasonBrokerDown)
+
 	if err := running(s); err != nil {
 		return err
 	}
