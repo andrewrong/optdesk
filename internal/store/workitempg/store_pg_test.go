@@ -256,3 +256,32 @@ func TestWorkItemGrantsPG(t *testing.T) {
 		}
 	}
 }
+
+func TestGivenUpReadsOnlyTheItemsGivenUp(t *testing.T) {
+	t.Parallel()
+	name := newDatabase(t)
+	s := open(t, name)
+	key := func(subject string) workitemapi.Key {
+		return workitemapi.Key{DatasetID: "obs.price_bar", SubjectKey: subject, Day: "2026-12-23"}
+	}
+	items := []workitemapi.Item{
+		{Key: key("stock:SPY"), State: workitemapi.StateGivenUp, Attempts: 4, LastTryAt: at, SourceReply: "refused"},
+		{Key: key("index:SPX"), State: workitemapi.StateRetry, Attempts: 1, NextTryAt: at},
+	}
+	if _, err := s.Insert(context.Background(), items); err != nil {
+		t.Fatal(err)
+	}
+	r, err := OpenGivenUp(context.Background(), pgtest.ConnURL(t, name, "ot_runner"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+
+	got, err := r.GivenUp(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, items[:1]) {
+		t.Fatalf("given up %+v, want %+v", got, items[:1])
+	}
+}

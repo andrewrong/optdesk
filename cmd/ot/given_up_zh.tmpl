@@ -1,0 +1,5 @@
+{{define "dataset"}}{{if eq . "obs.price_bar"}}股票日线{{else if eq . "obs.price_bar.history"}}股票历史日线{{else if eq . "obs.fx_rate"}}每日汇率{{else if eq . "obs.fx_rate.refresh"}}每日汇率刷新{{else if eq . "obs.series_point"}}宏观与波动率序列{{else if eq . "fred_series.refresh"}}宏观序列每日刷新{{else if eq . "readings.reading"}}隐含波动率{{else}}{{.}}{{end}}{{end -}}
+数据补齐已放弃 {{.Total}} 项（1 小时、4 小时、1 天后重试仍失败）：
+{{range .Items}}- {{template "dataset" .Dataset}} {{.Object}} {{.Day}}：{{if .Reason}}{{.Reason}}{{else}}来源没有给出原因{{end}}
+{{end}}{{if .More}}另有 {{.More}} 项
+{{end}}详情见数据健康页 /data-health

@@ -39,6 +39,14 @@ type store struct{ pool *pgxpool.Pool }
 // Open connects to the database named by dsn. Insert and Update need the role ot_runner. An empty dsn is an error
 // and nothing is dialed. It applies no migration.
 func Open(ctx context.Context, dsn string) (workitemapi.Store, error) {
+	s, err := connect(ctx, dsn)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func connect(ctx context.Context, dsn string) (*store, error) {
 	if dsn == "" {
 		return nil, errors.New("workitempg: open: empty dsn")
 	}
