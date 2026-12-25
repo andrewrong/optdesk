@@ -36,8 +36,8 @@
       {
         "key": "position",
         "label": "你已经有",
-        "value": "",
-        "note": "仓位还没接到这一页。"
+        "value": "$14,000",
+        "note": "100 股，占净值 7%"
       },
       {
         "key": "pe",
@@ -369,6 +369,75 @@
     "link": {
       "label": "看现金流、资本开支和回购",
       "path": "/company-quarters?c=US%3ANVDA"
+    }
+  },
+  "position": {
+    "title": "我有多少，再卖 put 会不会太重？",
+    "sentence": "现在占净值 7%。已卖的 1 份 100 put 如果被指派，会升到 12%。",
+    "reason": "",
+    "bars": [
+      {
+        "key": "now",
+        "label": "现在",
+        "text": "7%",
+        "stock": "35.00",
+        "added": ""
+      },
+      {
+        "key": "assigned",
+        "label": "put 全部被指派后",
+        "text": "12%",
+        "stock": "35.00",
+        "added": "25.00"
+      }
+    ],
+    "footnote": "条的最右端是 20%。深蓝是股票，浅蓝是被指派后新增的部分。",
+    "notes": []
+  },
+  "puts": {
+    "title": "想卖 put，卖哪张？",
+    "sentence": "真想接股票，选 110：被指派就在买入区里，年化 6.5%。127 和 125 年化更高，代价是可能用高于买入区的价格接货。",
+    "reason": "",
+    "columns": [
+      "行权价 · 到期",
+      "收到",
+      "年化",
+      "比现价低",
+      "对比买入区"
+    ],
+    "rows": [
+      {
+        "contract": "110 · 1-29",
+        "mark": "",
+        "premium": "$70",
+        "yield": "6.5%",
+        "below": "23.1%",
+        "zone": "在区内",
+        "tone": "good"
+      },
+      {
+        "contract": "127 · 1-15",
+        "mark": "",
+        "premium": "$168",
+        "yield": "21.9%",
+        "below": "11.8%",
+        "zone": "高 12%",
+        "tone": "none"
+      },
+      {
+        "contract": "125 · 1-29",
+        "mark": "",
+        "premium": "$239",
+        "yield": "19.4%",
+        "below": "13.7%",
+        "zone": "高 10%",
+        "tone": "none"
+      }
+    ],
+    "footnote": "报价：12-24 开盘后扫描 10:05。3 张都在下次财报 2027 年 2 月 24 日之前到期。",
+    "link": {
+      "label": "看全部 14 张",
+      "path": "/options/candidates?company=7"
     }
   },
   "sources": {

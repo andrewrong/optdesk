@@ -35,11 +35,21 @@ describe('company page', () => {
     expect(validate(p).ok).toBe(true)
     const el = await render(p)
     expect(registration.schema).toBe('company_page')
-    expect(blocks(el)).toEqual(['summary', 'health', 'price', 'cash', 'quarters', 'sources'])
+    expect(blocks(el)).toEqual(['summary', 'health', 'price', 'cash', 'quarters', 'position', 'puts', 'sources'])
     expect(el.querySelector('[data-conclusion]')?.textContent).toContain('要再跌 20% 到 113 才进区')
     expect(el.querySelectorAll('[data-aspect]')).toHaveLength(5)
     expect(el.querySelectorAll('[data-quarter]')).toHaveLength(6)
     expect((el.querySelector('[data-zone="buy"]') as HTMLElement).style.left).toBe('12.3%')
+  })
+
+  it('prints the family shares and the puts as sent', async () => {
+    const el = await render(fixture('ok'))
+    const shares = [...el.querySelectorAll('[data-share]')].map((b) => b.querySelector('b')?.textContent)
+    expect(shares).toEqual(['7%', '12%'])
+    expect((el.querySelector('[data-share="assigned"] .bg-primary\\/50') as HTMLElement).style.width).toBe('25%')
+    const rows = [...el.querySelectorAll('[data-put]')].map((r) => r.getAttribute('data-put'))
+    expect(rows).toEqual(['110 · 1-29', '127 · 1-15', '125 · 1-29'])
+    expect(el.querySelector('[data-block="puts"] a')?.getAttribute('href')).toBe('/options/candidates?company=7')
   })
 
   it('writes the reason of a block without data', async () => {

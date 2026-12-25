@@ -46,6 +46,10 @@ type company struct {
 	linesBad bool
 	cash     cashvalueapi.Result
 
+	classes []string // the symbols of the company's share classes, the chosen one first
+	holding *Holding // nil without a reader
+	puts    putRead
+
 	gaps []gapVM
 }
 
@@ -74,6 +78,9 @@ func Build(ctx context.Context, in Input) ([]byte, error) {
 		return json.Marshal(vm)
 	}
 	c := &company{in: in, row: row, gaps: []gapVM{}}
+	c.classes = classesOf(rows, row)
+	c.readHolding(ctx)
+	c.readPuts(ctx)
 	c.readBars(ctx)
 	c.readStatements(ctx)
 	c.readValuation(ctx)
@@ -86,6 +93,8 @@ func Build(ctx context.Context, in Input) ([]byte, error) {
 	vm.Price = c.price()
 	vm.Cash = c.cashBlock()
 	vm.Quarters = c.quartersBlock()
+	vm.Position = c.positionBlock()
+	vm.Puts = c.putsBlock(ctx)
 	vm.Sources = c.sources(ctx)
 	vm.Gaps = c.gaps
 	return json.Marshal(vm)
