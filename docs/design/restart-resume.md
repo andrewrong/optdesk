@@ -11,6 +11,8 @@ Advisor ruling (binding): per job, plus one generic runner rule. The job is `opt
 
 Read on origin/main at 6b7110d8 (the first draft was read at c24b2d02; no file named here changed between them): `AGENTS.md`, `docs/design/modules.md`, `docs/design/option-open-pull.md` (Decisions 7, 8, 22), `docs/design/single-runner.md` (Decisions 4 to 7), `docs/design/scheduler.md` (Decision 7), `docs/contracts/runner.md`, `docs/deploy/scheduler.md`, `internal/jobs/optionopen/{core,pull,jp,job_pull.toml}` and their tests, `internal/store/openquote/api.go`, `internal/store/optionopenpg/queries.go`, `internal/runner/sched/{ticker,gaps}.go`, `internal/runner/reconcile/{reconcile,runkey,backfill_force}.go`, `cmd/ot/{scheduler,wire_optionopen}.go` and `cmd/ot/scheduler_close_test.go`, and the scheduler log of 2026-11-18 (`optdesk-scheduler.log` of the service).
 
+Amended 2026-12-25 (R-optdesk-435): `min_ok_share`, `retry_classes` and the manifest value `missing_rate_max` of the open pull are removed. Where this document describes them, it is superseded by `answered_share`, `extra_rounds` and `history_days` of `job_pull.toml` and `job_pull_jp.toml`: a stock whose answered share reaches `answered_share` is done, the unanswered contracts of a stock under it are asked `extra_rounds` times more, and `history_days` says when a silent contract is one nobody quotes.
+
 ## Today
 
 - `pull.runKey` quotes a whole batch (up to `max_per_key` 120 contracts, budget 8 minutes) and calls `InsertOptionOpen` once, at the end. A kill in the middle loses every contract already fetched, and the next run of the key asks the whole batch again. Decision 8 of `option-open-pull.md` says so: "written at the end of the run (a crash writes nothing and the runner retries the key)".

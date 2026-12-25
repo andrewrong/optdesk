@@ -7,6 +7,8 @@ normal, stored, counted as answered, left out of the ok-share test, never asked 
 (error, timeout, disconnect, nothing arrived): a failure, retried, with a bound per day. It needs no migration, no
 proto change and no pyside change. Owner direction "a", 2026-11-24. Plan: P2.
 
+Amended 2026-12-25 (R-optdesk-435): `min_ok_share`, `retry_classes` and the manifest value `missing_rate_max` of the open pull are removed. Where this document describes them, it is superseded by `answered_share`, `extra_rounds` and `history_days` of `job_pull.toml` and `job_pull_jp.toml`: a stock whose answered share reaches `answered_share` is done, the unanswered contracts of a stock under it are asked `extra_rounds` times more, and `history_days` says when a silent contract is one nobody quotes.
+
 ## Frame
 
 Read on origin/main at 6f84b436.

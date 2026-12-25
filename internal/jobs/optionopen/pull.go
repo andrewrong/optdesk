@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,20 +69,20 @@ type NewPullFunc func(PullDeps) (contracts.Job, error)
 var _ NewPullFunc = NewPull
 
 type pullTable struct {
-	Version          int      `toml:"version"`
-	ID               string   `toml:"id"`
-	Zone             string   `toml:"zone"`
-	Currency         string   `toml:"currency"`
-	Exchange         string   `toml:"exchange"`
-	Slot             string   `toml:"slot"`
-	Chunk            int      `toml:"chunk"`
-	MaxPerKey        int      `toml:"max_per_key"`
-	BudgetMinutes    int      `toml:"budget_minutes"`
-	StopAfter        string   `toml:"stop_after"`
-	HeartbeatSeconds int      `toml:"heartbeat_seconds"`
-	MinOKShare       float64  `toml:"min_ok_share"`
-	MissingRateMax   float64  `toml:"missing_rate_max"`
-	RetryClasses     []string `toml:"retry_classes"`
+	Version          int     `toml:"version"`
+	ID               string  `toml:"id"`
+	Zone             string  `toml:"zone"`
+	Currency         string  `toml:"currency"`
+	Exchange         string  `toml:"exchange"`
+	Slot             string  `toml:"slot"`
+	Chunk            int     `toml:"chunk"`
+	MaxPerKey        int     `toml:"max_per_key"`
+	BudgetMinutes    int     `toml:"budget_minutes"`
+	StopAfter        string  `toml:"stop_after"`
+	HeartbeatSeconds int     `toml:"heartbeat_seconds"`
+	AnsweredShare    float64 `toml:"answered_share"`
+	ExtraRounds      int     `toml:"extra_rounds"`
+	HistoryDays      int     `toml:"history_days"`
 	Schedule         struct {
 		Calendar         string `toml:"calendar"`
 		Anchor           string `toml:"anchor"`
@@ -101,8 +100,13 @@ type pull struct {
 	stop      int // stop_after in minutes after midnight, local
 	offset    time.Duration
 	runBound  time.Duration
-	retry     map[Class]bool
 	reader    openquote.OptionOpenSlotReader
+	asks      askCounter
+	// params are the band parameters of the core; adjust, when set, fixes the targets of the market; fill says whether a
+	// missing con id is looked up and an open gap relisted.
+	params PlanParams
+	adjust func([]Target)
+	fill   bool
 }
 
 // NewPull builds the option_open job from the embedded job_pull.toml.
@@ -122,9 +126,10 @@ func NewPull(d PullDeps) (contracts.Job, error) {
 	if err != nil {
 		return nil, errors.New("optionopen: pull manifest: zone is unknown")
 	}
-	p := &pull{datasetID: PullDatasetID, m: m, d: d, loc: loc, retry: map[Class]bool{}, reader: rd}
+	p := &pull{datasetID: PullDatasetID, m: m, d: d, loc: loc, reader: rd, params: DefaultPlanParams(), fill: true}
 	if !m.inRange() {
-		return nil, errors.New("optionopen: pull manifest: id, slot, chunk, max_per_key, budget_minutes and min_ok_share are out of range")
+		return nil, errors.New("optionopen: pull manifest: id, slot, chunk, max_per_key, budget_minutes, " +
+			"answered_share, extra_rounds and history_days are out of range")
 	}
 	if p.stop, err = hhmm(m.StopAfter); err != nil {
 		return nil, errors.New("optionopen: pull manifest: stop_after must be HHMM")
@@ -134,9 +139,6 @@ func NewPull(d PullDeps) (contracts.Job, error) {
 	}
 	if p.runBound, err = time.ParseDuration(m.Schedule.RunBound); err != nil {
 		return nil, errors.New("optionopen: pull manifest: schedule.run_bound is not a duration")
-	}
-	for _, c := range m.RetryClasses {
-		p.retry[Class(c)] = true
 	}
 	return p, nil
 }
@@ -272,10 +274,10 @@ func newErr(kind contracts.ErrorKind, format string, a ...any) contracts.TypedEr
 	return &typedError{kind: kind, err: fmt.Errorf("option_open: "+format, a...)}
 }
 
-// Run quotes the keys of day. The rows of a key are written after each group and the next run asks only the items
-// with no final row; a key asked for after stop_after is not run (LiveUntil). At the
-// end the postcondition of Decision 22 holds: at least min_ok_share of the planned items that are not deferred
-// are ok, else the run is a failed run.
+// Run quotes the keys of day. The rows of a key are written after each group and a later run asks only the items
+// with no final row of the stocks not done; a key asked for after stop_after is not run (LiveUntil). A stock under
+// answered_share gets its unanswered contracts asked once more within the run; still under it, the run is Permanent
+// and names the stock, so the runner does not ask again. It is Retryable only when a contract was not asked.
 func (p *pull) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	return p.fault(day, keys, p.run(ctx, day, keys))
 }
@@ -319,91 +321,70 @@ func (p *pull) run(ctx context.Context, day contracts.Day, keys []contracts.Expe
 		byKey[b.subject] = b
 	}
 	var res contracts.JobResult
-	planned, ok, unread, partial, outside, noQuote, added, empty := 0, 0, 0, 0, 0, 0, 0, 0
-	same := sameRows{partial: true, empty: true}
+	outside, expectedAll := 0, 0
 	expected, collected := 0, 0
+	var short []string
+	waiting := false
 	for _, k := range keys {
 		b, found := byKey[k.SubjectKey]
 		if !found {
 			return withErr(res, newErr(contracts.Permanent, "unknown key %q", k.SubjectKey))
 		}
-		for _, it := range b.items {
-			if !it.Deferred {
-				planned++
-			}
-		}
-		rows, prior, osi, holes, terr := p.runKeyOsi(ctx, b)
+		rows, osi, holes, terr := p.runKey(ctx, b)
 		res.Returned += len(rows)
 		if terr != nil {
 			return withErr(res, terr)
 		}
-		now := countOKPartial(rows)
 		addedMiss := addedWithoutQuote(b.items, rows)
 		warnBand(p.d.Log, holes, addedMiss)
-		rows, extra := splitAdded(b.items, rows)
-		now.empty = countEmpty(rows)
-		same.compare(prior, now)
-		empty += now.empty
-		added += extra
+		rows, _ = splitAdded(b.items, rows)
 		outside += outsideBand(rows)
 		sc := p.settleKey(ctx, day, k, scopeOf(b.items, rows, osi).withBand(holes, addedMiss, osi))
 		expected += sc.expected
 		collected += sc.collected
 		for _, r := range rows {
-			switch {
-			case r.Status == stOK:
-				ok++
-			case r.Status == stPartial:
-				partial++
-			case isNoQuoteRow(r):
-				noQuote++
-			case r.Status == stDisconnected, r.Status == stError, r.Status == stDeadline, r.Status == stDeferred && r.ErrorCode != nil && !r.OutsideBand:
-				unread++
+			if r.Status == stOK {
+				res.Usable++
 			}
 		}
-		res.Usable = ok
+		byID := rowsByID(rows)
+		shares, err := p.logShares(ctx, b.subject, b.items, byID)
+		if err != nil {
+			return withErr(res, asTyped(err, contracts.Retryable))
+		}
+		for _, s := range shares.shares {
+			expectedAll += s.expected
+		}
+		if s := shares.shortfall(p.m.AnsweredShare); s != "" {
+			short = append(short, s)
+		}
+		waiting = waiting || p.waiting(b.items, byID)
 	}
-	res = postcondition(res, p.m.MinOKShare, planned, ok, unread, partial, outside, noQuote, added, empty, same)
+	switch {
+	case expectedAll == 0 && outside > 0:
+		res = allOutside(res, outside)
+	case waiting:
+		res = withErr(res, newErr(contracts.Retryable, "under the answered share %.2f and not all asked (broker unavailable or budget spent): %s",
+			p.m.AnsweredShare, strings.Join(short, ", ")))
+	case len(short) > 0:
+		res = withErr(res, newErr(contracts.Permanent, "ended under the answered share %.2f: %s",
+			p.m.AnsweredShare, strings.Join(short, ", ")))
+	}
 	return p.withScope(res, expected, collected)
 }
 
-// withScope makes the counts of a run that ended without an error the expected and the collected contracts, when the
-// manifest sets a missing rate: the reconciler judges the missing share from them.
+// withScope makes the counts of a run that ended without an error the expected and the answered contracts: the
+// reconciler judges the missing share from them.
 func (p *pull) withScope(res contracts.JobResult, expected, collected int) contracts.JobResult {
-	if res.Err == nil && expected > 0 && p.m.MissingRateMax > 0 {
+	if res.Err == nil && expected > 0 {
 		res.Returned, res.Usable = expected, collected
 	}
 	return res
 }
 
-// MissingRateMax is the largest share of the expected contracts that may be missing for a key to be present
-// (manifest missing_rate_max); 0 leaves the rule off.
-func (p *pull) MissingRateMax() float64 { return p.m.MissingRateMax }
-
-// underShare is the result of a batch that ended under the ok share: Retryable when rows were not asked (the broker
-// answered nothing at the moment), or are partial or empty (no field arrived) and differ from the rows stored before
-// the attempt (the same captureID keeps the run idempotent), else Permanent. Rows equal to the stored ones (same ok,
-// same partial, same empty) are Permanent: asking the same contracts again gets the same answer.
-func underShare(res contracts.JobResult, ok, planned, unread, partial, outside, added, empty int, share float64, same sameRows) contracts.JobResult {
-	if unread > 0 {
-		return withErr(res, newErr(contracts.Retryable,
-			"%d of %d planned items ok, under the share %.2f; ok=%d partial=%d unread=%d outside_band=%d added=%d (not asked: spot unread or broker unavailable)",
-			ok, planned, share, ok, partial, unread, outside, added))
-	}
-	kind, note := contracts.Permanent, ""
-	switch {
-	case partial > 0 && !same.partial:
-		kind, note = contracts.Retryable, " (partial rows are new or changed since the stored ones)"
-	case empty > 0 && !same.empty:
-		kind, note = contracts.Retryable, " (empty rows are new or changed since the stored ones)"
-	case empty > 0:
-		note = " (the empty rows did not change between attempts)"
-	case partial > 0:
-		note = " (the partial rows did not change between attempts)"
-	}
-	return withErr(res, newErr(kind, "%d of %d planned items ok, under the share %.2f; ok=%d partial=%d planned=%d unread=%d outside_band=%d added=%d%s",
-		ok, planned, share, ok, partial, planned, unread, outside, added, note))
-}
+// MissingRateMax is the largest share of the expected contracts that may be missing for a key to be present: what
+// answered_share leaves, so that a key whose stocks all reach the share is present (US and JP alike).
+func (p *pull) MissingRateMax() float64 { return 1 - p.m.AnsweredShare }
 
 func withErr(r contracts.JobResult, e contracts.TypedError) contracts.JobResult {
 	r.Err = e
@@ -415,48 +396,6 @@ func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 		return te
 	}
 	return &typedError{kind: kind, err: err}
-}
-
-// runKeyOsi quotes the items of one batch that have no final stored row; Core writes the rows as they are built. The
-// stored final rows are returned with the new ones, so the postcondition counts the whole batch. On a cancel the rows
-// in hand are returned with the error. It also returns the osi of each contract it built, by instrument id.
-func (p *pull) runKeyOsi(ctx context.Context, b batch) ([]contracts.OptionOpen, storedCounts, map[int]string, []bandHole, contracts.TypedError) {
-	started := p.d.Clock.Now()
-	chain := newChainCache(p.d.Contracts)
-	final, ask, prior, err := p.resume(ctx, b.items, chain)
-	if err != nil {
-		return nil, prior.counts, nil, nil, asTyped(err, contracts.Retryable)
-	}
-	if b.fresh {
-		final, ask = nil, b.items
-	}
-	if len(ask) == 0 {
-		return final, prior.counts, nil, nil, nil
-	}
-	fill := newConidFiller(p.d.Broker, p.d.Resolver, p.d.Options)
-	ts, err := p.targets(ctx, ask, chain, fill)
-	if err != nil {
-		return nil, prior.counts, nil, nil, asTyped(err, contracts.Retryable)
-	}
-	osi := osiByInstrument(ts)
-	done, storedAdded := finalIDs(b.items, final)
-	c := &Core{
-		B: p.d.Broker, Clk: p.d.Clock, Params: DefaultPlanParams(), Slot: p.m.Slot, Chunk: p.m.Chunk, Retry: p.retry,
-		Budget: time.Duration(p.m.BudgetMinutes) * time.Minute, Beat: time.Duration(p.m.HeartbeatSeconds) * time.Second,
-		Log: p.d.Log, Flush: keepStoredPartial(prior.partial, p.d.Writer.InsertOptionOpen),
-		Contracts: chain, Instruments: p.d.Instruments, Fill: fill, Gap: newGapRelister(fill, p.d.Pause, p.d.Log), Done: done, StoredAdded: storedAdded,
-	}
-	r := c.Pull(ctx, ts)
-	c.logger().Info(r.Summary.String(), "key", b.subject)
-	logKeyTiming(c.logger(), b.subject, p.d.Clock.Now().Sub(started), r)
-	rows := slices.Concat(final, r.Rows)
-	if r.Err != nil {
-		return nil, prior.counts, osi, nil, asTyped(r.Err, contracts.Retryable)
-	}
-	if ctx.Err() != nil {
-		return rows, prior.counts, osi, r.Holes, newErr(contracts.Retryable, "the run was cut: %v", context.Cause(ctx))
-	}
-	return rows, prior.counts, osi, r.Holes, nil
 }
 
 // targets builds the contracts of the items from the stored option contracts and instruments. An item whose
@@ -525,8 +464,8 @@ func (p *pull) targets(ctx context.Context, items []contracts.OptionOpenItem, ch
 
 // inRange is whether the numbers of the manifest are usable.
 func (m pullTable) inRange() bool {
-	return m.ID != "" && len(m.Slot) == 4 && m.Chunk >= 1 && m.MaxPerKey >= 1 && m.BudgetMinutes >= 1 && m.MinOKShare >= 0 && m.MinOKShare <= 1 &&
-		m.MissingRateMax >= 0 && m.MissingRateMax <= 1
+	return m.ID != "" && len(m.Slot) == 4 && m.Chunk >= 1 && m.MaxPerKey >= 1 && m.BudgetMinutes >= 1 &&
+		m.AnsweredShare >= 0 && m.AnsweredShare <= 1 && m.ExtraRounds >= 0 && m.HistoryDays >= 0
 }
 
 // logKeyTiming writes the one structured line of a finished key: where its time went. quote_ms is the time inside

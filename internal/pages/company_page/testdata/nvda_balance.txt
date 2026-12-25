@@ -1,0 +1,7 @@
+concept|period_end|value
+StockholdersEquity|2026-10-25|266666000000
+StockholdersEquity|2026-07-26|228984000000
+StockholdersEquity|2026-04-26|195474000000
+StockholdersEquity|2026-01-25|157293000000
+StockholdersEquity|2025-10-26|118897000000
+Assets|2026-10-25|372188000000
