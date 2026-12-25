@@ -146,6 +146,10 @@ export interface Item {
   tone: "act" | "warn";
   title: Text;
   detail: Optional;
+  /**
+   * What to do about the item; absent or empty when the builder has nothing to say.
+   */
+  action?: string;
 }
 export interface Coming {
   title: Text;
