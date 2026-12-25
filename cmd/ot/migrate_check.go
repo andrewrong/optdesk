@@ -28,12 +28,12 @@ func migrateCheckCmd(a *app, args []string) error {
 	fs := flag.NewFlagSet("migrate check", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	repo := fs.String("repo", "", "path of the git clone that holds the commit")
-	commit := fs.String("commit", "", "the held commit (default: CREW_COMMIT)")
+	commit := fs.String("commit", "", "the held commit (default: KEEPER_SHA, else CREW_COMMIT)")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *repo == "" {
 		return errors.New("usage: ot migrate check --repo <clone> [--commit <sha>]")
 	}
 	if *commit == "" {
-		*commit = a.getenv("CREW_COMMIT")
+		*commit = a.keeperEnv("KEEPER_SHA", "CREW_COMMIT")
 	}
 	return shortCheckErr(migrateCheck(a, *repo, *commit))
 }
@@ -53,7 +53,7 @@ func shortCheckErr(err error) error {
 // migrateCheck returns the first failing reason, or nil.
 func migrateCheck(a *app, repo, commit string) error {
 	if commit == "" {
-		return errors.New("no commit: pass --commit or set CREW_COMMIT")
+		return errors.New("no commit: pass --commit or set KEEPER_SHA (else CREW_COMMIT)")
 	}
 	if strings.HasPrefix(commit, "-") {
 		return errors.New("the commit is not a revision")

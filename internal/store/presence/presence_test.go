@@ -60,3 +60,24 @@ func TestRegisteredDatasets(t *testing.T) {
 		t.Error("obs.unknown is registered")
 	}
 }
+
+// The days a series is stored without a value are served under a dataset of their own, never as usable rows.
+func TestSeriesNoValueRowsAreRegisteredApart(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	var asked string
+	r := presence.New(func(_ context.Context, sql, _, _ string) ([]presence.Row, error) {
+		asked = sql
+		return []presence.Row{{Subject: "DGS10", Day: "2026-01-19", Source: "fred", Value: "no_value"}}, nil
+	})
+	if !r.Registered("obs.series_point.no_value") {
+		t.Fatal("not registered")
+	}
+	got, err := r.View(t.Context(), "obs.series_point.no_value", "", "2026-01-15", "2026-01-21")
+	if err != nil || len(got) != 1 || got[0].Key.Subject != "DGS10" || got[0].Key.Day != "2026-01-19" {
+		t.Fatalf("view %+v, %v", got, err)
+	}
+	if !strings.Contains(asked, "status = 'no_value'") || !strings.Contains(asked, "rd.series_point_r1") {
+		t.Fatalf("statement %s", asked)
+	}
+}

@@ -27,15 +27,31 @@ const envJQuantsKey = "JQUANTS_API_KEY"
 // reasonNoJQuantsKey is the line logged when the J-Quants source is left out: JP entries then get unsupported rows.
 const reasonNoJQuantsKey = envJQuantsKey + " is not set"
 
-// envFile reads $CREW_SECRETS/$CREW_SERVICE.env when both are set and non-empty, else $OT_HOME/.env, through
-// deps.readEnv, or defaultReadEnv when that field is nil. A missing file under CREW_SECRETS is an error of the
+// keeperEnv returns the variable keeper, or the older name crew when keeper is unset or empty.
+func (a *app) keeperEnv(keeper, crew string) string {
+	if v := a.getenv(keeper); v != "" {
+		return v
+	}
+	return a.getenv(crew)
+}
+
+// serviceEnvPath returns <secrets>/<service>.env of the runner, or "" unless both are set. Each of the two is
+// KEEPER_SECRETS or KEEPER_SERVICE first, else CREW_SECRETS or CREW_SERVICE.
+func (a *app) serviceEnvPath() string {
+	secrets := a.keeperEnv("KEEPER_SECRETS", "CREW_SECRETS")
+	service := a.keeperEnv("KEEPER_SERVICE", "CREW_SERVICE")
+	if secrets == "" || service == "" {
+		return ""
+	}
+	return secrets + string(os.PathSeparator) + service + ".env"
+}
+
+// envFile reads the service env file of serviceEnvPath when there is one, else $OT_HOME/.env, through
+// deps.readEnv, or defaultReadEnv when that field is nil. A missing service env file is an error of the
 // reader, naming the path; there is no fallback to $OT_HOME/.env.
 func (a *app) envFile() (map[string]string, error) {
-	var path string
-	secrets, service := a.getenv("CREW_SECRETS"), a.getenv("CREW_SERVICE")
-	if secrets != "" && service != "" {
-		path = secrets + string(os.PathSeparator) + service + ".env"
-	} else {
+	path := a.serviceEnvPath()
+	if path == "" {
 		home := a.getenv("OT_HOME")
 		if home == "" {
 			return nil, fmt.Errorf("OT_HOME is not set")
