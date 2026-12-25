@@ -288,8 +288,11 @@ func TestTechRowsHashIsTheCloses(t *testing.T) {
 		d := string(shiftDay(dayD, i-2))
 		lines = append(lines, "NDX|"+d+"|100.5"+strconv.Itoa(i), "SPX|"+d+"|50.2"+strconv.Itoa(i))
 	}
-	if got := techReading(t, f).RowsSha256; got != hashLines(lines) {
-		t.Fatalf("rows_sha256 %s, want %s", got, hashLines(lines))
+	// besides the closes: the instruments read, the sessions of the calendar and the rule
+	lines = append(lines, "input|"+strconv.Itoa(ndxID)+"|trades|"+strconv.Itoa(spxID)+"|trades", "session|"+string(dayD))
+	want := j.(*job).inputHash(lines, "market.tech_state")
+	if got := techReading(t, f).RowsSha256; got != want {
+		t.Fatalf("rows_sha256 %s, want %s", got, want)
 	}
 }
 

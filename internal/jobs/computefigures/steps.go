@@ -15,6 +15,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 const (
@@ -41,7 +42,11 @@ type runState struct {
 	// missingErr is the first such failure; it is the run's error only when no other failure was recorded, so a
 	// missing input never hides a configuration or store failure.
 	missingErr contracts.TypedError
+	// settledErr is the first key settled as missing; it is the run's error only when nothing else failed.
+	settledErr contracts.TypedError
 	firstErr   contracts.TypedError
+	// marks are the marks of the keys of the day, read once.
+	marks map[contracts.ExpectedKey]store.PresentStatus
 }
 
 func (r *runState) fail(kind contracts.ErrorKind, err error) {
@@ -91,7 +96,7 @@ func (r *runState) runMarket(ts []target) {
 
 // marketDay computes and stores the figure of t for the day of r.
 func (r *runState) marketDay(t target) {
-	from := shiftDay(r.day, -lookbackDays(t.rule))
+	from := shiftDay(r.day, -r.j.windowDays(t.rule.ID, tableSeriesPoint))
 	var series []compute.Series
 	var reads []seriesRead
 	var lines []string
@@ -105,6 +110,12 @@ func (r *runState) marketDay(t target) {
 		reads = append(reads, sr)
 		lines = append(lines, sr.lines...)
 	}
+	t.needs = r.needs(t, r.marketHeld(t, series))
+	lines = append(lines, "method|"+t.spec.Method+"|"+strings.Join(t.spec.Series, "|"))
+	hash := r.j.inputHash(lines, t.rule.ID)
+	if r.unchanged(t, hash) {
+		return
+	}
 	var f compute.Figure
 	switch t.spec.Method {
 	case methodRatio:
@@ -114,8 +125,27 @@ func (r *runState) marketDay(t target) {
 	default:
 		f = r.j.figs.MovingAverageGap(t.rule.ID, series[0], r.day)
 	}
-	r.store(t, f, hashLines(lines), []input{{table: tableSeriesPoint, keys: t.spec.Series}},
+	r.store(t, f, hash, []input{{table: tableSeriesPoint, keys: t.spec.Series}},
 		withSource(figureParams(t.rule, false), sourceTag(reads)))
+}
+
+// marketHeld is what the store holds of the series of a market figure. A ratio needs both of one day, so there a
+// series behind the other is lacking too, and a zero denominator is unreliable.
+func (r *runState) marketHeld(t target, series []compute.Series) map[string]held {
+	floor, ratio := r.oldestAccepted(t), t.spec.Method == methodRatio
+	if ratio {
+		for _, s := range series {
+			floor = max(floor, newestClose(s))
+		}
+	}
+	got := map[string]held{}
+	for i, id := range t.spec.Series {
+		haveSeries(got, id, series[i], floor)
+		if ratio && i == 1 && len(series[i]) > 0 && series[i][len(series[i])-1].Value == 0 {
+			got[tableSeriesPoint+"|"+id] = held{unreliable: true}
+		}
+	}
+	return got
 }
 
 // runIvStats computes the IV rank and the IV percentile of each subject from the stored market.iv_ibkr readings: the
@@ -129,7 +159,7 @@ func (r *runState) runIvStats(ts []target) {
 			r.failStore(r.ctx.Err())
 			return
 		}
-		from := shiftDay(r.day, -lookbackDays(t.rule))
+		from := shiftDay(r.day, -r.j.windowDays(t.rule.ID, datasetReadings))
 		rows, err := r.j.stores.Readings.LatestReadings(r.ctx, src, kindUnderlying, t.subj.name, from, r.day)
 		if err != nil {
 			r.failStore(fmt.Errorf("computefigures: %s readings: %w", src, err))
@@ -153,6 +183,21 @@ func (r *runState) runIvStats(ts []target) {
 				todayOK = true
 			}
 		}
+		key := src + "|" + kindUnderlying + "|" + t.subj.name
+		// an IV rank sees its window of values and today, no older one
+		if n := t.rule.Window + 1; t.rule.Window > 0 && len(lines) > n {
+			lines = lines[len(lines)-n:]
+		}
+		lines = append(lines, "input|"+key)
+		if !todayOK {
+			lines = append(lines, "today|"+string(noImplied(rows, r.day)))
+		}
+		t.needs = r.needs(t, map[string]held{datasetReadings + "|" + key: {
+			lacking: !todayOK, unreliable: !todayOK && noImplied(rows, r.day) == compute.BadInput}})
+		hash := r.j.inputHash(lines, t.rule.ID)
+		if r.unchanged(t, hash) {
+			continue
+		}
 		var f compute.Figure
 		switch {
 		case !todayOK:
@@ -162,8 +207,7 @@ func (r *runState) runIvStats(ts []target) {
 		default:
 			f = r.j.figs.IvRank(t.rule.ID, series, r.day)
 		}
-		key := src + "|" + kindUnderlying + "|" + t.subj.name
-		r.store(t, f, hashLines(lines), []input{{table: tableReadings, keys: []string{key}}}, figureParams(t.rule, false))
+		r.store(t, f, hash, []input{{table: tableReadings, keys: []string{key}}}, figureParams(t.rule, false))
 	}
 }
 
@@ -204,7 +248,7 @@ func reasonCode(r compute.Reason) int {
 // store builds the reading of f and writes it: an equal state, reason and rows_sha256 of the newest rev is
 // skipped, anything else is written as the next rev.
 func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input, ps paramsOf) {
-	rec, err := r.record(t, f, rowsHash, in, ps)
+	rec, err := r.record(t, f, rowsHash, in, r.settleParams(ps, t.needs))
 	if err != nil {
 		r.fail(contracts.Permanent, err)
 		return
@@ -217,7 +261,8 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 	rec.Rev = 1
 	if n := len(prev); n > 0 {
 		p := prev[n-1]
-		if p.State == rec.State && p.RowsSha256 == rec.RowsSha256 && sameReason(p.ReasonCode, rec.ReasonCode) {
+		if p.State == rec.State && p.RowsSha256 == rec.RowsSha256 && sameReason(p.ReasonCode, rec.ReasonCode) &&
+			tagParam(p, paramInputState) == tagParam(rec, paramInputState) {
 			r.counted(t, rec)
 			return
 		}
@@ -227,6 +272,7 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 			// the store keeps an ok against a missing_input: make no call, so no rev is spent on it.
 			slog.Warn("computefigures: the earlier ok is kept against a missing reading", "name", rec.Name,
 				"subject", rec.Subject, "day", string(r.day))
+			r.j.discarded.put(discardedKey(rec.Name, rec.SubjectKind, rec.Subject, r.day), rowsHash)
 			r.usable++
 			return
 		}
@@ -243,12 +289,7 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 // again within its retry cap, and the Postcondition (ok only) never marks it.
 func (r *runState) counted(t target, rec contracts.ReadingRecord) {
 	if rec.State == "missing_input" && r.openMissing {
-		if r.missingErr == nil {
-			r.missingErr = &typedError{
-				kind: contracts.Retryable, missing: true,
-				err: fmt.Errorf("computefigures: %s of %s on %s: %w", t.rule.ID, t.subj.name, r.day, errMissingInput),
-			}
-		}
+		r.openMissingKey(t, rec)
 	}
 	r.usable++
 }

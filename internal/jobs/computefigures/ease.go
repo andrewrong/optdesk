@@ -2,6 +2,7 @@ package computefigures
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/andrewrong/optdesk/internal/compute"
 )
@@ -36,7 +37,7 @@ func (r *runState) runEase(t target) {
 		r.failStore(r.ctx.Err())
 		return
 	}
-	from := shiftDay(r.day, -lookbackDays(t.rule))
+	from := shiftDay(r.day, -r.j.windowDays(t.rule.ID, tableSeriesPoint))
 	got := make([]compute.Series, len(r.j.m.Ease.Series))
 	var lines []string
 	for i, id := range r.j.m.Ease.Series {
@@ -52,8 +53,41 @@ func (r *runState) runEase(t target) {
 	}
 	series := compute.EaseSeries{WALCL: got[0], WDTGAL: got[1], RRPONTSYD: got[2], DGS10: got[3], DFF: got[4],
 		SP500: got[5], BAMLH0A0HYM2: got[6]}
+	t.needs = r.needs(t, r.easeHeld(t, got))
+	lines = append(lines, "input|"+strings.Join(r.j.m.Ease.Series, "|"))
+	hash := r.j.inputHash(lines, t.rule.ID)
+	if r.unchanged(t, hash) {
+		return
+	}
 	ef := r.j.ease.Ease(t.rule.ID, series, r.day)
-	r.store(t, ef.Figure, hashLines(lines), []input{{table: tableSeriesPoint, keys: r.j.m.Ease.Series}}, easeParams(ef))
+	r.store(t, ef.Figure, hash, []input{{table: tableSeriesPoint, keys: r.j.m.Ease.Series}}, easeParams(ef))
+}
+
+// easeInputs says, per series of easeSeriesIDs, the part it feeds. A part of several series accepts an older point
+// of each (WALCL is weekly); the part of one series judges its age itself, so any point before the day may be the
+// one it lacks.
+var easeInputs = []struct {
+	part  string
+	alone bool
+}{
+	{part: "net_liquidity"}, {part: "net_liquidity"}, {part: "net_liquidity"},
+	{part: "us10y", alone: true}, {part: "fed_funds"}, {part: "fed_funds"}, {part: "hy_oas", alone: true},
+}
+
+// easeHeld is what the store holds of the series of the ease figure, got in the order of easeSeriesIDs.
+func (r *runState) easeHeld(t target, got []compute.Series) map[string]held {
+	have := map[string]held{}
+	for i, id := range r.j.m.Ease.Series {
+		floor := r.oldestAccepted(t)
+		if easeInputs[i].alone {
+			floor = r.day
+		}
+		haveSeries(have, id, got[i], floor)
+		h := have[tableSeriesPoint+"|"+id]
+		h.part = easeInputs[i].part
+		have[tableSeriesPoint+"|"+id] = h
+	}
+	return have
 }
 
 // easeParams is the parameter list of an ease reading: the band when the value is ok, and per input its

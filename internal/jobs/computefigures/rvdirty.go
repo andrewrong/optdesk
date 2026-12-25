@@ -68,9 +68,19 @@ func (r *runState) recomputeAffected(t target, rows []contracts.PriceBar, closes
 			continue
 		}
 		sub := &runState{j: r.j, ctx: r.ctx, day: k.Day}
+		got := map[string]held{}
+		sub.haveBars(got, t.subj.name, closes[n-1].Day, k.Day)
+		t.needs = sub.needs(t, got)
+		hash, ok := sub.barsHash(t.subj.id, lineOf(closes[:n], rows), r.j.depthOf(t.rule.ID), nil, t.rule.ID)
+		if !ok || sub.unchanged(t, hash) {
+			if sub.firstErr != nil {
+				r.catchupFail(sub.firstErr)
+			}
+			continue
+		}
 		f := r.j.figs.HistoricalVol(t.rule.ID, closes[:n], k.Day)
 		in := []input{{table: tablePriceBar, keys: []string{strconv.FormatInt(t.subj.id, 10) + "|" + basisTrades}}}
-		sub.store(t, f, hashLines(lineOf(closes[:n], rows)), in, hvParams(t.rule))
+		sub.store(t, f, hash, in, hvParams(t.rule))
 		if sub.firstErr != nil {
 			r.catchupFail(sub.firstErr)
 		}
