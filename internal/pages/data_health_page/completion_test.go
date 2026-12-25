@@ -384,3 +384,23 @@ func TestCompletionListsOnlyOpenItemsBesideClosedKeys(t *testing.T) {
 		})
 	}
 }
+
+// A computed item of the ledger is a computation, not implied volatility, and is listed once also when the plan
+// counts its key missing.
+func TestCompletionListsOnlyOpenItemsComputed(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	const key = "market.hv30_own|underlying|AAPL"
+	work := cWork{ledgerItem("readings.reading", key, workitemapi.StateRetry, 2, completionNow.Add(4*time.Hour))}
+	cells := []coverage.Cell{
+		{Day: completionDay, Dataset: "readings.reading", Keys: 2, OK: 1, Missing: 1, MissingKeys: []string{key}},
+	}
+	vm := completionWith(t, ivJobs(), cells, work, nil)
+	if open := categoryOf(t, vm, "options").Open; len(open) != 0 {
+		t.Errorf("options %+v", open)
+	}
+	open := categoryOf(t, vm, "compute").Open
+	if len(open) != 1 || open[0].Job != "compute_figures" || open[0].Name != "指标计算 AAPL" || open[0].Attempts != 2 {
+		t.Fatalf("compute %+v", open)
+	}
+}

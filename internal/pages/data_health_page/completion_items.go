@@ -343,9 +343,13 @@ func openKeys(c coverage.Cell, runs map[string][]runview.Row) (why map[string]st
 	return why, found
 }
 
-// ledgerKey says the key of the readings dataset is one of the work ledger.
-func ledgerKey(dataset, subject string) bool {
-	return dataset == readingDataset && strings.HasPrefix(subject, ivKeyPrefix)
+// ledgerKey says the key is one of the work ledger: an implied volatility of the readings dataset, or a computed one
+// that has an unfinished item of the day.
+func (r *completionRead) ledgerKey(day contracts.Day, dataset, subject string) bool {
+	return dataset == readingDataset && (strings.HasPrefix(subject, ivKeyPrefix) ||
+		slices.ContainsFunc(r.work, func(w workitemapi.Item) bool {
+			return w.DatasetID == dataset && w.SubjectKey == subject && w.Day == day && w.State != workitemapi.StateDone
+		}))
 }
 
 // markedByRun says the newest run of a key, the runs given newest last, left it marked in the capture ledger, so the
@@ -370,7 +374,8 @@ func markedByRun(runs []runview.Row) bool {
 func (r *completionRead) unnamedLedgerKeys(c coverage.Cell, runs map[string][]runview.Row) int {
 	n := 0
 	for _, w := range r.work {
-		if w.Day == c.Day && w.State != workitemapi.StateDone && ledgerKey(c.Dataset, w.SubjectKey) &&
+		if w.Day == c.Day && w.State != workitemapi.StateDone && w.DatasetID == readingDataset &&
+			c.Dataset == readingDataset &&
 			!slices.Contains(c.MissingKeys, w.SubjectKey) && !markedByRun(runs[w.SubjectKey]) {
 			n++
 		}
@@ -444,7 +449,7 @@ func (r *completionRead) cellItems(ctx context.Context, c coverage.Cell) ([]Open
 		return nil, err
 	}
 	why, found := openKeys(c, runs)
-	maps.DeleteFunc(why, func(k, _ string) bool { return ledgerKey(c.Dataset, k) })
+	maps.DeleteFunc(why, func(k, _ string) bool { return r.ledgerKey(c.Day, c.Dataset, k) })
 	var out []OpenItem
 	for _, k := range slices.Sorted(maps.Keys(why)) {
 		job := r.planJob(c.Dataset, k)
@@ -509,6 +514,10 @@ func (r *completionRead) ledgerItem(ctx context.Context, w workitemapi.Item) err
 	of, ok := ledgerJobs[w.DatasetID]
 	if !ok || w.State == workitemapi.StateDone {
 		return nil
+	}
+	// The readings dataset holds the computed figures too.
+	if w.DatasetID == readingDataset && !strings.HasPrefix(w.SubjectKey, ivKeyPrefix) {
+		of.job, of.name = "compute_figures", zhJobFigures
 	}
 	job := r.jobByID(of.job)
 	if jp := r.jobByID(of.job + jpSuffix); jp != nil && jpKey(w.SubjectKey) {

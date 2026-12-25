@@ -170,7 +170,7 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 		ctx = context.WithValue(ctx, manualRunKey{}, true)
 	}
 	if l := h.workOf(); l != nil && r.Request.Scope == retryScope {
-		if err := l.reopen(ctx, r.Request.JobID, day, r.Request.Subjects); err != nil {
+		if err := l.reopenRetried(ctx, r.Request.JobID, day, r.Request.Subjects); err != nil {
 			h.workWarn("work items not reopened for a retry", err)
 		}
 	}

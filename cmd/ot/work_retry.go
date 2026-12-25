@@ -13,36 +13,15 @@ import (
 // The owner's retry of the completion block (data_health_retry.go) asks for items by name. Those that were given up or
 // confirmed without data are not open, so the gate would block their run: they are reopened first.
 
-// reopen makes the items a run of job for day and subjects is about ready to run: those given up or confirmed
-// without data are open again, counting from zero, and those that wait for their next try are due now. They are the
-// items of the day and of the days without a session before it, the planned refresh of the day and the whole-history
-// pulls up to the day. A job outside the ledger has none.
-func (l *workLedger) reopen(ctx context.Context, job string, day contracts.Day, subjects []string) error {
-	set, ok := l.setOf(job)
-	if !ok {
-		return nil
-	}
+// reopenRetried makes the items a run of job for day and subjects is about ready to run: those given up or confirmed
+// without data are open again, counting from zero, and those that wait for their next try are due now. A job outside
+// the ledger has none.
+func (l *workLedger) reopenRetried(ctx context.Context, job string, day contracts.Day, subjects []string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	rest, err := l.restBefore(ctx, set.calendar, day)
+	keys, err := l.retryKeys(ctx, job, day, subjects)
 	if err != nil {
 		return err
-	}
-	var keys []workitem.Key
-	for _, subject := range subjects {
-		for d := rest; d <= day; d = addDays(d, 1) {
-			keys = append(keys, workitem.Key{DatasetID: set.dataset, SubjectKey: subject, Day: d})
-		}
-		if set.refresh != "" {
-			keys = append(keys, workitem.Key{DatasetID: set.refresh, SubjectKey: subject, Day: day})
-		}
-	}
-	if set.history {
-		pulls, err := l.pullKeys(ctx, set, day, subjects)
-		if err != nil {
-			return err
-		}
-		keys = append(keys, pulls...)
 	}
 	now := l.host.clk.Now().UTC()
 	var changed []workitem.Item
@@ -61,6 +40,43 @@ func (l *workLedger) reopen(ctx context.Context, job string, day contracts.Day, 
 		}
 	}
 	return l.update(ctx, changed)
+}
+
+// retryKeys are the keys of the items a run of job for day and subjects is for. For compute_figures they are the
+// computed items of the day. For a job of a set they are the items of the day and of the days without a session before
+// it, the planned refresh of the day and the whole-history pulls up to the day. The caller holds mu.
+func (l *workLedger) retryKeys(ctx context.Context, job string, day contracts.Day, subjects []string) ([]workitem.Key, error) {
+	var keys []workitem.Key
+	if baseIDOf(job) == jobCompute {
+		for _, subject := range subjects {
+			keys = append(keys, workitem.Key{DatasetID: readingsDataset, SubjectKey: subject, Day: day})
+		}
+		return keys, nil
+	}
+	set, ok := l.setOf(job)
+	if !ok {
+		return nil, nil
+	}
+	rest, err := l.restBefore(ctx, set.calendar, day)
+	if err != nil {
+		return nil, err
+	}
+	for _, subject := range subjects {
+		for d := rest; d <= day; d = addDays(d, 1) {
+			keys = append(keys, workitem.Key{DatasetID: set.dataset, SubjectKey: subject, Day: d})
+		}
+		if set.refresh != "" {
+			keys = append(keys, workitem.Key{DatasetID: set.refresh, SubjectKey: subject, Day: day})
+		}
+	}
+	if !set.history {
+		return keys, nil
+	}
+	pulls, err := l.pullKeys(ctx, set, day, subjects)
+	if err != nil {
+		return nil, err
+	}
+	return append(keys, pulls...), nil
 }
 
 // pullKeys are the keys of the whole-history pulls of the subjects up to day: that of a new stock, and those of
