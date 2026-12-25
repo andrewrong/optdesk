@@ -242,18 +242,31 @@ func (s *valuationState) one(name, sym string, e jobs.WatchEntry, co *valuationC
 		s.fail(contracts.Retryable, fmt.Errorf("computefigures: readings: %w", err))
 		return
 	}
-	n := len(prev)
-	switch {
-	case n > 0 && prev[n-1].RowsSha256 == hash && prev[n-1].Version >= rule.Version && tagParam(prev[n-1], paramInputState) == state,
-		n > 0 && prev[n-1].State == "ok" && s.v.discarded.has(discardedKey(rule.ID, kindUnderlying, sym, s.day), hash):
-		s.usable++
-	default:
+	ask := LedgerAsk{Day: s.day, Key: keyOf(rule.ID, kindUnderlying, sym), Hash: hash, Version: rule.Version, Asked: true}
+	if n := len(prev); n > 0 {
+		p := prev[n-1]
+		ask.HasValue = p.State == "ok"
+		// a company whose facts are confirmed absent by now: the reading then has to say so.
+		ask.Stored = tagParam(p, paramInputState) == state || ask.HasValue
+		ask.Made = p.RowsSha256 == hash && p.Version >= rule.Version && tagParam(p, paramInputState) == state ||
+			ask.HasValue && s.v.discarded.has(discardedKey(rule.ID, kindUnderlying, sym, s.day), hash)
+	}
+	due := !ask.Made
+	if l, ok := ledgerOf(s.ctx); ok {
+		if due, err = l.Judge(s.ctx, ask); err != nil {
+			s.fail(contracts.Retryable, fmt.Errorf("computefigures: work ledger: %w", err))
+			return
+		}
+	}
+	if due {
 		s.build(co)
 		o := s.reading(name, co)
 		if state != "" {
 			o.params = append(o.params, valuationTag(paramMissingInput, inputName(need.key)), valuationTag(paramInputState, state))
 		}
 		s.store(name, sym, co.source, hash, o)
+	} else {
+		s.usable++
 	}
 	what := fmt.Sprintf("computefigures: %s of %s on %s", name, sym, s.day)
 	switch {
@@ -432,20 +445,29 @@ func (s *valuationState) store(name, sym, source, hash string, o valuationOut) {
 		prevText := valuationParamsText(old)
 		if p.State == rec.State && p.RowsSha256 == rec.RowsSha256 && sameReason(p.ReasonCode, rec.ReasonCode) &&
 			prevText == wantText {
-			s.usable++
+			s.computed(rec.Name, sym, hash, rule.Version)
 			return
 		}
 		if p.State == "ok" && rec.State == "missing_input" {
 			slog.Warn("computefigures: the earlier ok is kept against a missing reading", "name", rec.Name,
 				"subject", rec.Subject, "day", string(s.day))
 			s.v.discarded.put(discardedKey(rec.Name, rec.SubjectKind, rec.Subject, s.day), hash)
-			s.usable++
+			s.computed(rec.Name, sym, hash, rule.Version)
 			return
 		}
 		rec.Rev = p.Rev + 1
 	}
 	if _, err := upsertReadings(s.ctx, s.v.stores, []contracts.ReadingRecord{rec}); err != nil {
 		s.fail(contracts.Retryable, fmt.Errorf("computefigures: insert readings: %w", err))
+		return
+	}
+	s.computed(rec.Name, sym, hash, rule.Version)
+}
+
+// computed records a stored valuation reading in the work ledger and counts it.
+func (s *valuationState) computed(name, sym, hash string, version int) {
+	if err := noteComputed(s.ctx, s.day, name, kindUnderlying, sym, hash, version); err != nil {
+		s.fail(contracts.Retryable, err)
 		return
 	}
 	s.usable++

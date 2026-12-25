@@ -409,8 +409,8 @@ func TestManifestHasNoNumbers(t *testing.T) {
 		switch x := v.(type) {
 		case map[string]any:
 			for k, e := range x {
-				// the slot, and how far back the scan after a start looks: run settings, not numbers of a figure
-				if (k == "schedule" || k == "legacy_scan_sessions") && path == "" {
+				// the slot: a run setting, not a number of a figure
+				if k == "schedule" && path == "" {
 					continue
 				}
 				walk(path+"."+k, e)

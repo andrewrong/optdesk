@@ -17,15 +17,15 @@ import (
 
 const (
 	insertSQL = `INSERT INTO ops.work_item (dataset_id, subject_key, day, state, attempts, next_try_at, deadline,
-  last_try_at, source_reply, first_none_at, last_none_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+  last_try_at, source_reply, first_none_at, last_none_at, input_hash, formula_version)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (dataset_id, subject_key, day) DO NOTHING`
 	updateSQL = `UPDATE ops.work_item SET state = $4, attempts = $5, next_try_at = $6, deadline = $7,
   last_try_at = $8, source_reply = $9, first_none_at = $10,
-  last_none_at = $11
+  last_none_at = $11, input_hash = $12, formula_version = $13
 WHERE dataset_id = $1 AND subject_key = $2 AND day = $3`
 	selectSQL = `SELECT dataset_id, subject_key, day, state, attempts, next_try_at, deadline, last_try_at,
-  source_reply, first_none_at, last_none_at
+  source_reply, first_none_at, last_none_at, input_hash, formula_version
 FROM rd.work_item_r1`
 	getSQL = selectSQL + ` WHERE dataset_id = $1 AND subject_key = $2 AND day = $3`
 	// The states are written out so that the planner can use the partial index on the open items.
@@ -120,11 +120,20 @@ func write(ctx context.Context, tx pgx.Tx, query string, it workitemapi.Item) (i
 	}
 	tag, err := tx.Exec(ctx, query, it.DatasetID, it.SubjectKey, day, string(it.State), it.Attempts, at(it.NextTryAt),
 		at(it.Deadline), at(it.LastTryAt), it.SourceReply, at(it.FirstNoneAt),
-		at(it.LastNoneAt))
+		at(it.LastNoneAt), orNull(it.InputHash), orNull(it.FormulaVersion))
 	if err != nil {
 		return 0, fmt.Errorf("%s %s %s: %w", it.DatasetID, it.SubjectKey, it.Day, err)
 	}
 	return int(tag.RowsAffected()), nil
+}
+
+// orNull is v, or NULL for its zero value.
+func orNull[T comparable](v T) *T {
+	var zero T
+	if v == zero {
+		return nil
+	}
+	return &v
 }
 
 // Get returns the item of a key.
@@ -162,8 +171,10 @@ func scanItem(row pgx.CollectableRow) (workitemapi.Item, error) {
 	var day time.Time
 	var state string
 	var next, deadline, last, firstNone, lastNone *time.Time
+	var hash *string
+	var version *int
 	err := row.Scan(&it.DatasetID, &it.SubjectKey, &day, &state, &it.Attempts, &next, &deadline, &last,
-		&it.SourceReply, &firstNone, &lastNone)
+		&it.SourceReply, &firstNone, &lastNone, &hash, &version)
 	if err != nil {
 		return it, err
 	}
@@ -176,5 +187,11 @@ func scanItem(row pgx.CollectableRow) (workitemapi.Item, error) {
 	it.Day, it.State = contracts.Day(day.Format(time.DateOnly)), workitemapi.State(state)
 	it.NextTryAt, it.Deadline, it.LastTryAt, it.FirstNoneAt = at(next), at(deadline), at(last), at(firstNone)
 	it.LastNoneAt = at(lastNone)
+	if hash != nil {
+		it.InputHash = *hash
+	}
+	if version != nil {
+		it.FormulaVersion = *version
+	}
 	return it, nil
 }

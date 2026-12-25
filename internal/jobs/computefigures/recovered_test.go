@@ -36,8 +36,7 @@ func TestRecomputedReadingMarksPresent(t *testing.T) {
 		name, figure, kind, subj string
 		day                      contracts.Day
 	}{
-		{"legacy scan", ivName, kindUnderlying, "SPY", legacyDay},
-		// before the first session the scan looks at, so only the run of today's key of the same subject reaches it
+		// only the run of today's key of the same subject reaches it
 		{"recompute of an earlier day", "market.vix_term_ratio", kindMarket, "VIXCLS", "2026-11-26"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -104,7 +103,6 @@ func TestCutRunStillHandsOutTheRecoveredKey(t *testing.T) {
 		name, figure, kind, subj string
 		day                      contracts.Day
 	}{
-		{"legacy scan", ivName, kindUnderlying, "SPY", legacyDay},
 		{"recompute of an earlier day", "market.vix_term_ratio", kindMarket, "VIXCLS", "2026-11-26"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

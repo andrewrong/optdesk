@@ -96,6 +96,7 @@ func (g gatedJob) runKey(ctx context.Context, day contracts.Day, key contracts.E
 		}
 		return *a.blocked
 	}
+	before, watched := l.values(ctx, a.set, a.subject)
 	var split []contracts.Day
 	res := g.Job.Run(barsrefresh.OnRefetch(ctx, func(event contracts.Day) { split = append(split, event) }),
 		day, []contracts.ExpectedKey{key})
@@ -103,6 +104,9 @@ func (g gatedJob) runKey(ctx context.Context, day contracts.Day, key contracts.E
 	cut := ctx.Err() != nil
 	if err := l.settle(context.WithoutCancel(ctx), a, res, cut, split); err != nil {
 		l.host.workWarn("work ledger not written", err)
+	}
+	if watched {
+		l.wrote(context.WithoutCancel(ctx), a.set, a.subject, before)
 	}
 	return res
 }

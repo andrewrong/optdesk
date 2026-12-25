@@ -35,6 +35,8 @@ type workLedger struct {
 
 	state  sync.Mutex
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by state
+	// plans are the keys compute_figures planned since the last pass, by job and day; guarded by state.
+	plans map[string][]contracts.ExpectedKey
 }
 
 // owns reports whether the ledger does all the automatic asking of the job. A nil ledger owns none.
@@ -43,7 +45,7 @@ func (l *workLedger) owns(job string) bool {
 		return false
 	}
 	_, has := l.setOf(job)
-	return has || job == jobFredSeries || baseIDOf(job) == jobIvHistory
+	return has || job == jobFredSeries || baseIDOf(job) == jobIvHistory || baseIDOf(job) == jobCompute
 }
 
 // keeps reports whether the ledger finds every gap of the dataset, so that no other pass looks for them.

@@ -48,23 +48,11 @@ func (j *job) forMarket(m shared.Market) *job {
 	c := *j
 	c.m.ID = m.ID
 	c.sched.calendar, c.sched.offset = m.Calendar, m.Offset
-	// The state of one instance is its own: the scan of old readings and the dirty days of the RV20.
-	c.rv, c.legacy, c.recovered = &rvDirty{}, &legacyScan{}, &recoveredKeys{}
+	// The state of one instance is its own: the recovered keys and the dirty days of the RV20.
+	c.rv, c.recovered = &rvDirty{}, &recoveredKeys{}
 	c.scope = &marketScope{m: m, marketWide: m.Rest, after: slices.Clone(m.After)}
 	c.stores.Catalog = marketCatalog{inner: j.stores.Catalog, inst: j.stores.Instruments, m: m}
 	return &c
-}
-
-// marketWideKey is true for the key of a figure that belongs to no market: the series of FRED and the volatility
-// indices, the technicals of the US indices and the ease.
-func (j *job) marketWideKey(name, kind, subj string) bool {
-	switch {
-	case kind == kindMarket:
-		return true
-	case j.isRv20Key(name, kind, subj), j.isIvRv20Key(name, kind, subj):
-		return true
-	}
-	return false
 }
 
 // takesMarketWide is false for an instance of a market that does not take the rest.

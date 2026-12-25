@@ -5,6 +5,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
+	"github.com/andrewrong/optdesk/internal/store/presence"
 )
 
 // Design: R-optdesk-238. The bars of a watch entry are stored under the name of its instrument (AAPL, 4063), while the
@@ -41,7 +42,7 @@ func withIssuerAliases(src observationSource, watch []jobs.WatchEntry) observati
 
 // View implements observation.Store.
 func (a *issuerAliasStore) View(ctx context.Context, dataset, subject string, from, to completeness.ObservationDay) ([]completeness.Stored, error) {
-	if dataset != barsDatasetID {
+	if dataset != barsDatasetID && dataset != presence.PriceBarCloses {
 		return a.observationSource.View(ctx, dataset, subject, from, to)
 	}
 	if sym, ok := a.byIssuer[subject]; ok {
