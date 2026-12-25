@@ -405,7 +405,7 @@ func openBarStore(ctx context.Context, dsn string) (bar.BarStore, error) {
 func newOptionTrackingPage(zone *time.Location, runID, buildID, scope string, r trackingReaders) pages.Page {
 	return option_tracking_page.NewPage(option_tracking_page.Config{
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone,
-		Ledger: r.Ledger, Account: r.Account, Candidates: r.Candidates, Range: r.Range, Eod: r.Eod, Catalog: r.Catalog,
+		Ledger: r.Ledger, Account: r.Account, Latest: latestHeld, Candidates: r.Candidates, Range: r.Range, Eod: r.Eod, Catalog: r.Catalog,
 		Names: r.Names, Terms: r.Terms, Sessions: r.Sessions, Marks: r.Marks, Days: r.Days, Bars: r.Bars,
 		Tracker: optiontrack.New(), Replay: optionledger.New(), FX: r.FX,
 		Params:     trackapi.TrackParams{MarkMaxAgeSessions: 3, RecentDays: 30},
