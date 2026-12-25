@@ -87,7 +87,7 @@ func (h *consoleHost) requestContractDays(ctx context.Context, cp *contractPass,
 		if cp.unchangedGap(rows, job.ID, day, gapKeysOf(jobGaps, day), now) {
 			continue
 		}
-		res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day})
+		res, err := ctxPoster{h.post}.Enqueue(ctx, jobrequest.Request{JobID: job.ID, Day: day, Subjects: gapKeysOf(jobGaps, day)})
 		if err != nil {
 			return queued, err
 		}
@@ -119,7 +119,7 @@ func (h *consoleHost) requestCellDays(ctx context.Context, cov coverage.Reader, 
 		var n catchUpCounts
 		cells = newestGapOnly(cells, &n)
 	}
-	q, _, err := repairGapsFor(ctx, cells, job, ctxPoster{h.post}, limit)
+	q, _, err := repairGapsFor(ctx, cells, job, ctxPoster{h.post}, limit, h.openSubjectsOf(job.ID))
 	return q, err
 }
 

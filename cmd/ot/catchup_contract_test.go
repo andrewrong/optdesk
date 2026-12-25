@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -64,7 +65,7 @@ func (p *cgPoster) Enqueue(_ context.Context, r jobrequest.Request) (jobrequest.
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, o := range p.rows {
-		if o.Request == r && (o.State == jobrequest.StateQueued || o.State == jobrequest.StateRunning) {
+		if sameRequest(o.Request, r) && (o.State == jobrequest.StateQueued || o.State == jobrequest.StateRunning) {
 			return jobrequest.Enqueued{Row: o, Outcome: jobrequest.EnqueueExisting}, nil
 		}
 	}
@@ -358,7 +359,12 @@ func wantCGRequests(t *testing.T, when string, got []jobrequest.Request, want ..
 	if got == nil {
 		got = []jobrequest.Request{}
 	}
-	if !slices.Equal(got, want) {
+	// job, day, force and scope only: the named subjects have their own tests
+	same := func(a, b jobrequest.Request) bool {
+		a.Subjects, b.Subjects = nil, nil
+		return sameRequest(a, b)
+	}
+	if !slices.EqualFunc(got, want, same) {
 		t.Fatalf("%s: requested %+v, want %+v", when, got, want)
 	}
 }
@@ -408,9 +414,7 @@ func stepRequests(t *testing.T, r *cgRig, waits ...time.Duration) {
 		r.clk.Advance(w - time.Minute)
 		wantCGRequests(t, "a minute before wait "+w.String(), r.pass(t))
 		r.clk.Advance(time.Minute)
-		if got := r.pass(t); !slices.Equal(got, []jobrequest.Request{want}) {
-			t.Fatalf("request %d after waiting %s: requested %+v, want %+v", i+2, w, got, want)
-		}
+		wantCGRequests(t, fmt.Sprintf("request %d after waiting %s", i+2, w), r.pass(t), want)
 		r.post.finishOpen(jobrequest.StateDone, reasonCompleted, nil)
 	}
 }

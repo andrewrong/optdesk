@@ -111,6 +111,10 @@ type BackfillOptions struct {
 	// Job limits the call to the keys of one job; empty means every job of the
 	// listed datasets.
 	Job string
+	// Subjects, when not empty, limits the call to the keys with these subjects;
+	// no other key is touched. A named key without data runs, one marked no_value
+	// too. Without Subjects and without Force a key marked no_value is not run.
+	Subjects []string
 	// Hold, when set, is asked before every key after the first; a true answer ends
 	// the call and the keys left are listed as GroupNotReached.
 	Hold SlotHold

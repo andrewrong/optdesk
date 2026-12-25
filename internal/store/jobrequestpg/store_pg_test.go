@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -69,11 +70,11 @@ func newDatabase(t *testing.T) string {
 		pgtest.DropDatabase(ctx, t, admin, name)
 	})
 	files, err := filepath.Glob("../../../migrations/*_job_request*.sql")
-	if err != nil || len(files) != 2 {
+	if err != nil || len(files) != 3 {
 		t.Fatalf("job request migrations = %v, %v", files, err)
 	}
 	c := pgtest.ConnAs(t, name)
-	for _, f := range files { // the table, then the scope column
+	for _, f := range files { // the table, then the scope column, then the subjects column
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -132,7 +133,7 @@ func TestEnqueueSameForceOneRow(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("recent = %d rows, %v; want 1", len(rows), err)
 	}
-	if a.Row.State != jobrequest.StateQueued || a.Row.Request != req("calendar_refresh", false) {
+	if a.Row.State != jobrequest.StateQueued || !reflect.DeepEqual(a.Row.Request, req("calendar_refresh", false)) {
 		t.Errorf("row = %+v", a.Row)
 	}
 }
@@ -385,5 +386,60 @@ func TestFailRunningOnStart(t *testing.T) {
 	}
 	if got, _, _ := run.Get(ctx, b.Row.ID); got.State != jobrequest.StateQueued {
 		t.Errorf("b = %+v", got)
+	}
+}
+
+// TestSubjectsStoredAndDeduplicated: the named subjects are stored sorted and read back; the same job, day, force
+// and list is one open request whatever the order, another list its own; a row written without the column (an old
+// request) reads with no list.
+func TestSubjectsStoredAndDeduplicated(t *testing.T) {
+	// covers: A6
+	t.Parallel()
+	ctx := context.Background()
+	name := newDatabase(t)
+	web := openAs(t, name, "ot_w_settings")
+	run := openAs(t, name, "ot_runner")
+	// the scheduler posts too (catch-up): its grant of the base columns is a migration of its own
+	grant, err := os.ReadFile("../../../migrations/0054_runner_enqueue_grant.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _, _ := strings.Cut(string(grant), "-- +goose Down")
+	if _, err := pgtest.ConnAs(t, name).Exec(ctx, strings.Replace(up, "-- +goose Up", "", 1)); err != nil {
+		t.Fatal(err)
+	}
+	named := func(subjects ...string) jobrequest.Request {
+		r := req("iv_history_jp", false)
+		r.Subjects = subjects
+		return r
+	}
+	a := enqueue(t, web, named("market.iv_ibkr|underlying|9501", "market.iv_ibkr|underlying|6981"))
+	b := enqueue(t, run, named("market.iv_ibkr|underlying|6981", "market.iv_ibkr|underlying|9501"))
+	c := enqueue(t, web, named("market.iv_ibkr|underlying|6981"))
+	d := enqueue(t, web, named())
+	if a.Outcome != jobrequest.EnqueueCreated || b.Outcome != jobrequest.EnqueueExisting || b.Row.ID != a.Row.ID {
+		t.Fatalf("same list: %v %v, ids %d %d", a.Outcome, b.Outcome, a.Row.ID, b.Row.ID)
+	}
+	if c.Outcome != jobrequest.EnqueueCreated || d.Outcome != jobrequest.EnqueueCreated {
+		t.Fatalf("other lists: %v %v", c.Outcome, d.Outcome)
+	}
+	want := []string{"market.iv_ibkr|underlying|6981", "market.iv_ibkr|underlying|9501"}
+	queued, err := run.Queued(ctx, 10)
+	if err != nil || len(queued) != 3 {
+		t.Fatalf("queued = %d, %v", len(queued), err)
+	}
+	if !reflect.DeepEqual(queued[0].Request.Subjects, want) || queued[2].Request.Subjects != nil {
+		t.Errorf("subjects = %q and %q", queued[0].Request.Subjects, queued[2].Request.Subjects)
+	}
+
+	admin := pgtest.ConnAs(t, name)
+	var id int64
+	if err := admin.QueryRow(ctx, `INSERT INTO settings.job_request (job_id, session_day, force)
+		VALUES ('old', '2026-11-11', false) RETURNING id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	old, found, err := web.Get(ctx, id)
+	if err != nil || !found || old.Request.Subjects != nil {
+		t.Errorf("old row = %+v, found %v, %v", old, found, err)
 	}
 }

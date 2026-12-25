@@ -38,40 +38,77 @@ func (h *consoleHost) ownerOf(id string) *keyOwner {
 // rd.coverage_day_r1: missing, expired and partial are open; present, a no_value that ended normally and unfillable
 // are not. Keys the day's plan did not record are not counted, as the view counts only expected keys.
 func (o *keyOwner) hasOpenKey(ctx context.Context, day contracts.Day) (bool, error) {
+	open, err := o.openKeys(ctx, day, false)
+	return len(open) > 0, err
+}
+
+// openKeys is the keys the job plans for day that are open in the ledger. A key the stored plan of the day lacks is
+// counted when unrecorded is set: a run of the day adds it and it has no data.
+func (o *keyOwner) openKeys(ctx context.Context, day contracts.Day, unrecorded bool) ([]contracts.ExpectedKey, error) {
 	planned, _, err := o.job.Plan(ctx, day)
 	if err != nil {
-		return false, fmt.Errorf("plan %s: %w", day, err)
+		return nil, fmt.Errorf("plan %s: %w", day, err)
 	}
 	expected, _, err := o.ledger.Expected(ctx, day)
 	if err != nil {
-		return false, fmt.Errorf("expected %s: %w", day, err)
+		return nil, fmt.Errorf("expected %s: %w", day, err)
 	}
 	present, err := o.ledger.Present(ctx, day)
 	if err != nil {
-		return false, fmt.Errorf("present %s: %w", day, err)
+		return nil, fmt.Errorf("present %s: %w", day, err)
 	}
 	var runs []store.Run
+	var open []contracts.ExpectedKey
 	for _, k := range planned {
-		if !slices.Contains(expected, k) {
+		if !unrecorded && !slices.Contains(expected, k) {
 			continue
 		}
 		st, ok := present[k]
 		if !ok {
-			return true, nil
+			open = append(open, k)
+			continue
 		}
 		if st == store.StatusPresent {
 			continue
 		}
 		if runs == nil {
 			if runs, err = o.ledger.Runs(ctx, day); err != nil {
-				return false, fmt.Errorf("runs %s: %w", day, err)
+				return nil, fmt.Errorf("runs %s: %w", day, err)
 			}
 		}
 		if noValueOpen(newestRunOf(runs, k)) {
-			return true, nil
+			open = append(open, k)
 		}
 	}
-	return false, nil
+	return open, nil
+}
+
+// daySubjects names what a day of a job lacks; known is false when that cannot be told.
+type daySubjects func(ctx context.Context, day contracts.Day) (subjects []string, known bool)
+
+// openSubjectsOf is the daySubjects of the job with the id: the sorted subjects of its open keys. It cannot tell
+// when the host has no such job or no ledger, or a read fails; the request then names nothing, and unforced it
+// leaves the keys confirmed without value alone.
+func (h *consoleHost) openSubjectsOf(id string) daySubjects {
+	o := h.ownerOf(id)
+	return func(ctx context.Context, day contracts.Day) ([]string, bool) {
+		if o == nil {
+			return nil, false
+		}
+		keys, err := o.openKeys(ctx, day, true)
+		if err != nil {
+			if h.log != nil {
+				h.log.Warn("open keys not read", "component", "ot", "job", id, "day", string(day), "error", err.Error())
+			}
+			return nil, false
+		}
+		var out []string
+		for _, k := range keys {
+			out = append(out, k.SubjectKey)
+		}
+		slices.Sort(out)
+		return slices.Compact(out), true
+	}
 }
 
 // newestRunOf is the newest run of the key: a run with no finish time first, then the latest finish, then the greater id.

@@ -324,6 +324,10 @@ func (fwLedger) Expected(context.Context, contracts.Day) ([]contracts.ExpectedKe
 	return []contracts.ExpectedKey{{DatasetID: barsDataset, SubjectKey: fwKey}}, "h", nil
 }
 
+func (fwLedger) Present(context.Context, contracts.Day) (map[contracts.ExpectedKey]store.PresentStatus, error) {
+	return map[contracts.ExpectedKey]store.PresentStatus{}, nil
+}
+
 // fwSource is the broker, the history client and the second bar source: it has a value for every session, unless
 // down.
 type fwSource struct {
@@ -389,6 +393,7 @@ type fwBackfill struct {
 }
 
 func (b fwBackfill) BackfillWith(ctx context.Context, day contracts.Day, _ []string, opt runner.BackfillOptions) (runner.BackfillResult, error) {
+	b.w.opts = append(b.w.opts, opt)
 	job := b.jobs[opt.Job]
 	keys, _, err := job.Plan(ctx, day)
 	if err != nil {
@@ -422,6 +427,7 @@ type fwWorld struct {
 	wanted   map[string]bool // the subjects the test is about
 	held     map[string]bool // the subjects whose key is left lease_held
 	sets     []fillSet
+	opts     []runner.BackfillOptions // of every request the console ran
 	yfinance bool
 }
 

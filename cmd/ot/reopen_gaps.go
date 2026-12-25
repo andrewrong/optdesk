@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -66,7 +67,7 @@ func seedRaw(
 
 // gapRequests is the requests that fill every requestable gap of the contracts at asOf, whatever the old ledger says
 // about the key: one request of the job for the newest gap day of each series (a run fetches from the series' oldest
-// gap up to that day). The same gaps give the same requests, and a request already queued is answered "existing".
+// gap up to that day), naming the series whose newest gap it is. The same gaps give the same requests, and a request already queued is answered "existing".
 func gapRequests(ctx context.Context, obs observation.Store, cs []completeness.Contract, asOf completeness.ObservationDay) ([]jobrequest.Request, error) {
 	newest := map[string]completeness.ObservationDay{}
 	for _, c := range cs {
@@ -80,13 +81,14 @@ func gapRequests(ctx context.Context, obs observation.Store, cs []completeness.C
 			}
 		}
 	}
-	days := map[completeness.ObservationDay]bool{}
-	for _, d := range newest {
-		days[d] = true
+	days := map[completeness.ObservationDay][]string{}
+	for subject, d := range newest {
+		days[d] = append(days[d], subject)
 	}
 	var out []jobrequest.Request
-	for d := range days {
-		out = append(out, jobrequest.Request{JobID: fredJobID, Day: string(d), Force: true})
+	for d, subjects := range days {
+		slices.Sort(subjects)
+		out = append(out, jobrequest.Request{JobID: fredJobID, Day: string(d), Force: true, Subjects: subjects})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Day < out[j].Day })
 	return out, nil
