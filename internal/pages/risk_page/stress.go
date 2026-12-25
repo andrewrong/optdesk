@@ -86,7 +86,7 @@ func stressBlock(ctx context.Context, c Config, sessions []contracts.Day) *stres
 	for _, r := range rows {
 		byKey[r.Key] = r
 	}
-	var reasons []string
+	var reasons, noBid []string
 	for _, name := range append(slices.Clone(c.Aliases), householdKey) {
 		r, found := byKey[name+":"+currency]
 		if !found {
@@ -94,14 +94,20 @@ func stressBlock(ctx context.Context, c Config, sessions []contracts.Day) *stres
 		}
 		if row, ok := stressRowOf(name, r); ok {
 			b.Rows = append(b.Rows, row)
+			noBid = append(noBid, noBidOf(r)...)
 			continue
 		}
 		if row, note, ok := partialRowOf(name, r); ok {
 			b.Rows = append(b.Rows, row)
 			b.Notes = append(b.Notes, note)
+			noBid = append(noBid, noBidOf(r)...)
 			continue
 		}
 		reasons = append(reasons, name+": "+unknownReasonOf(r))
+	}
+	if len(noBid) > 0 {
+		slices.Sort(noBid)
+		b.Notes = append(b.Notes, textStressNoBid+strings.Join(slices.Compact(noBid), textNameSep))
 	}
 	switch {
 	case len(b.Rows) == 0 && len(reasons) == 0:
@@ -114,6 +120,21 @@ func stressBlock(ctx context.Context, c Config, sessions []contracts.Day) *stres
 		}
 	}
 	return b
+}
+
+// noBidOf is the underlyings of a result that were counted at a conservative price for want of a bid.
+func noBidOf(r strategyresult.Row) []string {
+	var list []struct {
+		Underlying string `json:"underlying"`
+	}
+	if json.Unmarshal([]byte(factsOf(r)["no_bid"]), &list) != nil {
+		return nil
+	}
+	out := make([]string, 0, len(list))
+	for _, e := range list {
+		out = append(out, e.Underlying)
+	}
+	return out
 }
 
 func unknownReasonOf(r strategyresult.Row) string {

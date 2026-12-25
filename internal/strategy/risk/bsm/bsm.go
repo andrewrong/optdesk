@@ -67,7 +67,8 @@ func parse(in input) (params, error) {
 	}
 	if in.Rate != "" {
 		v, err := strconv.ParseFloat(in.Rate, 64)
-		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		// The rate is a decimal fraction; a size of 1 (100 %) or more is a rate handed in as percent.
+		if err != nil || math.IsNaN(v) || math.Abs(v) >= 1 {
 			return p, fmt.Errorf("%w: rate %q", ErrBadInput, in.Rate)
 		}
 		p.rate = v

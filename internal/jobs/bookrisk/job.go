@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"slices"
 	"strings"
 	"time"
@@ -87,7 +88,8 @@ type manifest struct {
 		RestartSensitive bool   `toml:"restart_sensitive"`
 	} `toml:"schedule"`
 	Params struct {
-		MaxMarkAgeSessions int `toml:"max_mark_age_sessions"`
+		MaxMarkAgeSessions int    `toml:"max_mark_age_sessions"`
+		NoBidMaxAsk        string `toml:"no_bid_max_ask"`
 	} `toml:"params"`
 	Class []struct {
 		Symbol string `toml:"symbol"`
@@ -101,6 +103,7 @@ type job struct {
 	offset, bound          time.Duration
 	classes                map[string]strategy.RiskClass
 	paramHash              string
+	noBidMaxAsk            *big.Rat
 	st                     Stores
 	clk                    clock.Clock
 	// calendars and after are set for the run that follows one market's close (WithMarket).
@@ -147,22 +150,37 @@ func New(st Stores, clk clock.Clock) (contracts.Job, error) {
 	if err1 != nil || err2 != nil || m.Schedule.Calendar == "" || m.Schedule.Anchor == "" || m.Params.MaxMarkAgeSessions < 0 {
 		return nil, errors.New("bookrisk: manifest: schedule or params are invalid")
 	}
+	maxAsk, err := positive(m.Params.NoBidMaxAsk)
+	if err != nil {
+		return nil, fmt.Errorf("bookrisk: manifest: params.no_bid_max_ask: %w", err)
+	}
+	classes, classLines, err := classTable(m)
+	if err != nil {
+		return nil, err
+	}
+	lines := append([]string{fmt.Sprintf("max_mark_age_sessions=%d", m.Params.MaxMarkAgeSessions),
+		"no_bid_max_ask=" + m.Params.NoBidMaxAsk}, classLines...)
+	return &job{m: m, calendar: m.Schedule.Calendar, anchor: m.Schedule.Anchor, zone: m.Schedule.Zone, offset: off,
+		bound: bound, classes: classes, paramHash: hashLines(lines), noBidMaxAsk: maxAsk, st: st, clk: clk}, nil
+}
+
+// classTable is the class of each symbol the manifest lists, with one parameter line per symbol.
+func classTable(m manifest) (map[string]strategy.RiskClass, []string, error) {
 	classes := map[string]strategy.RiskClass{}
-	lines := []string{fmt.Sprintf("max_mark_age_sessions=%d", m.Params.MaxMarkAgeSessions)}
+	var lines []string
 	for _, c := range m.Class {
 		switch strategy.RiskClass(c.Class) {
 		case classHigh, classOther, classEquity:
 		default:
-			return nil, errors.New("bookrisk: manifest: class is invalid")
+			return nil, nil, errors.New("bookrisk: manifest: class is invalid")
 		}
 		if c.Symbol == "" {
-			return nil, errors.New("bookrisk: manifest: class symbol is empty")
+			return nil, nil, errors.New("bookrisk: manifest: class symbol is empty")
 		}
 		classes[c.Symbol] = strategy.RiskClass(c.Class)
 		lines = append(lines, "class."+c.Symbol+"="+c.Class)
 	}
-	return &job{m: m, calendar: m.Schedule.Calendar, anchor: m.Schedule.Anchor, zone: m.Schedule.Zone, offset: off,
-		bound: bound, classes: classes, paramHash: hashLines(lines), st: st, clk: clk}, nil
+	return classes, lines, nil
 }
 
 // ID is the job id of the manifest.
@@ -199,6 +217,7 @@ type aliasRun struct {
 	failed bool
 	book   strategy.RiskBook
 	out    strategy.RiskOutcome
+	noBid  []noBidLeg
 }
 
 // Run loads and stresses every alias, reads the ok put candidates of the day and inserts all rows under one new
@@ -218,7 +237,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 		}
 		out := j.st.Stresser.Stress(l.book)
 		mergeExcluded(&out, l.notInLedger, l.book.Currency)
-		runs = append(runs, aliasRun{alias: alias, book: l.book, out: out})
+		runs = append(runs, aliasRun{alias: alias, book: l.book, out: out, noBid: l.noBid})
 	}
 	cands, err := j.st.Results.Results(ctx, day, strategyPut)
 	if err != nil {
@@ -248,6 +267,15 @@ func hashLines(lines []string) string {
 	slices.Sort(sorted)
 	sum := sha1.Sum([]byte(strings.Join(sorted, "\n"))) //nolint:gosec // see the import
 	return hex.EncodeToString(sum[:])
+}
+
+// positive parses s as a number above zero.
+func positive(s string) (*big.Rat, error) {
+	r, ok := new(big.Rat).SetString(s)
+	if !ok || r.Sign() <= 0 {
+		return nil, errors.New("not a number above zero")
+	}
+	return r, nil
 }
 
 // optionalDuration parses s as a duration; an empty s is zero.

@@ -37,6 +37,10 @@ var table = []row{
 		Match:  matchEnds,
 		Banned: []string{"math", "os", "net/http", "database/sql", "internal/store", "internal/compute/valuation"},
 		Float:  floatIdent, Clock: clockNowSleep}},
+	{"internal/compute/companyhealth", rule{
+		Match:  matchEnds,
+		Banned: []string{"math", "os", "net/http", "database/sql", "internal/store", "internal/compute/valuation"},
+		Float:  floatIdent, Clock: clockNowSleep}},
 	{"internal/compute/optioncand", rule{
 		Banned: []string{"os", "net/http", "database/sql", "internal/store", "internal/notify", "internal/jobs"},
 		Float:  floatIdent, Clock: clockNowSleep}},

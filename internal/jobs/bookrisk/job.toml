@@ -14,6 +14,9 @@ restart_sensitive = false
 [params]
 # Sessions a mark may be old: 5 is the value of risk_page (internal/pages/risk_page/load.go) [O].
 max_mark_age_sessions = 5
+# An option with no bid has no mid. Up to this ask (per share) it is still counted, at a conservative price: a long
+# leg at 0, a short leg at the ask. Above it, with no ask, or with an old quote the leg is left out as before.
+no_bid_max_ask = "0.25" # [T]
 
 # The product class of an underlying (FINRA Rule 4210(g)(2)(F), design strategy-risk Decision 1); every symbol
 # not listed is "equity". The owner's table [O]; that NDX is high capitalization and RUT is other broad is [S].
