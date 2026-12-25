@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/candidaterange"
+	"github.com/andrewrong/optdesk/internal/store/latestpos"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 )
@@ -57,6 +58,13 @@ func trackingReadersOf(rd siteReaders) trackingReaders {
 		Ledger: ledger, Account: rd.noticeAccount, Candidates: rd.cands, Eod: rd.eod,
 		Catalog: rd.catalog, Names: rd.names, Terms: rd.terms, Sessions: rd.sessions, Marks: rd.marks, Days: rd.days, Bars: rd.bars, FX: rd.fx,
 	}
+}
+
+// latestHeld is the LatestPositions of the page.
+func latestHeld(ctx context.Context, r store.AccountReader, alias string, cutoff time.Time,
+	daysBack int) ([]store.Position, bool, error) {
+	_, rows, found, err := latestpos.Find(ctx, r, alias, cutoff, latestpos.Days(daysBack))
+	return rows, found, err
 }
 
 // aliasedLedger is the ledger reader of the page: it answers StoredAliases with the configured aliases while the

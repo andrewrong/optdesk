@@ -145,14 +145,64 @@ func (p *prober) probe(ctx context.Context, id string) (contracts.Job, string) {
 		}
 		return p.built(id, j, err)
 	}
-	// A registered family without a case is never probed back in: it stays out until the process restarts.
-	if _, ok := jobFamilies[id]; ok {
-		if r := p.w.off[id]; r != "" {
-			return nil, r
-		}
+	return p.probeFamily(ctx, id)
+}
+
+// probeFamily answers for a registered family without a case: it is built anew when only the broker held it; any other
+// reason keeps it out until the process restarts.
+func (p *prober) probeFamily(ctx context.Context, id string) (contracts.Job, string) {
+	if _, ok := jobFamilies[id]; !ok {
+		return nil, "unknown job"
+	}
+	switch r := p.w.off[id]; {
+	case r == reasonBrokerDown && p.w.rebuild != nil:
+		return p.rebuild(ctx, id)
+	case r != "":
+		return nil, r
+	}
+	return nil, reasonBuildJob
+}
+
+// rebuild builds the family id over the broker of the probe.
+func (p *prober) rebuild(ctx context.Context, id string) (contracts.Job, string) {
+	b, err := p.broker(ctx)
+	if err != nil {
+		return nil, reasonBrokerDown
+	}
+	j, reason, err := p.w.rebuild(ctx, id, b)
+	switch {
+	case err != nil:
+		logBuildFailed(p.log, id, err)
+		return nil, reasonBuildJob
+	case reason != "":
+		return nil, reason
+	case j == nil:
 		return nil, reasonBuildJob
 	}
-	return nil, "unknown job"
+	return j, ""
+}
+
+// rebuilder runs the build of a family again, over copies of the job context and the factory of the start with brk as
+// the broker that is up. What a build opens is kept until the end of the run only when it gives an enabled job; a
+// failed or still held one is closed at once, because the probe repeats it.
+func rebuilder(a *app, jc jobCtx, f jobFactory) func(context.Context, string, broker.Broker) (contracts.Job, string, error) {
+	return func(ctx context.Context, id string, brk broker.Broker) (contracts.Job, string, error) {
+		own, factory := jc, f
+		own.f, own.brk, own.brokerUp = &factory, brk, true
+		// the stand-in history client of a start without the broker is not reused: the build dials its own
+		if _, stub := factory.hist.(unreachableHistory); stub {
+			factory.hist = nil
+		}
+		opened := &closerSet{}
+		own.extra = opened
+		j, reason, err := jobFamilies[id].build(ctx, a, &own)
+		if err != nil || reason != "" || j == nil {
+			opened.closeAll()
+		} else {
+			jc.extra.addCloser(opened)
+		}
+		return j, reason, err
+	}
 }
 
 // probeHours builds a calendar_hours job anew once the broker is up, over the notice store opened at start. A job

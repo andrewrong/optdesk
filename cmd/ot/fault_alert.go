@@ -16,6 +16,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/notify"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
+	"github.com/andrewrong/optdesk/internal/runner/sched"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -271,6 +272,14 @@ func (s faultSyncer) Sync(ctx context.Context, day contracts.Day, disabled map[s
 	err := s.full.Sync(ctx, day, disabled)
 	s.alert.pass(ctx, s.ops, day)
 	return err
+}
+
+// ClearJobGaps implements sched.JobGapClearer for the scheduler's syncer; a syncer without it clears nothing.
+func (s faultSyncer) ClearJobGaps(ctx context.Context, disabled map[string]string) error {
+	if c, ok := s.full.(sched.JobGapClearer); ok {
+		return c.ClearJobGaps(ctx, disabled)
+	}
+	return nil
 }
 
 func (s faultSyncer) SyncKeys(ctx context.Context, day contracts.Day) error {

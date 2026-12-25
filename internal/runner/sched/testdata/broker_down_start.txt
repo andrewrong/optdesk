@@ -1,0 +1,12 @@
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=option_open_resolve_gap status="broker is not reachable"
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=option_open_resolve_jp status="broker is not reachable"
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=quote_snapshot status="broker is not reachable"
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=spot_refresh_jp status="broker is not reachable"
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=spot_refresh_us status="broker is not reachable"
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=underlying_resolve status="broker is not reachable"
+time=2026-12-25T20:31:14.919+08:00 level=WARN msg="job left out" component=ot job=underlying_resolve_jp status="broker is not reachable"
+time=2026-12-25T20:31:14.973+08:00 level=INFO msg="scheduler running" component=ot status=ok
+time=2026-12-25T20:31:14.993+08:00 level=INFO msg="gateway notify" component=ot gateway=main state=no_answer farm=conn since=2026-12-25T12:31:14Z decision=none
+time=2026-12-25T20:32:32.317+08:00 level=INFO msg="scheduler running" component=ot status=ok
+time=2026-12-25T20:32:32.330+08:00 level=INFO msg="gateway notify" component=ot gateway=main state=up farm="" since="" decision=up
+time=2026-12-25T20:34:32.322+08:00 level=INFO msg="gateway notify" component=ot gateway=main state=up farm="" since="" decision=up
