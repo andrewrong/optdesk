@@ -3,12 +3,18 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andrewrong/optdesk/internal/compute"
+	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 func gzipDo(t *testing.T, h http.Handler, method, ae string, hdr map[string]string) *httptest.ResponseRecorder {
@@ -166,5 +172,50 @@ func TestGzipHandlerSniffedTypeKept(t *testing.T) {
 	}
 	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
 		t.Fatalf("Content-Type = %q, want text/html", ct)
+	}
+}
+
+// covers: A1
+func TestGzipCompressesTextJavascript(t *testing.T) {
+	t.Parallel()
+	body := strings.Repeat("console.log(1);", 1000)
+	for _, ct := range []string{"text/javascript; charset=utf-8", "application/javascript"} {
+		rec := gzipDo(t, gzipHandler(typed(ct, body)), http.MethodGet, "gzip", nil)
+		if rec.Header().Get("Content-Encoding") != "gzip" {
+			t.Fatalf("%s: headers %v", ct, rec.Header())
+		}
+		zr, err := gzip.NewReader(rec.Body)
+		if err != nil {
+			t.Fatalf("%s: %v", ct, err)
+		}
+		if got, err := io.ReadAll(zr); err != nil || string(got) != body {
+			t.Fatalf("%s: roundtrip err=%v len=%d", ct, err, len(got))
+		}
+	}
+}
+
+func TestPageHTMLNotLongCached(t *testing.T) {
+	t.Parallel()
+	a, _ := testApp(t, "")
+	a.deps.macroPage = func(*time.Location, string, compute.ReadingFunc) pages.Page {
+		return pages.Page{
+			Meta: pages.Meta{Name: "macro_page"},
+			Build: func(context.Context, store.SeriesReader, contracts.Day, time.Time) ([]byte, error) {
+				return []byte("MACRO"), nil
+			},
+		}
+	}
+	clk := fakeClock{time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)}
+	page := func([]byte) http.Handler { return typed("text/html; charset=utf-8", "<html></html>") }
+	h := gzipHandler(siteHandler(a, clk, "2026-11-06", siteReaders{series: &healthSeries{}}, page, newAssets()))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/macro", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("status = %d headers %v", rec.Code, rec.Header())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "" {
+		t.Fatalf("Cache-Control = %q on an HTML page", got)
 	}
 }
