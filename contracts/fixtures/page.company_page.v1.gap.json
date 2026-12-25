@@ -1,0 +1,86 @@
+{
+  "schema": "company_page",
+  "schema_version": 1,
+  "run_id": "company",
+  "built_at": "2026-12-25T01:00:00+00:00",
+  "company": {
+    "key": "JP:7203",
+    "symbol": "7203",
+    "name": "丰田",
+    "currency": "JPY"
+  },
+  "choices": [],
+  "header": {
+    "title": "丰田 7203",
+    "price_text": "没有最近 30 天的收盘价。"
+  },
+  "summary": {
+    "tags": [
+      {
+        "text": "没有估值",
+        "tone": "warn"
+      }
+    ],
+    "sentence": "还没有估值，不能判断贵不贵。",
+    "cards": [
+      {
+        "key": "distance",
+        "label": "离买入区上沿",
+        "value": "",
+        "note": "还没有估值，不能判断贵不贵。"
+      },
+      {
+        "key": "position",
+        "label": "你已经有",
+        "value": "",
+        "note": "仓位还没接到这一页。"
+      },
+      {
+        "key": "pe",
+        "label": "市盈率",
+        "value": "",
+        "note": "日本公司的财报还没有接入。"
+      }
+    ]
+  },
+  "health": {
+    "title": "这家公司底子怎么样？",
+    "sentence": "",
+    "reason": "日本公司的财报还没有接入。",
+    "aspects": [],
+    "footnote": ""
+  },
+  "price": {
+    "title": "现在贵不贵？",
+    "sentence": "",
+    "reason": "还没有估值，不能判断贵不贵。",
+    "chart": null,
+    "footnote": "",
+    "link": null
+  },
+  "cash": {
+    "title": "换一种算法，它值多少？",
+    "sentence": "",
+    "reason": "日本公司的财报还没有接入。",
+    "rows": [],
+    "footnote": "",
+    "note": ""
+  },
+  "quarters": {
+    "title": "公司赚钱变好还是变差？",
+    "sentence": "",
+    "reason": "日本公司的财报还没有接入。",
+    "bars": [],
+    "footnote": "",
+    "link": null
+  },
+  "sources": {
+    "title": "日期与数据来源",
+    "lines": [
+      "下次财报：2027 年 2 月 24 日（预计）。",
+      "10 年期美债收益率：FRED DGS10，12 月 23 日为 5.0%。"
+    ],
+    "link": null
+  },
+  "gaps": []
+}
