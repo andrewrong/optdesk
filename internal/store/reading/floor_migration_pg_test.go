@@ -82,8 +82,8 @@ func TestFloorIvMigrationPG(t *testing.T) {
 		seedReading(t, admin, "market.iv_ibkr", 1, s, "2026-12-24", "ok", "0.190494")
 	}
 
-	applyUp(t, admin, "0118_iv_floor_missing.sql")
-	applyUp(t, admin, "0118_iv_floor_missing.sql") // a second run changes nothing
+	applyUp(t, admin, "0119_iv_floor_missing.sql")
+	applyUp(t, admin, "0119_iv_floor_missing.sql") // a second run changes nothing
 
 	st, err := Open(ctx, pgtest.ConnURL(t, name, "ot_w_readings"))
 	if err != nil {
