@@ -1,6 +1,7 @@
 package macroevents
 
 import (
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -30,7 +31,7 @@ func TestHandRowsHaveURLAndReadDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(srcs) != 8 {
+	if len(srcs) != 15 {
 		t.Fatalf("sources = %d", len(srcs))
 	}
 	for _, s := range srcs {
@@ -47,6 +48,8 @@ func TestHandCountPerKindAndYear(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]int{"fomc": 8, "boj": 8, "quarter_end": 4, "us_tax": 4}
+	// The official release schedules, kept from 2027 on.
+	releaseKinds := map[string]int{"cpi": 12, "employment_situation": 12, "pce": 12, "gdp": 12, "ppi": 12, "retail_sales": 12, "jolts": 12}
 	years := map[int]map[string]int{}
 	for _, s := range srcs {
 		if years[s.Year] == nil {
@@ -63,12 +66,16 @@ func TestHandCountPerKindAndYear(t *testing.T) {
 		t.Fatal("no year")
 	}
 	for y, kinds := range years {
-		for k, n := range want {
+		wantYear := maps.Clone(want)
+		if y >= 2027 {
+			maps.Copy(wantYear, releaseKinds)
+		}
+		for k, n := range wantYear {
 			if kinds[k] != n {
 				t.Errorf("%d %s: %d dates, want %d", y, k, kinds[k], n)
 			}
 		}
-		if len(kinds) != len(want) {
+		if len(kinds) != len(wantYear) {
 			t.Errorf("%d: kinds %v", y, kinds)
 		}
 	}

@@ -89,14 +89,17 @@ func (w *fakeWriter) ReplaceFuture(_ context.Context, kind, source string, runDa
 }
 
 type logSink struct {
-	mu   sync.Mutex
-	text []string
+	mu          sync.Mutex
+	text, warns []string
 }
 
 func (l *logSink) Enabled(context.Context, slog.Level) bool { return true }
 func (l *logSink) Handle(_ context.Context, r slog.Record) error {
 	l.mu.Lock()
 	l.text = append(l.text, r.Message)
+	if r.Level == slog.LevelWarn {
+		l.warns = append(l.warns, r.Message)
+	}
 	l.mu.Unlock()
 	return nil
 }
@@ -152,26 +155,26 @@ func TestRunWritesKinds(t *testing.T) {
 	}
 	text := strings.Join(sink.text, "\n")
 	if !strings.Contains(text, "cpi last 2027-01-13") || !strings.Contains(text, "employment_situation last 2026-12-04") ||
-		!strings.Contains(text, "ppi last none") {
+		!strings.Contains(text, "h41 last none") {
 		t.Fatalf("text = %q", text)
 	}
 }
 
 func TestRunEmptyAnswerStoresNothing(t *testing.T) {
 	t.Parallel()
-	w := &fakeWriter{stored: map[string]map[contracts.Day]bool{"cpi": {"2026-12-10": true}}}
+	w := &fakeWriter{stored: map[string]map[contracts.Day]bool{"h41": {"2026-12-10": true}}}
 	j, sink := newJob(t, &fakeSource{}, w)
 	res := runAll(j, "2026-11-14")
 	if res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if c := w.callOf("cpi"); c == nil || len(c.events) != 0 {
-		t.Fatalf("cpi call %+v", c)
+	if c := w.callOf("h41"); c == nil || len(c.events) != 0 {
+		t.Fatalf("h41 call %+v", c)
 	}
-	if !w.stored["cpi"]["2026-12-10"] {
+	if !w.stored["h41"]["2026-12-10"] {
 		t.Fatal("stored row deleted by an empty answer")
 	}
-	if !strings.Contains(strings.Join(sink.text, ""), "kept stored rows of cpi: answer shorter or empty") {
+	if !strings.Contains(strings.Join(sink.text, ""), "kept stored rows of h41: answer shorter or empty") {
 		t.Fatalf("text = %v", sink.text)
 	}
 }
@@ -278,7 +281,7 @@ func TestRunEmptyAnswerIsNotUsable(t *testing.T) {
 	t.Parallel()
 	w := &fakeWriter{}
 	j, _ := newJob(t, &fakeSource{}, w)
-	res := j.Run(context.Background(), "2026-11-14", []contracts.ExpectedKey{{SubjectKey: "cpi"}})
+	res := j.Run(context.Background(), "2026-11-14", []contracts.ExpectedKey{{SubjectKey: "h41"}})
 	if res.Err != nil || res.Usable != 0 || res.Returned != 0 {
 		t.Fatalf("result %+v", res)
 	}
