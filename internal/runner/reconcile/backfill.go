@@ -35,6 +35,7 @@ func NewBackfillerWithRule(l store.OpsLedger, cal clock.Calendar, clk clock.Cloc
 // are excluded while it runs.
 func (r *reconciler) Backfill(ctx context.Context, day contracts.Day, datasets []string) (res runner.BackfillResult, err error) {
 	res = runner.BackfillResult{Day: day}
+	defer r.board.hold()() // deferred first, so it ends last: after the lease is free
 	defer r.settled.forget(day)
 	ctx, release, err := r.holdLease(ctx, backfillOwner())
 	if err != nil {

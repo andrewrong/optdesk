@@ -17,6 +17,9 @@ type Request struct {
 	Today bool
 	// Jobs are jobs a targeted check looks at on the call's day too.
 	Jobs []string
+	// Woken says the reconciler asked to be woken (an input arrived, or runs stored data): a targeted check then
+	// also plans the days whose runs stored data again.
+	Woken bool
 }
 
 // Waiting is the earliest thing a later check waits for. Dataset and Key are empty when it is a whole job or day.
@@ -35,6 +38,9 @@ type Walk struct {
 	skipped  map[contracts.Day]bool
 	jobs     map[string]bool
 	waiting  *Waiting
+	// planDays and planJobs are the days and jobs a Plan was asked for.
+	planDays map[contracts.Day]bool
+	planJobs map[string]bool
 }
 
 type walkKey struct{}
@@ -161,6 +167,29 @@ func (w *Walk) Waiting() (on Waiting, ok bool) {
 		return Waiting{}, false
 	}
 	return *w.waiting, true
+}
+
+// Asked records that the Plan of jobID was asked for day.
+func (w *Walk) Asked(day contracts.Day, jobID string) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.planDays == nil {
+		w.planDays, w.planJobs = map[contracts.Day]bool{}, map[string]bool{}
+	}
+	w.planDays[day], w.planJobs[jobID] = true, true
+}
+
+// Planned are the numbers of days and of jobs that a Plan was asked for.
+func (w *Walk) Planned() (days, jobs int) {
+	if w == nil {
+		return 0, 0
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.planDays), len(w.planJobs)
 }
 
 // Skip records a day that is left out as settled.

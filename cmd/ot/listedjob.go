@@ -266,6 +266,26 @@ func (l *listedJob) Inputs(key contracts.ExpectedKey) []contracts.ExpectedKey {
 	return nil
 }
 
+// Gates are the inputs that hold back a run of the newest inner job.
+func (l *listedJob) Gates(key contracts.ExpectedKey) []contracts.ExpectedKey {
+	return gatesOf(l.current(), key)
+}
+
+// gatesOf are the inputs that hold back a run of key by j: what its Gates says, all its Inputs when it has none.
+func gatesOf(j contracts.Job, key contracts.ExpectedKey) []contracts.ExpectedKey {
+	if g, ok := j.(interface {
+		Gates(contracts.ExpectedKey) []contracts.ExpectedKey
+	}); ok {
+		return g.Gates(key)
+	}
+	if d, ok := j.(interface {
+		Inputs(contracts.ExpectedKey) []contracts.ExpectedKey
+	}); ok {
+		return d.Inputs(key)
+	}
+	return nil
+}
+
 // asTyped returns the TypedError err is or wraps; an error that is none becomes a Permanent listedError that
 // wraps it, so a failure never turns into a nil error.
 func asTyped(err error) contracts.TypedError {

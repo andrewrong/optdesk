@@ -88,6 +88,7 @@ func (t *ticker) checkSlot(ctx context.Context, day contracts.Day, jobIDs []stri
 	if !ok {
 		return
 	}
+	started := t.clk.Now()
 	cctx, cancel := context.WithTimeout(ctx, reconcileTimeout)
 	defer cancel()
 	if err := c.CheckSlot(cctx, day, jobIDs, t.group.spawn); err != nil {
@@ -109,8 +110,9 @@ func (t *ticker) checkSlot(ctx context.Context, day contracts.Day, jobIDs []stri
 	if up != nil && (!ok || up.at.Before(next)) {
 		next = up.at
 	}
-	t.log.Info("check done", slog.String("reason", reasonSlot), slog.String("jobs", strings.Join(jobIDs, ",")),
-		slog.Time("next", next.UTC()), slog.Int("days_checked", 1), slog.Int("days_skipped", 0))
+	t.log.Info("check done", slog.String("reason", reasonSlot), slog.String("woken_by", reasonSlot),
+		slog.String("jobs", strings.Join(jobIDs, ",")), slog.Time("next", next.UTC()), slog.Duration("duration", now.Sub(started)),
+		slog.Int("planned_days", 1), slog.Int("planned_jobs", len(jobIDs)), slog.Int("days_checked", 1), slog.Int("days_skipped", 0))
 }
 
 // errorKind is what a log line says of err: the kind of a TypedError, never its text.

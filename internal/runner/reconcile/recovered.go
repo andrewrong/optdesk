@@ -21,7 +21,7 @@ func (k *keyRunner) markRecovered(ctx context.Context, job contracts.Job) error 
 	}
 	for day, keys := range t.TakeRecovered() {
 		for _, key := range keys {
-			if err := k.ops.MarkPresent(ctx, day, key, store.StatusPresent); err != nil {
+			if err := k.markKey(ctx, day, key, store.StatusPresent); err != nil {
 				return fmt.Errorf("mark recovered key of %s: %w", day, err)
 			}
 		}

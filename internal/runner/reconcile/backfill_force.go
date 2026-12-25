@@ -40,6 +40,7 @@ const (
 func (r *reconciler) BackfillWith(
 	ctx context.Context, day contracts.Day, datasets []string, opt runner.BackfillOptions,
 ) (res runner.BackfillResult, err error) {
+	defer r.board.hold()()
 	defer r.settled.forget(day)
 	r.recordRun(ctx, opt.Job, sourceConsole, 0, func(rr *reconciler, c context.Context) string {
 		res, err = rr.backfillWith(c, day, datasets, opt)

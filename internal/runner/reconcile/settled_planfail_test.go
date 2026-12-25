@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -91,6 +92,13 @@ func TestReconcileSkipKeepsCursorRuleAfterPlanFailure(t *testing.T) {
 				clk.Advance(15 * time.Minute)
 			}
 			pass()
+			if tc.afterDaily {
+				// The check the scheduler asks for once runs have stored data plans the day again.
+				woken, _ := shared.WithRequest(ctx, shared.Request{Targeted: true, Woken: true})
+				if err := rec.Reconcile(woken, today); err != nil {
+					t.Fatal(err)
+				}
+			}
 			pass()
 			if got := led.present[day5][keyB]; got != store.StatusPresent {
 				t.Fatalf("keyB of %s = %q after the Plan recovered, want present", day5, got)

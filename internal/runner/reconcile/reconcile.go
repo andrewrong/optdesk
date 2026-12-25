@@ -72,6 +72,8 @@ type reconciler struct {
 	settled *settledDays
 	// memory is what the checks left open, for a targeted check.
 	memory *memory
+	// board is what the key runner says about the keys that wait for input data.
+	board *inputBoard
 }
 
 // New builds the reconciler with the default window rule (DefaultCalendarID, no offsets).
@@ -102,7 +104,8 @@ func newReconciler(
 		kr = NewKeyRunner(l, sched, fclk)
 	}
 	r := &reconciler{ledger: l, cal: cal, clk: clk, jobs: jobs, rule: rule, kr: kr, sched: sched, fclk: fclk, log: slog.Default(),
-		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox), settled: new(settledDays), memory: new(memory)}
+		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox), settled: new(settledDays), memory: new(memory),
+		board: boardOf(kr)}
 	r.known = r.probeKnown()
 	return r
 }
@@ -128,10 +131,12 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	defer release(&err)
 
 	r.wake.set(wakeCalc{}, false)
+	ctx = withPlanCache(ctx)
 	if req := shared.WalkOf(ctx).Request(); req.Targeted && r.memory.ready {
 		return r.pendingCheck(ctx, day, req)
 	}
 	r.memory.ready = false
+	r.board.take() // every day is checked: what arrived before is seen
 	start := r.clk.Now()
 	cur, err := r.ledger.Cursor(ctx)
 	if err != nil {
@@ -166,8 +171,7 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 		}
 	}
 	r.memory.ready = true
-	r.publishWake(ctx)
-	return nil
+	return r.followArrivals(ctx, day, days, sessionsByDay, start)
 }
 
 // checkDay is checkWhole for a day of the walk up to today: a settled day answers as its last check did.
@@ -179,6 +183,7 @@ func (r *reconciler) checkDay(ctx context.Context, day, today contracts.Day, ses
 		return done, nil
 	}
 	shared.WalkOf(ctx).Check(day)
+	r.board.planned(day)
 	m, err := r.checkWhole(ctx, day, today, sess, start)
 	if err != nil {
 		return false, err
@@ -217,7 +222,7 @@ func (r *reconciler) planLogged(ctx context.Context, day contracts.Day, sess day
 		if _, ok := sess[r.jobCalendar(j)]; sess != nil && !ok {
 			continue
 		}
-		keys, hash, err := j.Plan(ctx, day)
+		keys, hash, err := planOf(ctx, j, day)
 		if err != nil {
 			kind := "error"
 			if te, ok := errors.AsType[contracts.TypedError](err); ok {
@@ -332,19 +337,13 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 	if err != nil {
 		return false, err
 	}
-	var more newKey
 	if len(due.order) > 0 {
-		var failed bool
-		if more, failed, err = r.newKeys(ctx, day, p, sess); err != nil {
+		if err := r.askAfterData(ctx, day, len(present)); err != nil {
 			return false, err
 		}
-		wake.planFailed = wake.planFailed || failed
 	}
-	if more.job != "" || r.planFailedOpen(p, sess) {
-		if more.job == "" {
-			more.job = p.failed[0].ID()
-		}
-		wake.add(waitEntry{job: more.job, key: more.key, whole: true, at: r.clk.Now().Add(wakeRetry), reason: wakeForRetry})
+	if r.planFailedOpen(p, sess) {
+		wake.add(waitEntry{job: p.failed[0].ID(), whole: true, at: r.clk.Now().Add(wakeRetry), reason: wakeForRetry})
 		done = false
 	}
 	if complete && done {
@@ -657,7 +656,11 @@ func (r *reconciler) expireIfClosed(
 	if err := r.ledger.RecordRun(ctx, run); err != nil {
 		return false, err
 	}
-	return true, r.ledger.MarkPresent(ctx, day, k, store.StatusNoValue)
+	if err := r.ledger.MarkPresent(ctx, day, k, store.StatusNoValue); err != nil {
+		return false, err
+	}
+	r.board.mark(day, k)
+	return true, nil
 }
 
 func (r *reconciler) markCrashed(ctx context.Context, run store.Run) error {

@@ -12,6 +12,9 @@ type familySpec struct {
 	Name    string      `toml:"name"`
 	Figures []string    `toml:"figures"`
 	Inputs  []inputSpec `toml:"inputs"`
+	// Gates are the datasets of the inputs without which a figure of the family cannot run; the other inputs only
+	// wake it.
+	Gates []string `toml:"gates"`
 }
 
 // windowsByName are the calendar days read before the as-of day that a declaration may name.
@@ -29,14 +32,16 @@ type inputSpec struct {
 	Window  string `toml:"window"`
 }
 
-func (j *job) familyOf(figure string) []inputSpec {
+func (j *job) family(figure string) familySpec {
 	for _, f := range j.m.Family {
 		if slices.Contains(f.Figures, figure) {
-			return f.Inputs
+			return f
 		}
 	}
-	return nil
+	return familySpec{}
 }
+
+func (j *job) familyOf(figure string) []inputSpec { return j.family(figure).Inputs }
 
 // seriesOf are the series of a figure computed on FRED series.
 func (j *job) seriesOf(figure, subj string) []string {
@@ -64,11 +69,16 @@ func (j *job) barsKey(name string) string {
 
 // declared are the inputs the figure of one subject requires, in the order of the declaration.
 func (j *job) declared(figure, subj string) []contracts.ExpectedKey {
+	return j.keysOf(j.familyOf(figure), figure, subj)
+}
+
+// keysOf are the keys the declarations name for the figure of subj.
+func (j *job) keysOf(inputs []inputSpec, figure, subj string) []contracts.ExpectedKey {
 	var out []contracts.ExpectedKey
 	add := func(dataset, key string) {
 		out = append(out, contracts.ExpectedKey{DatasetID: dataset, SubjectKey: key})
 	}
-	for _, in := range j.familyOf(figure) {
+	for _, in := range inputs {
 		switch other, isOther := strings.CutPrefix(in.Key, "{bars:"); {
 		case in.Key == "{series}":
 			for _, id := range j.seriesOf(figure, subj) {

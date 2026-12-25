@@ -19,7 +19,19 @@ const (
 	reasonDue   = "due"
 	reasonRetry = "retry"
 	reasonDaily = "daily"
+	reasonInput = "input"
 )
+
+// inputWaker is the optional method of the runner.Reconciler: Woken is true while an input that a key waits for has
+// arrived and no check has seen it. It reads memory only, so the loop may ask.
+type inputWaker interface {
+	Woken() bool
+}
+
+func (t *ticker) woken() bool {
+	w, ok := t.rec.(inputWaker)
+	return ok && w.Woken()
+}
 
 // wakeAdviser is the optional method of the runner.Reconciler: after a Reconcile it says when the next check
 // is needed and why. A zero at means that nothing is pending; ok false means that it cannot tell.
@@ -66,6 +78,8 @@ func (t *ticker) nextWakeUp(started time.Time, failed bool, req shared.Request) 
 // the ticker wakes for the next one, for that wake-up or a job start, whichever is first. The line counts the days
 // the check looked at and those it skipped as settled. A full check that succeeds is the one of its UTC date.
 func (t *ticker) finishCheck(reason string, started time.Time, failed bool, walk *shared.Walk) {
+	wokenBy := reason
+	days, jobs := walk.Planned()
 	switch {
 	case !walk.Targeted() && !failed:
 		t.fullOn = dayOf(started)
@@ -78,7 +92,9 @@ func (t *ticker) finishCheck(reason string, started time.Time, failed bool, walk
 	if at, ok := t.nextSlot(t.clk.Now()); ok && at.Before(next) {
 		next = at
 	}
-	t.log.Info("check done", append([]any{slog.String("reason", reason), slog.Time("next", next.UTC())}, checkAttrs(walk)...)...)
+	attrs := []any{slog.String("reason", reason), slog.String("woken_by", wokenBy), slog.Time("next", next.UTC()),
+		slog.Duration("duration", t.clk.Now().Sub(started)), slog.Int("planned_days", days), slog.Int("planned_jobs", jobs)}
+	t.log.Info("check done", append(attrs, checkAttrs(walk)...)...)
 	select {
 	case t.wake <- struct{}{}:
 	default:
