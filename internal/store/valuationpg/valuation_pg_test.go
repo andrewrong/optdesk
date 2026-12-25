@@ -4,11 +4,8 @@ package valuationpg
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -17,12 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
-
-// roleLockKey is the advisory lock, on the admin database, that every pg test holds while it creates the roles all
-// databases of the server share (the same key as the other store packages).
-const roleLockKey = 962
-
-var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
 // migrationParts returns the Up and the Down text of migration 0052.
 func migrationParts(t *testing.T) (up, down string) {
@@ -43,48 +34,7 @@ func migrationParts(t *testing.T) (up, down string) {
 func newDatabase(t *testing.T) (string, *pgx.Conn) {
 	t.Helper()
 	ctx := context.Background()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil || cfg.Database == "" {
-		t.Fatalf("PGDATABASE names no database: %v", err)
-	}
-	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
-	if err != nil {
-		t.Fatalf("connect admin: %v", err)
-	}
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock($1)`, roleLockKey); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range []string{"ot_owner", "ot_ro_pages", "ot_runner", "ot_w_settings"} {
-		var have bool
-		if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, r).Scan(&have); err != nil {
-			t.Fatal(err)
-		}
-		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
-				t.Fatalf("create role %s: %v", r, err)
-			}
-		}
-	}
-	_, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock($1)`, roleLockKey)
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	name := nonIdent.ReplaceAllString(strings.ToLower(t.Name()), "_")
-	if len(name) > 40 {
-		name = name[:40]
-	}
-	name += "_" + hex.EncodeToString(suffix)
-	if _, err := admin.Exec(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
-		_ = admin.Close(ctx)
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		defer func() { _ = admin.Close(ctx) }()
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop database %s: %v", name, err)
-		}
-	})
+	name := pgtest.NewDatabase(t, []string{"ot_owner", "ot_ro_pages", "ot_runner", "ot_w_settings"})
 	c := connectAs(t, name, "")
 	up, _ := migrationParts(t)
 	if _, err := c.Exec(ctx, up); err != nil {

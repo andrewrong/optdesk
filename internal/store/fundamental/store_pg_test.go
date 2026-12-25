@@ -4,10 +4,7 @@ package fundamental
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -22,51 +19,12 @@ import (
 // stubInstrument stands for migration 0008 in the list of newDatabase.
 const stubInstrument = `CREATE TABLE master.instrument (instrument_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY)`
 
-var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
-
 // newDatabase makes a throwaway database with the schemas, the roles and, in one list, 0017, the files
 // 0046 needs and 0046, dropped in t.Cleanup.
 func newDatabase(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
-	if err != nil {
-		t.Fatalf("connect admin: %v", err)
-	}
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(654)`); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range []string{"ot_owner", "ot_w_fundamental", "ot_w_events", "ot_ro_pages"} {
-		var have bool
-		if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, r).Scan(&have); err != nil {
-			t.Fatal(err)
-		}
-		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
-				t.Fatalf("create role %s: %v", r, err)
-			}
-		}
-	}
-	_, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock(654)`)
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	name := nonIdent.ReplaceAllString(strings.ToLower(t.Name()), "_")
-	if len(name) > 40 {
-		name = name[:40]
-	}
-	name += "_" + hex.EncodeToString(suffix)
-	if _, err := admin.Exec(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
-		_ = admin.Close(ctx)
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		defer func() { _ = admin.Close(ctx) }()
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop database %s: %v", name, err)
-		}
-	})
+	name := pgtest.NewDatabase(t, []string{"ot_owner", "ot_w_fundamental", "ot_w_events", "ot_ro_pages"})
 	c, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
@@ -93,9 +51,6 @@ func newDatabase(t *testing.T) string {
 		if _, err := c.Exec(ctx, sql); err != nil {
 			t.Fatalf("apply %.40s: %v", f, err)
 		}
-	}
-	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_w_fundamental, ot_ro_pages`); err != nil {
-		t.Fatal(err)
 	}
 	return name
 }
