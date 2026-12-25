@@ -32,7 +32,10 @@ const (
 	kindUSTax      = "us_tax"
 )
 
-var handKinds = []string{kindFOMC, kindBOJ, kindQuarterEnd, kindUSTax}
+// handKinds are the kinds a [[source]] may have: the file kinds and the FRED kinds with an official schedule to fall
+// back on.
+var handKinds = []string{kindFOMC, kindBOJ, kindQuarterEnd, kindUSTax,
+	"cpi", "employment_situation", "pce", "gdp", "ppi", "retail_sales", "jolts"}
 
 const (
 	minutesLag = 21

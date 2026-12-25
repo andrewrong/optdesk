@@ -41,6 +41,11 @@ const (
 	deleteSQL = `DELETE FROM obs.macro_event WHERE kind = $1 AND source = $2 AND event_date > $3::date ` +
 		`AND event_date::text <> ALL($4::text[])`
 
+	// switchSQL arguments: kind, source, run_day, the last date to replace. The rows of the other source after the run
+	// day: the answer's own dates already carry source, so only rows of a release that moved or is not listed remain.
+	switchSQL = `DELETE FROM obs.macro_event WHERE kind = $1 AND source <> $2 AND event_date > $3::date ` +
+		`AND event_date <= $4::date`
+
 	// holdSQL arguments: kind, run_day. Marks the stored rows of the kind after the run day as kept.
 	holdSQL = `UPDATE obs.macro_event SET held_day = $2::date WHERE kind = $1 AND event_date > $2::date ` +
 		`AND held_day IS DISTINCT FROM $2::date`
@@ -122,26 +127,11 @@ func (s *store) ReplaceFuture(ctx context.Context, kind, source string, runDay c
 	if err := checkDay(string(runDay)); err != nil {
 		return out, err
 	}
-	dates := make([]string, 0, len(events))
-	latest := ""
-	for _, e := range events {
-		if e.Kind != kind || e.Source != source {
-			return out, permanent(fmt.Errorf("macroeventpg: event %s/%s is not of %s/%s", e.Kind, e.Source, kind, source))
-		}
-		if err := checkDay(string(e.Date)); err != nil {
-			return out, err
-		}
-		if e.RunDay != "" {
-			if err := checkDay(string(e.RunDay)); err != nil {
-				return out, err
-			}
-		}
-		dates = append(dates, string(e.Date))
-		if string(e.Date) > latest {
-			latest = string(e.Date)
-		}
+	dates, latest, err := checkEvents(kind, source, events)
+	if err != nil {
+		return out, err
 	}
-	err := s.db.InTx(ctx, func(t tx) error {
+	err = s.db.InTx(ctx, func(t tx) error {
 		out = macroevent.Outcome{}
 		stored := ""
 		if err := t.Select(ctx, latestSQL, []any{kind, source}, func(sc scanner) error { return sc.Scan(&stored) }); err != nil {
@@ -158,6 +148,11 @@ func (s *store) ReplaceFuture(ctx context.Context, kind, source string, runDay c
 			}
 			out.Written += int(n)
 		}
+		switched, err := replaceOtherSource(ctx, t, kind, source, string(runDay), latest)
+		if err != nil {
+			return err
+		}
+		out.Deleted = switched
 		// Rule (a): an empty answer deletes nothing. Rule (b): an answer that ends before the stored latest date
 		// deletes nothing. Both are refusals and set the hold; rules (c) and (d) narrow the delete in deleteSQL.
 		if len(events) == 0 || latest < stored {
@@ -169,7 +164,7 @@ func (s *store) ReplaceFuture(ctx context.Context, kind, source string, runDay c
 		if err != nil {
 			return err
 		}
-		out.Deleted = int(n)
+		out.Deleted = switched + int(n)
 		_, err = t.Exec(ctx, clearSQL, kind)
 		return err
 	})
@@ -177,6 +172,43 @@ func (s *store) ReplaceFuture(ctx context.Context, kind, source string, runDay c
 		return macroevent.Outcome{}, wrap(err, "replace future")
 	}
 	return out, nil
+}
+
+// checkEvents refuses an event of another kind or source or with a malformed day, and returns the dates of the answer
+// and the latest of them.
+func checkEvents(kind, source string, events []macroevent.Event) (dates []string, latest string, err error) {
+	dates = make([]string, 0, len(events))
+	for _, e := range events {
+		if e.Kind != kind || e.Source != source {
+			return nil, "", permanent(fmt.Errorf("macroeventpg: event %s/%s is not of %s/%s", e.Kind, e.Source, kind, source))
+		}
+		if err := checkDay(string(e.Date)); err != nil {
+			return nil, "", err
+		}
+		if e.RunDay != "" {
+			if err := checkDay(string(e.RunDay)); err != nil {
+				return nil, "", err
+			}
+		}
+		dates = append(dates, string(e.Date))
+		latest = max(latest, string(e.Date))
+	}
+	return dates, latest, nil
+}
+
+// replaceOtherSource makes a future date from one source replace the other source's future rows of the kind, so that
+// one release is not listed twice: fred replaces all of them, the file only as far as latest, its last date. An
+// answer with nothing after the run day replaces none.
+func replaceOtherSource(ctx context.Context, t tx, kind, source, runDay, latest string) (int, error) {
+	if latest <= runDay {
+		return 0, nil
+	}
+	upTo := latest
+	if source == "fred" {
+		upTo = "infinity"
+	}
+	n, err := t.Exec(ctx, switchSQL, kind, source, runDay, upTo)
+	return int(n), err
 }
 
 // Between returns the events dated from..to inclusive, in date then kind order; an empty slice when none.

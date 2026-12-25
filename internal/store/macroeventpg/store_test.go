@@ -3,6 +3,8 @@ package macroeventpg
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -39,6 +41,9 @@ func (f *fakeDB) Exec(_ context.Context, sql string, args ...any) (int64, error)
 	f.args = append(f.args, args)
 	if f.failAt == len(f.execs) {
 		return 0, errors.New("boom")
+	}
+	if sql == switchSQL {
+		return 0, nil // these scenarios store no row of the other source
 	}
 	return 1, nil
 }
@@ -177,5 +182,48 @@ func TestReplaceFutureDatabaseErrorIsRetryable(t *testing.T) {
 	var te contracts.TypedError
 	if err == nil || !errors.As(err, &te) || te.Kind() != contracts.Retryable {
 		t.Fatalf("want Retryable, got %v", err)
+	}
+}
+
+func TestReplaceFutureSwitchesSource(t *testing.T) {
+	t.Parallel()
+	// covers: A3
+	cases := []struct {
+		name, source string
+		dates        []string
+		upTo         string // the bound of the delete of the other source; empty: none
+	}{
+		{"fred takes over from the file", "fred", []string{"2026-11-20"}, "infinity"},
+		{"the file takes over from fred up to its last date", "file", []string{"2026-11-20", "2026-12-05"}, "2026-12-05"},
+		{"the run day alone replaces nothing", "fred", []string{"2026-11-14"}, ""},
+		{"an empty answer replaces nothing", "fred", nil, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			db := &fakeDB{stored: "2026-12-10"} // the answers are shorter: the switch does not wait for the hold
+			var evs []macroevent.Event
+			for _, d := range c.dates {
+				e := ev(d)
+				e.Source = c.source
+				evs = append(evs, e)
+			}
+			if _, err := (&store{db: db}).ReplaceFuture(context.Background(), "cpi", c.source, "2026-11-14", evs); err != nil {
+				t.Fatal(err)
+			}
+			var got []any
+			for i, q := range db.execs {
+				if strings.HasPrefix(q, "DELETE") && strings.Contains(q, "source <> $2") {
+					got = db.args[i]
+				}
+			}
+			var want []any
+			if c.upTo != "" {
+				want = []any{"cpi", c.source, "2026-11-14", c.upTo}
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("delete of the other source: %v, want %v (%v)", got, want, db.execs)
+			}
+		})
 	}
 }

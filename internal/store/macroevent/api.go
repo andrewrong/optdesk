@@ -39,6 +39,10 @@ type Writer interface {
 	// stored date of the kind and source; the row is dated after runDay; the row is not in the answer. When the
 	// first two refuse, Held is true and HeldDay of the stored rows of the kind after runDay is set to runDay; a
 	// delete that passes clears HeldDay.
+	//
+	// When the answer has a date after runDay, the same transaction also deletes the kind's rows of the other source
+	// after runDay, so that a release is not listed once per source: a fred answer deletes all of them, a file answer
+	// those up to its latest date. The two refusals do not apply to this delete.
 	ReplaceFuture(ctx context.Context, kind, source string, runDay contracts.Day, events []Event) (Outcome, error)
 }
 

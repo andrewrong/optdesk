@@ -464,3 +464,19 @@ func TestHintsAndLanguage(t *testing.T) {
 		t.Errorf("events_hint %v", m["events_hint"])
 	}
 }
+
+func TestEventsOfficialScheduleCoversFredKind(t *testing.T) {
+	t.Parallel()
+	// covers: A1
+	// FRED last returned cpi dates long ago and none is ahead; the rows of the official schedule are.
+	f := healthy()
+	f.kinds[0].LastRunDay, f.kinds[0].LastDate = "2026-10-01", "2026-11-01"
+	f.kinds[1].Source, f.kinds[1].LastRunDay = "file", "2026-10-01" // employment situation has file rows only
+	f.kinds = append(f.kinds, macroevent.Kind{Kind: "cpi", Source: "file", LastRunDay: "2026-10-01", LastDate: "2027-12-10", Rows: 12})
+	m := buildEvents(t, f)
+	for _, prefix := range []string{gapPrefixNone, gapPrefixStale} {
+		if g, ok := gapWithPrefix(m, prefix); ok {
+			t.Errorf("gap %q", g)
+		}
+	}
+}

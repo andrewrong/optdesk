@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -172,4 +173,55 @@ func TestMacroEventGrants(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestMacroEventSourceSwitch(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	ctx := context.Background()
+	name := newDatabase(t)
+	w, wc, err := OpenWriter(ctx, pgtest.ConnURL(t, name, "ot_w_series_fred"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = wc.Close() }()
+	r, rc, err := OpenReader(ctx, pgtest.ConnURL(t, name, "ot_ro_pages"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rc.Close() }()
+
+	replace := func(source string, runDay contracts.Day, dates ...string) {
+		t.Helper()
+		var evs []macroevent.Event
+		for _, d := range dates {
+			e := pev("cpi", d)
+			e.Source, e.RunDay = source, runDay
+			evs = append(evs, e)
+		}
+		if _, err := w.ReplaceFuture(ctx, "cpi", source, runDay, evs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := func(want ...string) {
+		t.Helper()
+		got, err := r.Between(ctx, "2026-01-01", "2028-12-31")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows []string
+		for _, e := range got {
+			rows = append(rows, string(e.Date)+" "+e.Source)
+		}
+		if !slices.Equal(rows, want) {
+			t.Fatalf("rows %v, want %v", rows, want)
+		}
+	}
+	replace("file", "2026-12-25", "2027-01-13", "2027-02-11", "2027-03-10")
+	// FRED is back with a shorter horizon: January moved by a day, February kept its date.
+	replace("fred", "2026-12-26", "2027-01-14", "2027-02-11")
+	stored("2027-01-14 fred", "2027-02-11 fred")
+	// And the file takes over again.
+	replace("file", "2026-12-27", "2027-01-13", "2027-02-11", "2027-03-10")
+	stored("2027-01-13 file", "2027-02-11 file", "2027-03-10 file")
 }

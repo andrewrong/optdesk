@@ -182,13 +182,21 @@ func kindGaps(kinds []macroevent.Kind, day contracts.Day) (stale, none, held []s
 	}
 	for _, c := range conventions {
 		k, ok := byKind[c.kind+"/"+c.source]
+		// A FRED kind with no date ahead is listed from the official schedule when that has one: the file rows
+		// then are the ones to report on.
+		official := false
+		if c.source == "fred" && (!ok || k.LastDate <= day) {
+			if f, has := byKind[c.kind+"/file"]; has && f.LastDate > day {
+				k, ok, official = f, true, true
+			}
+		}
 		if c.source == "fred" && (!ok || k.LastDate <= day) {
 			none = append(none, c.name)
 		}
 		if !ok {
 			continue
 		}
-		if c.source == "fred" && string(k.LastRunDay) < limit {
+		if c.source == "fred" && !official && string(k.LastRunDay) < limit {
 			stale = append(stale, fmt.Sprintf(textFetchedFmt, c.name, k.LastRunDay))
 		}
 		if k.HeldDay != "" && k.LastDate > day {
