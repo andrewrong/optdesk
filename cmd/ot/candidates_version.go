@@ -147,6 +147,9 @@ type candidateVersioner struct {
 	dayFlag string
 	rd      siteReaders
 
+	// static is what a page takes besides its reads; nil is staticPart, the candidates page's.
+	static func(query string) (string, error)
+
 	mu    sync.Mutex
 	reads map[string][]loggedRead // by query string
 }
@@ -194,7 +197,11 @@ func (s *candidateVersioner) staticPart(query string) (string, error) {
 func (s *candidateVersioner) serve(w http.ResponseWriter, r *http.Request,
 	build func(context.Context) ([]byte, error), newHandler pages.NewHandlerFunc) {
 	query := r.URL.Query().Encode()
-	static, err := s.staticPart(query)
+	of := s.staticPart
+	if s.static != nil {
+		of = s.static
+	}
+	static, err := of(query)
 	usable := err == nil
 	if err != nil {
 		s.warn(err)

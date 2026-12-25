@@ -311,8 +311,8 @@ func TestPageListHasValuation(t *testing.T) {
 		last = i
 	}
 	// the import page (order 175) follows the four, then the company pages (orders 180 to 195)
-	if tail := names[len(names)-5:]; tail[0] != "valuation_import_page" || tail[1] != "company_quarters_page" || tail[2] != "company_data_page" ||
-		tail[3] != "company_page" || tail[4] != "glossary_page" {
+	if tail := names[len(names)-6:]; tail[0] != "valuation_import_page" || tail[1] != "company_quarters_page" || tail[2] != "company_data_page" ||
+		tail[3] != "company_page" || tail[4] != "glossary_page" || tail[5] != "today_page" {
 		t.Fatalf("the four names are not followed by the import page and the company pages: %v", names)
 	}
 }
