@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/shopspring/decimal"
 )
@@ -79,7 +80,7 @@ func Build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 	if lag := len(sessions) - 1 - slices.Index(sessions, contracts.Day(snap.day)); lag > staleSessions {
 		return marshal(gapPage(c, alias, scopes, at, "stale_input", textStale))
 	}
-	obligations, ledgerPuts, ledgerAt, err := c.obligations(ctx, alias, sessions, contracts.Day(snap.day))
+	obligations, ledgerPuts, ledgerAt, closed, err := c.obligations(ctx, alias, sessions, contracts.Day(snap.day), day)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +100,11 @@ func Build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 	})
 	missing, notStored := missingFromLedger(h.positions, ledgerPuts), notInSnapshot(h.positions, ledgerPuts)
 	unmatched := unmatchedLedger(h.positions, ledgerPuts)
-	return marshal(c.assemble(alias, tag, scopes, snap, ledgerAt, res, c.holdings(alias, snap, h), mv, unmatched, missing, notStored, at))
+	p := c.assemble(alias, tag, scopes, snap, ledgerAt, res, c.holdings(alias, snap, h), mv, unmatched, missing, notStored, at)
+	if line := shared.ClosedNote(closed); line != "" {
+		p.Notes = append(p.Notes, clip(line))
+	}
+	return marshal(p)
 }
 
 func marshal(p pageJSON) ([]byte, error) { return json.Marshal(p) }
@@ -169,26 +174,27 @@ func (c Config) capture(ctx context.Context, alias string, sessions []contracts.
 	return cp, nil
 }
 
-// obligations replays the ledger of alias and returns its open short puts and the newest record time.
+// obligations replays the ledger of alias and returns its open short puts, the newest record time and the
+// legs suspected closed on the page day, which the puts no longer hold.
 func (c Config) obligations(ctx context.Context, alias string, sessions []contracts.Day,
-	day contracts.Day) ([]blockapi.ObligationIn, []ledgerPut, time.Time, error) {
-	return c.obligationsOf(ctx, alias, sessions, day, false)
+	captured, page contracts.Day) ([]blockapi.ObligationIn, []ledgerPut, time.Time, []string, error) {
+	return c.obligationsOf(ctx, alias, sessions, captured, page, false)
 }
 
 // obligationsOf is obligations; with protect, a short put covered by a bought put of a put spread is split into
 // the paired contracts (carrying the strike of the bought put) and the rest (in full).
 func (c Config) obligationsOf(ctx context.Context, alias string, sessions []contracts.Day,
-	day contracts.Day, protect bool) ([]blockapi.ObligationIn, []ledgerPut, time.Time, error) {
+	day, page contracts.Day, protect bool) ([]blockapi.ObligationIn, []ledgerPut, time.Time, []string, error) {
 	var newest time.Time
 	rows, err := c.Ledger.FlexTradeRows(ctx, alias)
 	if err != nil {
-		return nil, nil, newest, fmt.Errorf("household_page: read ledger: %w", err)
+		return nil, nil, newest, nil, fmt.Errorf("household_page: read ledger: %w", err)
 	}
 	trades := make([]compute.LedgerTrade, 0, len(rows))
 	for _, r := range rows {
 		attrs := map[string]string{}
 		if err := json.Unmarshal([]byte(r.Attributes), &attrs); err != nil {
-			return nil, nil, newest, fmt.Errorf("household_page: ledger row %s: %w", r.TransactionID, err)
+			return nil, nil, newest, nil, fmt.Errorf("household_page: ledger row %s: %w", r.TransactionID, err)
 		}
 		trades = append(trades, compute.LedgerTrade{TransactionID: r.TransactionID, Revision: r.Revision, Attributes: attrs})
 		if r.RecordedAt.After(newest) {
@@ -197,6 +203,8 @@ func (c Config) obligationsOf(ctx context.Context, alias string, sessions []cont
 	}
 	res := c.Ledgers().Replay(compute.LedgerInput{Alias: alias, Trades: trades, SessionDays: sessions, AsOf: day},
 		compute.LedgerParams{MarkMaxAgeSessions: markMaxAgeSessions})
+	var closed []string
+	res.Positions, closed = c.StillHeld.Apply(ctx, alias, page, res.Positions)
 	var out []blockapi.ObligationIn
 	var keys []ledgerPut
 	var cover map[string][]putCover
@@ -215,7 +223,7 @@ func (c Config) obligationsOf(ctx context.Context, alias string, sessions []cont
 			Contracts: contracts, PremiumIncome: p.PremiumIncome,
 		}, cover[putKey(p.Underlying, p.Strike, p.Expiry)])...)
 	}
-	return out, keys, newest, nil
+	return out, keys, newest, closed, nil
 }
 
 const (

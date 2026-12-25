@@ -427,3 +427,43 @@ func TestDetailUnmappedKindTitle(t *testing.T) {
 		t.Fatalf("title = %v, want the Unidentified text", got)
 	}
 }
+
+// heldRule gives its structures only while the ledger still holds a position.
+type heldRule struct{ res compute.StructureResult }
+
+func (r heldRule) Evaluate(in compute.StructureInput, _ compute.StructureParams) compute.StructureResult {
+	if len(in.Positions) == 0 {
+		return compute.StructureResult{}
+	}
+	return r.res
+}
+
+// covers: A7
+func TestClosedLegsNotedOnDetail(t *testing.T) {
+	t.Parallel()
+	const want = "疑似已平仓 1 条，等对账单确认：MSFT P310 2026-12-18 (-1)"
+	fx := readFixture(t, "detail_spread")
+	for _, tc := range []struct {
+		name string
+		gone bool // every leg of the structure is suspected closed
+	}{{"partly closed", false}, {"all closed", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := fx.config(true)
+			c.Structures = func() compute.OptionStructures { return heldRule{res: fx.Result} }
+			c.StillHeld = func(_ context.Context, _ string, _ contracts.Day,
+				ps []compute.LedgerPosition) ([]compute.LedgerPosition, []string) {
+				if tc.gone {
+					ps = nil
+				}
+				return ps, []string{"MSFT P310 2026-12-18 (-1)", "ZZZ P1 2026-12-18 (-1)"}
+			}
+			m := buildWith(t, c, spreadID)
+			sentence, _ := m["sentence"].(string)
+			if !strings.HasPrefix(sentence, want) || strings.Contains(sentence, "ZZZ") {
+				t.Fatalf("sentence = %q", sentence)
+			}
+			validate(t, tc.name, m)
+		})
+	}
+}

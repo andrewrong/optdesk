@@ -51,16 +51,17 @@ func pageLinks() []pageLink {
 }
 
 // addAccounts adds the rows of the other aliases of c to vm and writes the accounts summary of each alias that has
-// rows (main holds its rows already: mainCount). An alias that cannot be read is skipped and the page is partial.
+// rows (main holds its rows already: mainCount) and appends their legs suspected closed to closed. An alias that
+// cannot be read is skipped and the page is partial.
 func (c Config) addAccounts(ctx context.Context, vm *viewModel, scope string, mainCount int, day contracts.Day,
-	base cells) (int, error) {
+	base cells, closed *[]string) (int, error) {
 	counts := map[string]int{scope: mainCount}
 	gaps := 0
 	for _, other := range c.Aliases {
 		if other == scope {
 			continue
 		}
-		in, _, ids, err := c.loadIDs(ctx, other, day)
+		in, _, ids, gone, err := c.loadIDs(ctx, other, day)
 		if err != nil {
 			vm.RunStatus = "partial"
 			continue
@@ -71,6 +72,7 @@ func (c Config) addAccounts(ctx context.Context, vm *viewModel, scope string, ma
 			vm.RunStatus = "partial"
 			continue
 		}
+		*closed = append(*closed, gone...)
 		cs := base
 		cs.exDiv, cs.earnings = exDiv, in.Earnings
 		gaps += fillRows(vm, res, cs, other)

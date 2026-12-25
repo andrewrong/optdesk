@@ -205,6 +205,7 @@ func homeBuild(ctx context.Context, a *app, runID string, rd siteReaders, day co
 		RunID: runID, BuildID: build, Scope: scope, Zone: zone,
 		Ledger: rd.optionLedger, Replay: rd.ledgers, Fx: rd.fx, Income: optionresult.NewIncome,
 		Structures: rd.structures, Tiles: pagefig.NewOptionTiles,
+		StillHeld: stillHeld(a, rd.noticeAccount, rd.sessions, rd.optionLedger),
 	}, day, now)
 	if err != nil {
 		return nil, err

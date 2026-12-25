@@ -15,6 +15,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/mark"
@@ -65,6 +66,8 @@ type Config struct {
 	// alias, the margin usage text of the notices page; both nil leave every account judged by cash.
 	MarginSources map[string]string
 	Margin        func(ctx context.Context, day contracts.Day) (map[string]MarginNote, error)
+	// StillHeld drops the legs suspected closed from the obligations; nil holds every ledger leg.
+	StillHeld shared.HeldFilter
 }
 
 // MarginNote is the margin usage of one account on the notices page: Text is its usage line (current and projected

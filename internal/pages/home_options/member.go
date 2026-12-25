@@ -24,6 +24,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/fxpairs"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 )
@@ -73,6 +74,9 @@ type Config struct {
 	// Structures and Tiles together give the max loss tile; with either nil it is the gap it was.
 	Structures compute.NewOptionStructuresFunc
 	Tiles      blockapi.NewOptionTilesFunc
+
+	// StillHeld drops the legs suspected closed from the open premium and max loss tiles; nil holds every ledger leg.
+	StillHeld shared.HeldFilter
 }
 
 type gap struct {
@@ -150,7 +154,10 @@ type summary struct {
 
 // replayed is what the replay of every stored alias gave.
 type replayed struct {
-	positions  []compute.LedgerPosition
+	positions []compute.LedgerPosition
+	// held are the positions still held, closed the legs suspected closed; structures are made of held.
+	held       []compute.LedgerPosition
+	closed     []string
 	structures []compute.Structure
 	review     int
 	aliases    []string
@@ -194,6 +201,8 @@ func Build(ctx context.Context, c Config, day contracts.Day, at time.Time) ([]by
 type figures struct {
 	on     bool
 	income blockapi.Income
+	// open is the income of the held positions, for the open premium and max loss tiles.
+	open   blockapi.Income
 	loss   blockapi.OptionTilesOut
 	lossOn bool
 	pairs  []fxpairs.Pair
@@ -213,13 +222,19 @@ func compute1(ctx context.Context, c Config, rp replayed, at time.Time) (figures
 		return figures{}, err
 	}
 	out := figures{on: true, pairs: pairs}
-	out.income = c.Income().Income(blockapi.IncomeInput{
+	in := blockapi.IncomeInput{
 		Positions: rp.positions, FlexRate: rp.flexRate, Structures: rp.structures,
 		Pairs: pairs, FX: book, Now: at,
-	})
+	}
+	out.income = c.Income().Income(in)
+	out.open = out.income
+	if len(rp.closed) > 0 {
+		in.Positions = rp.held
+		out.open = c.Income().Income(in)
+	}
 	if c.Structures != nil && c.Tiles != nil {
 		out.lossOn = true
-		out.loss = c.Tiles().Tiles(blockapi.OptionTilesIn{Structures: rp.structures, Factor: out.income.Factors, LoneBuys: out.income.LoneBuys})
+		out.loss = c.Tiles().Tiles(blockapi.OptionTilesIn{Structures: rp.structures, Factor: out.open.Factors, LoneBuys: out.open.LoneBuys})
 	}
 	return out, nil
 }
@@ -293,10 +308,13 @@ func replay(ctx context.Context, c Config, day contracts.Day) (replayed, error) 
 			}
 		}
 		rp.positions = append(rp.positions, res.Positions...)
+		held, closed := c.StillHeld.Apply(ctx, alias, day, res.Positions)
+		rp.held = append(rp.held, held...)
+		rp.closed = append(rp.closed, closed...)
 		rp.review += len(res.Unresolved) + len(res.Review)
 		if c.Structures != nil && c.Tiles != nil {
 			sr := c.Structures().Evaluate(compute.StructureInput{
-				Alias: alias, Positions: res.Positions, Cycles: res.Cycles, AsOf: day,
+				Alias: alias, Positions: held, Cycles: res.Cycles, AsOf: day,
 			}, compute.StructureParams{})
 			rp.structures = append(rp.structures, sr.Structures...)
 			rp.structures = append(rp.structures, sr.Other...)

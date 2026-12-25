@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/blockapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/shopspring/decimal"
 )
 
@@ -54,7 +55,7 @@ func (c Config) familyRisk(ctx context.Context, aliases []string, res blockapi.F
 	}
 	haveMarks := c.Marks != nil && c.Holdings != nil
 	rate := c.lazyYenRate(ctx, res, caps)
-	var unread []string
+	var unread, closed []string
 	for i, alias := range aliases {
 		if !slices.Contains(res.Included, alias) {
 			continue
@@ -62,7 +63,9 @@ func (c Config) familyRisk(ctx context.Context, aliases []string, res blockapi.F
 		a := blockapi.FamilyRiskAccountIn{Alias: alias, Cash: cash[alias], Read: true}
 		var lines []blockapi.HeldLineIn
 		var err error
-		a.Obligations, _, _, err = c.obligationsOf(ctx, alias, sessions, contracts.Day(caps[alias].day), true)
+		var gone []string
+		a.Obligations, _, _, gone, err = c.obligationsOf(ctx, alias, sessions, contracts.Day(caps[alias].day), day, true)
+		closed = append(closed, gone...)
 		if err == nil && haveMarks {
 			lines, err = c.heldLines(ctx, alias, caps[alias].day, rate)
 		}
@@ -78,7 +81,11 @@ func (c Config) familyRisk(ctx context.Context, aliases []string, res blockapi.F
 		in.Accounts = append(in.Accounts, a)
 	}
 	out := c.FamilyRisk().FamilyRisk(in)
-	return layoutRisk(res, out, unread, haveMarks, c.notCountedLine(res), c.marginNotes(ctx, day)), nil
+	blocks := layoutRisk(res, out, unread, haveMarks, c.notCountedLine(res), c.marginNotes(ctx, day))
+	if line := shared.ClosedNote(closed); line != "" {
+		blocks.leadNotes = append(blocks.leadNotes, clip(line))
+	}
+	return blocks, nil
 }
 
 // marginNotes are the margin usage texts of the accounts whose margin source is real or estimate; an account

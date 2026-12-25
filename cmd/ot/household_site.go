@@ -38,6 +38,7 @@ func householdConfig(a *app, rd siteReaders) household_page.Config {
 		Statement: pageStatementAliases(a), Family: pagefig.NewFamily,
 		FamilyTrend: pagefig.NewFamilyTrend, FamilyRisk: pagefig.NewFamilyRisk, Structures: rd.structures,
 		MarginSources: householdMarginSources(a), Margin: householdMargin(a, rd),
+		StillHeld: stillHeld(a, rd.noticeAccount, rd.sessions, rd.optionLedger),
 	}
 }
 
