@@ -16,6 +16,7 @@ const fixturesDir = "../../web/fixtures"
 var fixtureSchema = map[string]string{
 	"base-data-page":        "page.base_data_page.v1.json",
 	"companies-page":        "page.companies_page.v1.json",
+	"company-page":          "page.company_page.v1.json",
 	"home-page":             "page.home_page.v3.json",
 	"household-page":        "page.household_page.v1.json",
 	"household-risk":        "page.household_risk.v1.json",
@@ -88,7 +89,8 @@ func validateFixture(t *testing.T, s *jsonschema.Schema, path string) error {
 
 // resolvesByID reports whether the schema refs others by $id, which only compilePageV2 resolves.
 func resolvesByID(schemaFile string) bool {
-	return schemaFile == baseDataPageV1 || strings.HasSuffix(schemaFile, ".v2.json") || strings.HasSuffix(schemaFile, ".v3.json")
+	byID := schemaFile == baseDataPageV1 || schemaFile == "page.company_page.v1.json"
+	return byID || strings.HasSuffix(schemaFile, ".v2.json") || strings.HasSuffix(schemaFile, ".v3.json")
 }
 
 func TestFixturesValidate(t *testing.T) {

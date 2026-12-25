@@ -3,6 +3,7 @@
 export const fixturePage: Record<string, string> = {
   'base-data-page': 'base_data',
   'companies-page': 'companies',
+  'company-page': 'company',
   'home-page': 'home',
   'household-page': 'household',
   'household-risk': 'risk',

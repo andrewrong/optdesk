@@ -78,16 +78,22 @@ func filedDays(ctx context.Context, in Input, keys []string) (map[string]contrac
 	return out, nil
 }
 
+// Stale reports whether a report filed on filed leaves a valuation of version date version unreviewed. A day
+// that is missing or unreadable is not stale.
+func Stale(version, filed contracts.Day) bool {
+	v, err1 := time.Parse(time.DateOnly, string(version))
+	f, err2 := time.Parse(time.DateOnly, string(filed))
+	return err1 == nil && err2 == nil && f.After(v.AddDate(0, 0, staleGraceDays))
+}
+
 // staleNote is the mark of a version date given the newest filing day ("" none): a company with no quarterly
 // filing is unknown, not current. "" when there is nothing to say.
 func staleNote(version, filed contracts.Day) string {
 	if filed == "" {
 		return staleUnknownText
 	}
-	v, err1 := time.Parse(time.DateOnly, string(version))
-	f, err2 := time.Parse(time.DateOnly, string(filed))
-	if err1 != nil || err2 != nil || !f.After(v.AddDate(0, 0, staleGraceDays)) {
+	if !Stale(version, filed) {
 		return ""
 	}
-	return f.Format("01-02") + staleSuffix
+	return string(filed)[len("2006-"):] + staleSuffix
 }
