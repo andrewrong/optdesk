@@ -80,7 +80,10 @@ const COLUMNS: ColumnDef<Row>[] = [
   text('close', '收盘价'),
   text('v', 'V', 'V'), // gloss source: GLOSS in CompanyView.tsx
   text('p', 'P', 'P'), // gloss source: GLOSS in CompanyView.tsx
-  text('version_date', '版本日期', 'Version date'), // gloss source: GLOSS in CompanyView.tsx
+  {
+    ...text('version_date', '版本日期', 'Version date'), // gloss source: GLOSS in CompanyView.tsx
+    cell: ({ row: { original: r } }) => (r.stale_note ? `${r.version_date} ${r.stale_note}` : r.version_date),
+  },
   text('r', 'R', 'R'), // gloss source: GLOSS in CompanyView.tsx
   text('c', 'C', 'C'), // gloss source: GLOSS in CompanyView.tsx
   text('heavy', '重仓点', 'Heavy'), // gloss source: GLOSS in CompanyView.tsx
