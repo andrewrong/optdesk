@@ -158,7 +158,7 @@ func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, k
 		a.blocked = blockedResult(set, contracted, view, covered, day)
 		return a, nil
 	}
-	deadline := runner.RulesOf(g).RunBound
+	deadline := runner.RulesOf(g.Job).RunBound
 	if deadline <= 0 {
 		deadline = defaultRunBound
 	}
