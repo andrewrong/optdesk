@@ -1,5 +1,6 @@
 // The macro cards: the environment rows, the sector bars of one month and the weekly trend of the sectors.
-import type { Environment, EnvironmentRow, Sectors, Trend } from '@/generated/today_page.v1'
+import { useState } from 'react'
+import type { Cell, Environment, EnvironmentRow, Sectors, Trend } from '@/generated/today_page.v1'
 import { Card, CardLink, Footnote, moveTones } from './Card'
 
 const effects: Record<EnvironmentRow['effect'], string> = { help: 'text-success', hurt: 'text-down', flat: '' }
@@ -52,6 +53,34 @@ const bands: Record<string, string> = {
   weak_3_up: 'bg-down/75',
 }
 
+// One week of one sector. Hovering or focusing it shows the week and the figure; the tooltip of the right half
+// opens leftwards so it stays on a phone screen.
+function TrendCell({ cell, endSide }: { cell: Cell; endSide: boolean }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <span
+      data-cell
+      role="img"
+      tabIndex={0}
+      aria-label={cell.title}
+      onFocus={() => setShown(true)}
+      onBlur={() => setShown(false)}
+      onMouseEnter={() => setShown(true)}
+      onMouseLeave={() => setShown(false)}
+      className={`relative h-[1.625rem] flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${bands[cell.band] ?? 'bg-muted'}`}
+    >
+      {shown ? (
+        <span
+          role="tooltip"
+          className={`pointer-events-none absolute bottom-full z-10 mb-1 rounded-md border border-border bg-popover px-2 py-1 text-[0.8125rem] whitespace-nowrap text-popover-foreground shadow-md ${endSide ? 'right-0' : 'left-0'}`}
+        >
+          {cell.title}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 export function TrendCard({ trend }: { trend: Trend }) {
   return (
     <Card name="trend" head={trend}>
@@ -67,11 +96,11 @@ export function TrendCard({ trend }: { trend: Trend }) {
             <span className="shrink-0 basis-[9.375rem] text-right">近 4 周</span>
           </div>
           {trend.rows.map((r) => (
-            <div key={r.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div key={r.name} data-trend-row className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="shrink-0 basis-[4.125rem] text-[0.90625rem]">{r.name}</span>
               <span className="flex grow basis-[13.125rem] gap-[0.1875rem]">
-                {r.cells.map((c) => (
-                  <span key={c.title} title={c.title} className={`h-[1.625rem] flex-1 rounded-sm ${bands[c.band] ?? 'bg-muted'}`} />
+                {r.cells.map((c, n) => (
+                  <TrendCell key={c.title} cell={c} endSide={n >= r.cells.length / 2} />
                 ))}
               </span>
               <span className="flex shrink-0 basis-[9.375rem] justify-between text-[0.875rem]">
