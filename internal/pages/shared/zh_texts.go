@@ -11,3 +11,9 @@ const (
 	yenFXNote   = "汇率 %s %s，%s"
 	yenNoFXNote = "没有可用的 USDJPY 汇率：日元金额没有折成美元。"
 )
+
+// The line about the legs suspected closed.
+const (
+	closedNoteFormat    = "疑似已平仓 %d 条，等对账单确认：%s"
+	closedNoteSeparator = "、"
+)

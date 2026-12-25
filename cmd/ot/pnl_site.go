@@ -39,6 +39,7 @@ type pnlReaders struct {
 	StockIDs option_pnl_page.StockIDReader
 	Bars     bar.PriceBarReader
 	Series   store.SeriesReader
+	Account  store.AccountReader // with Sessions, says which legs are suspected closed
 }
 
 // pnlReadersOf picks the readers of the page from the readers of the site; the stock ids come from the site
@@ -53,7 +54,7 @@ func pnlReadersOf(rd siteReaders) pnlReaders {
 	if ids != nil {
 		stocks = ids
 	}
-	return pnlReaders{Ledger: ledger, Sessions: rd.sessions, Days: rd.days, StockIDs: stocks, Bars: rd.bars, Series: rd.series}
+	return pnlReaders{Ledger: ledger, Sessions: rd.sessions, Days: rd.days, StockIDs: stocks, Bars: rd.bars, Series: rd.series, Account: rd.noticeAccount}
 }
 
 // pnlPageFunc builds option_pnl_page from its Config.
@@ -65,6 +66,7 @@ func pnlConfigOf(a *app, runID, scope string, r pnlReaders) option_pnl_page.Conf
 		RunID: runID, BuildID: buildIDOf(version), Scope: scope, Zone: a.profile.Zone,
 		Ledger: r.Ledger, Sessions: r.Sessions, Days: r.Days, StockIDs: r.StockIDs, Bars: r.Bars,
 		Replay: optionledger.New(), Attributor: optionattr.New(newBSMPricer()), Booker: optionattr.NewBooker(),
+		StillHeld:          stillHeld(a, r.Account, r.Sessions, r.Ledger),
 		MarkMaxAgeSessions: 3, RecentDays: 30, MaxRateAgeDays: pnlMaxRateAgeDays, CalendarID: instrumentclass.CalendarUS,
 	}
 }

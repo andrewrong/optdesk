@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute"
@@ -139,14 +140,18 @@ func buildDetail(ctx context.Context, c Config, alias, structureID string, day c
 		vm.gapPage("failed", mkGap(reasonNoReader), cannotReadText, structureID)
 		return json.Marshal(vm)
 	}
-	in, _, stocks, err := c.loadIDs(ctx, alias, day)
+	in, _, stocks, closed, err := c.loadIDs(ctx, alias, day)
 	if err != nil {
 		return nil, err
 	}
 	res := c.Structures().Evaluate(in, structureParams())
 	s, ok := findByID(res, structureID)
 	if !ok {
-		vm.gapPage("partial", gap{Reason: reasonNoData, Text: notOpenText}, notOpenText, structureID)
+		text, err := c.notOpen(ctx, alias, structureID, day, closed)
+		if err != nil {
+			return nil, err
+		}
+		vm.gapPage("partial", gap{Reason: reasonNoData, Text: text}, text, structureID)
 		return json.Marshal(vm)
 	}
 	b := newBuilder(c, s, in)
@@ -154,10 +159,43 @@ func buildDetail(ctx context.Context, c Config, alias, structureID string, day c
 		return nil, err
 	}
 	b.fill(vm)
+	if line := closedNoteOf(s.Underlying, closed); line != "" {
+		vm.Sentence = clip(line + "; " + vm.Sentence)
+	}
 	if vm.OpenCandidates, err = openCandidatesOf(ctx, c, s, b.pos, stocks); err != nil {
 		return nil, err
 	}
 	return json.Marshal(vm)
+}
+
+// notOpen is the text of the page of a structure that is not among the held ones. When the ledger still has it
+// and legs of its underlying are suspected closed, the text says that; otherwise it says it is not held.
+func (c Config) notOpen(ctx context.Context, alias, structureID string, day contracts.Day, closed []string) (string, error) {
+	if len(closed) == 0 {
+		return notOpenText, nil
+	}
+	c.StillHeld = nil // c is a copy: evaluate every open leg of the ledger
+	in, _, err := c.load(ctx, alias, day)
+	if err != nil {
+		return "", err
+	}
+	if s, ok := findByID(c.Structures().Evaluate(in, structureParams()), structureID); ok {
+		if line := closedNoteOf(s.Underlying, closed); line != "" {
+			return clip(line), nil
+		}
+	}
+	return notOpenText, nil
+}
+
+// closedNoteOf is the line about the legs of underlying suspected closed; none gives no line.
+func closedNoteOf(underlying string, closed []string) string {
+	var of []string
+	for _, name := range closed {
+		if strings.HasPrefix(name, underlying+" ") {
+			of = append(of, name)
+		}
+	}
+	return shared.ClosedNote(of)
 }
 
 // findByID is the structure with the id among the recognised ones and the unrecognised ones.

@@ -9,6 +9,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/optionattrapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
@@ -36,6 +37,8 @@ type Config struct {
 	RecentDays            int
 	MaxRateAgeDays        int
 	CalendarID            string
+	// StillHeld drops the legs suspected closed from the cash due; nil holds every ledger leg.
+	StillHeld shared.HeldFilter
 }
 
 // NewPage is the option_pnl_page page for c.
