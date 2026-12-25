@@ -1,6 +1,6 @@
 // Command hygiene scans the files that git lists for values that must not be committed:
-// account ids, local paths, personal e-mail addresses and fixtures that the manifest of
-// their directory does not list.
+// account ids, local paths, personal e-mail addresses, fixtures that the manifest of
+// their directory does not list and test files that create database roles on their own.
 package main
 
 import (
@@ -35,6 +35,32 @@ var (
 	}
 )
 
+var createRole = regexp.MustCompile(`(?i)\bCREATE\s+ROLE\b`)
+
+// roleTestFiles are the test files that may write CREATE ROLE: each creates roles under advisory lock 54 of PGDATABASE
+// (itself or through its caller) or gives the role a random name. A new test uses internal/store/pgtest instead.
+var roleTestFiles = map[string]bool{
+	"internal/jobs/optioneod/jp_bracket_pg_test.go":          true,
+	"internal/store/account/store_pg_test.go":                true,
+	"internal/store/alert/store_pg_test.go":                  true,
+	"internal/store/candidate/store_pg_test.go":              true,
+	"internal/store/findingpg/findingpg_pg_test.go":          true,
+	"internal/store/flexsectionpg/pg_test.go":                true,
+	"internal/store/instrument/costcleanup_pg_test.go":       true,
+	"internal/store/instrument/instrument_pg_test.go":        true,
+	"internal/store/instrument/posmark_wrong_day_pg_test.go": true,
+	"internal/store/jobrequestpg/store_pg_test.go":           true,
+	"internal/store/jobrunpg/helper_pg_test.go":              true,
+	"internal/store/ops/ledger_pg_test.go":                   true,
+	"internal/store/optionledger/pg_test.go":                 true,
+	"internal/store/reading/pg_test.go":                      true,
+	"internal/store/series/series_pg_test.go":                true,
+	"internal/store/sessionday/sessionday_pg_test.go":        true,
+	"internal/store/setup/loader_pg_test.go":                 true,
+	"internal/store/setup/migrate_pg_test.go":                true,
+	"internal/store/setup/setup_pg_test.go":                  true,
+}
+
 // exempt reports whether a path is not scanned.
 func exempt(p string) bool {
 	switch p {
@@ -57,7 +83,11 @@ func noreply(addr string) bool {
 // scanText returns the findings of one file's content.
 func scanText(p string, content []byte) []string {
 	var out []string
+	roles := strings.HasSuffix(p, "_test.go") && !roleTestFiles[p]
 	for i, line := range strings.Split(string(content), "\n") {
+		if roles && createRole.MatchString(line) {
+			out = append(out, fmt.Sprintf("%s:%d: CREATE ROLE in a test; use internal/store/pgtest", p, i+1))
+		}
 		for _, r := range lineRules {
 			if r.re.MatchString(line) {
 				out = append(out, fmt.Sprintf("%s:%d: %s", p, i+1, r.name))
