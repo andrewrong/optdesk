@@ -56,6 +56,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: '公司',
     items: [
+      { label: '一家公司', path: '/company' },
       { label: '自选清单', path: '/underlyings' },
       { label: '价位线', path: '/plan/price-lines' },
       { label: '估值', path: '/valuation' },

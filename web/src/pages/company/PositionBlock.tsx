@@ -7,7 +7,7 @@ export function PositionBlock({ position }: { position: Position }) {
     <Section name="position" title={position.title} sentence={position.sentence} reason={position.reason}>
       {position.bars.map((b) => (
         <div key={b.key} data-share={b.key} className="flex flex-col gap-1.5">
-          <div className="flex justify-between gap-3 text-sm">
+          <div className="flex justify-between gap-3 text-[0.90625rem]">
             <span>{b.label}</span>
             <b>{b.text}</b>
           </div>

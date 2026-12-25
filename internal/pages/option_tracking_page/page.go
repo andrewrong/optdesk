@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
+	"github.com/andrewrong/optdesk/internal/store/candidaterange"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 )
@@ -22,6 +23,7 @@ type Config struct {
 	Ledger                store.OptionLedgerReader // nil gives the gap no_reader
 	Account               store.AccountReader      // nil gives the gap no_account of the check tables
 	Candidates            store.CandidateReader
+	Range                 candidaterange.Reader // reads the events of the held underlyings only; nil reads Candidates day by day
 	Eod                   store.OptionEodReader
 	Catalog               store.OptionEodCatalog
 	Names                 store.InstrumentNameReader

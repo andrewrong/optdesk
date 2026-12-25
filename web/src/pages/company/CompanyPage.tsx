@@ -31,13 +31,13 @@ function SourcesBlock({ sources }: { sources: Sources }) {
 export function CompanyPage({ payload }: { payload: Payload }) {
   const { header, summary, health, price, cash, quarters, position, puts, sources } = payload
   return (
-    <div className="mx-auto flex max-w-240 flex-col gap-4 tabular-nums">
+    <div className="mx-auto flex max-w-240 flex-col gap-4.5 pt-1 pb-10 tabular-nums">
       {header === null ? (
         <h1 className="text-2xl font-semibold">公司</h1>
       ) : (
         <header>
-          <h1 className="text-3xl font-semibold">{header.title}</h1>
-          <p className="text-sm text-muted-foreground">{header.price_text}</p>
+          <h1 className="text-[1.75rem] leading-9 font-bold">{header.title}</h1>
+          <p className="text-[0.875rem] text-muted-foreground">{header.price_text}</p>
         </header>
       )}
       {payload.gaps.map((g) => (
