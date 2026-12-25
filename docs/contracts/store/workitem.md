@@ -31,6 +31,14 @@ Indexes: `work_item_open_idx` on next_try_at, over the open rows only; `work_ite
 - `Due(now, limit)` gives open items with next_try_at not after now, the earliest first. A running item is due only
   once its deadline is before now.
 
+## Notice of the items given up (`cmd/ot/given_up.go`)
+
+`ot scheduler` reads the items in the state given_up (`workitempg.OpenGivenUp`) at its start and every 10 minutes and
+sends the ones not yet said as one message: at most five are listed and the rest counted, with the path `/data-health`.
+No quiet hours. Each giving up is marked in `alerts.sent` after the send, under
+`given_up:<dataset>:<subject>:<last_try_at>` and the day of the item, so a restart does not say it again and an item
+asked again by hand is said again when it is given up again. Items in any other state are never said.
+
 ## Rules (`internal/store/workitem`, pure)
 
 `Decide(item, facts)` returns the item to store, `Done` and `Run`. The facts are the time, whether the day has a

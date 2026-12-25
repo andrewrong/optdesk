@@ -260,6 +260,7 @@ func runScheduler(ctx, runCtx context.Context, proc *schedProcess, fence store.F
 	fa := newFaultAlerter(w.jobs, sent, sender, a.log)
 	fa.farm = farm
 	syncers.SetFaultAlerter(fa)
+	defer startGivenUpNotices(ctx, a, fw, cfg.runnerDSN, sent, sender)()
 	slow := newSlowNotifier(a, runs, sender, fw, true)
 	syncers.SetReader(gapReaderOf(obs, cs))
 	syn := syncers.Full(w.ledger, sl, fw)
