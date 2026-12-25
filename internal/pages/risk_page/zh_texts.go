@@ -92,7 +92,7 @@ const (
 
 	textStressRatio      = "最坏损失 %s / 超额流动性 %s"
 	textStressReadFailed = "压力情景暂无数据：读取 book_risk 结果失败"
-	textStressNoData     = "压力情景暂无数据：当日没有 book_risk 结果"
+	textStressNoData     = "压力情景暂无数据：最近 4 个交易日没有 book_risk 结果"
 	textStressUnknown    = "压力情景未知："
 
 	// textPartialSuffix marks an account whose stress is computed over part of its holdings; textPartialLoss is a
