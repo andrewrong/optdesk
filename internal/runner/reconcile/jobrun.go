@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/jobrun"
 )
@@ -73,6 +75,9 @@ func (r *reconciler) recordRun(
 	}
 	outcome := outcomeFailed
 	defer func() {
+		if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
+			return // the row stays open: the next start closes it
+		}
 		// The run's context may be the cancelled one that cut the run; the close is not.
 		if err := row.led.Close(context.WithoutCancel(ctx), row.id, outcome, r.clk.Now()); err != nil {
 			row.warn("close", err)
@@ -117,6 +122,9 @@ func noteKey(ctx context.Context, k contracts.ExpectedKey) {
 }
 
 func (w *runRow) progress(ctx context.Context, k contracts.ExpectedKey) {
+	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
+		return // the cut key is not done and nothing more is written
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.done++
