@@ -15,6 +15,8 @@ Amended 2026-11-24 (owner ask optdesk-5945) by `option-open-delta-band.md`: expi
 
 Goal: at 09:45 ET on a US session day the store holds a quote (bid, ask, size, model IV and Greeks, the data type and the quote time) of every contract the owner could sell or already holds, for the stocks of the watch list. On `/options` and `/options/stock/<symbol>` a button pulls the newest quotes of the contracts on screen, within 15 seconds, and the page shows the time and type of every quote it prints. The 16:15 `option_eod` job and its rows are not touched.
 
+Amended 2026-12-25 (R-optdesk-435): `min_ok_share`, `retry_classes` and the manifest value `missing_rate_max` of the open pull are removed. Where this document describes them, it is superseded by `answered_share`, `extra_rounds` and `history_days` of `job_pull.toml` and `job_pull_jp.toml`: a stock whose answered share reaches `answered_share` is done, the unanswered contracts of a stock under it are asked `extra_rounds` times more, and `history_days` says when a silent contract is one nobody quotes.
+
 ## What main holds today
 
 - `option_eod` runs once, after the close (`job.toml`: anchor `session_close`, offset 0). Its quotes come from `QUOTE_KIND_OPTION_EOD` (ticks "100,101", release on bid, ask, close and the model values, 20 s, 5 s open-interest grace) over the pyside gateway, which sets one market-data type per connection and defaults it to 2, frozen (`gateways.py:20`, `ibgateway.py:216`, since #1143). That is right for the archive and wrong at the open.
