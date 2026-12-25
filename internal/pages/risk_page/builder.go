@@ -67,7 +67,7 @@ func build(ctx context.Context, c Config, alias string, day contracts.Day, at ti
 	p := assemble(c, alias, at, risk, len(res.Other) > 0)
 	_, old := spotsOf(l)
 	writeCoverage(&p, risk.Delta, old)
-	p.Stress = stressBlock(ctx, c, day)
+	p.Stress = stressBlock(ctx, c, l.in.SessionDays)
 	p.Notes = append(p.Notes, leftOutNotes(skipped, noQuote, l.gone)...)
 	captured, err := capturedAt(c, l)
 	if err != nil {

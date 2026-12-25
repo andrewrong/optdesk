@@ -186,7 +186,7 @@ type fiSite struct {
 	h    http.Handler
 	st   *fiStore
 	form settingsapi.SettingsForm
-	logs *bytes.Buffer
+	logs *lockedBuffer
 }
 
 func newFISite(t *testing.T, o fiOpts) *fiSite {

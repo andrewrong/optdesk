@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -324,7 +323,7 @@ func (noRows) OptionTerms(context.Context, []int64) ([]store.OptionTerms, error)
 
 // realSite serves the real option_data_page over the catalog, the names and empty rows; it returns the handler
 // and the log of the app.
-func realSite(t *testing.T, cat *fakeCatalog, names *fakeNames) (http.Handler, *bytes.Buffer) {
+func realSite(t *testing.T, cat *fakeCatalog, names *fakeNames) (http.Handler, *lockedBuffer) {
 	t.Helper()
 	a, log := testApp(t, "")
 	a.deps.optionDataPage = newOptionDataPage

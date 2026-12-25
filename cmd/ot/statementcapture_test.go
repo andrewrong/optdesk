@@ -23,7 +23,7 @@ func (f fakeSectionStore) Close() error { f.n.Add(1); return nil }
 // statementRig is an app whose three stores are fakes that count what is opened and closed.
 type statementRig struct {
 	a      *app
-	log    *bytes.Buffer
+	log    *lockedBuffer
 	opened atomic.Int32
 	closed atomic.Int32
 	dsns   map[string]string

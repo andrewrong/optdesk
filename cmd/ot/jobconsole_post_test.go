@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -66,7 +65,7 @@ func (f *fakePoster) Enqueue(_ context.Context, r jobrequest.Request) (jobreques
 }
 
 // jobConsoleSite is the site over a fake poster at now; withEdit turns the write side on. The buffer is the log.
-func jobConsoleSite(t *testing.T, withEdit bool, now time.Time) (http.Handler, *fakePoster, *bytes.Buffer) {
+func jobConsoleSite(t *testing.T, withEdit bool, now time.Time) (http.Handler, *fakePoster, *lockedBuffer) {
 	t.Helper()
 	a, logs := testApp(t, underlyingsEnv)
 	a.deps.newRuleParams = newDeps().newRuleParams

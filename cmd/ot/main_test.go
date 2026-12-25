@@ -63,7 +63,7 @@ func fakeNewBackfiller(f *fakeBackfiller) runner.NewBackfillerWithRuleFunc {
 
 // testApp builds an app over a real-profile OT_HOME in a temp dir holding envBody as .env.
 // It returns the app and the log output.
-func testApp(t *testing.T, envBody string) (*app, *bytes.Buffer) {
+func testApp(t *testing.T, envBody string) (*app, *lockedBuffer) {
 	t.Helper()
 	home := shortTempDir(t)
 	if envBody != "" {
@@ -72,7 +72,7 @@ func testApp(t *testing.T, envBody string) (*app, *bytes.Buffer) {
 		}
 	}
 	env := map[string]string{"OT_HOME": home, "OT_ZONE": "UTC"}
-	var out, errb bytes.Buffer
+	var out, errb lockedBuffer
 	a, err := newApp(func(k string) string { return env[k] }, &out, &errb)
 	if err != nil {
 		t.Fatal(err)

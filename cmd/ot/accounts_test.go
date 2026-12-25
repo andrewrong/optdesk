@@ -40,7 +40,7 @@ func writeDefaultBook(t *testing.T, a *app) {
 }
 
 // bookApp is testApp with the default book written.
-func bookApp(t *testing.T, env string) (*app, *bytes.Buffer) {
+func bookApp(t *testing.T, env string) (*app, *lockedBuffer) {
 	t.Helper()
 	a, log := testApp(t, env)
 	writeDefaultBook(t, a)
