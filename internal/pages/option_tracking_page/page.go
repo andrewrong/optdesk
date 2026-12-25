@@ -16,12 +16,19 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 )
 
+// LatestPositions gives the rows of the newest day, at or before cutoff and at most daysBack calendar days before
+// it, on which alias has positions; found is false without such a day. The caller of NewPage wires it to
+// internal/store/latestpos, which this package may not import.
+type LatestPositions func(ctx context.Context, r store.AccountReader, alias string, cutoff time.Time,
+	daysBack int) (rows []store.Position, found bool, err error)
+
 // Config is what the option_tracking_page builder needs besides the series reader.
 type Config struct {
 	RunID, BuildID, Scope string
 	Zone                  *time.Location           // nil is an error of Build
 	Ledger                store.OptionLedgerReader // nil gives the gap no_reader
 	Account               store.AccountReader      // nil gives the gap no_account of the check tables
+	Latest                LatestPositions          // required with Account
 	Candidates            store.CandidateReader
 	Range                 candidaterange.Reader // reads the events of the held underlyings only; nil reads Candidates day by day
 	Eod                   store.OptionEodReader
