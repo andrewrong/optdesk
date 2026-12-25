@@ -52,3 +52,34 @@ func TestImpliedVolDaysReadByTheRunner(t *testing.T) {
 		t.Errorf("days %v, want 12-01 and 12-04", days)
 	}
 }
+
+// The days answered with a close the reading refuses (missing, bad_input) are read apart, as days without a value.
+func TestImpliedVolNoValueDaysReadByTheRunner(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	roles := []string{"ot_owner", "ot_runner", "ot_w_series_fred", "ot_ro_pages", "ot_w_readings"}
+	db := pgtest.NewDatabase(t, roles, "0002_series.sql", "0013_readings.sql", "0045_reading_key.sql",
+		"0115_runner_reads_readings.sql")
+	admin := pgtest.ConnAs(t, db)
+	for day, reason := range map[string]int{"2026-12-01": 5, "2026-12-02": 1} {
+		if _, err := admin.Exec(ctx, `INSERT INTO readings.reading (name, version, subject_kind, subject, day, rev, unit,
+			currency, state, reason_code, origin, cutoff, job_run_id, recorded_at, rows_sha256)
+			VALUES ('market.iv_ibkr', 1, 'underlying', '9501', $1::date, 1, 'decimal', '', 'missing_input', $2, 'ibkr',
+			'session_close', gen_random_uuid(), now(), repeat('0', 64))`, day, reason); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := presence.Open(ctx, pgtest.ConnURL(t, db, "ot_runner"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+
+	got, err := r.View(ctx, presence.IvIbkrNoValue, "", "2026-12-01", "2026-12-31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || string(got[0].Key.Day) != "2026-12-01" || got[0].Key.Subject != "market.iv_ibkr|underlying|9501" {
+		t.Fatalf("days %+v, want 12-01 only", got)
+	}
+}

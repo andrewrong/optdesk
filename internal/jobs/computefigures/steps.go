@@ -120,7 +120,8 @@ func (r *runState) marketDay(t target) {
 
 // runIvStats computes the IV rank and the IV percentile of each subject from the stored market.iv_ibkr readings: the
 // newest 252 valid values before the as-of day and the value of the day. No ok reading of the as-of day gives no_input,
-// so a value of an older source or an older day is never kept.
+// or bad_input when the day holds a placeholder stored as such, so a value of an older source or an older day is never
+// kept.
 func (r *runState) runIvStats(ts []target) {
 	src := r.j.m.IvIbkr
 	for _, t := range ts {
@@ -155,7 +156,7 @@ func (r *runState) runIvStats(ts []target) {
 		var f compute.Figure
 		switch {
 		case !todayOK:
-			f = r.missing(t, compute.NoInput, "")
+			f = r.missing(t, noImplied(rows, r.day), "")
 		case t.rule.ID == r.j.m.IvpIbkr:
 			f = r.j.figs.IvPercentile(t.rule.ID, series, r.day)
 		default:
@@ -164,6 +165,17 @@ func (r *runState) runIvStats(ts []target) {
 		key := src + "|" + kindUnderlying + "|" + t.subj.name
 		r.store(t, f, hashLines(lines), []input{{table: tableReadings, keys: []string{key}}}, figureParams(t.rule, false))
 	}
+}
+
+// noImplied is why the day has no usable implied volatility: bad_input when its reading is stored as such, else
+// no_input.
+func noImplied(rows []contracts.ReadingRecord, day contracts.Day) compute.Reason {
+	for _, rec := range rows {
+		if dayOf(rec.Day) == day && rec.ReasonCode != nil && *rec.ReasonCode == reasonCode(compute.BadInput) {
+			return compute.BadInput
+		}
+	}
+	return compute.NoInput
 }
 
 // missing is the figure the job itself finds missing, before the core is asked.
@@ -209,7 +221,8 @@ func (r *runState) store(t target, f compute.Figure, rowsHash string, in []input
 			r.counted(t, rec)
 			return
 		}
-		rec.Rev = p.Rev + 1
+		// A correction of a figure is a newer version of it: a recompute writes over that one, or it stays hidden.
+		rec.Rev, rec.Version = p.Rev+1, max(rec.Version, p.Version)
 		if p.State == "ok" && rec.State == "missing_input" {
 			// the store keeps an ok against a missing_input: make no call, so no rev is spent on it.
 			slog.Warn("computefigures: the earlier ok is kept against a missing reading", "name", rec.Name,
