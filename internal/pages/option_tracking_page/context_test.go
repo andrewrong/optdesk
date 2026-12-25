@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/shared"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/latestpos"
 	"github.com/atombender/go-jsonschema/pkg/types"
 )
 
@@ -144,6 +145,12 @@ func (fakeAccount) Executions(context.Context, string, string, string) ([]store.
 	return nil, nil
 }
 
+func latest(ctx context.Context, r store.AccountReader, alias string, cutoff time.Time,
+	daysBack int) ([]store.Position, bool, error) {
+	_, rows, found, err := latestpos.Find(ctx, r, alias, cutoff, latestpos.Days(daysBack))
+	return rows, found, err
+}
+
 // rig holds a Config of fakes and what they recorded.
 type rig struct {
 	replay     *fakeReplay
@@ -180,6 +187,7 @@ func (r *rig) config() Config {
 		Sessions:   fakeSessions{},
 		Candidates: fakeCandidates{byKey: r.candidates, asked: &r.candAsked, mu: mu},
 		Account:    fakeAccount{byDay: r.positions, asked: &r.acctAsked, mu: mu},
+		Latest:     latest,
 		CalendarID: "XNYS",
 	}
 }

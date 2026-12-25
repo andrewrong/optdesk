@@ -95,7 +95,7 @@ func gather(ctx context.Context, c Config, alias string, day contracts.Day) (tra
 	}
 	if c.Account == nil {
 		gs = append(gs, gapNoAccount)
-	} else if in.Held, in.HeldKnown, err = heldOf(ctx, c.Account, alias, d); err != nil {
+	} else if in.Held, in.HeldKnown, err = heldOf(ctx, c, alias, d); err != nil {
 		return in, closes, gs, err
 	}
 	return in, closes, gs, nil
@@ -454,24 +454,23 @@ func everyRow(ctx context.Context, c Config, d time.Time, _ map[string]bool) ([]
 	return rows, symbols, nil
 }
 
-func heldOf(ctx context.Context, r store.AccountReader, alias string, d time.Time) ([]trackapi.TrackHeld, bool, error) {
-	for back := 0; back <= heldLookback; back++ {
-		day := dayText(d, back)
-		rows, err := r.Positions(ctx, alias, string(day))
-		if err != nil {
-			return nil, false, fmt.Errorf("option_tracking_page: read positions of %s: %w", day, err)
-		}
-		if len(rows) == 0 {
-			continue
-		}
-		held := []trackapi.TrackHeld{}
-		for _, p := range rows {
-			if p.SecType == "option" {
-				held = append(held, trackapi.TrackHeld{Underlying: p.Symbol, Expiry: contracts.Day(p.Expiry), Strike: p.Strike,
-					Right: side(p.Right), Quantity: p.Quantity})
-			}
-		}
-		return held, true, nil
+func heldOf(ctx context.Context, c Config, alias string, d time.Time) ([]trackapi.TrackHeld, bool, error) {
+	if c.Latest == nil {
+		return nil, false, fmt.Errorf("option_tracking_page: nil latest positions")
 	}
-	return nil, false, nil
+	rows, found, err := c.Latest(ctx, c.Account, alias, d, heldLookback)
+	if err != nil {
+		return nil, false, fmt.Errorf("option_tracking_page: %w", err)
+	}
+	if !found {
+		return nil, false, nil
+	}
+	held := []trackapi.TrackHeld{}
+	for _, p := range rows {
+		if p.SecType == "option" {
+			held = append(held, trackapi.TrackHeld{Underlying: p.Symbol, Expiry: contracts.Day(p.Expiry), Strike: p.Strike,
+				Right: side(p.Right), Quantity: p.Quantity})
+		}
+	}
+	return held, true, nil
 }

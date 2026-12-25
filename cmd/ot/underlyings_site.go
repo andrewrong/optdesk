@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/pages/underlyings"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/latestpos"
 	"github.com/andrewrong/optdesk/internal/store/underlying"
 )
 
@@ -128,17 +129,11 @@ func heldPositions(ctx context.Context, rd siteReaders, now time.Time) ([]store.
 		return nil, nil
 	}
 	for _, alias := range rd.aliases {
-		for back := 0; back <= heldLookbackDays; back++ {
-			rows, err := rd.account.Positions(ctx, alias, now.AddDate(0, 0, -back).Format(time.DateOnly))
-			if err != nil {
-				return nil, err
-			}
-			if len(rows) == 0 {
-				continue
-			}
-			all = append(all, rows...)
-			break
+		_, rows, _, err := latestpos.Find(ctx, rd.account, alias, now, latestpos.Days(heldLookbackDays))
+		if err != nil {
+			return nil, err
 		}
+		all = append(all, rows...)
 	}
 	return all, nil
 }
