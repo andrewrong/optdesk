@@ -12,26 +12,39 @@ export const requestRefetch = (): void => {
   window.dispatchEvent(new Event(REFETCH_EVENT))
 }
 
-const fetchPageHtml = async (): Promise<string> => {
+// R-optdesk-400: html is null when the server answers 304, that the page named by the sent ETag still stands.
+export type PageAnswer = { html: string | null; etag: string | null }
+
+const fetchPageHtml = async (etag: string | null): Promise<PageAnswer> => {
+  const headers: Record<string, string> = { Accept: 'text/html' }
+  if (etag !== null) headers['If-None-Match'] = etag
   // eslint-disable-next-line no-restricted-globals -- R-optdesk-182: the one sanctioned request, the open page reloading its own document every 60 seconds
-  const response = await fetch(window.location.href, { headers: { Accept: 'text/html' } })
+  const response = await fetch(window.location.href, { headers })
+  if (response.status === 304) return { html: null, etag }
   if (!response.ok) throw new Error(`refetch: ${response.status}`)
-  return response.text()
+  return { html: await response.text(), etag: response.headers.get('ETag') }
 }
 
 export function useRefetchedPayload(
   initial: unknown,
-  fetchHtml: () => Promise<string> = fetchPageHtml,
+  // A fetcher may answer the page text alone: a page with no ETag.
+  fetchHtml: (etag: string | null) => Promise<PageAnswer | string> = fetchPageHtml,
 ): unknown {
   const [payload, setPayload] = useState(initial)
   useEffect(() => {
     let inFlight = false
     let lastAt = Date.now()
+    let shownEtag: string | null = null // the ETag of the shown payload; the page's first document has none here
     const refetch = () => {
       inFlight = true
       lastAt = Date.now()
-      fetchHtml()
-        .then((text) => setPayload(loadPayload(new DOMParser().parseFromString(text, 'text/html'))))
+      fetchHtml(shownEtag)
+        .then((answer) => {
+          const { html, etag } = typeof answer === 'string' ? { html: answer, etag: null } : answer
+          if (html === null) return
+          setPayload(loadPayload(new DOMParser().parseFromString(html, 'text/html')))
+          shownEtag = etag
+        })
         .catch((err: unknown) => console.warn('page refetch failed, keeping the shown data', err))
         .finally(() => {
           inFlight = false
