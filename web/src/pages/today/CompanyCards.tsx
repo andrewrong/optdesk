@@ -30,9 +30,9 @@ export function NearestCard({ nearest }: { nearest: Nearest }) {
           <div key={r.key} data-near={r.key} className="flex flex-col gap-[0.3125rem]">
             <div className="flex justify-between gap-2.5 text-[0.90625rem]">
               <span>
-                <b>{r.name}</b> <span className="text-muted-foreground">{r.price}</span>
+                <b>{r.name}</b> <span className="text-muted-foreground max-sm:text-[0.8125rem]">{r.price}</span>
               </span>
-              <b>{r.distance}</b>
+              <b className="shrink-0 whitespace-nowrap">{r.distance}</b>
             </div>
             <div className="h-3 rounded bg-muted">
               <div data-bar className="h-3 rounded bg-primary/50" style={{ width: `${r.width}%` }} />

@@ -10,10 +10,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// volLookback is the calendar days of closes the vol step reads before the as-of day: the 141 closes of the
-// forecast error are about 215 calendar days.
-const volLookback = 240
-
 // pastSessions is how many sessions back the forecast of the error is made.
 const pastSessions = 20
 
@@ -68,7 +64,7 @@ func (r *runState) runVol(ts []target) {
 
 func (r *runState) volSubject(g *volGroup) {
 	m := r.j.m
-	rows, err := r.j.stores.PriceBars.PriceBars(r.ctx, g.subj.id, basisTrades, shiftDay(r.day, -volLookback), r.day)
+	rows, err := r.j.stores.PriceBars.PriceBars(r.ctx, g.subj.id, basisTrades, shiftDay(r.day, -r.j.windowDays(m.VolForecastErr, tablePriceBar)), r.day)
 	if err != nil {
 		r.failStore(fmt.Errorf("computefigures: price bars of %s: %w", g.subj.name, err))
 		return
@@ -85,48 +81,82 @@ func (r *runState) volSubject(g *volGroup) {
 		lines = append(lines, string(d)+"|"+row.Close)
 	}
 	barIn := input{table: tablePriceBar, keys: []string{strconv.FormatInt(g.subj.id, 10) + "|" + basisTrades}}
-	hv := func(id string, c compute.Series, d contracts.Day) compute.Figure {
-		return r.j.figs.HistoricalVol(id, c, d)
-	}
-	rv := [3]compute.Figure{hv(m.Rv20, closes, r.day), hv(m.Rv60, closes, r.day), hv(m.Rv120, closes, r.day)}
-	forecast := r.j.figs.Combine(m.VolForecast, rv[:], r.day)
-	hash := hashLines(lines)
-	store := func(id string, f compute.Figure, h string, in []input, days ...dayParam) {
+	got := map[string]held{}
+	r.haveBars(got, g.subj.name, newestClose(closes), shiftDay(r.day, -r.j.rule[m.Rv20].MaxAgeDays))
+	blend := []string{m.Rv20, m.Rv60, m.Rv120, m.VolForecast}
+	depth := r.j.depthOf(m.Rv20, m.Rv60, m.Rv120)
+	// due gives the target of id and its input hash when the figure is planned and its inputs changed.
+	due := func(id string, depth int, extra []string, rules ...string) (target, string, bool) {
 		t, ok := g.by[id]
 		if !ok {
-			return
+			return target{}, "", false
 		}
-		r.store(t, f, h, in, volParams(t.rule, days))
+		t.needs = r.needs(t, got)
+		hash, ok := r.barsHash(g.subj.id, lines, depth, extra, rules...)
+		return t, hash, ok && !r.unchanged(t, hash)
+	}
+	// parts computes the three windows once, when the first figure that needs them is due.
+	var computed []compute.Figure
+	parts := func() []compute.Figure {
+		if computed == nil {
+			for _, id := range []string{m.Rv20, m.Rv60, m.Rv120} {
+				computed = append(computed, r.j.figs.HistoricalVol(id, closes, r.day))
+			}
+		}
+		return computed
 	}
 	for i, id := range []string{m.Rv20, m.Rv60, m.Rv120} {
-		if t, ok := g.by[id]; ok {
-			r.store(t, rv[i], hash, []input{barIn}, hvParams(t.rule))
+		if t, hash, ok := due(id, r.j.depthOf(id), nil, id); ok {
+			r.store(t, parts()[i], hash, []input{barIn}, hvParams(t.rule))
 		}
 	}
-	store(m.VolForecast, forecast, hash, []input{barIn},
-		dayParam{"rv20_day", rv[0].DataDay}, dayParam{"rv60_day", rv[1].DataDay}, dayParam{"rv120_day", rv[2].DataDay})
-
-	// edge: implied minus forecast
-	if t, ok := g.by[m.VolEdge]; ok {
-		imp, line, reason, found := r.impliedOf(g.subj.name)
-		if !found {
-			r.store(t, r.missing(t, reason, ""), hash, []input{barIn}, volParams(t.rule, []dayParam{{"forecast_day", forecast.DataDay}}))
-		} else {
-			f := r.j.figs.Combine(m.VolEdge, []compute.Figure{imp, forecast}, r.day)
-			ivKey := m.IvIbkr + "|" + kindUnderlying + "|" + g.subj.name
-			r.store(t, f, hashLines(append(append([]string{}, lines...), line)),
-				[]input{barIn, {table: tableReadings, keys: []string{ivKey}}}, volParams(t.rule,
-					[]dayParam{{"implied_day", imp.DataDay}, {"forecast_day", forecast.DataDay}}))
-		}
+	if t, hash, ok := due(m.VolForecast, depth, nil, blend...); ok {
+		rv := parts()
+		forecast := r.j.figs.Combine(m.VolForecast, rv, r.day)
+		r.store(t, forecast, hash, []input{barIn}, volParams(t.rule,
+			[]dayParam{{"rv20_day", rv[0].DataDay}, {"rv60_day", rv[1].DataDay}, {"rv120_day", rv[2].DataDay}}))
 	}
-
+	if _, ok := g.by[m.VolEdge]; ok {
+		r.volEdge(g, got, due, parts, barIn, depth)
+	}
 	// error: the forecast of 20 sessions ago less today's rv20
-	if t, ok := g.by[m.VolForecastErr]; ok {
+	if t, hash, ok := due(m.VolForecastErr, depth+pastSessions, nil, append(blend, m.VolForecastErr)...); ok {
 		past := r.pastForecast(closes)
-		f := r.j.figs.Combine(m.VolForecastErr, []compute.Figure{past, rv[0]}, r.day)
+		rv20 := parts()[0]
+		f := r.j.figs.Combine(m.VolForecastErr, []compute.Figure{past, rv20}, r.day)
 		r.store(t, f, hash, []input{barIn}, volParams(t.rule,
-			[]dayParam{{"forecast_day", past.DataDay}, {"rv20_day", rv[0].DataDay}}))
+			[]dayParam{{"forecast_day", past.DataDay}, {"rv20_day", rv20.DataDay}}))
 	}
+}
+
+// dueFunc gives the target of a planned vol figure and its input hash when its inputs changed.
+type dueFunc func(id string, depth int, extra []string, rules ...string) (target, string, bool)
+
+// volEdge stores the edge of a subject: the implied volatility of the day less the forecast.
+func (r *runState) volEdge(g *volGroup, got map[string]held, due dueFunc, parts func() []compute.Figure,
+	barIn input, depth int,
+) {
+	m := r.j.m
+	imp, line, reason, found := r.impliedOf(g.subj.name)
+	if !found {
+		line = "implied|" + string(reason)
+	}
+	ivKey := m.IvIbkr + "|" + kindUnderlying + "|" + g.subj.name
+	got[datasetReadings+"|"+ivKey] = held{lacking: !found, unreliable: !found && reason == compute.BadInput}
+	t, hash, ok := due(m.VolEdge, depth, []string{"input|" + ivKey, line},
+		m.Rv20, m.Rv60, m.Rv120, m.VolForecast, m.VolEdge)
+	if !ok {
+		return
+	}
+	forecast := r.j.figs.Combine(m.VolForecast, parts(), r.day)
+	if !found {
+		r.store(t, r.missing(t, reason, ""), hash, []input{barIn},
+			volParams(t.rule, []dayParam{{"forecast_day", forecast.DataDay}}))
+		return
+	}
+	f := r.j.figs.Combine(m.VolEdge, []compute.Figure{imp, forecast}, r.day)
+	r.store(t, f, hash, []input{barIn, {table: tableReadings, keys: []string{ivKey}}}, volParams(t.rule,
+		[]dayParam{{"implied_day", imp.DataDay}, {"forecast_day", forecast.DataDay}}))
 }
 
 // pastForecast is the forecast the same method gives on the closes up to 20 sessions ago: HistoricalVol for the

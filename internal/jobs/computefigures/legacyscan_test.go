@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
 )
@@ -89,7 +90,11 @@ func addStillMissing(f *fx, name string, day contracts.Day) {
 		lines = append(lines, string(dayOf(r.Day))+"|"+*r.Value)
 	}
 	addLegacy(f, name, kindUnderlying, "SPY", day)
-	f.readings[len(f.readings)-1].RowsSha256 = hashLines(lines)
+	// the job's hash: the newest window of values and today, the input key, why today has none, and the rule
+	rule, _ := newFigs().rules.Rule(name)
+	lines = append(lines[len(lines)-rule.Window-1:], "input|"+ibkrName+"|"+kindUnderlying+"|SPY", "today|"+string(compute.NoInput))
+	j := &job{rule: map[string]compute.Rule{name: rule}}
+	f.readings[len(f.readings)-1].RowsSha256 = j.inputHash(lines, name)
 }
 
 func newestOf(t *testing.T, f *fx, name, kind, subj string, day contracts.Day) contracts.ReadingRecord {

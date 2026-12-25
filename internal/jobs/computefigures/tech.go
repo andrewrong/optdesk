@@ -18,7 +18,6 @@ const (
 	techVersion    = 1
 	techConvention = "tech_state_v1"
 	techUnit       = "text_tag"
-	techLookback   = 140 // calendar days of closes read before the as-of day
 )
 
 // techStep is the tech step of a job: the classifier and its trial constants.
@@ -95,7 +94,7 @@ func (r *runState) runTech(t target) {
 	var lines, keys []string
 	series := [2]*blockapi.CloseIn{&in.NDX, &in.SPX}
 	for i, n := range names {
-		bars, err := r.j.stores.PriceBars.PriceBars(r.ctx, id[i], basisTrades, shiftDay(r.day, -techLookback), r.day)
+		bars, err := r.j.stores.PriceBars.PriceBars(r.ctx, id[i], basisTrades, shiftDay(r.day, -r.j.windowDays(t.rule.ID, tablePriceBar)), r.day)
 		if err != nil {
 			r.failStore(fmt.Errorf("computefigures: price bars of %s: %w", n, err))
 			return
@@ -110,6 +109,17 @@ func (r *runState) runTech(t target) {
 		}
 		keys = append(keys, strconv.FormatInt(id[i], 10)+"|"+basisTrades)
 	}
+	t.needs = r.needs(t, r.techHeld(names, series))
+	lines = append(lines, "input|"+strings.Join(keys, "|"))
+	sessions, err := r.sessionLines(shiftDay(r.day, -r.j.windowDays(t.rule.ID, tablePriceBar)))
+	if err != nil {
+		r.failStore(err)
+		return
+	}
+	hash := r.j.inputHash(append(lines, sessions...), t.rule.ID)
+	if r.unchanged(t, hash) {
+		return
+	}
 	in.Day, in.Params = r.day, r.j.tech.params
 	res := r.j.tech.classify(in)
 	f := compute.Figure{Status: compute.StatusMissing, Reason: res.Reason, DataDay: res.DataDay}
@@ -121,7 +131,24 @@ func (r *runState) runTech(t target) {
 		}
 		f.Value, f.Status = rf.Value, compute.StatusOK
 	}
-	r.store(t, f, hashLines(lines), []input{{table: tablePriceBar, keys: keys}}, techParams(res, r.j.tech.params))
+	r.store(t, f, hash, []input{{table: tablePriceBar, keys: keys}}, techParams(res, r.j.tech.params))
+}
+
+// techHeld is what the store holds of the closes of both indices, newest first. The classifier compares them day
+// by day, so an index behind the other or older than the rule's age is lacking.
+func (r *runState) techHeld(names []string, series [2]*blockapi.CloseIn) map[string]held {
+	newest := func(c *blockapi.CloseIn) contracts.Day {
+		if len(c.Days) == 0 {
+			return ""
+		}
+		return c.Days[0]
+	}
+	floor := max(shiftDay(r.day, -r.j.tech.params.MaxAgeDays), newest(series[0]), newest(series[1]))
+	got := map[string]held{}
+	for i, n := range names {
+		r.haveBars(got, n, newest(series[i]), floor)
+	}
+	return got
 }
 
 // techIDs resolves the two index names to instrument ids; not ok when either fails (already recorded).

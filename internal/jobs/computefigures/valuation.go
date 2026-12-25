@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -16,6 +17,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 const (
@@ -80,15 +83,15 @@ type valuationJob struct {
 	vrule map[string]compute.Rule
 }
 
-// valuationEntries maps the contract symbol of each entry with an issuer to that issuer, the first entry winning.
-func (v *valuationJob) valuationEntries() map[string]string {
-	out := map[string]string{}
+// valuationEntries maps the contract symbol of each entry with an issuer to that entry, the first one winning.
+func (v *valuationJob) valuationEntries() map[string]jobs.WatchEntry {
+	out := map[string]jobs.WatchEntry{}
 	for _, e := range v.deps.Entries {
 		if e.Issuer == "" || e.Contract.Symbol == "" {
 			continue
 		}
 		if _, dup := out[e.Contract.Symbol]; !dup {
-			out[e.Contract.Symbol] = e.Issuer
+			out[e.Contract.Symbol] = e
 		}
 	}
 	return out
@@ -145,11 +148,12 @@ func (v *valuationJob) Run(ctx context.Context, day contracts.Day, keys []contra
 	if len(mine) == 0 {
 		return res
 	}
-	vs := &valuationState{v: v, ctx: ctx, day: day, cache: map[string]*valuationCompany{}}
+	vs := &valuationState{v: v, ctx: ctx, day: day, cache: map[string]*valuationCompany{},
+		marks: &runState{j: v.job, ctx: ctx, day: day}}
 	vs.run(mine)
 	res.Returned += len(mine)
 	res.Usable += vs.usable
-	if vs.err != nil && (res.Err == nil || (res.Err.Kind() != contracts.Retryable && vs.err.Kind() == contracts.Retryable)) {
+	if vs.err != nil && outranks(vs.err, res.Err) {
 		res.Err = vs.err
 	}
 	return res
@@ -162,28 +166,33 @@ type valuationState struct {
 	usable int
 	err    contracts.TypedError
 	cache  map[string]*valuationCompany
+	// marks reads the marks of the day, for the companies with no fact.
+	marks *runState
 }
 
 func (s *valuationState) fail(kind contracts.ErrorKind, err error) {
-	if s.err == nil || (s.err.Kind() != contracts.Retryable && kind == contracts.Retryable) {
-		s.err = &typedError{kind: kind, err: err}
+	if e := (&typedError{kind: kind, err: err}); outranks(e, s.err) {
+		s.err = e
 	}
 }
 
-// valuationCompany is what the facts of one company give, built once per run and shared by its three keys.
+// valuationCompany is the facts of one company, read once per run and shared by its three keys, and what they give.
 type valuationCompany struct {
 	rowsHash string
 	source   string
 	std      valuationapi.Standard
 	res      valuationapi.FilingsResult
 	refused  []string // set when no filings were built (no standard)
+	facts    []contracts.FundamentalFact
+	built    bool // std, res and refused are set
 }
 
 func (s *valuationState) run(keys []contracts.ExpectedKey) {
 	entries := s.v.valuationEntries()
 	for _, k := range keys {
 		name, kind, sym, ok := parseKey(k.SubjectKey)
-		issuer, known := entries[sym]
+		e, known := entries[sym]
+		issuer := e.Issuer
 		if !ok || k.DatasetID != datasetReadings || kind != kindUnderlying || !known || s.v.vrule[name].ID == "" {
 			s.fail(contracts.Permanent, fmt.Errorf("computefigures: bad key %q", k.SubjectKey))
 			continue
@@ -201,11 +210,69 @@ func (s *valuationState) run(keys []contracts.ExpectedKey) {
 			}
 			s.cache[issuer] = co
 		}
-		s.store(name, sym, co, s.reading(name, co))
+		s.one(name, sym, e, co)
 	}
 }
 
-// company reads the facts of the issuer and builds its filings.
+// one stores one reading unless the stored one was made from the same facts, entry, source and rule, and reports
+// a company with no fact as waiting for its facts or, when they are confirmed absent, settled.
+func (s *valuationState) one(name, sym string, e jobs.WatchEntry, co *valuationCompany) {
+	entryText, err := json.Marshal(e)
+	if err != nil {
+		s.fail(contracts.Permanent, fmt.Errorf("computefigures: entry of %s: %w", sym, err))
+		return
+	}
+	rule := s.v.vrule[name]
+	// the accounting standard is read from the facts, which are in co.rowsHash
+	hash := hashLines([]string{co.rowsHash, "source|" + co.source, "entry|" + string(entryText), fmt.Sprintf("formula|%+v", rule)})
+	need := need{key: s.v.declared(name, e.Issuer)[0], lacking: len(co.facts) == 0}
+	state := ""
+	if need.lacking && s.marks.inputMarks()[need.key] == store.StatusNoValue {
+		state = stateAbsent
+	}
+	prev, err := s.v.stores.Readings.LatestReadings(s.ctx, rule.ID, kindUnderlying, sym, s.day, s.day)
+	if err != nil {
+		s.fail(contracts.Retryable, fmt.Errorf("computefigures: readings: %w", err))
+		return
+	}
+	n := len(prev)
+	switch {
+	case n > 0 && prev[n-1].RowsSha256 == hash && prev[n-1].Version >= rule.Version && tagParam(prev[n-1], paramInputState) == state,
+		n > 0 && prev[n-1].State == "ok" && s.v.discarded.has(discardedKey(rule.ID, kindUnderlying, sym, s.day), hash):
+		s.usable++
+	default:
+		s.build(co)
+		o := s.reading(name, co)
+		if state != "" {
+			o.params = append(o.params, valuationTag(paramMissingInput, inputName(need.key)), valuationTag(paramInputState, state))
+		}
+		s.store(name, sym, co.source, hash, o)
+	}
+	what := fmt.Sprintf("computefigures: %s of %s on %s", name, sym, s.day)
+	switch {
+	case !need.lacking:
+	case state != "":
+		s.fail(contracts.NoValue, fmt.Errorf("%s: %s is %s: %w", what, inputName(need.key), state, errMissingInput))
+	default:
+		s.fail(contracts.Retryable, fmt.Errorf("%s is waiting on %s: %w", what, inputName(need.key), errMissingInput))
+	}
+}
+
+// build fills the filings of co, once, when a reading of the company is due.
+func (s *valuationState) build(co *valuationCompany) {
+	if co.built {
+		return
+	}
+	co.built = true
+	co.std = s.v.deps.StandardOf(co.facts)
+	if co.std == "" {
+		co.refused = []string{valuationNoStandard}
+		return
+	}
+	co.res = s.v.deps.BuildFilings(co.facts, s.day, co.std)
+}
+
+// company reads the facts of the issuer.
 func (s *valuationState) company(issuer string) (*valuationCompany, error) {
 	source := valuationSourceOf(issuer)
 	facts, err := s.v.deps.Facts.FactsFiledBy(s.ctx, source, issuer, s.day)
@@ -217,14 +284,7 @@ func (s *valuationState) company(issuer string) (*valuationCompany, error) {
 		lines = append(lines, strings.Join([]string{f.DocID, f.Taxonomy, f.Concept, f.Unit, f.Value,
 			f.Filed.Format(dayLayout), f.PeriodEnd.Format(dayLayout), periodStart(f)}, "|"))
 	}
-	co := &valuationCompany{rowsHash: hashLines(lines), source: source}
-	co.std = s.v.deps.StandardOf(facts)
-	if co.std == "" {
-		co.refused = []string{valuationNoStandard}
-		return co, nil
-	}
-	co.res = s.v.deps.BuildFilings(facts, s.day, co.std)
-	return co, nil
+	return &valuationCompany{rowsHash: hashLines(lines), source: source, facts: facts}, nil
 }
 
 func periodStart(f contracts.FundamentalFact) string {
@@ -328,13 +388,13 @@ func valuationItems(unit string, group string, items []valuationItem) valuationO
 }
 
 // store writes the reading as the next rev; an equal state, reason and rows hash of the newest rev is skipped.
-func (s *valuationState) store(name, sym string, co *valuationCompany, o valuationOut) {
+func (s *valuationState) store(name, sym, source, hash string, o valuationOut) {
 	rule := s.v.vrule[name]
 	rec := contracts.ReadingRecord{
 		Name: rule.ID, Version: rule.Version, SubjectKind: kindUnderlying, Subject: sym,
 		Day: dateOf(s.day), Currency: o.ccy, Origin: "compute_figures", Cutoff: slotName,
 		JobRunID:   uuid.NewSHA1(uuid.NameSpaceOID, []byte(string(s.day)+"|"+s.v.m.ID+"|"+slotName)).String(),
-		RecordedAt: s.v.clk.Now().UTC(), RowsSha256: co.rowsHash, Rev: 1,
+		RecordedAt: s.v.clk.Now().UTC(), RowsSha256: hash, Rev: 1,
 	}
 	setString(&rec.Unit, o.unit)
 	if o.missing {
@@ -344,7 +404,7 @@ func (s *valuationState) store(name, sym string, co *valuationCompany, o valuati
 		rec.State, rec.Value = "ok", o.value
 	}
 	e := grow(&rec.Inputs)
-	e.InputTable, e.Keys, e.CodeVersion, e.ConventionVersion = valuationFactsTable, []string{co.source}, rule.Hash, rule.Convention
+	e.InputTable, e.Keys, e.CodeVersion, e.ConventionVersion = valuationFactsTable, []string{source}, rule.Hash, rule.Convention
 	for _, p := range o.params {
 		e := grow(&rec.Parameters)
 		e.Param, e.ValueNum, e.ValueTag = p.name, p.num, p.tag
@@ -370,6 +430,7 @@ func (s *valuationState) store(name, sym string, co *valuationCompany, o valuati
 		if p.State == "ok" && rec.State == "missing_input" {
 			slog.Warn("computefigures: the earlier ok is kept against a missing reading", "name", rec.Name,
 				"subject", rec.Subject, "day", string(s.day))
+			s.v.discarded.put(discardedKey(rec.Name, rec.SubjectKind, rec.Subject, s.day), hash)
 			s.usable++
 			return
 		}
@@ -393,4 +454,18 @@ func valuationParamsText(ps []param) string {
 		b.WriteString(q.name + "=" + tag + ";")
 	}
 	return b.String()
+}
+
+// outranks reports that e is to be the error of a run rather than cur: a retryable one over any other, and any over
+// none or a settled missing one (NoValue).
+func outranks(e, cur contracts.TypedError) bool {
+	switch {
+	case cur == nil:
+		return true
+	case cur.Kind() == contracts.Retryable:
+		return false
+	case cur.Kind() == contracts.NoValue:
+		return e.Kind() != contracts.NoValue
+	}
+	return e.Kind() == contracts.Retryable
 }
