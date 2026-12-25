@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 )
 
 // reasonSlot is the reason of a slot check in its log line.
@@ -57,9 +58,31 @@ func (t *ticker) lastStart(jobIDs []string, now, until time.Time) bool {
 	})
 }
 
+// withRetry is the wake-up up, nil when there is none, made to check the jobs jobIDs no later than retry; changed
+// is false when up already does, as a full check does.
+func withRetry(up *wakeUp, retry time.Time, jobIDs []string) (next wakeUp, changed bool) {
+	earlier := up != nil && !retry.Before(up.at)
+	if earlier && !up.req.Targeted {
+		return wakeUp{}, false
+	}
+	next = wakeUp{at: retry, reason: reasonRetry, req: shared.Request{Targeted: true}}
+	if up != nil {
+		next.req.Today, next.req.Jobs = up.req.Today, slices.Clone(up.req.Jobs)
+	}
+	if earlier {
+		next.at, next.reason = up.at, up.reason
+	}
+	for _, id := range jobIDs {
+		if !slices.Contains(next.req.Jobs, id) {
+			next.req.Jobs = append(next.req.Jobs, id)
+		}
+	}
+	return next, true
+}
+
 // checkSlot is the worker task of a slot check. It syncs no gaps and keeps the wake-up of the last full check,
 // which syncs them. A key left missing (an error, a held lock, a retryable run) is run again by the next start of
-// its job; with no start within retryEvery, a full check is asked for then, unless one is due earlier.
+// its job; with no start within retryEvery, the job is checked then, or with the wake-up that is due earlier.
 func (t *ticker) checkSlot(ctx context.Context, day contracts.Day, jobIDs []string) {
 	c, ok := t.rec.(slotChecker)
 	if !ok {
@@ -72,12 +95,14 @@ func (t *ticker) checkSlot(ctx context.Context, day contracts.Day, jobIDs []stri
 	}
 	now := t.clk.Now()
 	up := t.wakeAt.Load()
-	if retry := now.Add(retryEvery); t.lastStart(jobIDs, now, retry) && (up == nil || retry.Before(up.at)) {
-		up = &wakeUp{at: retry, reason: reasonRetry}
-		t.wakeAt.Store(up)
-		select {
-		case t.wake <- struct{}{}:
-		default:
+	if t.lastStart(jobIDs, now, now.Add(retryEvery)) {
+		if next, changed := withRetry(up, now.Add(retryEvery), jobIDs); changed {
+			up = &next
+			t.wakeAt.Store(up)
+			select {
+			case t.wake <- struct{}{}:
+			default:
+			}
 		}
 	}
 	next, ok := t.nextSlot(now)

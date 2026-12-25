@@ -108,6 +108,29 @@ func inputsState(
 	return "", wait
 }
 
+// feedsOf are, by job id, the other jobs of the plan whose keys the keys of the job read.
+func feedsOf(p plan) map[string]map[string]bool {
+	feeds := map[string]map[string]bool{}
+	for _, k := range p.keys {
+		job := p.job[k]
+		d, ok := job.(inputDeclarer)
+		if !ok {
+			continue
+		}
+		for _, in := range d.Inputs(k) {
+			from := p.job[in]
+			if from == nil || from.ID() == job.ID() {
+				continue
+			}
+			if feeds[job.ID()] == nil {
+				feeds[job.ID()] = map[string]bool{}
+			}
+			feeds[job.ID()][from.ID()] = true
+		}
+	}
+	return feeds
+}
+
 func containsKey(keys []contracts.ExpectedKey, k contracts.ExpectedKey) bool {
 	return slices.Contains(keys, k)
 }

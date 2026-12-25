@@ -87,6 +87,7 @@ func New(fence store.Fence, sched store.SchedulerLedger, ops store.OpsLedger, ca
 type turn struct {
 	reconcile bool
 	reason    string // why a reconcile turn runs
+	req       shared.Request
 	probe     bool
 	day       contracts.Day
 	slot      []string // the jobs of a slot check; never set with reconcile
@@ -116,6 +117,7 @@ type ticker struct {
 	refreshedDay contracts.Day
 	// written are the job states of the last successful write; nil before it.
 	written *[]store.JobState
+	fullOn  contracts.Day // the UTC date of the last full check that succeeded
 	// memo holds the calendar answers of the refreshes since memoAt, for one day and refreshEvery at most.
 	memo   memoCalendar
 	memoAt time.Time
@@ -305,6 +307,7 @@ func (t *ticker) loop(ctx context.Context, start time.Time, first string) error 
 			}
 		}
 		tn := turn{reconcile: reconcile, reason: reason, probe: tickDue, day: dayOf(now), slot: slot, console: reason == "" && t.turner != nil}
+		tn.req = t.request(mark, now, firstCheck)
 		if !t.submit(tn) {
 			skipped = reason != ""
 			continue
@@ -452,7 +455,7 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 		was := t.disabledCopy()
 		t.probe(ctx)
 		if len(t.disabled) < len(was) { // a job is back: look at what it is missing
-			tn.reconcile, tn.reason = true, reasonRetry
+			tn.reconcile, tn.reason, tn.req = true, reasonRetry, shared.Request{}
 			t.wakeAt.Store(nil)
 		} else if !maps.Equal(was, t.disabled) {
 			t.refreshedAt = time.Time{} // write the new reason
@@ -465,7 +468,7 @@ func (t *ticker) runTurn(ctx context.Context, tn turn) {
 	}
 	if tn.reconcile {
 		started := t.clk.Now()
-		wctx, walk := shared.WithWalk(ctx)
+		wctx, walk := t.walkFor(ctx, tn)
 		failed := t.reconcileAndSync(wctx, tn.day)
 		t.finishCheck(tn.reason, started, failed, walk)
 	} else if len(tn.slot) > 0 {
@@ -668,10 +671,7 @@ func (t *ticker) reconcileAndSync(ctx context.Context, day contracts.Day) (faile
 		return err != nil
 	}
 	if haveCursor {
-		for _, d := range t.walked(ctx, cursor, day) {
-			if shared.WalkOf(ctx).Skipped(d) {
-				continue
-			}
+		for _, d := range t.daysToSync(ctx, cursor, day) {
 			sctx, cancel := context.WithTimeout(ctx, syncTimeout)
 			_ = t.gaps.Sync(sctx, d, t.disabledCopy())
 			cancel()

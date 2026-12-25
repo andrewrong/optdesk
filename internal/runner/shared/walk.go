@@ -2,24 +2,49 @@ package shared
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
-// Walk is what one Reconcile reports of the days it went over: how many it checked and which it left out as
+// Request is what the caller of a Reconcile asks it to look at. The zero value asks for a full check.
+type Request struct {
+	// Targeted asks to check only what waits and is due now; a reconciler that remembers nothing to target checks
+	// everything.
+	Targeted bool
+	// Today asks a targeted check to check the whole of the call's day too.
+	Today bool
+	// Jobs are jobs a targeted check looks at on the call's day too.
+	Jobs []string
+}
+
+// Waiting is the earliest thing a later check waits for. Dataset and Key are empty when it is a whole job or day.
+type Waiting struct {
+	Job, Dataset, Key, Reason string
+	Day                       contracts.Day
+}
+
+// Walk carries the Request of one Reconcile and what it reports: the days it checked and which it left out as
 // settled. It travels in the context of the call, so that a reconciler which wraps another passes it on.
 type Walk struct {
-	mu      sync.Mutex
-	checked int
-	skipped map[contracts.Day]bool
+	req      Request
+	mu       sync.Mutex
+	targeted bool
+	checked  map[contracts.Day]bool
+	skipped  map[contracts.Day]bool
+	jobs     map[string]bool
+	waiting  *Waiting
 }
 
 type walkKey struct{}
 
-// WithWalk returns a context under which a Reconcile reports into the returned Walk.
-func WithWalk(ctx context.Context) (context.Context, *Walk) {
-	w := &Walk{}
+// WithWalk returns a context under which a Reconcile does a full check and reports into the returned Walk.
+func WithWalk(ctx context.Context) (context.Context, *Walk) { return WithRequest(ctx, Request{}) }
+
+// WithRequest is WithWalk for a Reconcile asked for req.
+func WithRequest(ctx context.Context, req Request) (context.Context, *Walk) {
+	w := &Walk{req: req}
 	return context.WithValue(ctx, walkKey{}, w), w
 }
 
@@ -29,14 +54,113 @@ func WalkOf(ctx context.Context) *Walk {
 	return w
 }
 
-// Check records a day that is checked.
-func (w *Walk) Check() {
+// Request is what was asked for.
+func (w *Walk) Request() Request {
+	if w == nil {
+		return Request{}
+	}
+	return w.req
+}
+
+// Target records that the check was a targeted one.
+func (w *Walk) Target() {
 	if w == nil {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.checked++
+	w.targeted = true
+}
+
+// Targeted reports whether the check was a targeted one.
+func (w *Walk) Targeted() bool {
+	if w == nil {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.targeted
+}
+
+// Check records a day that is checked.
+func (w *Walk) Check(day contracts.Day) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.checked == nil {
+		w.checked = map[contracts.Day]bool{}
+	}
+	w.checked[day] = true
+}
+
+// Days are the days checked, in order.
+func (w *Walk) Days() []contracts.Day {
+	if w == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []contracts.Day
+	for d := range w.checked {
+		out = append(out, d)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Plan records jobs a targeted check looked at.
+func (w *Walk) Plan(jobIDs ...string) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.jobs == nil {
+		w.jobs = map[string]bool{}
+	}
+	for _, id := range jobIDs {
+		w.jobs[id] = true
+	}
+}
+
+// Jobs are the jobs recorded by Plan, in order.
+func (w *Walk) Jobs() []string {
+	if w == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []string
+	for id := range w.jobs {
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Wait records the earliest thing the next check waits for.
+func (w *Walk) Wait(on Waiting) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.waiting = &on
+}
+
+// Waiting is what Wait recorded; ok false when nothing was.
+func (w *Walk) Waiting() (on Waiting, ok bool) {
+	if w == nil {
+		return Waiting{}, false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.waiting == nil {
+		return Waiting{}, false
+	}
+	return *w.waiting, true
 }
 
 // Skip records a day that is left out as settled.
@@ -69,5 +193,5 @@ func (w *Walk) Counts() (checked, skipped int) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.checked, len(w.skipped)
+	return len(w.checked), len(w.skipped)
 }
