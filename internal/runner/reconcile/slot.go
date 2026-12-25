@@ -28,7 +28,7 @@ func (r *reconciler) CheckSlot(ctx context.Context, day contracts.Day, jobIDs []
 		return nil
 	}
 	pr := *r
-	pr.jobs = r.jobsAround(jobIDs)
+	pr.jobs = r.jobsAround(jobIDs, nil)
 	p, err := pr.plan(ctx, day, sess)
 	if err != nil {
 		return err
@@ -69,9 +69,10 @@ func keepOpen(dc *dayCtx, launched <-chan struct{}, spawn runner.Spawn) runner.S
 	}
 }
 
-// jobsAround are the jobs ids, those that run after them, and the upstreams of all of these: what the runs of
-// ids and the dependents they trigger need in the plan of the day. The order is that of r.jobs.
-func (r *reconciler) jobsAround(ids []string) []contracts.Job {
+// jobsAround are the jobs ids, those that run after them, and the upstreams and the input jobs (feeds, by job
+// id) of all of these: what the runs of ids and the dependents they trigger need in the plan of the day. The
+// order is that of r.jobs.
+func (r *reconciler) jobsAround(ids []string, feeds map[string]map[string]bool) []contracts.Job {
 	in := map[string]bool{}
 	for _, id := range ids {
 		in[id] = true
@@ -89,11 +90,15 @@ func (r *reconciler) jobsAround(ids []string) []contracts.Job {
 			in[j.ID()] = true
 		}
 	})
-	grow(func(j contracts.Job, after []string) { // upstream
+	grow(func(j contracts.Job, after []string) { // upstream and input
+		if !in[j.ID()] {
+			return
+		}
 		for _, up := range after {
-			if in[j.ID()] {
-				in[up] = true
-			}
+			in[up] = true
+		}
+		for from := range feeds[j.ID()] {
+			in[from] = true
 		}
 	})
 	return slices.DeleteFunc(slices.Clone(r.jobs), func(j contracts.Job) bool { return !in[j.ID()] })
