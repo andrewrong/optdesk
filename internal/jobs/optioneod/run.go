@@ -46,6 +46,8 @@ type job struct {
 	putter ContractWriter         // nil: a contract resolved at run time is not written to option_contract; set by WithContracts
 	// calendar gives the session close for a close-anchored slot; nil: such a run is never early. Set by WithCalendar.
 	calendar clock.Calendar
+	// history reads the stored rows of earlier sessions; nil: a silent contract stays unanswered. Set by WithHistory.
+	history store.OptionEodReader
 
 	cal         string
 	open, close time.Duration
@@ -119,19 +121,21 @@ func (j *job) root(symbol string) string {
 	return j.sym.OSIRoot(symbol)
 }
 
-// MissingRateMax is the largest share of the expected contracts that may be missing for a key to be present
-// (manifest missing_rate_max). A job without a stored-contract list expects none, so it declares no rule.
+// MissingRateMax is the largest share of the expected contracts that may be missing for a key to be present: what
+// answered_share leaves. A job without the rule leaves none.
 func (j *job) MissingRateMax() float64 {
-	if j.stored == nil {
+	if j.m.AnsweredShare == 0 {
 		return 0
 	}
-	return j.m.MissingRateMax
+	return 1 - j.m.AnsweredShare
 }
 
 // ID is the job id of the manifest.
 func (j *job) ID() string { return j.m.ID }
 
-// Run collects the keys of day: it stops with Retryable once budget_minutes have passed, keeping the rows written.
+// Run collects the keys of day: once budget_minutes have passed it asks no more, keeping the rows written, and a key of
+// which nothing was pulled is Retryable. A stock left under the answered share ends for good (underShareError) once its
+// unanswered contracts were asked again; until then the key is Retryable.
 func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	now := j.clk.Now()
 	// The broker answers for the present only: a day other than the clock's local date cannot be collected.
@@ -158,6 +162,14 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 			return res
 		}
 	}
+	if res.Err == nil && len(r.short) > 0 && !early {
+		under := &underShareError{share: j.m.AnsweredShare, stocks: r.short}
+		res.Err = under
+		if r.notAsked {
+			res.Err = newErr(contracts.Retryable, "option_eod: under the answered share %.2f and not all asked again "+
+				"(broker unavailable, budget spent or rows not stored): %s", under.share, strings.Join(under.stocks, ", "))
+		}
+	}
 	if early && res.Err == nil {
 		res.Err = newErr(contracts.Retryable, "option_eod: %s: the run started before the slot %s; its rows are stored under their own capture, "+
 			"the key stays open for the scheduled run", reasonBeforeSlot, j.m.Slot)
@@ -178,6 +190,9 @@ type runState struct {
 	runtime map[int64]struct{}
 	underID int64               // instrument id of the underlying of the key being run
 	gaps    map[string][]string // symbol -> bracketGaps of its chain, set by pairs
+	short   []string            // the stocks under the answered share, with their ratio
+	// notAsked is set when a stock of short still has a contract the extra ask did not reach: the key runs again.
+	notAsked bool
 }
 
 // checkBudget is read before every broker call.
@@ -258,16 +273,41 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 	var tl tally
 	tl.gaps = r.gapsOf(u.Symbol)
 	tl.expect(r.j, r.expected, listed)
-	var chunkErr contracts.TypedError
-	for i := 0; i < len(listed); i += r.j.m.Chunk {
-		end := min(i+r.j.m.Chunk, len(listed))
-		if chunkErr = r.chunk(ctx, u, undID, price, own, priceTs, capture, listed[i:end], res, &tl); chunkErr != nil {
-			break
-		}
+	chunkErr := r.pull(listed, &tl, func(cs []broker.Contract, into *contracts.JobResult) contracts.TypedError {
+		return r.chunk(ctx, u, undID, price, own, priceTs, capture, cs, into, &tl)
+	}, res)
+	tl.tallyAnswers(listed, r.j.m.AnsweredShare > 0)
+	if r.j.m.AnsweredShare > 0 && chunkErr == nil {
+		r.settleShare(u, res, before, tl.answers)
+	} else {
+		r.settle(res, before, &tl)
 	}
-	r.settle(res, before, &tl)
 	r.writeReasons(ctx, k, &tl)
 	return chunkErr
+}
+
+// pull asks the contracts of a key in chunks through ask and then, for a stock under the answered share, its unanswered
+// contracts once more. The error is the one that ends the key before its share can be judged.
+func (r *runState) pull(listed []broker.Contract, tl *tally,
+	ask func([]broker.Contract, *contracts.JobResult) contracts.TypedError, res *contracts.JobResult) contracts.TypedError {
+	tl.answers = newAnswers(listed)
+	for i := 0; i < len(listed); i += r.j.m.Chunk {
+		end := min(i+r.j.m.Chunk, len(listed))
+		tl.unasked = false
+		if err := ask(listed[i:end], res); err != nil {
+			if r.pulledInPart(tl) {
+				continue // its contracts are unanswered: the share of the stock is judged, the key is not run again
+			}
+			return err
+		}
+	}
+	if tl.answers.under(r.j.m.AnsweredShare) {
+		// The counts of this round are not added to res: settleShare sets those of the key.
+		tl.answers.notAsked = !r.askAgain(listed, tl, func(cs []broker.Contract) contracts.TypedError {
+			return ask(cs, &contracts.JobResult{})
+		})
+	}
+	return nil
 }
 
 // storeContract writes the contract c, whose instrument is id, to option_contract when listed resolved it at run time
@@ -492,17 +532,15 @@ func (r *runState) underlyingID(ctx context.Context, u underlying) (int64, contr
 	return id, nil
 }
 
-// chunk resolves the instruments of cs, asks their quotes and writes the rows; price is the row's underlying_price
-// (see withUnderlyingPrice for own).
-func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price float64, own bool, priceTs *time.Time,
-	capture jobs.CaptureID, cs []broker.Contract,
-	res *contracts.JobResult, tl *tally) contracts.TypedError {
+// bind resolves the instruments of cs and returns the ids and the contracts of those the store took; a refused one is
+// left out and noted in tl.
+func (r *runState) bind(ctx context.Context, u underlying, cs []broker.Contract, tl *tally) ([]int64, []broker.Contract, contracts.TypedError) {
 	ids := make([]int64, 0, len(cs))
 	kept := make([]broker.Contract, 0, len(cs))
 	for _, c := range cs {
 		osi, err := osiSymbolWith(c, osiRootOf(c.TradingClass, r.j.root(c.Symbol)))
 		if err != nil {
-			return asTyped(err, contracts.Permanent)
+			return nil, nil, asTyped(err, contracts.Permanent)
 		}
 		mic := u.MIC
 		if r.j.m.isStock(u) {
@@ -519,23 +557,38 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 			if errors.As(err, &te) && te.Kind() == contracts.Permanent {
 				r.j.log().Warn("optioneod: contract skipped, instrument refused", "osi", osi, "err", err.Error())
 				tl.skip(osi, err.Error())
+				tl.answers.refuse(c.ConID)
 				continue
 			}
-			return asTyped(err, contracts.Permanent)
+			return nil, nil, asTyped(err, contracts.Permanent)
 		}
 		r.storeContract(ctx, u, c, id)
 		ids = append(ids, id)
 		kept = append(kept, c)
+	}
+	return ids, kept, nil
+}
+
+// chunk resolves the instruments of cs, asks their quotes and writes the rows; price is the row's underlying_price
+// (see withUnderlyingPrice for own).
+func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price float64, own bool, priceTs *time.Time,
+	capture jobs.CaptureID, cs []broker.Contract,
+	res *contracts.JobResult, tl *tally) contracts.TypedError {
+	ids, kept, terr := r.bind(ctx, u, cs, tl)
+	if terr != nil {
+		return terr
 	}
 	cs = kept
 	if len(cs) == 0 {
 		return nil
 	}
 	if terr := r.checkBudget(); terr != nil {
+		tl.unasked = true
 		return terr
 	}
 	qs, err := r.j.b.Snapshot(ctx, broker.KindOptionEod, cs)
 	if err != nil {
+		tl.unasked = true
 		return asTyped(err, contracts.Permanent)
 	}
 	if len(qs) != len(cs) {
@@ -545,19 +598,23 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 	usable := 0
 	for i, q := range qs {
 		rows[i] = withUnderlyingPrice(mapRow(q, ids[i], undID, r.dayTime, capture, u.Currency), price, own, priceTs)
+		if r.j.m.AnsweredShare > 0 {
+			markAnswered(q, &rows[i])
+		}
 		if rows[i].Status == statusOK {
 			usable++
 		}
 	}
+	r.markUnquoted(ctx, rows, tl)
 	if err := r.j.w.InsertOptionEod(ctx, rows); err != nil {
 		res.Usable = 0
 		return asTyped(err, contracts.Retryable)
 	}
+	if tl.answers == nil {
+		tl.answers = newAnswers(cs)
+	}
 	for i, q := range qs {
-		tl.add(q, rows[i].Status)
-		if rows[i].Status == statusOK {
-			tl.collect(cs[i].ConID)
-		}
+		tl.answers.add(cs[i].ConID, q, rows[i])
 	}
 	res.Returned += len(rows)
 	res.Usable += usable

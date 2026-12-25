@@ -110,7 +110,7 @@ func ivFillSets() []fillSet {
 	var out []fillSet
 	for _, m := range marketsOf(jobIvHistory) {
 		out = append(out, fillSet{dataset: readingsDataset, view: ivView, calendar: m.Calendar, job: m.ID, planned: true,
-			checkMarks: true})
+			noValue: presence.IvIbkrNoValue, checkMarks: true})
 	}
 	return out
 }

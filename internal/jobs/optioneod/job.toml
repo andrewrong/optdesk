@@ -17,8 +17,11 @@ buy_low = "0.80"
 buy_high = "1.05"
 chunk = 50
 budget_minutes = 8
-# Largest share of the expected contracts (stored, not retired, inside the scope) that may be missing for the key to be present.
-missing_rate_max = 0.01
+# A stock whose answered contracts (a bid, an ask or a last price, no quote at all, or not listed) reach this share of
+# its contracts is done. The unanswered contracts of a stock under it are asked once more, then the key ends. Trial.
+answered_share = 0.95
+# A contract with no field at all and no bid or ask in the stored rows of this many trading days is one nobody quotes. Trial.
+history_days = 5
 freeze_after = "1615"
 option_price_increment = "0.01"
 
