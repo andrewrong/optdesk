@@ -7,6 +7,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
 
@@ -149,8 +150,12 @@ func (h *consoleHost) claim(ctx context.Context, r jobrequest.Row) (claimed bool
 	return claimed, err
 }
 
-// finish ends a request under a context that the stop of the turn does not cancel, with the 30 s limit.
+// finish ends a request under a context that the stop of the turn does not cancel, with the 30 s limit. After a
+// lost fence it writes nothing and reports false: the next holder of the fence ends the request.
 func (h *consoleHost) finish(ctx context.Context, id int64, s jobrequest.State, reason string, lines []jobrequest.KeyLine) bool {
+	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
+		return false
+	}
 	c, cancel := clockTimeout(context.WithoutCancel(ctx), h.clk, finishTimeout)
 	defer cancel()
 	if err := h.q.Finish(c, id, s, reason, lines, h.clk.Now()); err != nil {
@@ -167,6 +172,9 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 		ctx = context.WithValue(ctx, manualRunKey{}, true)
 	}
 	out := h.execute(ctx, r.Request, jobs, bf)
+	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
+		return // the request stays running: Start of the next holder of the fence ends it
+	}
 	written := h.finish(ctx, r.ID, out.state, out.reason, out.lines)
 	h.fillFinished(ctx, r.ID, out) // also when the end is not written: the job has run
 	if !written {

@@ -9,13 +9,13 @@ import (
 const flushLimit = 3 * time.Second
 
 // flush passes the rows added since the last call to Flush. After a cancel only the final call writes, once, through
-// a context that is not cancelled and ends after flushLimit. A Flush error is kept in st.err and ends the run.
+// a context that is not cancelled and ends after flushLimit; after a lost fence it writes nothing. A Flush error is kept in st.err and ends the run.
 func (c *Core) flush(ctx context.Context, st *runState, final bool) {
 	if c.Flush == nil || st.err != nil || st.flushed == len(st.rows) {
 		return
 	}
 	if ctx.Err() != nil {
-		if !final {
+		if !final || fenceLost(ctx) != nil {
 			return
 		}
 		var cancel context.CancelFunc

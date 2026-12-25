@@ -688,6 +688,7 @@ func (r *reconciler) run(
 // clock until release is called. A failed renewal cancels the returned context and its
 // error becomes the result of the call. release stops the renewal and frees the lease even
 // when ctx was cancelled (a drain); it sets *errp when the call had no error of its own.
+// After a lost fence only a backfill's lease is freed, see releaseLease.
 func (r *reconciler) holdLease(ctx context.Context, owner string) (context.Context, func(errp *error), error) {
 	lease, err := r.ledger.Acquire(ctx, owner, leaseTTL)
 	if err != nil {
@@ -719,9 +720,20 @@ func (r *reconciler) holdLease(ctx context.Context, owner string) (context.Conte
 		cancel()
 		mu.Lock()
 		defer mu.Unlock()
-		_ = r.ledger.Release(wctx, lease)
+		r.releaseLease(ctx, lease)
 		if renewErr != nil && *errp == nil {
 			*errp = renewErr
 		}
 	}, nil
+}
+
+// releaseLease frees lease, also under a cancelled ctx. After a lost fence the lease of the shared owner stays:
+// another scheduler may hold the fence and that lease by now, and the next holder renews it under the same name.
+// A backfill's owner is random, so its release can delete no lease but its own, which would otherwise keep the
+// next holder out until it expires.
+func (r *reconciler) releaseLease(ctx context.Context, lease store.Lease) {
+	if lease.Owner == owner && errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
+		return
+	}
+	_ = r.ledger.Release(context.WithoutCancel(ctx), lease)
 }

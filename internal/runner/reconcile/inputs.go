@@ -2,11 +2,13 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
@@ -35,6 +37,9 @@ func waitingRun(day contracts.Day, key contracts.ExpectedKey) store.Run {
 func (k *keyRunner) preflight(
 	ctx, wctx context.Context, job contracts.Job, day contracts.Day, key contracts.ExpectedKey, attempt int, now time.Time,
 ) (rec store.Run, done bool, err error) {
+	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
+		return store.Run{}, true, shared.ErrFenceLost // nothing is written without the fence, not even the start row
+	}
 	why := k.unfillable(ctx, job, day, key, now)
 	if why == "" {
 		var wait bool

@@ -30,9 +30,7 @@ const (
 	reasonOrderedStop = "ordered_stop"
 	// defaultRunBound is the run bound of a job that has no Bounded method.
 	defaultRunBound = 30 * time.Minute
-)
 
-const (
 	// reasonUpstreamMissing marks a run of a dependent whose upstream was not ok for the day when it started
 	// (Decision 6 of docs/design/console-run-lock.md). A run that ended ok may carry it.
 	reasonUpstreamMissing = "upstream_missing"
@@ -120,6 +118,9 @@ func (k *keyRunner) RunKey(
 	console := cutNow && consoleCut(context.Cause(runCtx))
 	ordered := cutNow && errors.Is(context.Cause(runCtx), shared.ErrOrderedStop)
 	stop()
+	if errors.Is(context.Cause(runCtx), shared.ErrFenceLost) {
+		return rec, shared.ErrFenceLost // the row stays running: the next start closes it as a planned stop
+	}
 	// Stored whatever became of this run, so a cut run marks them too.
 	if err := k.markRecovered(wctx, job); err != nil {
 		return rec, err
