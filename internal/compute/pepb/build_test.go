@@ -59,6 +59,11 @@ func baseFacts() []contracts.FundamentalFact {
 	}
 }
 
+// smallEquity is baseFacts with equity 500, so that PB (close/5) does not round to 0.0 at a close of 1.
+func smallEquity() []contracts.FundamentalFact {
+	return append(baseFacts()[:2], equity("k1", "2023-02-01", "2022-12-31", "500"))
+}
+
 // series is n consecutive calendar-day bars from `from`, the close of day i being closeOf(i).
 func series(from string, n int, closeOf func(i int) string) []contracts.PriceBar {
 	out := make([]contracts.PriceBar, n)
@@ -228,7 +233,7 @@ func TestPercentileRoundsHalfUpAndSkipsBadCloses(t *testing.T) {
 func TestAtPercentileTextNamesLastDay(t *testing.T) {
 	t.Parallel()
 	// 400 bars from 2023-03-01: the window starts 2023-03-01 and the last bar is 2024-04-03.
-	r := runLast(baseFacts(), series("2023-03-01", 400, func(i int) string { return strconv.Itoa(i + 1) }))
+	r := runLast(smallEquity(), series("2023-03-01", 400, func(i int) string { return strconv.Itoa(i + 1) }))
 	for _, x := range []pepbapi.Reading{r.PE, r.PB} {
 		if len(x.At) != 2 {
 			t.Fatalf("%s: At = %d", x.Kind, len(x.At))
@@ -249,7 +254,7 @@ func TestPricePointsAtPercentile(t *testing.T) {
 	// closes 1 to 300, one per day: the 60th and the 150th sorted close are the 20th and 50th
 	// percentile by nearest rank.
 	bars := series("2023-03-01", 300, func(i int) string { return strconv.Itoa(i + 1) })
-	r := runLast(baseFacts(), bars)
+	r := runLast(smallEquity(), bars)
 	pe := r.PE
 	if len(pe.At) != 2 {
 		t.Fatalf("PE At = %d", len(pe.At))
@@ -266,10 +271,10 @@ func TestPricePointsAtPercentile(t *testing.T) {
 	}
 	check(pe.At[0], 20, "6.0", "60.00", "PE at the 20th percentile of 300 days since 2023-03-01: price 60.00 as of 2023-12-25 (history, not a buy price)")
 	check(pe.At[1], 50, "15.0", "150.00", "PE at the 50th percentile of 300 days since 2023-03-01: price 150.00 as of 2023-12-25 (history, not a buy price)")
-	// PB ratio = close/50; price = ratio x equity 5000 / 100 shares.
+	// PB ratio = close/5; price = ratio x equity 500 / 100 shares.
 	pb := r.PB
-	check(pb.At[0], 20, "1.2", "60.00", "PB at the 20th percentile of 300 days since 2023-03-01: price 60.00 as of 2023-12-25 (history, not a buy price)")
-	check(pb.At[1], 50, "3.0", "150.00", "PB at the 50th percentile of 300 days since 2023-03-01: price 150.00 as of 2023-12-25 (history, not a buy price)")
+	check(pb.At[0], 20, "12.0", "60.00", "PB at the 20th percentile of 300 days since 2023-03-01: price 60.00 as of 2023-12-25 (history, not a buy price)")
+	check(pb.At[1], 50, "30.0", "150.00", "PB at the 50th percentile of 300 days since 2023-03-01: price 150.00 as of 2023-12-25 (history, not a buy price)")
 
 	// Under 250 days there are no points and the text says why.
 	short := runLast(baseFacts(), series("2023-03-01", 100, flat("10")))
