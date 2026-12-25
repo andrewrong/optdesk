@@ -106,6 +106,14 @@ func valuationClosesOf(rd siteReaders) valuation_page.CloseReader {
 	return valuationCloses{ids: ids, bars: rd.bars}
 }
 
+// valuationFilingsOf is the fact reader of the site as the batch reader of filing days, nil (the gap
+// filings_unavailable) when the site opened none or it reads no filing days.
+func valuationFilingsOf(rd siteReaders) valuation_page.FilingReader {
+	f, _ := siteReaderOf[store.FactReader](rd, siteFactsKey)
+	r, _ := f.(valuation_page.FilingReader)
+	return r
+}
+
 // valuationPageInput is what the three views of valuation_page read, over reader (nil: the gap store_unavailable).
 // A failed read is the same gap and never a 500.
 func valuationPageInput(ctx context.Context, a *app, clk clock.Clock, rd siteReaders, reader valuation.Reader) (valuation_page.Input, error) {
@@ -115,6 +123,7 @@ func valuationPageInput(ctx context.Context, a *app, clk clock.Clock, rd siteRea
 	}
 	in := valuation_page.Input{
 		RunID: "ot-serve", Now: clk.Now().UTC(), Day: day, Calc: valuelines.New(), Closes: valuationClosesOf(rd),
+		Filings: valuationFilingsOf(rd),
 	}
 	if reader != nil {
 		st, err := reader.Current(ctx)

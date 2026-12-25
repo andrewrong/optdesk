@@ -77,7 +77,8 @@ var accessRegistry = map[string]roleAccess{
 			"rd.base_fact_other_r1", "rd.base_fact_account_r1", "rd.recon_latest_r1", "rd.job_run_r1", "rd.job_usual_r1",
 			"rd.stock_id_r1", "rd.data_check_run_r1", "rd.data_finding_r1", "rd.gateway_state_r1",
 			"rd.observation_view_r1", "rd.vol_priority_r1", "rd.vol_source_day_r1", "rd.option_capture_exclusion_r1",
-			"rd.spot_price_r1", "rd.option_contract_r1", "rd.fill_progress_r1",
+			"rd.spot_price_r1", "rd.option_contract_r1", "rd.fill_progress_r1", "rd.master_filing_r1",
+			"rd.master_holding_r1",
 		},
 	},
 	roleLoader: {

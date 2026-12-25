@@ -34,6 +34,23 @@ var (
 	mismatchLimit = decimal.RequireFromString("0.25") // [T], a trial value of Decision 11
 )
 
+// maxSharesAgeDays is how many days the cover count may be filed before the report it is used with.
+const maxSharesAgeDays = 400
+
+// sicCommodityTrust is the SIC code of commodity contracts brokers and dealers, which the SEC gives
+// to commodity trusts such as gold trusts.
+const sicCommodityTrust = "6221"
+
+// commodityTrust says a stored SIC fact of the subject is that of a commodity trust.
+func commodityTrust(facts []contracts.FundamentalFact) bool {
+	for _, f := range facts {
+		if f.Taxonomy == "sec" && f.Concept == "StandardIndustrialClassification" && f.Value == sicCommodityTrust {
+			return true
+		}
+	}
+	return false
+}
+
 // pf is one stored fact with its dates and value parsed.
 type pf struct {
 	taxonomy, concept, unit, form, doc string
@@ -278,6 +295,10 @@ func reasonWords(kind, reason string) string {
 		return kind + ": share count jumped, no figure before it"
 	case "share_count_mismatch":
 		return kind + ": share count differs from the diluted count"
+	case "share_count_implausible":
+		return kind + ": ratio rounds to zero, share count looks wrong"
+	case "not_a_company":
+		return kind + ": not a company (fund or commodity trust)"
 	}
 	return kind + ": " + reason
 }

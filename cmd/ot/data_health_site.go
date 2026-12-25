@@ -154,7 +154,7 @@ func buildDataHealth(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 	}
 	src, _ := gatewaySourceOf(a)
 	return data_health_page.Build(ctx, data_health_page.Input{OptionOpen: optionReasonReader(rd),
-		Now: clk.Now().UTC(), Today: day, Cov: cov, Checks: checks, ReportLines: reportLinesOf(a), Jobs: dataHealthJobs(), Form: form,
+		Now: clk.Now().UTC(), Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a), Jobs: dataHealthJobs(), Form: form,
 		Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
 		Gaps: rd.gaps,
 	})
@@ -181,7 +181,7 @@ func dataHealthPageNamed(ctx context.Context, a *app) (pages.Page, func(), error
 	build := func(ctx context.Context, _ store.SeriesReader, day contracts.Day, now time.Time) ([]byte, error) {
 		cov, _ := siteReaderOf[coverage.Reader](rd, siteDataHealthKey)
 		checks, _ := siteReaderOf[finding.Reader](rd, siteDataHealthChecksKey)
-		return data_health_page.Build(ctx, data_health_page.Input{Now: now.UTC(), Today: day, Cov: cov, Checks: checks, ReportLines: reportLinesOf(a),
+		return data_health_page.Build(ctx, data_health_page.Input{Now: now.UTC(), Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a),
 			Jobs: dataHealthJobs(),
 			Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
 			OptionOpen: optionReasonReader(rd), Gaps: rd.gaps})

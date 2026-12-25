@@ -1,5 +1,6 @@
-// Package thirteenfpg is the Postgres implementation of thirteenf.Store over pgx, for the DSN line of the role
-// ot_w_fundamental. It inserts into and reads masters.filing, masters.filing_manager and masters.holding.
+// Package thirteenfpg is the Postgres implementation of thirteenf over pgx. The Store is for the DSN line of the role
+// ot_w_fundamental: it inserts into and reads masters.filing, masters.filing_manager and masters.holding. The
+// ViewReader is for the role ot_ro_pages: it reads the two rd.master_*_r1 views.
 package thirteenfpg
 
 import (
@@ -190,24 +191,32 @@ func (s *filingStore) read(ctx context.Context, key []any, doc *thirteenf.Docume
 		return false, err
 	}
 	err = s.db.Select(ctx, selectHoldings, key, func(sc scanner) error {
-		var h thirteenf.Holding
-		err := sc.Scan(&h.Issuer, &h.Class, &h.CUSIP, &h.ValueUSD, &h.Amount, &h.AmountType, &h.PutCall, &h.Discretion,
-			&h.OtherManagers, &h.VotingSole, &h.VotingShared, &h.VotingNone)
-		if len(h.OtherManagers) == 0 {
-			h.OtherManagers = nil
-		}
+		h, err := scanHolding(sc)
 		doc.Holdings = append(doc.Holdings, h)
 		return err
 	})
 	return err == nil, err
 }
 
-func scanFiling(sc scanner) (thirteenf.Filing, error) {
+// scanHolding reads the holding columns, after those of lead.
+func scanHolding(sc scanner, lead ...any) (thirteenf.Holding, error) {
+	var h thirteenf.Holding
+	err := sc.Scan(append(lead, &h.Issuer, &h.Class, &h.CUSIP, &h.ValueUSD, &h.Amount, &h.AmountType, &h.PutCall,
+		&h.Discretion, &h.OtherManagers, &h.VotingSole, &h.VotingShared, &h.VotingNone)...)
+	if len(h.OtherManagers) == 0 {
+		h.OtherManagers = nil
+	}
+	return h, err
+}
+
+// scanFiling reads the filing columns, and those of tail after them.
+func scanFiling(sc scanner, tail ...any) (thirteenf.Filing, error) {
 	var f thirteenf.Filing
 	var period, filed time.Time
 	var accepted *time.Time
-	err := sc.Scan(&f.CIK, &f.Accession, &f.Form, &period, &filed, &accepted, &f.IsAmendment, &f.AmendmentNo,
-		&f.AmendmentType, &f.ReportType, &f.ManagerName, &f.TableEntryTotal, &f.TableValueTotal, &f.FetchedAt)
+	err := sc.Scan(append([]any{&f.CIK, &f.Accession, &f.Form, &period, &filed, &accepted, &f.IsAmendment,
+		&f.AmendmentNo, &f.AmendmentType, &f.ReportType, &f.ManagerName, &f.TableEntryTotal, &f.TableValueTotal,
+		&f.FetchedAt}, tail...)...)
 	if err != nil {
 		return f, err
 	}
@@ -229,6 +238,15 @@ func (s *filingStore) Close() error { return s.db.Close() }
 // Open connects to the database named by dsn (the line of the role ot_w_fundamental, passed in by the caller). It
 // applies no migration.
 func Open(ctx context.Context, dsn string) (thirteenf.Store, error) {
+	pool, err := connect(ctx, dsn)
+	if err != nil {
+		return nil, err
+	}
+	return &filingStore{db: pgDB{pool: pool}}, nil
+}
+
+// connect opens a pool and checks that the database answers.
+func connect(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, permanent(fmt.Errorf("thirteenfpg: open: %w", err))
@@ -237,7 +255,7 @@ func Open(ctx context.Context, dsn string) (thirteenf.Store, error) {
 		pool.Close()
 		return nil, retryable(fmt.Errorf("thirteenfpg: ping: %w", err))
 	}
-	return &filingStore{db: pgDB{pool: pool}}, nil
+	return pool, nil
 }
 
 // pgDB is the pgx adapter of database.

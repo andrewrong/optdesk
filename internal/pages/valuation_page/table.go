@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/andrewrong/optdesk/internal/compute/valuelinesapi"
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/valuation"
 )
 
@@ -39,6 +40,7 @@ type rowJSON struct {
 	P           string     `json:"p"`
 	BuyPrice    string     `json:"buy_price"`
 	Status      string     `json:"status"`
+	StaleNote   string     `json:"stale_note"`
 }
 
 // BuildTable returns the JSON of page.valuation_page.v1, view table: one row per name of the union of every
@@ -53,8 +55,12 @@ func BuildTable(ctx context.Context, in Input) ([]byte, error) {
 	}
 	p.Rows = []rowJSON{}
 	if in.StateOK {
-		for _, e := range union(in) {
+		entries := union(in)
+		notes, stale := staleMarks(ctx, p, in, versionDates(entries))
+		p.StaleCount = stale
+		for _, e := range entries {
 			row, count := tableRow(ctx, p, in, e)
+			row.StaleNote = notes[e.Profile.CompanyKey]
 			p.Rows = append(p.Rows, row)
 			p.UnvaluedCount += count
 		}
@@ -131,6 +137,17 @@ func tableRow(ctx context.Context, p *pageJSON, in Input, e namedEntry) (rowJSON
 		row.Flags = &f
 	}
 	return row, 0
+}
+
+// versionDates are the version dates of the entries that have a current review, by company key.
+func versionDates(entries []namedEntry) map[string]contracts.Day {
+	out := map[string]contracts.Day{}
+	for _, e := range entries {
+		if e.Current != nil {
+			out[e.Profile.CompanyKey] = e.Current.VersionDate
+		}
+	}
+	return out
 }
 
 // zone is the text of a range of two lines.

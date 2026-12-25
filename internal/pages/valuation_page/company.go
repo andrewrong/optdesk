@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/valuation"
 )
 
@@ -62,6 +63,7 @@ type currentJSON struct {
 	Trigger     string     `json:"trigger"`
 	ChangeMemo  string     `json:"change_memo"`
 	Detail      detailJSON `json:"detail"`
+	StaleNote   string     `json:"stale_note"`
 }
 
 type historyJSON struct {
@@ -98,6 +100,8 @@ func BuildCompany(ctx context.Context, in Input) ([]byte, error) {
 	p.History = history(in)
 	if e.Current != nil {
 		p.Current = currentDoc(*e.Current)
+		notes, _ := staleMarks(ctx, p, in, map[string]contracts.Day{in.Company: e.Current.VersionDate})
+		p.Current.StaleNote = notes[in.Company]
 		fillLines(ctx, p, in, e)
 	}
 	return p.marshal()
