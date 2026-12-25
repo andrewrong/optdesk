@@ -4,12 +4,6 @@ package events
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"fmt"
-	"os"
-	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/store/pgtest"
@@ -19,8 +13,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
 )
-
-var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
 // newDatabase makes a throwaway database with the roles and the migrations of keysMigrations, dropped in t.Cleanup.
 func newDatabase(t *testing.T) string { return newDatabaseWith(t, keysMigrations) }
@@ -32,39 +24,7 @@ func newDatabaseWith(t *testing.T, files []string) string {
 	t.Helper()
 	pgtest.RequireTimescale(t)
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
-	if err != nil {
-		t.Fatalf("connect admin: %v", err)
-	}
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(682)`); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range keysRoles {
-		const create = `DO $$ BEGIN CREATE ROLE %s LOGIN PASSWORD '%s'; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`
-		if _, err := admin.Exec(ctx, fmt.Sprintf(create, r, pgtest.RolePassword)); err != nil {
-			t.Fatalf("create role %s: %v", r, err)
-		}
-	}
-	_, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock(682)`)
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	name := nonIdent.ReplaceAllString(strings.ToLower(t.Name()), "_")
-	if len(name) > 40 {
-		name = name[:40]
-	}
-	name += "_" + hex.EncodeToString(suffix)
-	if _, err := admin.Exec(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
-		_ = admin.Close(ctx)
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		defer func() { _ = admin.Close(ctx) }()
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop database %s: %v", name, err)
-		}
-	})
+	name := pgtest.NewDatabase(t, keysRoles)
 	ext, err := pgx.Connect(ctx, pgtest.ConnURL(t, name, ""))
 	if err != nil {
 		t.Fatal(err)
@@ -83,9 +43,6 @@ func newDatabaseWith(t *testing.T, files []string) string {
 				execAdmin(t, name, `ALTER SCHEMA master OWNER TO ot_owner`)
 			}()
 		}
-	}
-	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_w_events, ot_ro_pages, ot_w_fundamental`); err != nil {
-		t.Fatal(err)
 	}
 	return name
 }

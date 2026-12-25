@@ -106,3 +106,30 @@ func TestHygieneNestedGoSumIsScanned(t *testing.T) {
 	t.Parallel()
 	mustFind(t, map[string]string{"internal/x/go.sum": "U" + "1234567\n"}, "internal/x/go.sum:1: account id")
 }
+
+func TestHygieneRejectsCreateRoleInTests(t *testing.T) {
+	// covers: A1
+	t.Parallel()
+	mustFind(t, map[string]string{"internal/x/a_test.go": "package x\n\nconst q = \"CREATE ROLE r\"\n"},
+		"internal/x/a_test.go:3: CREATE ROLE")
+	mustFind(t, map[string]string{"b_test.go": "package x\nconst q = `create  role r`\n"}, "b_test.go:2: CREATE ROLE")
+	mustPass(t, map[string]string{
+		"internal/store/setup/setup.go":           "package setup\nconst q = \"CREATE ROLE r\"\n",
+		"internal/store/series/series_pg_test.go": "package series\nconst q = \"CREATE ROLE r\"\n",
+		"internal/x/a_test.go":                    "package x\n// creates roles\n",
+	})
+}
+
+func TestHygieneRepoHasNoNewCreateRole(t *testing.T) {
+	// covers: A2
+	t.Parallel()
+	found, err := scan("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range found {
+		if strings.Contains(f, "CREATE ROLE") {
+			t.Error(f)
+		}
+	}
+}

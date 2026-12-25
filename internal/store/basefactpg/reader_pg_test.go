@@ -4,10 +4,7 @@ package basefactpg
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,8 +18,6 @@ import (
 // of the observation tables and the three tables outside rd) are stand-ins with the columns and the types the views
 // use, as the other pg tests of the store do for tables they do not own; the four view migrations 0056 to 0059 are
 // the real files. A fixture reads as the page role, through the view and nothing else.
-
-var nonIdent = regexp.MustCompile(`[^a-z0-9]+`)
 
 // standIns creates the schemas and the tables the four views read.
 const standIns = `
@@ -73,49 +68,7 @@ var viewMigrations = []string{
 // dropped in t.Cleanup, and returns its name.
 func newViewsDatabase(t *testing.T) string {
 	t.Helper()
-	ctx := context.Background()
-	cfg, err := pgx.ParseConfig("")
-	if err != nil || cfg.Database == "" {
-		t.Fatalf("PGDATABASE names no database: %v", err)
-	}
-	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, cfg.Database, ""))
-	if err != nil {
-		t.Fatalf("connect admin: %v", err)
-	}
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(2954)`); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range []string{"ot_owner", "ot_ro_pages"} {
-		var have bool
-		if err := admin.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, r).Scan(&have); err != nil {
-			t.Fatal(err)
-		}
-		if !have {
-			if _, err := admin.Exec(ctx, "CREATE ROLE "+r+" LOGIN PASSWORD '"+pgtest.RolePassword+"'"); err != nil {
-				t.Fatalf("create role %s: %v", r, err)
-			}
-		}
-	}
-	_, _ = admin.Exec(ctx, `SELECT pg_advisory_unlock(2954)`)
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	name := nonIdent.ReplaceAllString(strings.ToLower(t.Name()), "_")
-	if len(name) > 40 {
-		name = name[:40]
-	}
-	name += "_" + hex.EncodeToString(suffix)
-	if _, err := admin.Exec(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
-		_ = admin.Close(ctx)
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		defer func() { _ = admin.Close(ctx) }()
-		if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS "`+name+`" WITH (FORCE)`); err != nil {
-			t.Errorf("drop database %s: %v", name, err)
-		}
-	})
+	name := pgtest.NewDatabase(t, []string{"ot_owner", "ot_ro_pages"})
 	c := adminConn(t, name)
 	pgExec(t, c, standIns)
 	for _, f := range viewMigrations {
@@ -125,9 +78,6 @@ func newViewsDatabase(t *testing.T) string {
 		}
 		up, _, _ := strings.Cut(string(raw), "-- +goose Down")
 		pgExec(t, c, strings.Replace(up, "-- +goose Up", "", 1))
-	}
-	if _, err := admin.Exec(ctx, `GRANT CONNECT ON DATABASE "`+name+`" TO ot_ro_pages`); err != nil {
-		t.Fatal(err)
 	}
 	return name
 }
