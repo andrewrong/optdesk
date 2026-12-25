@@ -1,0 +1,59 @@
+# work ledger (ops.work_item, view rd.work_item_r1)
+
+One row per (dataset_id, subject_key, day) says what is left to do for that item: a finished item is not touched
+again, an unfinished one is retried by its count, and a restart reads only this ledger. No job uses it yet.
+
+Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
+holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
+ot_ro_pages and ot_runner read the view.
+
+## Columns
+
+| column | meaning |
+|---|---|
+| dataset_id, subject_key, day | the key. day is the observation day, or the first day of the observation period (2026-09-01 for September of a monthly series) |
+| state | pending, running, retry (open); done, confirmed_none, given_up (finished) |
+| attempts | failures in a row |
+| next_try_at | when an open item is due; always set on an open item, NULL once finished |
+| deadline | the latest end of a running item; always set on a running item |
+| last_try_at | the time of the last attempt without a value |
+| source_reply | what the source said last, verbatim |
+| first_none_at | the time of the first explicit answer "no data" |
+| last_none_at | the time of the latest one; a failure or an outage leaves it |
+
+Indexes: `work_item_open_idx` on next_try_at, over the open rows only; `work_item_day_idx` on day.
+
+## Store
+
+- `Insert` adds the items that are not stored and leaves a stored one unchanged; it returns how many it added.
+- `Update` replaces stored items, all or nothing; a key that is not stored is an error.
+- `Due(now, limit)` gives open items with next_try_at not after now, the earliest first. A running item is due only
+  once its deadline is before now.
+
+## Rules (`internal/store/workitem`, pure)
+
+`Decide(item, facts)` returns the item to store, `Done` and `Run`. The facts are the time, whether the day has a
+valid value, whether a later day of the same dataset and subject has one, the outcome of an attempt without a value,
+and what the source said. An outcome applies to open items only, and its verdict never says Run.
+
+1. A valid value makes the item done, whatever its state was. done and confirmed_none are Done and never run;
+   given_up is not Done and never runs on its own.
+   An item whose first and latest answers "no data" are 24 hours or more apart becomes confirmed_none as soon as a
+   later day has a value, with or without a new attempt, also after a later failure or outage, or once given up.
+2. pending and retry run once next_try_at has come. A running item whose deadline has passed is unfinished: pending,
+   or retry if it has a failure or an answer "no data"; its count and next time stay.
+3. A failure (`OutcomeFailed`): after the 1st, 2nd and 3rd in a row the wait is 1 hour, 4 hours, 1 day; the 4th
+   gives the item up.
+4. An explicit "no data" (`OutcomeNoData`) is no failure and sets attempts to 0. first_none_at keeps the first one and last_none_at
+   the latest.
+   - With a later value: an answer 24 hours or more after the first one makes the item confirmed_none; before that
+     the next ask is 24 hours after the first answer.
+   - Without a later value (it may only not be published yet): the next ask is in 4 hours, and in 7 days once 5 days
+     have passed since the first answer.
+5. A disconnected source, as the caller knows it (`OutcomeSourceDown`): attempts and next_try_at stay.
+6. `Reask(item, now)`, asking once more by hand: confirmed_none or given_up becomes pending, due now, with attempts 0
+   and no first_none_at or last_none_at. Other items are unchanged.
+
+A running time-out is not counted as a failure, so a restart costs an item nothing.
+
+All the waits are trial values, written in one place (`internal/store/workitem/decide.go`).

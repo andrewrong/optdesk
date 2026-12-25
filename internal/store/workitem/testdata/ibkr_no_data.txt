@@ -1,0 +1,5 @@
+error 6981 20260313-23:59:59 162 Historical Market Data Service error message:HMDS query returned no data: 6981.T@TSEJ Option_Implied_Volatility
+6981 20260313-23:59:59 bars []
+error 9501 20260904-23:59:59 162 Historical Market Data Service error message:HMDS query returned no data: 9501.T@TSEJ Option_Implied_Volatility
+9501 20260904-23:59:59 bars []
+8058 20260313-23:59:59 bars [('2026-03-12', 0.38416309), ('2026-03-13', 0.3968627)]
