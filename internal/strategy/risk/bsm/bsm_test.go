@@ -65,3 +65,16 @@ func TestBsmNewPriceBelowIntrinsicAndExpiredAreErrors(t *testing.T) {
 		t.Fatalf("expired value: %v", err)
 	}
 }
+
+func TestPricerRejectsPercentRate(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	for _, rate := range []string{"4.45", "1", "-1", "-4.45"} {
+		if _, err := bsm.New().Value("P", "100", "95", "0.5", rate, "0.3"); !errors.Is(err, bsm.ErrBadInput) {
+			t.Errorf("Value at rate %s: %v, want bad input", rate, err)
+		}
+		if _, err := bsm.New().Implied("P", "100", "95", "0.5", rate, "3"); !errors.Is(err, bsm.ErrBadInput) {
+			t.Errorf("Implied at rate %s: %v, want bad input", rate, err)
+		}
+	}
+}
