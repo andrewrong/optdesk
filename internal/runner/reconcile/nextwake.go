@@ -27,14 +27,24 @@ type wakeCalc struct {
 	start  time.Time // when the walk began
 	at     time.Time // zero while nothing is pending
 	reason string
+	// waits is each thing waited for, stuck the jobs with a missing key for which nothing is.
+	waits []waitEntry
+	stuck map[string]bool
+	// feeds is feedsOf the plan of the day checked whole.
+	feeds map[string]map[string]bool
 	// planFailed is set when a Plan failed in the check: the keys of that job are not known, so the day is not settled.
 	planFailed bool
 }
 
-func (w *wakeCalc) add(at time.Time, reason string) {
-	if w.at.IsZero() || at.Before(w.at) {
-		w.at, w.reason = at, reason
+func (w *wakeCalc) add(e waitEntry) {
+	w.waits = append(w.waits, e)
+}
+
+func (w *wakeCalc) stick(job string) {
+	if w.stuck == nil {
+		w.stuck = map[string]bool{}
 	}
+	w.stuck[job] = true
 }
 
 // wakeBox holds the answer of the last Reconcile. It is a pointer of the reconciler, so its copies share it.
@@ -66,50 +76,81 @@ func (r *reconciler) noteWake(ctx context.Context, w *wakeCalc, day contracts.Da
 		return err
 	}
 	now := r.clk.Now()
+	// The gate is asked once per job, as reconcileKeys does: it reads the ledger.
+	leaves := map[string]bool{}
 	for _, k := range p.keys {
 		if _, ok := present[k]; ok {
 			continue
 		}
 		job := p.job[k]
+		entry := func(at time.Time, reason string) { w.add(waitEntry{job: job.ID(), key: k, at: at, reason: reason}) }
+		before := len(w.waits)
 		if p.held[k] {
-			if at := r.dueAtOf(job, day, k, sess); at.After(w.start) {
-				if !r.repeatsAt(job, at, sess) {
-					w.add(at, wakeDue)
-				}
-			} else {
-				w.add(now.Add(wakeRetry), wakeForRetry)
+			if at := r.dueAtOf(job, day, k, sess); !at.After(w.start) {
+				entry(now.Add(wakeRetry), wakeForRetry)
+			} else if !r.repeatsAt(job, at, sess) {
+				entry(at, wakeDue)
 			}
-			continue
+		} else {
+			dueAt := keyDueOf(job, day, k)
+			closeAt := effectiveClose(closes[k.DatasetID], dueAt)
+			if closeAt.After(now) {
+				entry(closeAt, wakeWindowClose)
+			}
+			at, starts, ok := r.retryAt(byKey[k], closeAt, dueAt)
+			left := waitsForInput(p, present, job, k)
+			if ok && starts && !left {
+				// The same gate that reconcileKeys asks before it starts a key: a key left to its upstream is woken by
+				// the upstream's own wake-up, and started by its end.
+				leave, asked := leaves[job.ID()]
+				if !asked {
+					var err error
+					if _, leave, err = r.gate(ctx, newDayCtx(day, p, sess, false), job, nil); err != nil {
+						return err
+					}
+					leaves[job.ID()] = leave
+				}
+				left = leave
+			}
+			switch {
+			case left:
+				w.add(waitEntry{job: job.ID(), key: k, on: waitsOn(p, job, k)})
+			case ok:
+				entry(at, wakeForRetry)
+			}
 		}
-		dueAt := keyDueOf(job, day, k)
-		closeAt := effectiveClose(closes[k.DatasetID], dueAt)
-		if closeAt.After(now) {
-			w.add(closeAt, wakeWindowClose)
-		}
-		if at, ok := r.retryAt(byKey[k], closeAt, dueAt); ok && !waitsForInput(p, present, job, k) {
-			w.add(at, wakeForRetry)
+		if len(w.waits) == before {
+			w.stick(job.ID())
 		}
 	}
 	return nil
 }
 
-// newKeys reports whether the day has a missing key that p, made before the runs, does not have: a job may plan
+// newKey is a missing key that a check found and has not run, with its job; job is "" when there is none.
+type newKey struct {
+	job string
+	key contracts.ExpectedKey
+}
+
+// newKeys finds a key that the day has a missing key that p, made before the runs, does not have: a job may plan
 // keys only once another one has run, so another check has to start them. failed reports that a Plan failed here.
-func (r *reconciler) newKeys(ctx context.Context, day contracts.Day, p plan, sess daySessions) (more, failed bool, err error) {
+func (r *reconciler) newKeys(ctx context.Context, day contracts.Day, p plan, sess daySessions) (more newKey, failed bool, err error) {
 	// A Plan that fails has been logged by the plan of this pass, or is by that of the next.
 	after, err := r.planLogged(ctx, day, sess, slog.New(slog.DiscardHandler))
 	if err != nil {
-		return false, false, err
+		return newKey{}, false, err
 	}
 	present, err := r.presentOn(ctx, day)
 	if err != nil {
-		return false, false, err
+		return newKey{}, false, err
 	}
-	return slices.ContainsFunc(after.keys, func(k contracts.ExpectedKey) bool {
+	for _, k := range after.keys {
 		_, planned := p.job[k]
-		_, marked := present[k]
-		return !planned && !marked
-	}), len(after.failed) > 0, nil
+		if _, marked := present[k]; !planned && !marked {
+			return newKey{job: after.job[k].ID(), key: k}, len(after.failed) > 0, nil
+		}
+	}
+	return newKey{}, len(after.failed) > 0, nil
 }
 
 // planFailedOpen reports whether a job whose Plan failed can still make its window of the day: its keys are not
@@ -155,22 +196,23 @@ func (r *reconciler) repeatsAt(job contracts.Job, at time.Time, sess daySessions
 }
 
 // retryAt is when a later Reconcile can do something for a missing key with these runs, ok false when none
-// can before its window closes, or ever once it has closed.
-func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time) (time.Time, bool) {
+// can before its window closes, or ever once it has closed. starts is set when that something is a new run,
+// which the gate of the job's upstreams still has to allow.
+func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time) (at time.Time, starts, ok bool) {
 	now := r.clk.Now()
 	soon := now.Add(wakeRetry)
 	running := slices.ContainsFunc(runs, func(run store.Run) bool { return run.Status == store.RunRunning })
 	if running {
-		return soon, true
+		return soon, false, true
 	}
 	closed := !closeAt.IsZero() && !now.Before(closeAt)
 	if closed && len(runs) > 0 {
 		if _, _, ok := closeRow(runs, closeAt, dueAt); ok {
-			return soon, true // the next pass closes it
+			return soon, false, true // the next pass closes it
 		}
 	}
 	if _, start, _ := r.nextAttemptDue(runs, closeAt, dueAt); start {
-		return soon, true
+		return soon, true, true
 	}
 	// Held back after an empty answer: asked again when the gap has passed.
 	last := lastFinishOf(runs, reasonEmptyRun)
@@ -181,11 +223,11 @@ func (r *reconciler) retryAt(runs []store.Run, closeAt, dueAt time.Time) (time.T
 	}
 	if until := last.Add(emptyRetryGap); !last.IsZero() && until.After(now) {
 		if until.Before(soon) {
-			return soon, true
+			return soon, false, true
 		}
-		return until, true
+		return until, false, true
 	}
-	return time.Time{}, false
+	return time.Time{}, false, false
 }
 
 // waitsForInput reports whether an input key of k, planned on the day, is not marked: k cannot run before it

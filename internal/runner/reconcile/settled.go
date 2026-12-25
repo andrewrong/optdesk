@@ -37,6 +37,13 @@ func (s *settledDays) get(day contracts.Day) (done, ok bool, token int) {
 	return done, ok, s.forgot[day]
 }
 
+// token is what get would answer as the token of day.
+func (s *settledDays) token(day contracts.Day) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.forgot[day]
+}
+
 func (s *settledDays) put(day contracts.Day, done bool, token int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

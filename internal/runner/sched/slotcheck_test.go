@@ -9,6 +9,7 @@ import (
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/runner/shared"
 )
 
 // slotRec adds CheckSlot to a waker reconciler: each call emits "slot:<day>:<ids>".
@@ -131,5 +132,36 @@ func TestTickerLastSlotIsFollowedByFullCheck(t *testing.T) {
 	h.settle()
 	if got := h.pending(); !slices.Contains(got, "reconcile:2025-11-26") {
 		t.Fatalf("no full check 15 minutes after the last slot: %v", got)
+	}
+}
+
+// requestRec is a slotRec that records what each Reconcile is asked for.
+type requestRec struct {
+	slotRec
+	requests *[]shared.Request // written by the worker alone
+}
+
+func (r requestRec) Reconcile(ctx context.Context, day contracts.Day) error {
+	walk := shared.WalkOf(ctx)
+	*r.requests = append(*r.requests, walk.Request())
+	if walk.Request().Targeted {
+		walk.Target()
+	}
+	return r.slotRec.Reconcile(ctx, day)
+}
+
+func TestTickerLastSlotJoinsAnEarlierWakeUp(t *testing.T) {
+	t.Parallel()
+	h, _ := slotHarness(t, 15*time.Minute)
+	var requests []shared.Request
+	h.rec = requestRec{slotRec: h.rec.(slotRec), requests: &requests}
+	h.started() // the check of 14:10 asks for one at 14:25, before the retry of the last slot
+	h.slot(2*time.Minute, "slot:2025-11-26:spot")
+	for range 10 { // up to 14:22, the last slot of the job
+		h.slot(time.Minute, "slot:2025-11-26:spot")
+	}
+	h.check(3*time.Minute, "reconcile:2025-11-26") // 14:25
+	if q := requests[len(requests)-1]; !q.Targeted || !slices.Contains(q.Jobs, "spot") {
+		t.Fatalf("request at the earlier wake-up = %+v, want targeted with the job of the last slot", q)
 	}
 }

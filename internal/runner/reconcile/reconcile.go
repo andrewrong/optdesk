@@ -70,6 +70,8 @@ type reconciler struct {
 	wake *wakeBox
 	// settled are the past days Reconcile does not check again.
 	settled *settledDays
+	// memory is what the checks left open, for a targeted check.
+	memory *memory
 }
 
 // New builds the reconciler with the default window rule (DefaultCalendarID, no offsets).
@@ -100,7 +102,7 @@ func newReconciler(
 		kr = NewKeyRunner(l, sched, fclk)
 	}
 	r := &reconciler{ledger: l, cal: cal, clk: clk, jobs: jobs, rule: rule, kr: kr, sched: sched, fclk: fclk, log: slog.Default(),
-		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox), settled: new(settledDays)}
+		locks: shared.NewJobLocks(), repaired: new(sync.Once), wake: new(wakeBox), settled: new(settledDays), memory: new(memory)}
 	r.known = r.probeKnown()
 	return r
 }
@@ -126,7 +128,11 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	defer release(&err)
 
 	r.wake.set(wakeCalc{}, false)
-	wake := wakeCalc{start: r.clk.Now()}
+	if req := shared.WalkOf(ctx).Request(); req.Targeted && r.memory.ready {
+		return r.pendingCheck(ctx, day, req)
+	}
+	r.memory.ready = false
+	start := r.clk.Now()
 	cur, err := r.ledger.Cursor(ctx)
 	if err != nil {
 		return err
@@ -141,10 +147,11 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	if err != nil {
 		return err
 	}
-	r.settled.daily(wake.start)
+	r.settled.daily(start)
+	r.memory.days = map[contracts.Day]*dayMemo{}
 	prefix := true // every day walked so far is done
 	for _, d := range days {
-		done, err := r.checkDay(ctx, d, day, sessionsByDay[d], &wake)
+		done, err := r.checkDay(ctx, d, day, sessionsByDay[d], start)
 		if err != nil {
 			return err
 		}
@@ -158,30 +165,26 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 			return err
 		}
 	}
-	r.wake.set(wake, true)
+	r.memory.ready = true
+	r.publishWake(ctx)
 	return nil
 }
 
-// checkDay is reconcileOn for a day of the walk up to today: a settled day answers as its last check did, and a
-// past day that leaves nothing pending, with every Plan answered, becomes settled.
-func (r *reconciler) checkDay(ctx context.Context, day, today contracts.Day, sess daySessions, wake *wakeCalc) (bool, error) {
+// checkDay is checkWhole for a day of the walk up to today: a settled day answers as its last check did.
+func (r *reconciler) checkDay(ctx context.Context, day, today contracts.Day, sess daySessions, start time.Time) (bool, error) {
 	done, ok, token := r.settled.get(day)
 	if ok && day < today {
 		shared.WalkOf(ctx).Skip(day)
+		r.memory.days[day] = &dayMemo{done: done, token: token}
 		return done, nil
 	}
-	shared.WalkOf(ctx).Check()
-	pending := wakeCalc{start: wake.start}
-	done, err := r.reconcileOn(ctx, day, sess, &pending)
+	shared.WalkOf(ctx).Check(day)
+	m, err := r.checkWhole(ctx, day, today, sess, start)
 	if err != nil {
 		return false, err
 	}
-	if !pending.at.IsZero() {
-		wake.add(pending.at, pending.reason)
-	} else if day < today && !pending.planFailed {
-		r.settled.put(day, done, token)
-	}
-	return done, nil
+	r.memory.days[day] = m
+	return m.done, nil
 }
 
 // plan is the merged plan of all jobs for a day.
@@ -307,6 +310,7 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 		return false, err
 	}
 	wake.planFailed = len(p.failed) > 0
+	wake.feeds = feedsOf(p)
 	if _, old, err := r.ledger.Expected(ctx, day); err != nil {
 		return false, err
 	} else if old != p.hash {
@@ -328,7 +332,7 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 	if err != nil {
 		return false, err
 	}
-	more := false
+	var more newKey
 	if len(due.order) > 0 {
 		var failed bool
 		if more, failed, err = r.newKeys(ctx, day, p, sess); err != nil {
@@ -336,8 +340,11 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 		}
 		wake.planFailed = wake.planFailed || failed
 	}
-	if more || r.planFailedOpen(p, sess) {
-		wake.add(r.clk.Now().Add(wakeRetry), wakeForRetry)
+	if more.job != "" || r.planFailedOpen(p, sess) {
+		if more.job == "" {
+			more.job = p.failed[0].ID()
+		}
+		wake.add(waitEntry{job: more.job, key: more.key, whole: true, at: r.clk.Now().Add(wakeRetry), reason: wakeForRetry})
 		done = false
 	}
 	if complete && done {
