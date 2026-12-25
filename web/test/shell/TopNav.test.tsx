@@ -40,7 +40,7 @@ const GROUPS: readonly (readonly [string, readonly (readonly [string, string])[]
       ['策略回放', '/strategy-replay'],
     ],
   ],
-  ['公司', [['自选清单', '/underlyings'], ['价位线', '/plan/price-lines'], ['估值', '/valuation'], ['导入估值', '/valuation-import'], ['数据', '/company-data']]],
+  ['公司', [['一家公司', '/company'], ['自选清单', '/underlyings'], ['价位线', '/plan/price-lines'], ['估值', '/valuation'], ['导入估值', '/valuation-import'], ['数据', '/company-data']]],
   ['系统', [['设置', '/settings'], ['任务台', '/job-console'], ['基础数据', '/base-data'], ['数据健康', '/data-health'], ['期权数据', '/options/data'], ['术语表', '/glossary']]],
 ]
 
@@ -164,7 +164,7 @@ describe('TopNav', () => {
       '市场', '宏观', '市场状态', '流动性',
       '持仓', '家庭账户', '持仓明细', '持有公司', '风险',
       '期权', '候选', '持有期权', '组合结构', '价差腿', '结果', '通知', '跟踪', '盈亏拆分', '策略回放',
-      '公司', '自选清单', '价位线', '估值', '导入估值', '数据',
+      '公司', '一家公司', '自选清单', '价位线', '估值', '导入估值', '数据',
       '系统', '设置', '任务台', '基础数据', '数据健康', '期权数据', '术语表',
     ])
     const expected = [['首页', '/home'], ...GROUPS.flatMap(([, l]) => l)].map(([l, h]) => [l, h])
