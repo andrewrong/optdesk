@@ -20,7 +20,8 @@ A valuation the owner already holds in his own table is entered as review type `
 ## Lines it reads
 
 - `OT_PG_DSN_PAGES`: the views of `internal/store/valuation` (`valuation.Reader`), opened through `siteOpeners`. With no line (or the demo profile) there is no reader and each page is a gap, never a 500; a failed read is the same gap.
-- `settings.underlying` through `rd.underlying`: the list of names and their `Key`.
+- `settings.underlying` through `rd.underlying`: the list of names, their `Key` and `Issuer`.
+- The fact store of the site (`companies_site.go`): the newest 10-Q or 10-K filed day of every valued `cik:` company, one read for the table. A version date more than 10 days older is marked stale; a failed read is the gap `filings_unavailable`.
 - The newest stored `DGS10` point of the last 14 days: the yield of the params page.
 - The close price of a company: the stock id reader of `market_state_page` and the bar reader (`rd.bars`); no close when either is missing.
 
