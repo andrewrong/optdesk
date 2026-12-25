@@ -152,3 +152,12 @@ const (
 
 // zhOverdueText says that a key is past its publish lag and still empty: it keeps being asked, with backoff.
 const zhOverdueText = "已超过最大发布滞后仍为空，仍在退避重试；源没有给出缺失证明前不会放弃"
+
+// zhGapReadFailed follows the label of a dataset whose gaps could not be read: its cells are those of the ledger.
+const zhGapReadFailed = "（缺口读取失败）"
+
+// zhNewestReadFailed follows the label of the FRED row when the newest observations could not be read.
+const zhNewestReadFailed = "（最新观测读取失败）"
+
+// zhDataCheckRunFmt words the last data check run: its day, its end, the rules it could not judge and the counts.
+const zhDataCheckRunFmt = "上次检查日 %s，完成时间 %s；无法判断的规则 %d 条（共 %d 条规则）；问题数：错误 %d，缺口 %d，无法判断 %d。"

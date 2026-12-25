@@ -1,6 +1,7 @@
 package data_health_page
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/compute/jobrunapi"
@@ -16,6 +17,7 @@ type Input struct {
 	Now   time.Time
 	Today contracts.Day
 	Cov   coverage.Reader
+	Log   *slog.Logger // takes a WARN line for each failed read of the datasets block; nil: no log
 	Jobs  []Job
 	Gaps  GapView // the store's gaps for datasets with a contract; nil: the ledger cells
 	Form  *Form   // nil without owner edit
