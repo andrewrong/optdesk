@@ -2,7 +2,7 @@ package barsrefresh
 
 import (
 	"context"
-	"strings"
+	"errors"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/broker"
@@ -19,7 +19,7 @@ const deepenSlackDays = 30
 // deepen_days plus 30 days it asks pieces of at most deepen_piece_days days ending on the day before
 // the oldest stored day, and upserts the older rows of each; it stops when
 // the oldest day reaches the target, a piece holds no older day, or the broker answers a piece with
-// "no data" (error 162, a piece before the listing). There is no diff test: a piece
+// "no data" (a piece before the listing). There is no diff test: a piece
 // overlaps no stored row.
 //
 // deferred is true when the name is past deepen_names_per_run for the day: no request was made and
@@ -104,8 +104,16 @@ func olderThan(bars []broker.Bar, oldest time.Time) (older []broker.Bar, next ti
 	return older, next, nil
 }
 
-// isNoData reports a broker answer of "no data" (error 162); the code is only in the error text of Bars.
-func isNoData(err error) bool { return strings.Contains(err.Error(), "broker error 162") }
+// noDataAnswer is the broker's answer that there is no data; any other error of Bars means they were not fetched.
+type noDataAnswer interface {
+	error
+	NoDataText() string
+}
+
+func isNoData(err error) bool {
+	_, ok := errors.AsType[noDataAnswer](err)
+	return ok
+}
 
 // deepenDayKey is the day key under which the job's started map records the keys that asked a
 // deepening piece on that day: it gives the per-day cap and the once-a-week limit, which must hold

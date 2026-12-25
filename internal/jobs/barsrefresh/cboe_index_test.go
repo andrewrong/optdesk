@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/andrewrong/optdesk/internal/broker"
-	"github.com/andrewrong/optdesk/internal/contracts"
 )
 
 var cboeIndexConIDs = map[string]int64{
@@ -86,7 +85,7 @@ func TestCboeIndexDeepensInPieces(t *testing.T) {
 		case q.End == dayOf(-401):
 			return []broker.Bar{mkbar(dayOf(-1000), "5.0000"), mkbar(q.End, "6.0000")}, nil
 		}
-		return nil, textErr{noData162, contracts.Permanent}
+		return nil, noDataErr{}
 	}}
 	st := &memBars{rows: storedFor(13455763, 400, 1)}
 	book := &conBook{ids: map[string]int64{"index:VIX": 13455763}}

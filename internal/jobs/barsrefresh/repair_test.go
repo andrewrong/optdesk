@@ -229,7 +229,7 @@ func TestRestatementStopsAtEmptyPiece(t *testing.T) {
 func TestRestatementNoDataEndsWithoutError(t *testing.T) {
 	t.Parallel()
 	h := splitHistory(func(broker.BarQuery) ([]broker.Bar, error) {
-		return nil, textErr{noData162, contracts.Permanent}
+		return nil, noDataErr{}
 	})
 	st := &memBars{rows: splitStored()}
 	j, _ := build(t, h, st, entry("cik:1", "AAA", 101))
