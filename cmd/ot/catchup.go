@@ -67,8 +67,7 @@ func (h *consoleHost) catchUpDue() bool {
 // wait of catchup_due.go has passed), and, for a job that fetches a window ending at the day, all but the newest. It
 // enqueues at most catchUpCap requests, runs under catchUpTimeout and runs no job. A pass that stops early is
 // continued by the next one. The datasets with a contract (catchup_contract.go) keep their own gaps and backoff: the
-// start-time and several-days filters do not apply to them. What the fill pass (fill_pass.go) fills is left out, and
-// so is what the work ledger asks for (work_pass.go): fred_series and iv_history.
+// start-time and several-days filters do not apply to them. What the work ledger asks for (work_pass.go) is left out.
 func (h *consoleHost) catchUpPass(ctx context.Context) {
 	ctx, cancel := clockTimeout(ctx, h.clk, catchUpTimeout)
 	defer cancel()
@@ -105,8 +104,7 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	st := ctxPoster{h.post}
 	cov := newPassCoverage(h.cov)
 	cp := h.contractPassOf()
-	fill := h.fillPassOf()
-	seen := h.askedElsewhere(fill)
+	seen := h.askedElsewhere()
 	for _, j := range dataHealthJobs() {
 		for _, ds := range j.Datasets {
 			if seen[ds] {
@@ -123,7 +121,7 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 			}
 			jobs := repairJobsOf(ds)
 			for i := range jobs {
-				owner, asked := h.catchUpOwner(fill, jobs[i].ID)
+				owner, asked := h.catchUpOwner(jobs[i].ID)
 				if !asked {
 					continue
 				}
@@ -160,21 +158,24 @@ func (h *consoleHost) catchUp(ctx context.Context) (n catchUpCounts, err error) 
 	return n, nil
 }
 
-// askedElsewhere are the datasets the cell pass leaves out: those the fill pass fills from their progress and, with
-// the work ledger on, the series, which only fred_series writes and the ledger asks for (work_pass.go).
-func (h *consoleHost) askedElsewhere(fill *fillPass) map[string]bool {
-	seen := fill.filled()
-	if h.workOf() != nil {
+// askedElsewhere are the datasets the cell pass leaves out: those the work ledger finds every gap of (work_pass.go),
+// and the series, which only fred_series writes.
+func (h *consoleHost) askedElsewhere() map[string]bool {
+	seen := map[string]bool{}
+	if l := h.workOf(); l != nil {
 		seen["obs.series_point"] = true
+		for _, ds := range []string{barsDataset, fxDataset} {
+			seen[ds] = l.keeps(ds)
+		}
 	}
 	return seen
 }
 
 // catchUpOwner is the reader of the keys of a job, nil for a job whose days are not split by key, and whether the
-// cell pass asks the job at all: not one the fill pass fills. A coverage cell is per dataset, not per market. An instance
+// cell pass asks the job at all: not one of the work ledger. A coverage cell is per dataset, not per market. An instance
 // of another market than the first is asked only when the host can read its keys, so that it queues its own gaps and
 // not a repeat of the first instance's.
-func (h *consoleHost) catchUpOwner(fill *fillPass, id string) (owner *keyOwner, asked bool) {
+func (h *consoleHost) catchUpOwner(id string) (owner *keyOwner, asked bool) {
 	if !slices.Contains(windowEndingJobs, baseIDOf(id)) {
 		owner = h.ownerOf(id)
 	}

@@ -10,7 +10,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/presence"
 )
 
-// The fill pass of ot scheduler reads, as ot_runner, the days of a stock that hold an implied volatility.
+// The work ledger of ot scheduler reads, as ot_runner, the days of a stock that hold an implied volatility.
 func TestImpliedVolDaysReadByTheRunner(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

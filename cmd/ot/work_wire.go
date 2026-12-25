@@ -10,32 +10,33 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/workitempg"
 )
 
-// Design: docs/contracts/store/workitem.md: the production wiring of the work ledger of fred_series and iv_history.
+// Design: docs/contracts/store/workitem.md: the production wiring of the work ledger.
 
 // extWorkLedger is the key of the deps of the work ledger in extDeps.
 const extWorkLedger = "workledger"
 
 // workLedgerDeps are the stores the work ledger opens with the runner line.
 type workLedgerDeps struct {
-	openWork func(ctx context.Context, dsn string) (workitem.Store, error)
+	openWork   func(ctx context.Context, dsn string) (workitem.Store, error)
+	openSource func(ctx context.Context, a *app, dsn string) (observationSource, func())
 }
 
 func init() {
-	extDeps[extWorkLedger] = func() any { return workLedgerDeps{openWork: workitempg.Open} }
+	extDeps[extWorkLedger] = func() any { return workLedgerDeps{openWork: workitempg.Open, openSource: startGapSource} }
 }
 
-// startWorkLedger turns on the work ledger of the console host over fred_series and iv_history: its pass, and the gate
-// that wrap puts around those jobs. Without a host, a source or one of the stores nothing is turned on, which is
-// logged, and the two datasets stay on the catch-up pass. stop releases the stores.
+// startWorkLedger turns on the work ledger of the console host over fred_series, iv_history, bars_refresh and
+// fx_refresh: its pass, and the gate that wrap puts around those jobs. Without a host, a source or one of the stores
+// nothing is turned on, which is logged, and the datasets stay on the catch-up pass; so do the bars and rates when
+// their contracts do not build. stop releases the stores.
 func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.Calendar, dsn string,
 ) (wrap func([]contracts.Job) []contracts.Job, stop func()) {
 	off := func(jobs []contracts.Job) []contracts.Job { return jobs }
 	d, ok := a.deps.ext[extWorkLedger].(workLedgerDeps)
-	fill, fillOK := a.deps.ext[extFillPass].(fillPassDeps)
-	if !ok || !fillOK || host == nil || cal == nil {
+	if !ok || host == nil || cal == nil {
 		return off, func() {}
 	}
-	src, closeSource := fill.openSource(ctx, a, dsn)
+	src, closeSource := d.openSource(ctx, a, dsn)
 	if src == nil {
 		return off, closeSource
 	}
@@ -43,20 +44,20 @@ func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.C
 		a.log.Warn(msg, "component", "ot", "status", "failed", "err", causeText(err))
 		return off, closeSource
 	}
-	progress, err := fill.openProgress(ctx, dsn)
-	if err != nil {
-		return fail("work ledger not started: progress store not opened", err)
-	}
 	items, err := d.openWork(ctx, dsn)
 	if err != nil {
-		_ = progress.Close()
 		return fail("work ledger not started: ledger not opened", err)
 	}
-	sets := ivFillSets()
-	if series, ok := seriesFillSet(a); ok {
+	sets := ivSets()
+	if series, ok := seriesSet(a); ok {
 		sets = append(sets, series)
 	}
-	l := &workLedger{host: host, items: items, read: newFillPass(progress, src, cal, sets), sets: sets}
+	if cs, _, err := catchUpContractCalendars(ctx, a.log, cal, pageWatch(a)); err != nil {
+		a.log.Warn("bars not filled: contracts not built", "component", "ot", "status", "failed", "err", causeText(err))
+	} else {
+		sets = append(sets, barSets(cs)...)
+	}
+	l := &workLedger{host: host, items: items, read: &ledgerReader{obs: src, cal: cal}, sets: sets}
 	host.setWork(l)
 	wrap = func(jobs []contracts.Job) []contracts.Job {
 		out := slices.Clone(jobs)
@@ -69,7 +70,6 @@ func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.C
 	}
 	return wrap, func() {
 		_ = items.Close()
-		_ = progress.Close()
 		closeSource()
 	}
 }

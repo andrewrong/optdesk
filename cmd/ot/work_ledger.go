@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -8,31 +9,26 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
-// Design: docs/contracts/store/workitem.md: the work ledger of fred_series and iv_history. This file brings the
+// Design: docs/contracts/store/workitem.md: the work ledger of fred_series, iv_history, bars_refresh and fx_refresh. This file brings the
 // ledger up to what the stores hold; work_gate.go judges every run of the two jobs and work_pass.go asks for what is
 // open.
 
-const (
-	// refreshDataset is the ledger dataset of the planned daily refresh of fred_series: one item per series and run day.
-	refreshDataset = "fred_series.refresh"
-	// openLimit is the most open items one read of the ledger returns.
-	openLimit = 100_000
-)
+// openLimit is the most open items one read of the ledger returns.
+const openLimit = 100_000
 
 // farFuture is after every next time and deadline, so that Due answers every open item.
 var farFuture = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// workLedger is the ledger of the two jobs over its stores.
+// workLedger is the ledger of the jobs over its stores.
 type workLedger struct {
 	host  *consoleHost
 	items workitem.Store
-	// read reads the calendar, the stored days and, for the takeover, the rows of the old fill progress. It runs no pass.
-	read *fillPass
-	sets []fillSet
+	// read reads the calendar and the stored days. It runs no pass.
+	read *ledgerReader
+	sets []workSet
 
 	// mu serializes reading and writing the items: runs of several jobs and the pass work on them.
 	mu sync.Mutex
@@ -43,13 +39,23 @@ type workLedger struct {
 
 // owns reports whether the ledger does all the automatic asking of the job. A nil ledger owns none.
 func (l *workLedger) owns(job string) bool {
-	return l != nil && (job == jobFredSeries || baseIDOf(job) == jobIvHistory)
+	if l == nil {
+		return false
+	}
+	_, has := l.setOf(job)
+	return has || job == jobFredSeries || baseIDOf(job) == jobIvHistory
 }
 
-func (l *workLedger) setOf(job string) (fillSet, bool) {
-	i := slices.IndexFunc(l.sets, func(s fillSet) bool { return s.job == job })
+// keeps reports whether the ledger finds every gap of the dataset, so that no other pass looks for them.
+func (l *workLedger) keeps(dataset string) bool {
+	return l != nil && (dataset == barsDataset || dataset == fxDataset) &&
+		slices.ContainsFunc(l.sets, func(s workSet) bool { return s.dataset == dataset })
+}
+
+func (l *workLedger) setOf(job string) (workSet, bool) {
+	i := slices.IndexFunc(l.sets, func(s workSet) bool { return s.job == job })
 	if i < 0 {
-		return fillSet{}, false
+		return workSet{}, false
 	}
 	return l.sets[i], true
 }
@@ -59,6 +65,12 @@ type subjectView struct {
 	days   []contracts.Day // the expected days and those of the open items, ascending
 	valued []contracts.Day // the days with a valid value, ascending
 	open   map[contracts.Day]workitem.Verdict
+	pulls  []workitem.Verdict // the open whole-history pulls of the subject
+}
+
+// pullMayRun reports whether a whole-history pull of the subject may run now with a run for day.
+func (v *subjectView) pullMayRun(day contracts.Day) bool {
+	return slices.ContainsFunc(v.pulls, func(p workitem.Verdict) bool { return p.Run && p.Item.Day <= day })
 }
 
 func (v *subjectView) hasValue(d contracts.Day) bool {
@@ -101,32 +113,33 @@ func (v *subjectView) covered(rest, day contracts.Day) []contracts.Day {
 }
 
 // sync brings the items of the subjects up to the stores for the days up to to, and returns them. An expected day
-// without a value and without an answer gets an item, pending or, when the old fill progress had skipped it,
-// confirmed_none; a day with a value gets none, and an open item of such a day is done. The caller holds mu.
-func (l *workLedger) sync(ctx context.Context, set fillSet, subjects []string, to contracts.Day) (map[string]*subjectView, error) {
+// without a value and without an answer gets a pending item; a day with a value gets none, and an open item of such a day is done. The caller holds mu.
+func (l *workLedger) sync(ctx context.Context, set workSet, subjects []string, to contracts.Day) (map[string]*subjectView, error) {
 	now := l.host.clk.Now().UTC()
 	open, err := l.openItems(ctx, set.dataset, subjects)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := l.read.rows(ctx, set, subjects)
+	valued, answered, err := l.stored(ctx, set, to)
 	if err != nil {
 		return nil, err
 	}
-	onlyValues := set
-	onlyValues.noValue = ""
-	// Up to today, also beyond to: a later day with a value says that an older one is not just unpublished.
-	valued, err := l.read.valued(ctx, onlyValues, fillEpoch, max(to, utcDay(now)))
+	waiting, listed, err := l.newSubjects(ctx, set, subjects, valued)
 	if err != nil {
 		return nil, err
 	}
-	answered, err := l.read.valued(ctx, set, fillEpoch, to)
+	expected, err := l.expected(ctx, set, subjects, answered, open, to)
 	if err != nil {
 		return nil, err
 	}
-	expected, err := l.expected(ctx, set, subjects, rows, answered, open, to)
-	if err != nil {
-		return nil, err
+	// A subject whose history is not pulled yet has no item for a day.
+	for subject := range waiting {
+		delete(expected, subject)
+	}
+	// Nor has a new stock one for a day before its first bar: it was not listed yet.
+	for subject, first := range listed {
+		i, _ := slices.BinarySearch(expected[subject], first)
+		expected[subject] = expected[subject][i:]
 	}
 	if err := l.host.addConfirmed(ctx, set, expected, answered); err != nil {
 		return nil, err
@@ -137,12 +150,8 @@ func (l *workLedger) sync(ctx context.Context, set fillSet, subjects []string, t
 			if _, found := slices.BinarySearch(answered[subject], d); found {
 				continue
 			}
-			it := workitem.Item{DatasetID: set.dataset, SubjectKey: subject, Day: d,
-				State: workitem.StatePending, NextTryAt: now}
-			if slices.Contains(rows[subject].Skipped, d) {
-				it.State, it.NextTryAt = workitem.StateConfirmedNone, time.Time{}
-			}
-			lacking = append(lacking, it)
+			lacking = append(lacking, workitem.Item{DatasetID: set.dataset, SubjectKey: subject, Day: d,
+				State: workitem.StatePending, NextTryAt: now})
 		}
 	}
 	if len(lacking) > 0 {
@@ -156,7 +165,81 @@ func (l *workLedger) sync(ctx context.Context, set fillSet, subjects []string, t
 			}
 		}
 	}
-	return l.judgeOpen(ctx, subjects, expected, valued, open, now)
+	views, err := l.judgeOpen(ctx, subjects, expected, valued, open, now)
+	if err != nil || !set.history {
+		return views, err
+	}
+	pulls, err := l.openItems(ctx, barsHistory, subjects)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range pulls {
+		views[it.SubjectKey].pulls = append(views[it.SubjectKey].pulls, workitem.Decide(it, workitem.Facts{Now: now}))
+	}
+	return views, nil
+}
+
+// stored are the days with a value, and those up to to the source has answered. Up to today, also beyond to: a later
+// day with a value says that an older one is not just unpublished.
+func (l *workLedger) stored(ctx context.Context, set workSet, to contracts.Day) (valued, answered map[string][]contracts.Day, err error) {
+	from := cmp.Or(set.start, ledgerEpoch)
+	onlyValues := set
+	onlyValues.noValue = ""
+	valued, err = l.read.valued(ctx, onlyValues, from, max(to, utcDay(l.host.clk.Now())))
+	if err != nil {
+		return nil, nil, err
+	}
+	if set.noValue != "" {
+		answered, err = l.read.valued(ctx, set, from, to)
+		return valued, answered, err
+	}
+	answered = map[string][]contracts.Day{}
+	for subject, days := range valued {
+		n, found := slices.BinarySearch(days, to)
+		if found {
+			n++
+		}
+		answered[subject] = slices.Clone(days[:n])
+	}
+	return valued, answered, nil
+}
+
+// newSubjects gives a subject of a set with history that has no stored day the item of its history, and closes that
+// item once a day is stored. It returns the subjects whose history is not stored (waiting or given up) and, for those
+// that got such an item and have stored days, the first of them.
+func (l *workLedger) newSubjects(ctx context.Context, set workSet, subjects []string, valued map[string][]contracts.Day,
+) (waiting map[string]bool, listed map[string]contracts.Day, err error) {
+	waiting, listed = map[string]bool{}, map[string]contracts.Day{}
+	if !set.history {
+		return waiting, listed, nil
+	}
+	now := l.host.clk.Now().UTC()
+	for _, subject := range subjects {
+		key := workitem.Key{DatasetID: barsHistory, SubjectKey: subject, Day: set.start}
+		it, found, err := l.items.Get(ctx, key)
+		if err != nil {
+			return nil, nil, fmt.Errorf("read the history item of %s: %w", subject, err)
+		}
+		has := len(valued[subject]) > 0
+		if found && has {
+			listed[subject] = valued[subject][0]
+		}
+		switch {
+		case !found && !has:
+			waiting[subject] = true
+			if _, err := l.items.Insert(ctx, []workitem.Item{{Key: key, State: workitem.StatePending, NextTryAt: now}}); err != nil {
+				return nil, nil, fmt.Errorf("add the history item of %s: %w", subject, err)
+			}
+		case !found || it.State == workitem.StateDone:
+		case has:
+			if err := l.update(ctx, []workitem.Item{workitem.Decide(it, workitem.Facts{Now: now, HasValue: true}).Item}); err != nil {
+				return nil, nil, err
+			}
+		default:
+			waiting[subject] = true
+		}
+	}
+	return waiting, listed, nil
 }
 
 // judgeOpen judges every open item against the stored values, stores those that changed and builds the views.
@@ -207,26 +290,25 @@ func (l *workLedger) openItems(ctx context.Context, dataset string, subjects []s
 	}), nil
 }
 
-// expected are the expected days of each subject up to to, from the first day it is known by: its progress, its
-// first answered day or its oldest open item. A subject known by none is expected to have the newest day only: the job
+// expected are the expected days of each subject up to to, from the first day it is known by: its first answered
+// day or its oldest open item, unless the set has a start. A subject known by none is expected to have the newest day only: the job
 // pulls its whole first window for it.
-func (l *workLedger) expected(ctx context.Context, set fillSet, subjects []string, rows map[string]fillprogress.Progress,
+func (l *workLedger) expected(ctx context.Context, set workSet, subjects []string,
 	answered map[string][]contracts.Day, open []workitem.Item, to contracts.Day,
 ) (map[string][]contracts.Day, error) {
 	today := utcDay(l.host.clk.Now())
 	start := map[string]contracts.Day{}
 	first := to
 	for _, s := range subjects {
-		from := rows[s].StartDay
+		from := set.start
 		if from == "" {
-			from = rows[s].GapFrom
-			if days := answered[s]; len(days) > 0 && (from == "" || days[0] < from) {
+			if days := answered[s]; len(days) > 0 {
 				from = days[0]
 			}
-		}
-		for _, it := range open {
-			if it.SubjectKey == s && (from == "" || it.Day < from) {
-				from = it.Day
+			for _, it := range open {
+				if it.SubjectKey == s && (from == "" || it.Day < from) {
+					from = it.Day
+				}
 			}
 		}
 		start[s] = from
@@ -253,7 +335,7 @@ func (l *workLedger) expected(ctx context.Context, set fillSet, subjects []strin
 // has a session.
 func (l *workLedger) restBefore(ctx context.Context, calendar string, day contracts.Day) (contracts.Day, error) {
 	rest := day
-	for range fillLookback {
+	for range dayLookback {
 		before := addDays(rest, -1)
 		s, err := l.read.session(ctx, calendar, before)
 		if err != nil || s.IsSession {
@@ -266,5 +348,5 @@ func (l *workLedger) restBefore(ctx context.Context, calendar string, day contra
 
 // closedDay is the newest session whose close is past, empty when there is none in the lookback.
 func (l *workLedger) closedDay(ctx context.Context, calendar string, now time.Time) (contracts.Day, error) {
-	return l.read.dueDay(ctx, calendar, now.Add(fillLag))
+	return l.read.dueDay(ctx, calendar, now.Add(dueLag))
 }

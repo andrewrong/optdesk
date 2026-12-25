@@ -39,11 +39,11 @@ type Result struct {
 }
 
 // SeriesNoValue is the dataset of the days a series is stored without a value: the source answered and has none. It is
-// no usable row of obs.series_point; only the fill pass reads it, to count the day as answered.
+// no usable row of obs.series_point; only the work ledger reads it, to count the day as answered.
 const SeriesNoValue = "obs.series_point.no_value"
 
 // IvIbkrNoValue is the dataset of the days a name is stored without an implied volatility although the source answered:
-// missing with reason bad_input (a refused or placeholder close). Only the fill pass reads it, to count the day as answered.
+// missing with reason bad_input (a refused or placeholder close). Only the work ledger reads it, to count the day as answered.
 const IvIbkrNoValue = "readings.iv_ibkr.no_value"
 
 // accountSource is the source of the household rows, which carry no source column of their own.

@@ -67,7 +67,7 @@ func TestSeriesRevisionStillRefetched(t *testing.T) {
 	}
 }
 
-// The catch-up never asks fred_series, so the series that keep no fill progress are filled by the daily run alone: a
+// The catch-up never asks fred_series, so the series that have no work item are filled by the daily run alone: a
 // hole in the last 14 days of WALCL and WDTGAL, in the last 460 days of the others.
 func TestDailyRunFillsSeriesWithoutContract(t *testing.T) {
 	t.Parallel()

@@ -21,14 +21,13 @@ import (
 	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
-	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/observationmem"
 	"github.com/andrewrong/optdesk/internal/store/seriesdef"
 	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
-// The world of the fill pass tests of the macro series: the real fred_series job behind the real backfiller, a source
-// that has a value for every period, and the stored points. The fill pass is the one startFillPass wires.
+// The world of the ledger tests of the macro series: the real fred_series job behind the real backfiller, a source
+// that has a value for every period, and the stored points. The work ledger is the one startWorkLedger wires.
 
 const (
 	swDataset = "obs.series_point"
@@ -188,23 +187,22 @@ func (l swLedger) Present(ctx context.Context, day contracts.Day) (map[contracts
 }
 
 type swWorld struct {
-	clk      *clockwork.FakeClock
-	store    *swStore
-	source   *swSource
-	progress *fwProgress
-	queue    *fwQueue
-	ledger   swLedger
-	items    *wlItems
-	host     *consoleHost
+	clk    *clockwork.FakeClock
+	store  *swStore
+	source *swSource
+	queue  *fwQueue
+	ledger swLedger
+	items  *wlItems
+	host   *consoleHost
 }
 
-// newSW is a world with the given jobs, built over its store; the fill pass is wired as the scheduler wires it.
+// newSW is a world with the given jobs, built over its store; the work ledger is wired as the scheduler wires it.
 func newSW(t *testing.T, build func(w *swWorld) []contracts.Job) *swWorld {
 	t.Helper()
 	clk := clockwork.NewFakeClockAt(fwNow)
 	w := &swWorld{clk: clk, store: newSWStore(), source: &swSource{value: 1, lacks: map[contracts.Day]bool{}},
-		progress: newFWProgress(), ledger: swLedger{newOpsMem(fwDue)},
-		items: &wlItems{items: map[workitem.Key]workitem.Item{}}}
+		ledger: swLedger{newOpsMem(fwDue)},
+		items:  &wlItems{items: map[workitem.Key]workitem.Item{}}}
 	w.queue = &fwQueue{cgPoster{clk: clk}}
 	current := build(w)
 	cal := jobshared.UnionCalendar(fwCalendar{})
@@ -215,13 +213,10 @@ func newSW(t *testing.T, build func(w *swWorld) []contracts.Job) *swWorld {
 	log := slog.New(slog.DiscardHandler)
 	w.host = newConsoleHost(w.queue, &jcLog{}, w.ledger, clk, log, w.queue, nil)
 	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{
-		extFillPass: fillPassDeps{
-			openProgress: func(context.Context, string) (fillprogress.Store, error) { return w.progress, nil },
-			openSource:   func(context.Context, *app, string) (observationSource, func()) { return w.store, func() {} },
-		},
-		extWorkLedger: workLedgerDeps{openWork: func(context.Context, string) (workitem.Store, error) { return w.items, nil }},
+		extWorkLedger: workLedgerDeps{
+			openSource: func(context.Context, *app, string) (observationSource, func()) { return w.store, func() {} },
+			openWork:   func(context.Context, string) (workitem.Store, error) { return w.items, nil }},
 	}}}
-	t.Cleanup(startFillPass(t.Context(), a, w.host, cal, "dsn"))
 	wrap, stop := startWorkLedger(t.Context(), a, w.host, cal, "dsn")
 	t.Cleanup(stop)
 	current = wrap(current)

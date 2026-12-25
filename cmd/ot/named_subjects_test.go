@@ -11,44 +11,29 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 	"github.com/andrewrong/optdesk/internal/store/observationmem"
+	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
-
-// Two stocks, one complete and one lacking the last days: the request of the gap names the second only.
-func TestFillPassNamesMissingSubjects(t *testing.T) {
-	// covers: A4
-	t.Parallel()
-	other := fwSubject(fwConID + 1)
-	w := newFW(t, false, fwKey, other)
-	w.store.seed(fwConID, "ibkr", fwDays("2026-12-01", fwDue)...)
-	w.store.seed(fwConID+1, "ibkr", fwDays("2026-12-01", "2026-12-22")...)
-
-	w.turn(t, 1)
-
-	reqs := w.queue.requests()
-	if len(reqs) != 1 || reqs[0].Day != string(fwDue) || !slices.Equal(reqs[0].Subjects, []string{other}) {
-		t.Fatalf("requests %+v, want one of %s naming %s", reqs, fwDue, other)
-	}
-}
 
 // Every automatic request that is forced names what it re-runs.
 func TestAutomaticRequestsNeverForceWholeDay(t *testing.T) {
 	// covers: A5
 	t.Parallel()
-	t.Run("fill pass over keys marked present", func(t *testing.T) {
+	t.Run("work ledger over keys marked present", func(t *testing.T) {
 		t.Parallel()
-		const lost = contracts.Day("2026-10-16")
-		w := newFW(t, false, fwKey)
-		ledger := w.realPresence(t, barsDataset, fwKey)
-		w.store.seed(fwConID, "ibkr", append(fwDays("2026-09-01", "2026-10-09"), fwDays("2026-10-19", fwDue)...)...)
-		w.setDone(barsDataset, fwKey, "2026-09-01", fwDue)
-		w.collected(t, ledger, lost)
-		if err := w.host.auditFill(t.Context(), w.host.fillPassOf(), barsDataset); err != nil {
+		const lost = contracts.Day("2026-12-16")
+		w := newBW(t, wlWithout(fwKey, lost))
+		if err := w.ledger.MarkPresent(t.Context(), lost,
+			contracts.ExpectedKey{DatasetID: barsDataset, SubjectKey: fwKey}, store.StatusPresent); err != nil {
 			t.Fatal(err)
 		}
-		w.turn(t, 1)
+		w.start(t)
+		w.turn(t)
 		reqs := w.queue.requests()
 		if len(reqs) != 1 || !reqs[0].Force || !slices.Equal(reqs[0].Subjects, []string{fwKey}) {
 			t.Fatalf("requests %+v, want one forced naming %s", reqs, fwKey)
+		}
+		if it := w.items.of(barsDataset, fwKey, lost); it.State != workitem.StateDone {
+			t.Fatalf("item %+v, want done", it)
 		}
 	})
 	t.Run("reopen-gaps", func(t *testing.T) {
@@ -139,7 +124,7 @@ func TestCatchUpNamesMissingSubjects(t *testing.T) {
 func TestConsoleRunPassesNamedSubjects(t *testing.T) {
 	// covers: A1
 	t.Parallel()
-	w := newFW(t, false, fwKey)
+	w := newFW(t, fwKey)
 	named := []string{fwKey}
 	if _, err := w.queue.Enqueue(t.Context(), jobrequest.Request{JobID: "bars_refresh", Day: string(fwDue), Subjects: named}); err != nil {
 		t.Fatal(err)

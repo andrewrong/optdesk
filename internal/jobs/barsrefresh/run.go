@@ -192,6 +192,9 @@ func (r *runState) collect(
 			return nil, nil, asTyped(err, contracts.Permanent)
 		}
 	}
+	if again {
+		reportRefetch(ctx, r.day)
+	}
 	if again && days != r.j.m.BackfillDays {
 		if bars, err = r.pull(ctx, c, r.j.m.BackfillDays); err != nil {
 			return nil, nil, asTyped(err, contracts.Retryable)

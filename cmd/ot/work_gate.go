@@ -3,15 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs/barsrefresh"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
-// The gate of the work ledger: every run of fred_series and iv_history, whatever path started it, is judged here.
+// The gate of the work ledger: every run of a job of the ledger, whatever path started it, is judged here.
 // A run no open item allows does not reach the source. The data is stored by the job first; then the items are
 // judged by what the run ended with.
 
@@ -65,12 +67,13 @@ func (g gatedJob) Run(ctx context.Context, day contracts.Day, keys []contracts.E
 
 // admission is a run the gate has allowed or blocked.
 type admission struct {
-	set     fillSet
+	set     workSet
 	subject string
 	day     contracts.Day
 	to      contracts.Day   // the newest day the ledger is brought up to
 	days    []contracts.Day // the items the run is for
 	refresh *workitem.Item  // the planned refresh the run is, nil when it is none
+	pulls   []workitem.Key  // the whole-history pulls the run is for
 	blocked *contracts.JobResult
 }
 
@@ -78,7 +81,7 @@ func (g gatedJob) runKey(ctx context.Context, day contracts.Day, key contracts.E
 	l := g.ledger
 	a, err := l.admit(ctx, g, day, key)
 	if err != nil {
-		l.host.fillWarn("work ledger not read, run not started", err)
+		l.host.workWarn("work ledger not read, run not started", err)
 		return contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: not read"}}
 	}
 	if a.blocked != nil {
@@ -88,11 +91,13 @@ func (g gatedJob) runKey(ctx context.Context, day contracts.Day, key contracts.E
 		}
 		return *a.blocked
 	}
-	res := g.Job.Run(ctx, day, []contracts.ExpectedKey{key})
+	var split []contracts.Day
+	res := g.Job.Run(barsrefresh.OnRefetch(ctx, func(event contracts.Day) { split = append(split, event) }),
+		day, []contracts.ExpectedKey{key})
 	// The data is stored: the items are written also when the run was cut.
 	cut := ctx.Err() != nil
-	if err := l.settle(context.WithoutCancel(ctx), a, res, cut); err != nil {
-		l.host.fillWarn("work ledger not written", err)
+	if err := l.settle(context.WithoutCancel(ctx), a, res, cut, split); err != nil {
+		l.host.workWarn("work ledger not written", err)
 	}
 	return res
 }
@@ -143,8 +148,8 @@ func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, k
 			a.days = append(a.days, d)
 		}
 	}
-	if set.job == jobFredSeries {
-		refresh, err := l.refreshOf(ctx, a.subject, day, contracted, now)
+	if set.refresh != "" {
+		refresh, err := l.refreshOf(ctx, set.refresh, a.subject, day, contracted, now)
 		if err != nil {
 			return a, err
 		}
@@ -154,45 +159,67 @@ func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, k
 	if manual {
 		a.days = covered
 	}
-	if !manual && len(a.days) == 0 && a.refresh == nil {
+	pulls := view.pullsToRun(day, manual)
+	for _, it := range pulls {
+		a.pulls = append(a.pulls, it.Key)
+	}
+	if !manual && len(a.days) == 0 && len(a.pulls) == 0 && a.refresh == nil {
 		a.blocked = blockedResult(set, contracted, view, covered, day)
 		return a, nil
 	}
-	deadline := runner.RulesOf(g.Job).RunBound
-	if deadline <= 0 {
-		deadline = defaultRunBound
-	}
-	var running []workitem.Item
+	running := pulls
 	for _, d := range a.days {
-		it := view.open[d].Item
-		it.State, it.Deadline = workitem.StateRunning, now.Add(deadline)
-		if it.NextTryAt.IsZero() {
-			it.NextTryAt = now
-		}
-		running = append(running, it)
+		running = append(running, view.open[d].Item)
 	}
-	return a, l.update(ctx, running)
+	return a, l.markRunning(ctx, running, runner.RulesOf(g.Job).RunBound)
+}
+
+// pullsToRun are the whole-history pulls a run for day is for: those that may run now, every open one for a run by
+// hand. A run for a day before the event of a pull cannot have pulled what the event changed, so it is not for it.
+func (v *subjectView) pullsToRun(day contracts.Day, manual bool) []workitem.Item {
+	var out []workitem.Item
+	for _, p := range v.pulls {
+		if p.Item.Day <= day && (p.Run || manual) {
+			out = append(out, p.Item)
+		}
+	}
+	return out
+}
+
+// markRunning stores the items of a run as running, each to end within bound.
+func (l *workLedger) markRunning(ctx context.Context, items []workitem.Item, bound time.Duration) error {
+	if bound <= 0 {
+		bound = defaultRunBound
+	}
+	now := l.host.clk.Now().UTC()
+	for i := range items {
+		items[i].State, items[i].Deadline = workitem.StateRunning, now.Add(bound)
+		if items[i].NextTryAt.IsZero() {
+			items[i].NextTryAt = now
+		}
+	}
+	return l.update(ctx, items)
 }
 
 // blockedResult answers a blocked run for the runner: the day has its value, it waits in the ledger, or there is
 // none to have.
-func blockedResult(set fillSet, contracted bool, view *subjectView, covered []contracts.Day, day contracts.Day,
+func blockedResult(set workSet, contracted bool, view *subjectView, covered []contracts.Day, day contracts.Day,
 ) *contracts.JobResult {
 	switch {
 	case view.hasValue(day):
 		return &contracts.JobResult{Returned: 1, Usable: 1}
 	case !contracted:
 		return &contracts.JobResult{}
-	case len(covered) > 0:
+	case len(covered) > 0 || len(view.pulls) > 0 || (set.history && len(view.valued) == 0):
 		return &contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: " + set.job + " waits"}}
 	}
 	return &contracts.JobResult{Err: ledgerError{kind: contracts.NoValue, text: "work ledger: no value to ask for"}}
 }
 
-// refreshOf is the planned refresh of the series for day when it may run, else nil. A series with a contract has one
-// only for the day of the clock or later: the holes of earlier days are its items. A series without one has one for
-// every run day.
-func (l *workLedger) refreshOf(ctx context.Context, series string, day contracts.Day, contracted bool, now time.Time) (*workitem.Item, error) {
+// refreshOf is the planned refresh of the subject for day when it may run, else nil. A subject whose days are items has
+// one only for the day of the clock or later: the holes of earlier days are its items. A series without a contract
+// has one for every run day.
+func (l *workLedger) refreshOf(ctx context.Context, dataset, subject string, day contracts.Day, contracted bool, now time.Time) (*workitem.Item, error) {
 	today, err := dayOrDefault(l.host.clk, "")
 	if err != nil {
 		return nil, err
@@ -200,7 +227,7 @@ func (l *workLedger) refreshOf(ctx context.Context, series string, day contracts
 	if contracted && day < today {
 		return nil, nil
 	}
-	key := workitem.Key{DatasetID: refreshDataset, SubjectKey: series, Day: day}
+	key := workitem.Key{DatasetID: dataset, SubjectKey: subject, Day: day}
 	if _, err := l.items.Insert(ctx, []workitem.Item{{Key: key, State: workitem.StatePending, NextTryAt: now}}); err != nil {
 		return nil, err
 	}
@@ -236,7 +263,8 @@ func outcomeOfRun(res contracts.JobResult, cut bool) (workitem.Outcome, string) 
 }
 
 // settle judges the items of an allowed run by its result.
-func (l *workLedger) settle(ctx context.Context, a admission, res contracts.JobResult, cut bool) error {
+func (l *workLedger) settle(ctx context.Context, a admission, res contracts.JobResult, cut bool, split []contracts.Day,
+) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.host.clk.Now().UTC()
@@ -265,6 +293,11 @@ func (l *workLedger) settle(ctx context.Context, a admission, res contracts.JobR
 			facts.Outcome, facts.Reply = outcome, reply
 			changed = append(changed, workitem.Decide(v.Item, facts).Item)
 		}
+		judged, err := l.judgePulls(ctx, a, split, outcome, reply, res.Err == nil && !cut && len(view.valued) > 0)
+		if err != nil {
+			return err
+		}
+		changed = append(changed, judged...)
 	}
 	for _, it := range changed {
 		if it.NextTryAt.After(now) {
@@ -272,4 +305,34 @@ func (l *workLedger) settle(ctx context.Context, a admission, res contracts.JobR
 		}
 	}
 	return l.update(ctx, changed)
+}
+
+// judgePulls judges the whole-history pulls of the run: those it was allowed for and those of the splits it found,
+// which get their item here. A pull is done once the job ran without an error and the subject has stored days.
+func (l *workLedger) judgePulls(ctx context.Context, a admission, split []contracts.Day, outcome workitem.Outcome,
+	reply string, pulled bool,
+) ([]workitem.Item, error) {
+	now := l.host.clk.Now().UTC()
+	keys := a.pulls
+	for _, day := range split {
+		key := workitem.Key{DatasetID: barsHistory, SubjectKey: a.subject, Day: day}
+		if _, err := l.items.Insert(ctx, []workitem.Item{{Key: key, State: workitem.StatePending, NextTryAt: now}}); err != nil {
+			return nil, fmt.Errorf("add the history item of %s: %w", a.subject, err)
+		}
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+	var out []workitem.Item
+	for _, key := range keys {
+		it, found, err := l.items.Get(ctx, key)
+		if err != nil {
+			return nil, fmt.Errorf("read the history item of %s: %w", a.subject, err)
+		}
+		if !found || it.State == workitem.StateDone {
+			continue
+		}
+		out = append(out, workitem.Decide(it, workitem.Facts{Now: now, Outcome: outcome, Reply: reply, HasValue: pulled}).Item)
+	}
+	return out, nil
 }
