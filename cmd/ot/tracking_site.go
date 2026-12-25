@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/bar"
+	"github.com/andrewrong/optdesk/internal/store/candidaterange"
 	"github.com/andrewrong/optdesk/internal/store/mark"
 	"github.com/andrewrong/optdesk/internal/store/optionday"
 )
@@ -28,6 +29,7 @@ type trackingReaders struct {
 	Ledger     store.OptionLedgerReader
 	Account    store.AccountReader
 	Candidates store.CandidateReader
+	Range      candidaterange.Reader // nil (the demo profile): the page reads Candidates day by day
 	Eod        store.OptionEodReader
 	Catalog    store.OptionEodCatalog
 	Names      store.InstrumentNameReader
@@ -46,7 +48,12 @@ func trackingReadersOf(rd siteReaders) trackingReaders {
 	if rd.optionLedger != nil {
 		ledger = aliasedLedger{OptionLedgerReader: rd.optionLedger, configured: rd.aliasList()}
 	}
+	var ranged candidaterange.Reader
+	if s, ok := rd.cands.(interface{ CandidateRange() candidaterange.Reader }); ok {
+		ranged = s.CandidateRange()
+	}
 	return trackingReaders{
+		Range:  ranged,
 		Ledger: ledger, Account: rd.noticeAccount, Candidates: rd.cands, Eod: rd.eod,
 		Catalog: rd.catalog, Names: rd.names, Terms: rd.terms, Sessions: rd.sessions, Marks: rd.marks, Days: rd.days, Bars: rd.bars, FX: rd.fx,
 	}
