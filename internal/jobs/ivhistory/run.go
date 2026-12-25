@@ -43,8 +43,11 @@ type noDataAnswer interface {
 	NoDataText() string
 }
 
-// noValueError ends a key that the broker confirmed to have no data. Its reason, which the runner writes into the
-// run record, is the text of the broker.
+// placeholderText is the reason of a day the broker answered with its placeholder.
+const placeholderText = "placeholder implied volatility"
+
+// noValueError ends a key whose day the broker answered without a value: it confirmed to have no data, or it gave the
+// placeholder. Its reason, which the runner writes into the run record, is the text of the broker or placeholderText.
 type noValueError struct{ text string }
 
 func (e noValueError) Error() string           { return "ivhistory: " + e.text }
@@ -54,19 +57,19 @@ func (e noValueError) ReasonCode() string      { return e.text }
 func isOk(r contracts.ReadingRecord) bool { return string(r.State) == stateOk }
 
 // keyRun is what runKey leaves for one key: the rows to write, the stored readings it saw, its failure and, when
-// the broker said there is no data for the day, the text of that answer.
+// the broker answered the day without a value, the reason of that.
 type keyRun struct {
 	rows []contracts.ReadingRecord
 	have map[string]contracts.ReadingRecord
 	err  contracts.TypedError
 
-	noData string
+	noValue string
 }
 
 // Run pulls the bars of the names of keys and stores the readings of all of them in one UpsertReadings call.
 // A key's failure does not stop the others; the result carries the first failure, a Retryable one before a
-// Permanent one. A call of one key whose day the broker confirmed to have no data ends with a NoValue error after
-// its write. Returned is the number of keys that hold a reading of the day (ok or missing) and Usable those
+// Permanent one. A call of one key whose day the broker answered without a value (no data, or the placeholder) ends
+// with a NoValue error after its write. Returned is the number of keys that hold a reading of the day (ok or missing) and Usable those
 // whose reading of the day is ok. A failed write fails the keys that had rows in it.
 func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	up, ok := j.w.(readingkey.ReadingUpserter)
@@ -109,8 +112,8 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 		}
 		res.Returned++
 		// A NoValue error marks every key of its call, so only a call of one key ends with it.
-		if len(keys) == 1 && kr.noData != "" {
-			res.Err = noValueError{text: kr.noData}
+		if len(keys) == 1 && kr.noValue != "" {
+			res.Err = noValueError{text: kr.noValue}
 		}
 		if today, ok := kr.have[string(day)]; ok && isOk(today) {
 			res.Usable++
@@ -130,26 +133,27 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 		return keyRun{err: asTyped(err, contracts.Retryable)}
 	}
 	have := map[string]contracts.ReadingRecord{}
-	var newestOk time.Time
+	// newest is the newest day the source has answered: an ok reading, or a placeholder stored as bad_input.
+	var newest time.Time
 	for _, s := range stored {
 		have[s.Day.Format(dayLayout)] = s
-		if isOk(s) && s.Day.After(newestOk) {
-			newestOk = s.Day.Time
+		if (isOk(s) || (hasFloor(j.contract[name]) && hasReason(s, reasonBadIn))) && s.Day.After(newest) {
+			newest = s.Day.Time
 		}
 	}
 	// A US or Japanese name asked for today before the close of its market cannot have today's reading: ask the days before
 	// it only, and only when there is a gap there.
 	last := day
-	if prev, skip, early := j.beforeClose(name, dayTime, newestOk); skip {
+	if prev, skip, early := j.beforeClose(name, dayTime, newest); skip {
 		return keyRun{have: have}
 	} else if early {
 		dayTime, last = prev, contracts.Day(prev.Format(dayLayout))
 	}
-	// The window runs from the day after the newest ok reading through the day; a stored missing reading does
-	// not move its start, so a repair of that day is inside it.
+	// The window runs from the day after the newest answered reading through the day; any other stored missing reading
+	// does not move its start, so a repair of that day is inside it.
 	days := j.m.BackfillDays
-	if !newestOk.IsZero() {
-		gap := int(dayTime.Sub(newestOk).Hours()/24 + 0.5)
+	if !newest.IsZero() {
+		gap := int(dayTime.Sub(newest).Hours()/24 + 0.5)
 		days = min(max(gap, j.m.DailyDays), j.m.BackfillDays)
 	}
 	q := broker.BarQuery{Contract: j.contract[name], Kind: broker.BarOptionImpliedVol, DurationDays: days}
@@ -162,7 +166,7 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 	}
 	now := j.clk.Now().UTC()
 	runID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(string(day)+"|"+j.m.ID+"|"+cutoff)).String()
-	rows, arrived, terr := j.barReadings(name, bars, have, string(last), now, runID)
+	rows, arrived, placeholder, terr := j.barReadings(name, bars, have, string(last), now, runID)
 	if terr != nil {
 		return keyRun{err: terr}
 	}
@@ -170,11 +174,22 @@ func (j *job) runKey(ctx context.Context, day contracts.Day, dayTime time.Time, 
 		rows = j.add(rows, have, j.missing(name, dayTime, "", reasonNoIn, now, runID))
 	}
 	kr := keyRun{rows: rows, have: have}
-	// Only a day that was asked for and holds no ok reading is confirmed empty.
-	if noData != nil && last == day && !isOk(have[string(day)]) {
-		kr.noData = noData.NoDataText()
+	// Only a day that was asked for and holds no ok reading is answered without a value.
+	if last == day && !isOk(have[string(day)]) {
+		kr.noValue = noValueOf(noData, placeholder)
 	}
 	return kr
+}
+
+// noValueOf is the reason of an answer that gave a day no value, empty when it was not such an answer.
+func noValueOf(noData noDataAnswer, placeholder bool) string {
+	switch {
+	case noData != nil:
+		return noData.NoDataText()
+	case placeholder:
+		return placeholderText
+	}
+	return ""
 }
 
 // ask gets the bars of q. An answer that there is no data is no error: it gives no bars and the answer itself.
@@ -186,22 +201,30 @@ func (j *job) ask(ctx context.Context, q broker.BarQuery) ([]broker.Bar, noDataA
 	return bars, nil, err
 }
 
-// barReadings gives the rows to write for the bars up to the day last; arrived reports a bar of that day.
+// barReadings gives the rows to write for the bars up to the day last; arrived reports a bar of that day and
+// placeholder that this bar is the placeholder.
 func (j *job) barReadings(
 	name string, bars []broker.Bar, have map[string]contracts.ReadingRecord, last string, now time.Time, runID string,
-) (rows []contracts.ReadingRecord, arrived bool, terr contracts.TypedError) {
+) (rows []contracts.ReadingRecord, arrived, placeholder bool, terr contracts.TypedError) {
 	for _, b := range bars {
 		d, err := time.Parse(dayLayout, b.Day)
 		if err != nil {
-			return nil, false, newErr(contracts.Permanent, "bad bar day")
+			return nil, false, false, newErr(contracts.Permanent, "bad bar day")
 		}
 		if b.Day > last {
 			continue
 		}
-		arrived = arrived || b.Day == last
+		if b.Day == last {
+			arrived, placeholder = true, j.isPlaceholder(name, b.Close)
+		}
 		rows = j.add(rows, have, j.reading(name, d, b.Close, now, runID))
 	}
-	return rows, arrived, nil
+	return rows, arrived, placeholder, nil
+}
+
+// isPlaceholder reports whether closePx of name is the placeholder of a Japanese stock.
+func (j *job) isPlaceholder(name, closePx string) bool {
+	return hasFloor(j.contract[name]) && j.m.floor.holds(closePx)
 }
 
 // closeOf is the zone and the local close hour and minute of the market of a name; ok is false for a market
@@ -244,7 +267,7 @@ func (j *job) beforeSessionClose(name string, dayTime time.Time) bool {
 
 // beforeClose decides a US or Japanese name asked for a day that is not over: early is set with prev, the day before, as the
 // last day to ask; skip is set when the name has no gap before the day, so nothing is asked.
-func (j *job) beforeClose(name string, dayTime, newestOk time.Time) (prev time.Time, skip, early bool) {
+func (j *job) beforeClose(name string, dayTime, newest time.Time) (prev time.Time, skip, early bool) {
 	if !j.beforeSessionClose(name, dayTime) {
 		return dayTime, false, false
 	}
@@ -253,19 +276,26 @@ func (j *job) beforeClose(name string, dayTime, newestOk time.Time) (prev time.T
 	for lastWeekday.Weekday() == time.Saturday || lastWeekday.Weekday() == time.Sunday {
 		lastWeekday = lastWeekday.AddDate(0, 0, -1)
 	}
-	return prev, !newestOk.IsZero() && !newestOk.Before(lastWeekday), true
+	return prev, !newest.IsZero() && !newest.Before(lastWeekday), true
+}
+
+func hasReason(r contracts.ReadingRecord, code int) bool {
+	return r.ReasonCode != nil && *r.ReasonCode == code
 }
 
 // add appends rec unless a reading of its day is stored already: a stored ok one is kept, a stored missing
-// one is replaced by an ok one at the next rev, and a missing one is never stored over a missing one. A day
+// one is replaced by an ok one at the next rev, and a missing one is stored over a missing one only when a bad_input
+// answers a no_input. The row goes to the version of the stored one when that is newer, or it would stay hidden. A day
 // is pending once: a later bar of a day replaces the pending row of that day, so no key is twice in a call.
 func (j *job) add(rows []contracts.ReadingRecord, have map[string]contracts.ReadingRecord, rec contracts.ReadingRecord) []contracts.ReadingRecord {
 	old, ok := have[rec.Day.Format(dayLayout)]
 	if ok {
-		if isOk(old) || !isOk(rec) {
+		answers := hasReason(old, reasonNoIn) && hasReason(rec, reasonBadIn)
+		if isOk(old) || (!isOk(rec) && !answers) {
 			return rows
 		}
 		rec.Rev = old.Rev + 1
+		rec.Version = max(rec.Version, old.Version)
 	}
 	for i, r := range rows {
 		if r.Day.Equal(rec.Day.Time) {
@@ -276,10 +306,11 @@ func (j *job) add(rows []contracts.ReadingRecord, have map[string]contracts.Read
 	return append(rows, rec)
 }
 
-// reading is the reading of one bar: ok with the stored text of its close, else missing bad_input.
+// reading is the reading of one bar: ok with the stored text of its close, else (a refused close or the placeholder of a
+// Japanese stock) missing bad_input.
 func (j *job) reading(name string, day time.Time, closePx string, now time.Time, runID string) contracts.ReadingRecord {
 	text, err := j.ivText(closePx)
-	if err != nil {
+	if err != nil || j.isPlaceholder(name, closePx) {
 		return j.missing(name, day, closePx, reasonBadIn, now, runID)
 	}
 	rec := j.base(name, day, closePx, now, runID)
