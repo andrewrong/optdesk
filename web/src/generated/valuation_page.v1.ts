@@ -28,6 +28,7 @@ export interface ValuationPage {
   view: "table" | "company" | "form";
   rows: Row[] | null;
   unvalued_count: number;
+  stale_count?: number;
   company: Company | null;
   current: Current | null;
   lines: Lines | null;
@@ -63,6 +64,7 @@ export interface Row {
   p: OptFigure;
   buy_price: OptFigure;
   status: "" | "draft" | "effective";
+  stale_note?: Optional;
 }
 export interface Flags {
   at_heavy: boolean;
@@ -92,6 +94,7 @@ export interface Current {
   trigger: "" | "a" | "b" | "c" | "d";
   change_memo: Long;
   detail: Detail;
+  stale_note?: Optional;
 }
 export interface Detail {
   source: "owner" | "program";
@@ -187,7 +190,7 @@ export interface Problem {
 }
 export interface Gap {
   kind: "gap";
-  reason: "store_unavailable" | "tables_missing" | "close_unavailable";
+  reason: "store_unavailable" | "tables_missing" | "close_unavailable" | "filings_unavailable";
   text: string;
 }
 export interface Form {

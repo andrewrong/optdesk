@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -61,27 +60,39 @@ var errNoReader = errors.New("data_health_page: no coverage reader")
 // reader lacks coverage.FailureReader, or its read failed) and the rows then carry empty lists.
 func datasetRows(ctx context.Context, in Input) (out []Dataset, failuresOK bool, err error) {
 	if in.Cov == nil {
+		logReadFailure(in, stepReader, "", errNoReader)
 		return nil, false, errNoReader
 	}
 	windows, from, err := windowsByCalendar(ctx, in)
 	if err != nil {
+		logReadFailure(in, stepSessions, "", err)
 		return nil, false, err
 	}
 	rows, err := in.Cov.Cells(ctx, from, in.Today)
 	if err != nil {
+		logReadFailure(in, stepCells, "", err)
 		return nil, false, err
 	}
-	newest, err := in.Cov.NewestObservations(ctx)
-	if err != nil {
-		return nil, false, err
+	// The newest observations are not of the coverage table: without them the rows stay and the FRED row is marked.
+	newest, newestErr := in.Cov.NewestObservations(ctx)
+	if newestErr != nil {
+		newest = nil
+		logReadFailure(in, stepNewest, "", newestErr)
 	}
 	ids := datasetIDs(rows)
 	failures, failuresOK := readFailures(ctx, in, ids, windows)
+	first := map[string]contracts.Day{}
+	for _, id := range ids {
+		if days := windows[calendarOf(in, id, windows)]; len(days) > 0 {
+			first[id] = days[0]
+		}
+	}
+	gaps := readGaps(ctx, in, first)
 	out = make([]Dataset, 0, len(ids))
 	for _, id := range ids {
-		d, err := datasetRow(ctx, in, id, rows, windows, newest)
-		if err != nil {
-			return nil, false, err
+		d := datasetRow(in, id, rows, windows, newest, gaps[id])
+		if newestErr != nil && id == fredDataset {
+			d.Label += zhNewestReadFailed
 		}
 		d.Repeated, d.FailuresTotal, d.FailuresHidden, d.FailuresHiddenText = failureView(failures[id])
 		out = append(out, d)
@@ -188,7 +199,7 @@ func onlyJPKeys(keys []string) bool {
 	return true
 }
 
-func datasetRow(ctx context.Context, in Input, id string, rows []coverage.Cell, windows map[string][]contracts.Day, newest []coverage.Newest) (Dataset, error) {
+func datasetRow(in Input, id string, rows []coverage.Cell, windows map[string][]contracts.Day, newest []coverage.Newest, gap gapRead) Dataset {
 	job := jobOf(in.Jobs, id)
 	cal := calendarOf(in, id, windows)
 	var jobID *string
@@ -196,15 +207,22 @@ func datasetRow(ctx context.Context, in Input, id string, rows []coverage.Cell, 
 		jobID = &job.ID
 	}
 	cells := DatasetCells(rows, id, windows[cal])
-	overdue, dataDate, _, err := gapCells(ctx, in, id, cells)
-	if err != nil {
-		return Dataset{}, fmt.Errorf("read gaps of %s: %w", id, err)
+	label := id
+	var overdue map[contracts.Day]bool
+	var dataDate contracts.Day
+	// A failed gap read leaves the cells of the ledger and marks the row; a dataset without a contract keeps them.
+	switch {
+	case gap.err != nil:
+		label += zhGapReadFailed
+		logReadFailure(in, stepGaps, id, gap.err)
+	case gap.ok:
+		overdue, dataDate = gapCells(gap.res, cells), contracts.Day(gap.res.DataDate)
 	}
 	applyDataset(cells, in.Jobs, id, in.Form, in.Now, in.Today)
 	LateText(id, cells, windows[cal], newest)
 	sayOverdue(cells, overdue)
 	gaps := GapDays(cells)
-	d := Dataset{DatasetID: id, Label: id, JobID: jobID, Calendar: cal, GapDays: len(gaps),
+	d := Dataset{DatasetID: id, Label: label, JobID: jobID, Calendar: cal, GapDays: len(gaps),
 		RepairAll: RepairAll(gaps, in.Form), Newest: []Newest{}, Cells: cells}
 	if id == fredDataset {
 		d.Newest = newestRows(newest, in.Today)
@@ -212,7 +230,7 @@ func datasetRow(ctx context.Context, in Input, id string, rows []coverage.Cell, 
 	if dataDate != "" {
 		d.Newest = storeNewest(id, dataDate, in.Today)
 	}
-	return d, nil
+	return d
 }
 
 // newestRows gives the age in days of each series' newest observation at today, ordered by series id.

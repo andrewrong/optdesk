@@ -78,6 +78,24 @@ describe('table view', () => {
     expect(el.querySelector('[data-slot="card-title"]')?.textContent).toBe('公司')
   })
 
+  it('TestValuationTableStaleMarks: the marks stand in the version date cell and the card title counts them', async () => {
+    const payload = fixture('table')
+    payload.unvalued_count = 0
+    payload.stale_count = 1
+    payload.rows![0]!.stale_note = '11-20 财报后未复核'
+    const el = await render(payload)
+    expect(el.querySelector('[data-slot="card-title"]')?.textContent).toBe('公司，1 家财报后未复核')
+    const cell = el.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')[5]
+    expect(cell?.textContent).toBe('2026-11-05 11-20 财报后未复核')
+  })
+
+  it('TestValuationCompanyStaleMark: the company view writes the mark after the version date', async () => {
+    const payload = fixture('company')
+    payload.current!.stale_note = '无法判断是否过期'
+    const el = await render(payload)
+    expect(el.textContent).toContain(`${payload.current!.version_date} 无法判断是否过期`)
+  })
+
   it('TestValuationTableHeadsInOrder: the sixteen heads read in the order of the issue', async () => {
     const el = await render(fixture('table'))
     const heads = [...el.querySelectorAll('thead th')].map((h) => h.textContent)

@@ -118,7 +118,7 @@ func companiesSubjects(ctx context.Context, a *app, rd siteReaders) ([]shared.Su
 		if r.Issuer == "" {
 			continue
 		}
-		out = append(out, shared.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice})
+		out = append(out, shared.Subject{Issuer: r.Issuer, Market: r.Market, Symbol: r.Symbol, HandPrice: r.BuyPrice, Fund: r.Kind == underlying.KindETF})
 	}
 	return out, nil
 }

@@ -50,13 +50,6 @@ describe('data check block', () => {
     const text = block!.textContent ?? ''
     expect(text).toContain(dc.title)
     expect(text).toContain(dc.note)
-    expect(text).toContain(dc.check_day)
-    expect(text).toContain(dc.finished_at)
-    expect(text).toContain(String(dc.rules_total))
-    expect(text).toContain(String(dc.rules_unknown))
-    for (const sev of ['error', 'warn', 'unknown'] as const) {
-      expect(block!.querySelector(`[data-count="${sev}"]`)?.textContent).toContain(String(dc.counts[sev]))
-    }
     const rows = block!.querySelectorAll('[data-finding]')
     expect(rows).toHaveLength(dc.findings.length)
     dc.findings.forEach((f, i) => {
@@ -66,11 +59,14 @@ describe('data check block', () => {
     })
   })
 
-  it('TestCountsCarryNoWebWords', async () => {
+  // covers: A5
+  it('TestNoBareNumberLine', async () => {
     const p = fixture('datacheck')
     const el = await render(p)
-    const counts = el.querySelector('[data-counts]')!.textContent ?? ''
-    expect(counts).not.toMatch(/error|warn|unknown/)
+    const block = el.querySelector('[data-data-check]')!
+    // The builder words the last run and its counts in the note; the web prints no number without a name.
+    const bare = [...block.querySelectorAll('p')].filter((e) => /^[\d\s/:.TZ+-]+$/.test(e.textContent ?? ''))
+    expect(bare.map((e) => e.textContent)).toEqual([])
   })
 
   it('TestNoRunShowsNoneText', async () => {

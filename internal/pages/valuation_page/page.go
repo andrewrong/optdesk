@@ -5,6 +5,7 @@
 package valuation_page
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -46,6 +47,13 @@ type Typed struct {
 	Key, Name, Symbol, Currency, RMarket string
 }
 
+// FilingReader reads the filing days that tell whether a valuation is stale (internal/store/fundamental).
+type FilingReader interface {
+	// LatestQuarterFiled returns, in one read, the newest filed day on or before cutoff of the 10-Q and 10-K facts
+	// of each subject of the source; a subject with none is absent.
+	LatestQuarterFiled(ctx context.Context, source string, subjects []string, cutoff contracts.Day) (map[string]contracts.Day, error)
+}
+
 // Input is everything the three builders read; each view reads the fields it names.
 type Input struct {
 	RunID string
@@ -55,7 +63,8 @@ type Input struct {
 	State   valuation.State
 	StateOK bool // false: the store is unavailable
 	Calc    valuelinesapi.Calculator
-	Closes  CloseReader // nil: no close price
+	Closes  CloseReader  // nil: no close price
+	Filings FilingReader // table and company; nil: the filing days are unavailable
 
 	Underlying []underlying.Row // table, company and form: underlying.Reader.Current
 
@@ -149,6 +158,7 @@ type pageJSON struct {
 	View          string        `json:"view"`
 	Rows          []rowJSON     `json:"rows"`
 	UnvaluedCount int           `json:"unvalued_count"`
+	StaleCount    int           `json:"stale_count"` // view table
 	Company       *companyJSON  `json:"company"`
 	Current       *currentJSON  `json:"current"`
 	Lines         *linesJSON    `json:"lines"`

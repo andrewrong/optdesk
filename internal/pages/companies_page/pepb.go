@@ -117,7 +117,7 @@ func (c Config) pepbResult(ctx context.Context, s Subject, source string, today 
 	if len(bars) == 0 {
 		return pepbapi.Result{}, false, nil
 	}
-	return c.Pepb(pepbapi.Input{Facts: facts, Bars: bars, Today: today}), true, nil
+	return c.Pepb(pepbapi.Input{Facts: facts, Bars: bars, Today: today, Fund: s.Fund}), true, nil
 }
 
 // pepbCell is a line for a reading with a ratio, else the Gap that says why not.

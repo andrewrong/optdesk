@@ -14,6 +14,7 @@
     "view": {"enum": ["table", "company", "form"]},
     "rows": {"oneOf": [{"type": "array", "items": {"$ref": "#/$defs/Row"}}, {"type": "null"}]},
     "unvalued_count": {"type": "integer", "minimum": 0},
+    "stale_count": {"type": "integer", "minimum": 0},
     "company": {"oneOf": [{"$ref": "#/$defs/Company"}, {"type": "null"}]},
     "current": {"oneOf": [{"$ref": "#/$defs/Current"}, {"type": "null"}]},
     "lines": {"oneOf": [{"$ref": "#/$defs/Lines"}, {"type": "null"}]},
@@ -54,7 +55,7 @@
       "required": ["kind", "reason", "text"],
       "properties": {
         "kind": {"const": "gap"},
-        "reason": {"enum": ["store_unavailable", "tables_missing", "close_unavailable"]},
+        "reason": {"enum": ["store_unavailable", "tables_missing", "close_unavailable", "filings_unavailable"]},
         "text": {"type": "string", "minLength": 1, "maxLength": 200}
       }
     },
@@ -219,7 +220,8 @@
         "p": {"$ref": "#/$defs/OptFigure"},
         "trigger": {"enum": ["", "a", "b", "c", "d"]},
         "change_memo": {"$ref": "#/$defs/Long"},
-        "detail": {"$ref": "#/$defs/Detail"}
+        "detail": {"$ref": "#/$defs/Detail"},
+        "stale_note": {"$ref": "#/$defs/Optional"}
       }
     },
     "HistoryRow": {
@@ -266,7 +268,8 @@
         "flags": {"oneOf": [{"$ref": "#/$defs/Flags"}, {"type": "null"}]},
         "p": {"$ref": "#/$defs/OptFigure"},
         "buy_price": {"$ref": "#/$defs/OptFigure"},
-        "status": {"enum": ["", "draft", "effective"]}
+        "status": {"enum": ["", "draft", "effective"]},
+        "stale_note": {"$ref": "#/$defs/Optional"}
       }
     }
   }

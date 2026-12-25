@@ -8,8 +8,10 @@ import (
 )
 
 // Subject is one company page subject: the issuer, its market, the symbol and the owner's hand price.
+// Fund says the stored security type is ETF.
 type Subject struct {
 	Issuer, Market, Symbol, HandPrice string
+	Fund                              bool
 }
 
 // Spot is the latest quote of a symbol shown on a page: its price text and the day it is of.

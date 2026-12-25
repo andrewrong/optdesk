@@ -84,6 +84,7 @@ func readFailures(ctx context.Context, in Input, ids []string, windows map[strin
 		}
 		rows, err := fr.RepeatedFailures(ctx, days[0], in.Today)
 		if err != nil {
+			logReadFailure(in, stepFailures, "", err)
 			return nil, false
 		}
 		for _, f := range rows {
