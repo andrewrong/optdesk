@@ -101,6 +101,23 @@ type resultCandidates struct {
 	ranged candidaterange.Reader
 }
 
+// companyCandidateReader reads the candidate rows of some underlyings of one day and currency from the old rows;
+// ran says whether the day has a run at all, which a range read cannot tell (candidate.Store).
+type companyCandidateReader interface {
+	CompanyCandidates(ctx context.Context, day contracts.Day, kind, currency string,
+		underlyings []int) ([]store.Candidate, bool, error)
+}
+
+// The production old store has the company read, or the company page would have no candidates.
+var _ companyCandidateReader = (*candidate.Store)(nil)
+
+// CompanyRuns is the company read of the old store, nil when it has none. The job writes the old rows before the
+// result rows of a run, so a day has a run when the old rows have one.
+func (r resultCandidates) CompanyRuns() companyCandidateReader {
+	c, _ := r.old.(companyCandidateReader)
+	return c
+}
+
 // CandidateRange is the range read of the same rows as Candidates, nil when a store under it has none.
 func (r resultCandidates) CandidateRange() candidaterange.Reader { return r.ranged }
 
