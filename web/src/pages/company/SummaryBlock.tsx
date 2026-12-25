@@ -18,14 +18,14 @@ export function SummaryBlock({ summary }: { summary: Summary }) {
           </span>
         ))}
       </div>
-      <p data-conclusion className="text-xl font-semibold">
+      <p data-conclusion className="text-[1.25rem] leading-normal font-semibold">
         {summary.sentence}
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         {summary.cards.map((c) => (
           <div key={c.key} data-card={c.key} className="flex flex-col gap-0.5 rounded-lg bg-muted p-3.5">
             <div className="text-sm text-muted-foreground">{c.label}</div>
-            <div className="text-2xl font-semibold">{c.value || '—'}</div>
+            <div className="text-[1.625rem] leading-snug font-bold">{c.value || '—'}</div>
             <div className="text-sm text-muted-foreground">{c.note}</div>
           </div>
         ))}

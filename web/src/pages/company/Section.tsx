@@ -16,11 +16,11 @@ export function Section({
 }) {
   return (
     <section data-block={name} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {sentence ? <p className="max-w-3xl text-base">{sentence}</p> : null}
+      <div className="flex flex-col gap-1.5">
+        <h2 className="text-[1.1875rem] leading-relaxed font-bold">{title}</h2>
+        {sentence ? <p className="max-w-[46em] text-[1rem] leading-relaxed">{sentence}</p> : null}
         {reason ? (
-          <p data-reason className="text-base text-muted-foreground">
+          <p data-reason className="text-[1rem] leading-relaxed text-muted-foreground">
             {reason}
           </p>
         ) : null}
