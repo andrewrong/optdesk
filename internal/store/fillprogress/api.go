@@ -8,6 +8,9 @@ import "github.com/andrewrong/optdesk/internal/store/fillprogressapi"
 // Progress is the progress of one (dataset, subject).
 type Progress = fillprogressapi.Progress
 
+// EmptyRun is the record of days the source answered without a value.
+type EmptyRun = fillprogressapi.EmptyRun
+
 // Range is a run of consecutive expected days to request.
 type Range = fillprogressapi.Range
 

@@ -22,11 +22,13 @@ type Progress struct {
 	// GapFrom is the first expected day after DoneThrough that has no value.
 	GapFrom contracts.Day
 	// EmptyTries counts the days on which the source answered and GapFrom stayed without a value; EmptyDay is the
-	// latest of those days. EmptyThrough is the last day every one of the counted answers covered: only the days up to
-	// it can be skipped.
+	// latest of those days. EmptyThrough is the last day of the run of EmptyRuns that holds GapFrom. The three repeat
+	// that run; a row stored without EmptyRuns has only them, and they give its run.
 	EmptyTries   int
 	EmptyDay     contracts.Day
 	EmptyThrough contracts.Day
+	// EmptyRuns are the empty answers of the days after DoneThrough, for every gap, ascending and not overlapping.
+	EmptyRuns []EmptyRun
 	// Skipped are the expected days the source confirmed it does not have, ascending.
 	Skipped []contracts.Day
 	// TriedThrough is the last day a failed request asked for (or the day before new days that failed alone): the
@@ -42,6 +44,16 @@ type Progress struct {
 	NewFailCount    int
 	LastError       string
 	UpdatedAt       time.Time
+}
+
+// EmptyRun is the record of the days From to Through (both included), which the source answered without a value.
+type EmptyRun struct {
+	From    contracts.Day
+	Through contracts.Day
+	// Tries counts the UTC days with such an answer, Day is the latest of them and At the time of the latest answer.
+	Tries int
+	Day   contracts.Day
+	At    time.Time
 }
 
 // Range is a run of consecutive expected days to request, both ends included.

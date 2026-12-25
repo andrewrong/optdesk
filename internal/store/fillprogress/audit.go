@@ -19,7 +19,7 @@ func Audit(p Progress, expected, valued []contracts.Day, now time.Time) Progress
 		if !have[d] && !skipped[d] {
 			p = clearFailures(p)
 			p.DoneThrough, p.GapFrom = before, d
-			p.EmptyTries, p.EmptyDay, p.EmptyThrough, p.UpdatedAt = 0, "", "", now
+			p.EmptyTries, p.EmptyDay, p.EmptyThrough, p.EmptyRuns, p.UpdatedAt = 0, "", "", nil, now
 			return p
 		}
 		before = d

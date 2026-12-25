@@ -18,8 +18,8 @@ import (
 const (
 	upsertSQL = `INSERT INTO ops.fill_progress (dataset_id, subject_key, start_day, done_through, gap_from, empty_tries,
   empty_day, empty_through, skipped, tried_through, last_try_at, next_try_at, fail_count, last_error, updated_at,
-  new_tried_through, new_next_try_at, new_fail_count)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+  new_tried_through, new_next_try_at, new_fail_count, empty_runs)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 ON CONFLICT (dataset_id, subject_key) DO UPDATE SET
   start_day = EXCLUDED.start_day, done_through = EXCLUDED.done_through, gap_from = EXCLUDED.gap_from,
   empty_tries = EXCLUDED.empty_tries, empty_day = EXCLUDED.empty_day,
@@ -27,12 +27,21 @@ ON CONFLICT (dataset_id, subject_key) DO UPDATE SET
   tried_through = EXCLUDED.tried_through, last_try_at = EXCLUDED.last_try_at, next_try_at = EXCLUDED.next_try_at,
   fail_count = EXCLUDED.fail_count, last_error = EXCLUDED.last_error, updated_at = EXCLUDED.updated_at,
   new_tried_through = EXCLUDED.new_tried_through, new_next_try_at = EXCLUDED.new_next_try_at,
-  new_fail_count = EXCLUDED.new_fail_count`
+  new_fail_count = EXCLUDED.new_fail_count, empty_runs = EXCLUDED.empty_runs`
 	listSQL = `SELECT dataset_id, subject_key, start_day, done_through, gap_from, empty_tries, empty_day, empty_through,
   skipped, tried_through, last_try_at, next_try_at, fail_count, last_error, updated_at,
-  new_tried_through, new_next_try_at, new_fail_count
+  new_tried_through, new_next_try_at, new_fail_count, empty_runs
 FROM rd.fill_progress_r1 WHERE dataset_id = $1 ORDER BY subject_key`
 )
+
+// emptyRun is one element of the column empty_runs.
+type emptyRun struct {
+	From    contracts.Day `json:"from"`
+	Through contracts.Day `json:"through"`
+	Tries   int           `json:"tries"`
+	Day     contracts.Day `json:"day"`
+	At      time.Time     `json:"at"`
+}
 
 type store struct{ pool *pgxpool.Pool }
 
@@ -115,9 +124,13 @@ func upsertArgs(p fillprogressapi.Progress) ([]any, error) {
 		bad = errors.Join(bad, err)
 		skipped = append(skipped, t)
 	}
+	runs := make([]emptyRun, 0, len(p.EmptyRuns)) // a nil slice would be written as null
+	for _, r := range p.EmptyRuns {
+		runs = append(runs, emptyRun(r))
+	}
 	args := []any{p.DatasetID, p.SubjectKey, day(p.StartDay), day(p.DoneThrough), day(p.GapFrom), p.EmptyTries,
 		day(p.EmptyDay), day(p.EmptyThrough), skipped, day(p.TriedThrough), at(p.LastTryAt), at(p.NextTryAt), p.FailCount, p.LastError,
-		p.UpdatedAt, day(p.NewTriedThrough), at(p.NewNextTryAt), p.NewFailCount}
+		p.UpdatedAt, day(p.NewTriedThrough), at(p.NewNextTryAt), p.NewFailCount, runs}
 	return args, bad
 }
 
@@ -125,10 +138,11 @@ func scanProgress(row pgx.CollectableRow) (fillprogressapi.Progress, error) {
 	var p fillprogressapi.Progress
 	var start, done, gap, emptyDay, emptyThrough, tried, lastTry, nextTry, newTried, newNextTry *time.Time
 	var skipped []time.Time
+	var runs []emptyRun
 	err := row.Scan(&p.DatasetID, &p.SubjectKey, &start, &done, &gap, &p.EmptyTries, &emptyDay, &emptyThrough, &skipped,
 		&tried,
 		&lastTry, &nextTry, &p.FailCount, &p.LastError, &p.UpdatedAt,
-		&newTried, &newNextTry, &p.NewFailCount)
+		&newTried, &newNextTry, &p.NewFailCount, &runs)
 	if err != nil {
 		return p, err
 	}
@@ -149,6 +163,10 @@ func scanProgress(row pgx.CollectableRow) (fillprogressapi.Progress, error) {
 	p.NewTriedThrough, p.NewNextTryAt = day(newTried), at(newNextTry)
 	for _, t := range skipped {
 		p.Skipped = append(p.Skipped, day(&t))
+	}
+	for _, r := range runs {
+		r.At = r.At.UTC()
+		p.EmptyRuns = append(p.EmptyRuns, fillprogressapi.EmptyRun(r))
 	}
 	p.LastTryAt, p.NextTryAt, p.UpdatedAt = at(lastTry), at(nextTry), p.UpdatedAt.UTC()
 	return p, nil
