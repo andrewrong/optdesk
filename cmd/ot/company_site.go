@@ -11,6 +11,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/gonumstats"
 	"github.com/andrewrong/optdesk/internal/compute/pepb"
 	"github.com/andrewrong/optdesk/internal/compute/valuelines"
+	"github.com/andrewrong/optdesk/internal/compute/valuelinesapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages"
 	"github.com/andrewrong/optdesk/internal/pages/company_page"
@@ -45,7 +46,8 @@ func buildCompanyPage(ctx context.Context, _ *app, clk clock.Clock, dayFlag stri
 // companyPageInput wires the readers of the site and the calculators of the other pages; a reader the site has
 // not opened stays nil, the page then shows its reason.
 func companyPageInput(rd siteReaders, day contracts.Day, now time.Time) company_page.Input {
-	calc := valuelines.New()
+	// Typed as the port: valuation_page.Resolve must not receive the implementation type (go-arch-lint deep scan).
+	var calc valuelinesapi.Calculator = valuelines.New()
 	closes := valuationClosesOf(rd)
 	in := company_page.Input{
 		Now: now, Today: day, Underlyings: rd.underlying, Valuation: valuationReaderOf(rd),
