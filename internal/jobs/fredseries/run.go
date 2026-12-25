@@ -117,8 +117,25 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 	if _, err := up.UpsertSeriesPoints(ctx, points, "fred_series:"+string(day)); err != nil {
 		res.Usable = 0
 		res.Err = asTyped(err, contracts.Retryable)
+		return res
+	}
+	if res.Usable == 0 && saidNoValue(points, day, keys) {
+		res.Err = asTyped(errors.New("fredseries: the source has no value for the run day"), contracts.NoValue)
 	}
 	return res
+}
+
+// saidNoValue reports whether the source answered the run day of every key with "no value": the keys end as no_value
+// and are not asked again. A day the source did not return (not published yet) is not such an answer.
+func saidNoValue(points []contracts.SeriesPoint, day contracts.Day, keys []contracts.ExpectedKey) bool {
+	for _, k := range keys {
+		if !slices.ContainsFunc(points, func(p contracts.SeriesPoint) bool {
+			return p.SeriesID == k.SubjectKey && p.Value == nil && p.ObservationDate.Format(dayLayout) == string(day)
+		}) {
+			return false
+		}
+	}
+	return len(keys) > 0
 }
 
 // sizedFrom is the first day to fetch for ids. A run for a day before the UTC date of the clock

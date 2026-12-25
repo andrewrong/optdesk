@@ -19,6 +19,12 @@ It also uses it for the macro series and the implied volatility (R-optdesk-389):
 - readings.reading, keys `market.iv_ibkr|underlying|<name>`: the names each instance of `iv_history` plans, on the
   sessions of its market. The stored days are read in one query as `readings.iv_ibkr` of package presence.
 
+- For obs.series_point a day stored with status no_value (read as `presence.SeriesNoValue`) is answered by the source:
+  it counts like a day with a value, it is no gap.
+- The expected frequency of a series is not relied on for new values: with at least 3 observation days in the last 400,
+  the days after the newest one are asked only once the median interval between them has passed since it, then at most
+  twice a day. The count of the day is kept in the process, so a restart resets it.
+
 A request for these two is forced whenever the run ledger marks a wanted key present on its day.
 
 ## Columns
@@ -66,4 +72,8 @@ The caller passes the expected days (ascending, only up to the day that is due) 
    and is not in skipped, done_through moves back to the expected day before it (NULL if none) and the empty count and
    backoff are cleared. It needs the same start_day, done_through and skipped as stored.
 
-The numbers 2 and the waits are trial values.
+5. A gap with empty_tries of at least 5 and no value from gap_from on is long empty (a halt or a delisting; `LongEmpty`):
+   `Plan` requests it only when 7 UTC days have passed since last_try_at. A value from gap_from on ends this. The caller
+   logs one WARN line when a gap becomes long empty.
+
+The numbers 2, 5 and 7 and the waits are trial values.

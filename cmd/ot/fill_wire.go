@@ -8,6 +8,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/fillprogresspg"
+	"github.com/andrewrong/optdesk/internal/store/presence"
 )
 
 // Design: R-optdesk-388: the production wiring of the fill pass (fill_pass.go).
@@ -88,7 +89,7 @@ func seriesFillSet(a *app) (fillSet, bool) {
 	}
 	set := fillSet{dataset: cs[0].Dataset, calendar: calUS, from: contracts.Day(cs[0].Expected.Start),
 		job: jobFredSeries, contracts: cs, published: true,
-		checkMarks: true}
+		checkMarks: true, noValue: presence.SeriesNoValue, paced: true}
 	for _, c := range cs {
 		for _, s := range c.Expected.Subjects {
 			set.subjects = append(set.subjects, s.ID)

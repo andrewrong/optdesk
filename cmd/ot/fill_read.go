@@ -34,7 +34,7 @@ func (p *fillPass) load(ctx context.Context, set fillSet, subjects []string, due
 	if st.rows, err = p.rows(ctx, set, subjects); err != nil {
 		return st, err
 	}
-	if st.valued, err = p.valued(ctx, set.viewName(), fillReadFrom(st.rows, due), due); err != nil {
+	if st.valued, err = p.valued(ctx, set, fillReadFrom(st.rows, due), due); err != nil {
 		return st, err
 	}
 	// The days of a contract do not depend on where the subjects start; the sessions of a calendar do.
@@ -134,20 +134,27 @@ func (p *fillPass) rows(ctx context.Context, set fillSet, subjects []string) (ma
 	return out, nil
 }
 
-// valued are the days of [from, to] that have a valid value, ascending, by subject.
-func (p *fillPass) valued(ctx context.Context, dataset string, from, to contracts.Day) (map[string][]contracts.Day, error) {
-	values, err := p.obs.View(ctx, dataset, "", completeness.ObservationDay(from), completeness.ObservationDay(to))
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", dataset, err)
-	}
+// valued are the days of [from, to] the source has answered, ascending, by subject: those with a valid value and
+// those stored as having none.
+func (p *fillPass) valued(ctx context.Context, set fillSet, from, to contracts.Day) (map[string][]contracts.Day, error) {
 	out := map[string][]contracts.Day{}
-	for _, v := range values {
-		if completeness.DefaultValid(v) {
-			out[v.Key.Subject] = append(out[v.Key.Subject], contracts.Day(v.Key.Day))
+	for _, dataset := range []string{set.viewName(), set.noValue} {
+		if dataset == "" {
+			continue
+		}
+		values, err := p.obs.View(ctx, dataset, "", completeness.ObservationDay(from), completeness.ObservationDay(to))
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", dataset, err)
+		}
+		for _, v := range values {
+			if completeness.DefaultValid(v) {
+				out[v.Key.Subject] = append(out[v.Key.Subject], contracts.Day(v.Key.Day))
+			}
 		}
 	}
-	for _, days := range out {
+	for subject, days := range out {
 		slices.Sort(days)
+		out[subject] = slices.Compact(days)
 	}
 	return out, nil
 }

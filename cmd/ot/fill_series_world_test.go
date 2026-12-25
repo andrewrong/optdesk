@@ -29,7 +29,10 @@ import (
 // The world of the fill pass tests of the macro series: the real fred_series job behind the real backfiller, a source
 // that has a value for every period, and the stored points. The fill pass is the one startFillPass wires.
 
-const swDataset = "obs.series_point"
+const (
+	swDataset = "obs.series_point"
+	swNoValue = "obs.series_point.no_value"
+)
 
 // swStore holds the series points and is the observation view of them, as package presence reads their table. The
 // embedded memory keeps the raw rows (the source_absent evidence) and the attempts.
@@ -97,10 +100,25 @@ func (s *swStore) View(ctx context.Context, dataset, subject string, from, to co
 	if dataset == swDataset {
 		s.mu.Lock()
 		for id, days := range s.points {
-			for d := range days {
+			for d, p := range days {
+				if p.Value == nil {
+					continue
+				}
 				if od := completeness.ObservationDay(d); od >= from && od <= to {
 					out = append(out, completeness.Stored{Key: completeness.Key{Dataset: dataset, Subject: id, Day: od},
 						Status: completeness.StatusOK, Value: "1"})
+				}
+			}
+		}
+		s.mu.Unlock()
+	} else if dataset == swNoValue {
+		// The days whose stored row says that the source has no value, as package presence serves them.
+		s.mu.Lock()
+		for id, days := range s.points {
+			for d, p := range days {
+				if od := completeness.ObservationDay(d); p.Value == nil && od >= from && od <= to {
+					out = append(out, completeness.Stored{Key: completeness.Key{Dataset: dataset, Subject: id, Day: od},
+						Status: completeness.StatusOK, Value: "no_value"})
 				}
 			}
 		}
