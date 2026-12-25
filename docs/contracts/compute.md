@@ -248,3 +248,7 @@ Pure: no I/O, no clock, exact rationals (`math/big`), no float. Ratios (`Weight`
 | `unavailable` | state | fewer than 4 comparable quarters before; `M` is empty |
 
 `Changes` come by |`T`| descending, then `Key`; `Holdings` by CUSIP. Splitting one filer out of a combined filing, joining CIKs and the content of the exclusion list are the caller's work.
+
+## Master books
+
+`internal/compute/masterbook.Build` (pure) makes one `Book` per manager of its `Input` (the chain links have the fields of `masterroster.Link`; the caller converts the list), with one `Quarter` for every report period from 2023-12-31 to the last one before `Today`, the one still open for filing included. The CIK of a quarter is that of the chain link covering it; the quarter in which the CIK changes is `EntityChanged` for the change rules. A link with a `ManagerPrefix` keeps only the rows whose other managers have a name starting with it (any case; by name, not by number). `Status` is `filed` (with the `Result` of the `masterchangeapi.Func`), `notice_only` (only 13F-NT), `name_mismatch` (a cover without the link's `NameMatch`, or rows of which none is under the prefix), `not_yet` (no filing and the deadline, 45 days after the period moved past a weekend and the February holiday, not passed) or `missing`; only `filed` has a `Result`.

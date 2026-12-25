@@ -85,5 +85,17 @@ type Store interface {
 	Close() error
 }
 
+// ViewReader reads the filings of many CIKs at once through the views rd.master_filing_r1 and
+// rd.master_holding_r1, which the page role may read.
+type ViewReader interface {
+	// FilingsOf returns the whole documents of the CIKs with a period on or after from, ordered by CIK, period and
+	// acceptance instant, in a number of queries that does not grow with the filings. No CIK gives an empty slice.
+	FilingsOf(ctx context.Context, ciks []string, from contracts.Day) ([]Document, error)
+	Close() error
+}
+
+// OpenViewsFunc opens a ViewReader from a connection string.
+type OpenViewsFunc func(ctx context.Context, dsn string) (ViewReader, error)
+
 // OpenFunc opens a Store from a connection string.
 type OpenFunc func(ctx context.Context, dsn string) (Store, error)
