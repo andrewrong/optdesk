@@ -26,8 +26,10 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/pages/data_health_page"
 	"github.com/andrewrong/optdesk/internal/pages/job_console"
+	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/finding"
+	"github.com/andrewrong/optdesk/internal/store/gapview"
 	"github.com/andrewrong/optdesk/internal/store/gatewaystate"
 )
 
@@ -616,4 +618,58 @@ func TestDataHealthShowsPartialApart(t *testing.T) {
 		t.Fatalf("a cell with only partial keys is not in state partial: %s", body)
 	}
 	validateDataHealth(t, body)
+}
+
+// failingGaps fails every gap read.
+type failingGaps struct{}
+
+func (failingGaps) Dataset(context.Context, string, completeness.ObservationDay, completeness.ObservationDay) (gapview.Result, bool, error) {
+	return gapview.Result{}, true, errors.New("down")
+}
+
+// covers: A6
+func TestDataHealthWiredWithLogger(t *testing.T) {
+	t.Parallel()
+	// The lines are read after the app's own log handler, which drops the keys it does not know.
+	for name, tc := range map[string]struct {
+		rd   siteReaders
+		want []string
+	}{
+		"coverage": {
+			rd:   siteReaders{ext: map[string]any{siteDataHealthKey: coverage.Reader(fakeCoverage{err: errors.New("down")})}},
+			want: []string{"status=cells_failed", "err=read_failed"},
+		},
+		"gaps of a dataset": {
+			rd: siteReaders{gaps: failingGaps{}, ext: map[string]any{siteDataHealthKey: coverage.Reader(fakeCoverage{
+				cells: []coverage.Cell{{Day: "2026-11-13", Dataset: "obs.fx_rate", Keys: 1, OK: 1}}})}},
+			want: []string{"dataset=obs.fx_rate", "status=gaps_failed", "err=read_failed"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, logged := testApp(t, "OT_UNRELATED=1\n")
+			if code, _ := dataHealthGet(t, a, tc.rd); code != http.StatusOK {
+				t.Fatalf("status %d", code)
+			}
+			for _, w := range append(tc.want, "level=WARN") {
+				if !strings.Contains(logged.String(), w) {
+					t.Errorf("the site logged %q, without %s", logged.String(), w)
+				}
+			}
+		})
+	}
+
+	// `ot page` builds the same page with the same logger.
+	a, logged := testApp(t, "OT_UNRELATED=1\n")
+	p, closeFn, err := dataHealthPageNamed(t.Context(), a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeFn()
+	if _, err := p.Build(t.Context(), nil, "2026-11-13", dataHealthDay()); err != nil {
+		t.Fatal(err)
+	}
+	if got := logged.String(); !strings.Contains(got, "status=reader_failed") {
+		t.Fatalf("ot page logged %q", got)
+	}
 }

@@ -27,8 +27,9 @@ func gapPGDatabase(t *testing.T) string {
 	t.Helper()
 	pgtest.RequireTimescale(t)
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, "postgres", ""))
+	admin, err := pgx.Connect(ctx, pgtest.ConnURL(t, os.Getenv("PGDATABASE"), ""))
 	require.NoError(t, err)
+	// Advisory locks are per database: lock 54 excludes the other role creators only when taken in PGDATABASE.
 	_, err = admin.Exec(ctx, `SELECT pg_advisory_lock(54)`)
 	require.NoError(t, err)
 	roles := []string{"ot_owner", "ot_runner", "ot_w_series_fred", "ot_ro_pages", "ot_loader", "ot_w_option_eod",
