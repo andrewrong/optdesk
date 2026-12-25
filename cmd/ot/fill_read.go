@@ -18,10 +18,11 @@ import (
 // What the fill pass (fill_pass.go) reads: the progress rows, the stored days and the session calendar.
 
 // addConfirmed adds to valued the days of days that the ledger confirms have no value: marked no_value and not open
-// (noValueOpen). The source answered them, so they are no gap and are not asked again. A set with its own view of such
-// days (noValue) is left to it: its ledger days are the days of the runs, not of the values.
+// (noValueOpen). The source answered them, so they are no gap and are not asked again. A set with contracts is left to
+// its noValue view: its ledger days are the days of the runs, not of the values. The noValue view of another set holds
+// only the rows stored without a value, so the ledger counts for it too.
 func (h *consoleHost) addConfirmed(ctx context.Context, set fillSet, days, valued map[string][]contracts.Day) error {
-	if set.noValue != "" || h.ledger == nil {
+	if set.contracts != nil || h.ledger == nil {
 		return nil
 	}
 	lacking := map[contracts.Day][]string{}
