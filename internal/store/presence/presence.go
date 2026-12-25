@@ -46,6 +46,10 @@ const SeriesNoValue = "obs.series_point.no_value"
 // missing with reason bad_input (a refused or placeholder close). Only the work ledger reads it, to count the day as answered.
 const IvIbkrNoValue = "readings.iv_ibkr.no_value"
 
+// PriceBarCloses is the dataset of the daily bars with their close as the value. It is obs.price_bar for the work
+// ledger, which has to tell a restated close from the same one; no contract reads it.
+const PriceBarCloses = "obs.price_bar.close"
+
 // accountSource is the source of the household rows, which carry no source column of their own.
 const accountSource = "account"
 
@@ -54,6 +58,7 @@ const accountSource = "account"
 //
 //   - obs.price_bar: rd.price_bar_r1 holds the rows with status ok; the subject is the name of the instrument, as a
 //     bare key, as "<type>:<name>" (index:SPX, stock:X) and as "sym:<name>", the forms the contracts of bars_refresh use.
+//   - PriceBarCloses: the rows of the same view, the value the close.
 //   - obs.fx_rate: rd.fx_rate_r1 (status ok), subject the pair (USDJPY).
 //   - account.capture and account.value: the rows of the household, subject "daily" and the alias.
 //   - obs.series_point: rd.series_point_r1 without void rows; a usable row has status present and a value, the
@@ -65,6 +70,10 @@ const accountSource = "account"
 //   - IvIbkrNoValue: the rows of the same view in state missing_input with reason code 5 (bad_input).
 var tableSQL = map[string]string{
 	"obs.price_bar": `SELECT s, p.session_day::text, p.source, 'present' FROM rd.price_bar_r1 p ` +
+		`JOIN master.instrument i ON i.instrument_id = p.instrument_id ` +
+		`CROSS JOIN LATERAL unnest(ARRAY[i.name, i.instrument_type || ':' || i.name, 'sym:' || i.name]) AS s ` +
+		`WHERE p.basis = 'trades' AND p.session_day BETWEEN $1::date AND $2::date ORDER BY s, p.session_day, p.source`,
+	PriceBarCloses: `SELECT s, p.session_day::text, p.source, p.close::text FROM rd.price_bar_r1 p ` +
 		`JOIN master.instrument i ON i.instrument_id = p.instrument_id ` +
 		`CROSS JOIN LATERAL unnest(ARRAY[i.name, i.instrument_type || ':' || i.name, 'sym:' || i.name]) AS s ` +
 		`WHERE p.basis = 'trades' AND p.session_day BETWEEN $1::date AND $2::date ORDER BY s, p.session_day, p.source`,

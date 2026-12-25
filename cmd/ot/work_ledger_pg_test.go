@@ -15,7 +15,8 @@ import (
 func TestWorkLedgerGapOnRealDatabasePg(t *testing.T) {
 	t.Parallel()
 	// covers: A8
-	name := pgtest.NewDatabase(t, []string{"ot_owner", "ot_ro_pages", "ot_runner"}, "0118_work_item.sql")
+	name := pgtest.NewDatabase(t, []string{"ot_owner", "ot_ro_pages", "ot_runner"}, "0118_work_item.sql",
+		"0122_work_item_input.sql")
 	real, err := workitempg.Open(t.Context(), pgtest.ConnURL(t, name, "ot_runner"))
 	if err != nil {
 		t.Fatal(err)

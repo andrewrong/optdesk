@@ -62,9 +62,9 @@ func TestCatchUpSkipsSeriesAndIV(t *testing.T) {
 			if got := w.requests("iv_history"); (len(got) > 0) != c.want {
 				t.Errorf("iv_history asked %v, want asked = %v", got, c.want)
 			}
-			// the other figures of the readings keep the old pass
-			if got := w.requests("compute_figures"); len(got) == 0 {
-				t.Errorf("compute_figures not asked")
+			// the computed figures are asked by their items: the cell pass asks no whole day of them
+			if got := w.requests("compute_figures"); (len(got) > 0) != c.off {
+				t.Errorf("compute_figures asked %v, want asked = %v", got, c.off)
 			}
 		})
 	}

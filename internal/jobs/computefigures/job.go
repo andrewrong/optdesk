@@ -67,8 +67,6 @@ type manifest struct {
 	Ease           easeSpec            `toml:"ease"`
 	Family         []familySpec        `toml:"family"`
 	Schedule       scheduleTable       `toml:"schedule"`
-	// LegacyScanSessions is how many sessions before today the scan of missing_input readings looks back.
-	LegacyScanSessions int `toml:"legacy_scan_sessions"`
 }
 
 type job struct {
@@ -84,7 +82,6 @@ type job struct {
 	clk    clock.Clock
 	rule   map[string]compute.Rule
 	rv     *rvDirty
-	legacy *legacyScan
 	// discarded are the computed missing answers that yielded to a stored ok.
 	discarded *discarded
 	// recovered collects the keys for TakeRecovered.
@@ -149,15 +146,12 @@ func NewWithEase(stores ComputeStores, figs compute.Figures, rules compute.Rules
 	if m.ID == "" || len(m.Market) == 0 {
 		return nil, errors.New("computefigures: manifest needs an id and market figures")
 	}
-	if m.LegacyScanSessions <= 0 {
-		return nil, errors.New("computefigures: manifest: legacy_scan_sessions must be positive")
-	}
 	sched, err := scheduleOf(m.Schedule)
 	if err != nil {
 		return nil, err
 	}
 	j := &job{m: m, sched: sched, stores: stores, figs: figs, rules: rules, units: units, ops: ops, ease: ease, clk: clk,
-		rule: map[string]compute.Rule{}, rv: &rvDirty{}, legacy: &legacyScan{}, discarded: &discarded{},
+		rule: map[string]compute.Rule{}, rv: &rvDirty{}, discarded: &discarded{},
 		recovered: &recoveredKeys{}}
 	if err := j.findRules(); err != nil {
 		return nil, err
@@ -314,14 +308,7 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 	if err := needUpserter(j.stores); err != nil {
 		return contracts.JobResult{Err: err}
 	}
-	// The scan comes first, so the readings this run is about to store are not among the ones it selects.
-	j.legacy.scan(ctx, j)
-	return j.runKeys(ctx, day, keys, true)
-}
-
-// runKeys runs keys of day; openMissing makes a reading stored as missing_input a retryable failure of the run.
-func (j *job) runKeys(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey, openMissing bool) contracts.JobResult {
-	r := &runState{j: j, ctx: ctx, kept: context.WithoutCancel(ctx), day: day, openMissing: openMissing}
+	r := &runState{j: j, ctx: ctx, kept: context.WithoutCancel(ctx), day: day, openMissing: true}
 	var market []target
 	var l underlyingLists
 	var rvs, ivrvs []string

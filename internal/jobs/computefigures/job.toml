@@ -17,9 +17,6 @@ vol_edge = "market.vol_edge"
 vol_forecast_err = "market.vol_forecast_err"
 tech = "market.tech_state"
 tech_indices = ["NDX", "SPX"]
-# Readings stored missing_input are looked up once after a start and recomputed when their inputs arrived, from the
-# n-th session before today on. An older day is recomputed only by a run of that day. Trial value.
-legacy_scan_sessions = 5
 
 # The ETFs and indexes iv_history collects besides the option list (cmd/ot, wire_ivhistory.go): their IV rank and
 # percentile are computed too, by the calendar of the market they trade in.
