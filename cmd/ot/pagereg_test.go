@@ -35,6 +35,7 @@ func TestPageRegistryRoutes(t *testing.T) {
 		{"valuation-import", "valuation_import_page", 175},
 		{"company-quarters", "company_quarters_page", 180},
 		{"company-data", "company_data_page", 190},
+		{"company", "company_page", 195},
 		{"settings", "", 0},
 	}
 	for _, w := range want {
@@ -56,6 +57,7 @@ func TestPageRegistryRoutes(t *testing.T) {
 	wantNames := "option_candidates_page,option_notices_page,option_tracking_page,option_pnl_page,companies_page,household_page,held_family_page," +
 		"household_risk,positions_page,spread_legs_page,home_page,market_state_page,data_health_page,base_data_page," +
 		"strategy_replay_page,valuation_params,valuation_table,valuation_company,valuation_form,valuation_import_page,company_quarters_page,company_data_page," +
+		"company_page," +
 		"glossary_page"
 	if strings.Join(got, ",") != wantNames {
 		t.Errorf("registered names %v", got)
@@ -96,7 +98,7 @@ func TestUnknownPageText(t *testing.T) {
 	a, _ := testApp(t, "")
 	a.deps.pageList = []pages.Page{fakePage("alpha", "a")}
 	_, _, err := pageNamed(a, "nosuch")
-	want := `unknown page "nosuch"; known pages: alpha, base_data_page, companies_page, company_data_page, company_quarters_page, ` +
+	want := `unknown page "nosuch"; known pages: alpha, base_data_page, companies_page, company_data_page, company_page, company_quarters_page, ` +
 		`data_health_page, glossary_page, held_family_page, ` +
 		`home_page, household_page, ` +
 		`household_risk, macro_page, ` +
