@@ -12,12 +12,40 @@ import (
 	"github.com/andrewrong/optdesk/internal/pages/market_state_page"
 	"github.com/andrewrong/optdesk/internal/pages/option_candidates_page"
 	"github.com/andrewrong/optdesk/internal/store"
+	"github.com/andrewrong/optdesk/internal/store/candidaterange"
 )
 
-// companyCandidateReader reads the candidate rows of some underlyings only (candidate.Store).
-type companyCandidateReader interface {
-	CompanyCandidates(ctx context.Context, day contracts.Day, kind, currency string,
-		underlyings []int) ([]store.Candidate, bool, error)
+// companyCandidates are the reads of the candidate rows of one company. runs says whether a day has a run and
+// gives the yen rows, which the candidates page also reads from the old rows; ranged gives the US rows, of the
+// results or of the old rows, and no other currency.
+type companyCandidates struct {
+	ranged candidaterange.Reader
+	runs   companyCandidateReader
+}
+
+// companyCandidatesOf picks the company reads of the candidate store of the site; ok is false without both.
+func companyCandidatesOf(cands store.CandidateReader) (companyCandidates, bool) {
+	s, ok := cands.(interface {
+		CandidateRange() candidaterange.Reader
+		CompanyRuns() companyCandidateReader
+	})
+	if !ok {
+		return companyCandidates{}, false
+	}
+	out := companyCandidates{ranged: s.CandidateRange(), runs: s.CompanyRuns()}
+	return out, out.ranged != nil && out.runs != nil
+}
+
+// shortPuts are the short puts of the underlyings in the newest run of the day and currency; ran is false without
+// a run.
+func (c companyCandidates) shortPuts(ctx context.Context, day contracts.Day, currency string,
+	underlyings []int) ([]store.Candidate, bool, error) {
+	old, ran, err := c.runs.CompanyCandidates(ctx, day, "short_put", currency, underlyings)
+	if err != nil || !ran || currency != instrumentclass.CurrencyUSD {
+		return old, ran, err
+	}
+	rows, err := c.ranged.CandidatesRange(ctx, day, day, []string{"short_put"}, underlyings)
+	return rows, err == nil, err
 }
 
 // withCompanyOwn gives the company page the family's holding of the company and the puts to sell. A site that
@@ -30,9 +58,13 @@ func withCompanyOwn(a *app, clk clock.Clock, rd siteReaders, in *company_page.In
 			return company_page.Holding(e), err
 		}
 	}
-	cands, ok := rd.cands.(companyCandidateReader)
+	cands, ok := companyCandidatesOf(rd.cands)
 	ids, _ := siteReaderOf[market_state_page.StockIDReader](rd, siteMarketStateIDsKey)
-	if a.profile.Zone == nil || a.profile.Name == "demo" || !ok || ids == nil {
+	if a.profile.Zone == nil || a.profile.Name == "demo" {
+		return
+	}
+	if !ok || ids == nil {
+		a.log.Warn("company puts not wired", "component", "ot", "candidates", ok, "stock_ids", ids != nil)
 		return
 	}
 	in.Puts = companyPutsOf(a, rd, cands, ids, clk)
@@ -42,7 +74,7 @@ func withCompanyOwn(a *app, clk clock.Clock, rd siteReaders, in *company_page.In
 type companyPutsFunc = func(context.Context, []string, string, contracts.Day) (company_page.PutsRead, error)
 
 // companyPutsOf judges the company's own candidate rows with the Config of the candidates page.
-func companyPutsOf(a *app, rd siteReaders, cands companyCandidateReader, ids market_state_page.StockIDReader,
+func companyPutsOf(a *app, rd siteReaders, cands companyCandidates, ids market_state_page.StockIDReader,
 	clk clock.Clock) companyPutsFunc {
 	return func(ctx context.Context, symbols []string, currency string, day contracts.Day) (company_page.PutsRead, error) {
 		names, err := ids.StockIDs(ctx, symbols)
@@ -61,7 +93,7 @@ func companyPutsOf(a *app, rd siteReaders, cands companyCandidateReader, ids mar
 		at := clk.Now().UTC()
 		gd, rows, err := option_candidates_page.CompanyRows(ctx, day, group, at,
 			func(ctx context.Context, d contracts.Day) ([]store.Candidate, bool, error) {
-				return cands.CompanyCandidates(ctx, d, "short_put", stored, underlyings)
+				return cands.shortPuts(ctx, d, stored, underlyings)
 			})
 		if err != nil {
 			return company_page.PutsRead{}, err

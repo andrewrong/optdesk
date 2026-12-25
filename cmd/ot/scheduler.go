@@ -217,7 +217,9 @@ func runScheduler(ctx, runCtx context.Context, proc *schedProcess, fence store.F
 	obs, closeObs := startGapSource(ctx, a, cfg.runnerDSN) // the store the gaps are read from, beside the ledger of runs
 	defer closeObs()
 	cs := append(fredOnlyContracts(), startContractPass(ctx, a, host, obs, sl, w.cal, cfg.catchUpPermanentEvery, cfg.scanParallel)...)
-	defer startFillPass(ctx, a, host, w.cal, cfg.runnerDSN)() // the bars and rates are filled from their progress
+	defer startFillPass(ctx, a, host, w.cal, cfg.runnerDSN)()              // the bars and rates are filled from their progress
+	gate, closeWork := startWorkLedger(ctx, a, host, w.cal, cfg.runnerDSN) // fred_series and iv_history run by the ledger
+	defer closeWork()
 	withRuns, giveGaps := withJobLocksAndRuns(runs), withGaps(obs, cs, kr)
 	build := newBuild(d.newReconciler, func(r runner.Reconciler, bf runner.Backfiller, l runner.JobLocks) {
 		withRuns(r, bf, l)
@@ -233,7 +235,8 @@ func runScheduler(ctx, runCtx context.Context, proc *schedProcess, fence store.F
 		host.set(jobs, fb)
 	})
 	p := &prober{w: w, log: a.log, hasKey: cfg.fredKey != ""}
-	swap := newSwapReconciler(enabled, build, candidateProbe(w, p.probe), a.log)
+	gated := func(jobs []contracts.Job) runner.Reconciler { return build(gate(jobs)) }
+	swap := newSwapReconciler(enabled, gated, candidateProbe(w, p.probe), a.log)
 	rec := &consoleReconciler{sw: swap, host: host}
 	nf, err := newNotifier(a, ledgerGaps{sl}, sender, fw, true)
 	if err != nil {
