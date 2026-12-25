@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/pages"
+	"github.com/andrewrong/optdesk/internal/pages/option_candidates_page"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/openquote"
 )
@@ -49,17 +50,36 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 	if err != nil {
 		return nil, err
 	}
-	open := readOnce(rd.open) // the scan progress and the quote times share one read of a day
+	log, series := readLogOf(ctx), rd.series
+	jobReq, plan, openRows, runs := rd.jobReq, rd.plan, rd.open, optionReasonReader(rd)
+	if log != nil {
+		// The page hides a failed read of these, so they are recorded here, below the functions that read them.
+		if series != nil {
+			series = loggedSeries{series, log}
+		}
+		if jobReq != nil {
+			jobReq = loggedRequests{jobReq, log}
+		}
+		if plan != nil {
+			plan = loggedPlan{plan, log}
+		}
+		if openRows != nil {
+			openRows = loggedOpen{openRows, log}
+		}
+		if runs != nil {
+			runs = loggedRuns{runs, log}
+		}
+	}
+	open := readOnce(openRows) // the scan progress and the quote times share one read of a day
 	readers := candidateReaders{Cands: rd.cands, CandCur: rd.candCur, Names: rd.names, View: rd.view, Terms: rd.terms, Days: rd.days,
 		Chains:    rd.chains,
 		FX:        rd.fx,
 		Company:   queryOf(ctx).Get("company"),
 		Shortlist: newShortlister(), Price: sitePrice(a, rd, clk.Now),
-		Recapture:    recaptureStates(rd.jobReq, clk.Now(), watchMarketKeys(a)),
-		ScanProgress: scanProgressReader(rd.plan, open, optionReasonReader(rd), clk.Now())}
-	if rd.sessions != nil && a.deps.newCalendar != nil {
-		readers.Calendar = newCandidateCalendar(a.deps.newCalendar(rd.sessions))
-	}
+		Recapture:    recaptureStates(jobReq, clk.Now(), watchMarketKeys(a)),
+		ScanProgress: scanProgressReader(plan, open, runs, clk.Now()), log: log}
+	readers.Calendar = siteCandidateCalendar(a, rd)
+	readers.anew = func() candidateResolvers { return newCandidateResolvers(a, rd, clk.Now) }
 	if a.profile.Name != "demo" {
 		// The tier view: the demo profile has no stored cash or rule parameters, so it builds none.
 		readers.Tiers, readers.Account, readers.Aliases = newTierer(), rd.account, rd.aliasList()
@@ -71,7 +91,19 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 			readers.OpenRows, readers.NameOpen, readers.JPNames = open, optioncand.NewNameOpen, jpWatchNames(a)
 		}
 	}
-	return newCandidatesPage(a, "ot-serve", readers).Build(ctx, rd.series, day, clk.Now().UTC())
+	builtAt := clk.Now().UTC()
+	if log != nil {
+		log.builtAt = builtAt
+	}
+	return newCandidatesPage(a, "ot-serve", readers).Build(ctx, series, day, builtAt)
+}
+
+// siteCandidateCalendar is the calendar of the page, nil without the session days or a calendar.
+func siteCandidateCalendar(a *app, rd siteReaders) option_candidates_page.SessionCalendar {
+	if rd.sessions == nil || a.deps.newCalendar == nil {
+		return nil
+	}
+	return newCandidateCalendar(a.deps.newCalendar(rd.sessions))
 }
 
 // onceOpen keeps what the first read of a day gave, for one page build; it is not safe for concurrent use.

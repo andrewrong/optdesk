@@ -87,6 +87,10 @@ type candidateReaders struct {
 	ScanProgress func(context.Context) []option_candidates_page.ScanProgressRead
 	// Calendar is the trading calendar for the expected day of each market; nil expects the build day.
 	Calendar option_candidates_page.SessionCalendar
+	// log records the reads of the build for the page version (candidates_version.go); nil records nothing.
+	log *readLog
+	// anew makes the resolvers of a replay; set with log.
+	anew func() candidateResolvers
 }
 
 // bsmValuer adapts the Black-Scholes pricer to optionevidenceapi.Valuer, so cmd/ot is the place that joins the
@@ -112,7 +116,7 @@ func newOptionCandidatesPage(zone *time.Location, runID, buildID, scope string, 
 
 // candidatesConfig is the Config newOptionCandidatesPage builds.
 func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candidateReaders) option_candidates_page.Config {
-	return option_candidates_page.Config{
+	cfg := option_candidates_page.Config{
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone, Candidates: r.Cands, CandCur: r.CandCur, Names: r.Names,
 		Figures:  optionfig.New(),
 		Evidence: newEvaluator(),
@@ -126,6 +130,10 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		CurrentPrice: currentPriceFunc(r.Price), Recapture: r.Recapture,
 		ScanProgress: r.ScanProgress, Company: r.Company, Calendar: r.Calendar,
 	}
+	if r.log != nil {
+		r.log.watch(&cfg, r.Days, r.Terms, r.Chains, r.anew)
+	}
+	return cfg
 }
 
 // currentPriceFunc is the Current method of the reader, nil for no reader.
