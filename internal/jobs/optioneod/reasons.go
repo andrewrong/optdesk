@@ -55,6 +55,9 @@ type tally struct {
 	expected  map[int64]string          // con_id -> osi of the stored, not retired contracts inside the scope
 	collected map[int64]struct{}        // con_ids of the expected contracts that have a usable row
 	gaps      []string                  // sides of 30 days without a listed expiry (bracketGaps)
+	answers   *answers                  // the answers of the key's contracts; nil: not counted
+	unasked   bool                      // the last chunk failed because the broker was not asked or did not answer it
+	quoted    map[int]bool              // quotedBefore of the key, once read
 }
 
 // expect sets the expected contracts: the contracts of listed (the collection scope) whose con_id is in live (the

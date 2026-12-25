@@ -1,0 +1,13 @@
+status	error_code	bid	ask	last	iv	count
+1	NULL	t	t	f	t	3737
+1	NULL	t	t	t	t	3345
+2	NULL	f	f	f	f	1095
+1	NULL	t	t	f	f	730
+1	NULL	t	t	t	f	655
+1	NULL	f	t	f	t	586
+1	NULL	f	t	f	f	155
+1	NULL	f	f	f	t	122
+1	NULL	f	t	t	t	49
+1	NULL	f	f	t	f	14
+1	NULL	f	t	t	f	12
+5	200	f	f	f	f	1
