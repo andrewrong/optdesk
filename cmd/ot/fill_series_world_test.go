@@ -24,6 +24,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/store/fillprogress"
 	"github.com/andrewrong/optdesk/internal/store/observationmem"
 	"github.com/andrewrong/optdesk/internal/store/seriesdef"
+	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
 // The world of the fill pass tests of the macro series: the real fred_series job behind the real backfiller, a source
@@ -193,6 +194,7 @@ type swWorld struct {
 	progress *fwProgress
 	queue    *fwQueue
 	ledger   swLedger
+	items    *wlItems
 	host     *consoleHost
 }
 
@@ -201,7 +203,8 @@ func newSW(t *testing.T, build func(w *swWorld) []contracts.Job) *swWorld {
 	t.Helper()
 	clk := clockwork.NewFakeClockAt(fwNow)
 	w := &swWorld{clk: clk, store: newSWStore(), source: &swSource{value: 1, lacks: map[contracts.Day]bool{}},
-		progress: newFWProgress(), ledger: swLedger{newOpsMem(fwDue)}}
+		progress: newFWProgress(), ledger: swLedger{newOpsMem(fwDue)},
+		items: &wlItems{items: map[workitem.Key]workitem.Item{}}}
 	w.queue = &fwQueue{cgPoster{clk: clk}}
 	current := build(w)
 	cal := jobshared.UnionCalendar(fwCalendar{})
@@ -209,20 +212,26 @@ func newSW(t *testing.T, build func(w *swWorld) []contracts.Job) *swWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
+	log := slog.New(slog.DiscardHandler)
+	w.host = newConsoleHost(w.queue, &jcLog{}, w.ledger, clk, log, w.queue, nil)
+	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{
+		extFillPass: fillPassDeps{
+			openProgress: func(context.Context, string) (fillprogress.Store, error) { return w.progress, nil },
+			openSource:   func(context.Context, *app, string) (observationSource, func()) { return w.store, func() {} },
+		},
+		extWorkLedger: workLedgerDeps{openWork: func(context.Context, string) (workitem.Store, error) { return w.items, nil }},
+	}}}
+	t.Cleanup(startFillPass(t.Context(), a, w.host, cal, "dsn"))
+	wrap, stop := startWorkLedger(t.Context(), a, w.host, cal, "dsn")
+	t.Cleanup(stop)
+	current = wrap(current)
 	_, bf := reconcile.NewReconciler(w.ledger, nil, cal, clk, current, runner.WindowRule{}, nil)
 	reconcile.WithGapReader(bf, reconcile.ContractGaps{Contracts: cs, Store: w.store})
 	forcer, ok := bf.(runner.ForceBackfiller)
 	if !ok {
 		t.Fatal("the backfiller cannot force")
 	}
-	log := slog.New(slog.DiscardHandler)
-	w.host = newConsoleHost(w.queue, &jcLog{}, w.ledger, clk, log, w.queue, nil)
 	w.host.set(current, forcer)
-	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{extFillPass: fillPassDeps{
-		openProgress: func(context.Context, string) (fillprogress.Store, error) { return w.progress, nil },
-		openSource:   func(context.Context, *app, string) (observationSource, func()) { return w.store, func() {} },
-	}}}}
-	t.Cleanup(startFillPass(t.Context(), a, w.host, cal, "dsn"))
 	return w
 }
 
@@ -271,4 +280,21 @@ func (w *swWorld) requests(prefix string) []string {
 		}
 	}
 	return out
+}
+
+// wantDone fails unless the item of the day is in state and no item of the subject is open.
+func wantDone(t *testing.T, w *swWorld, dataset, subject string, day contracts.Day, state workitem.State) {
+	t.Helper()
+	if it := w.items.of(dataset, subject, day); it.State != state {
+		t.Fatalf("item of %s on %s %+v, want %s", subject, day, it, state)
+	}
+	open, err := w.items.Due(t.Context(), farFuture, openLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range open {
+		if it.DatasetID == dataset && it.SubjectKey == subject {
+			t.Fatalf("item still open: %+v", it)
+		}
+	}
 }

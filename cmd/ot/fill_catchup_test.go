@@ -43,13 +43,13 @@ func TestCatchUpSkipsSeriesAndIV(t *testing.T) {
 		"series without a contract": {missing: []string{"A191RL1Q225SBEA", "DFEDTARL", "DFEDTARU", "DGS10", "TLAACBW027SBOG",
 			"WALCL", "WDTGAL", "WLCFLPCL", "WLFN", "WLRRAFOIAL", "WLRRAL", "WRBWFRBL", "WRESBAL"}},
 		"more keys than the view names": {missing: listed, unlisted: 1},
-		"fill pass off":                 {missing: []string{"DGS10"}, off: true, want: true},
+		"work ledger off":               {missing: []string{"DGS10"}, off: true, want: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := newSW(t, fredJob(t))
 			if c.off {
-				w.host.setFillPass(nil)
+				w.host.setWork(nil)
 			}
 			w.host.cov = scCoverage{missing: c.missing, unlisted: c.unlisted, days: cuDays,
 				gap: map[string]coverage.State{swDataset: coverage.StateMissing, ivwData: coverage.StateMissing}}
@@ -70,8 +70,8 @@ func TestCatchUpSkipsSeriesAndIV(t *testing.T) {
 	}
 }
 
-// The weekly scan audits the done days of the series and the implied volatility too: a lost day is asked again.
-func TestFillPassWeeklyAuditOfSeriesAndIV(t *testing.T) {
+// A day that loses its value has no item, so the next pass of the work ledger finds it and asks again.
+func TestLostDayOfSeriesAndIVIsAskedAgain(t *testing.T) {
 	t.Parallel()
 	// covers: A1
 	const lost = contracts.Day("2026-10-16")
@@ -87,11 +87,7 @@ func TestFillPassWeeklyAuditOfSeriesAndIV(t *testing.T) {
 	}
 	delete(w.store.points["DGS10"], lost)
 	delete(readings.rows, lost)
-	w.host.setContractPass(contractPass{obs: w.store, sessions: fwCalendar{}, scanLedger: &fwScanLedger{}, scanWeekday: fwNow.Weekday()})
-
-	if err := w.host.weeklyScan(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	w.clk.Advance(workEvery)
 	w.turn(t)
 	if got, want := w.requests("fred_series"), []string{"fred_series " + string(lost)}; !slices.Equal(got, want) {
 		t.Fatalf("requests %v, want %v", got, want)

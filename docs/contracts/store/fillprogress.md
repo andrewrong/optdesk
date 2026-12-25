@@ -7,25 +7,8 @@ later days are looked at. Types and `Store` (`List`, `Put` by primary key) are d
 `ot scheduler` uses it for obs.price_bar and obs.fx_rate (`cmd/ot/fill_pass.go`, R-optdesk-388). A request for a day
 before the dataset contract's start whose key the run ledger marks present is forced, or the run would skip the key.
 
-It also uses it for the macro series and the implied volatility (R-optdesk-389):
-
-- obs.series_point: the daily, weekly and monthly series of `fredseries.Contracts()`. A day is expected only once the
-  contract's maximum publish lag has passed. A request is for the last missing day of a run, or the next session when
-  that day is none; `fred_series` fetches from its oldest gap. The series without a contract (the Wednesday ones, the
-  daily DFEDTARU and DFEDTARL, the quarterly A191RL1Q225SBEA) have no row.
-  The catch-up pass never asks `fred_series`. The daily run keeps refetching the last 14 and 460 days, which picks up
-  revisions and is all that fills the series without a row: WALCL and WDTGAL are on the 14 days, so an older hole of
-  these two needs a repair request by hand; the others are on the 460.
-- readings.reading, keys `market.iv_ibkr|underlying|<name>`: the names each instance of `iv_history` plans, on the
-  sessions of its market. The stored days are read in one query as `readings.iv_ibkr` of package presence, and the days stored `missing_input` `bad_input` as `presence.IvIbkrNoValue`: the source answered them.
-
-- For obs.series_point a day stored with status no_value (read as `presence.SeriesNoValue`) is answered by the source:
-  it counts like a day with a value, it is no gap.
-- The expected frequency of a series is not relied on for new values: with at least 3 observation days in the last 400,
-  the days after the newest one are asked only once the median interval between them has passed since it, then at most
-  twice a day. The count of the day is kept in the process, so a restart resets it.
-
-A request for these two is forced whenever the run ledger marks a wanted key present on its day.
+The macro series and the implied volatility no longer use it: they run by the work ledger
+(docs/contracts/store/workitem.md), which reads their rows once to take over the skipped days.
 
 ## Columns
 

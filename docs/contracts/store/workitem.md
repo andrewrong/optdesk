@@ -1,7 +1,8 @@
 # work ledger (ops.work_item, view rd.work_item_r1)
 
 One row per (dataset_id, subject_key, day) says what is left to do for that item: a finished item is not touched
-again, an unfinished one is retried by its count, and a restart reads only this ledger. No job uses it yet.
+again, an unfinished one is retried by its count, and a restart reads only this ledger. `ot scheduler` uses it for
+`fred_series` and `iv_history` (every market).
 
 Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
 holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
@@ -57,3 +58,22 @@ and what the source said. An outcome applies to open items only, and its verdict
 A running time-out is not counted as a failure, so a restart costs an item nothing.
 
 All the waits are trial values, written in one place (`internal/store/workitem/decide.go`).
+
+## Use by `ot scheduler` (`cmd/ot/work_ledger.go`, `work_gate.go`, `work_pass.go`)
+
+- Items: dataset `obs.series_point` (the series with a contract; a day is listed once its maximum publish lag has
+  passed) and `readings.reading` (the implied volatility; the sessions of each market). A stored value needs no item:
+  one is added only for an expected day without a value and without an answer. A day the old fill progress had skipped
+  is added as confirmed_none.
+- `fred_series.refresh`, one item per series and run day: the planned daily refresh runs once, also across restarts.
+  A series without a contract has only this.
+- Gate: every run of the two jobs is judged (scheduled, check after a restart, catch-up, recovery). A run that no
+  open item allows and that is no pending refresh does not reach the source and logs a WARN. A request the owner
+  forced is not held back; the pass's own requests carry the scope `work`, which is stored with the request, so one
+  that waits over a restart is still judged. The job stores its data before the items are written; an item left running whose value is
+  stored becomes done at the next pass.
+- Outcomes: a value is done; an answer without the day is "no data"; a broker error that says UNAVAILABLE is a
+  disconnected source; any other error is a failure.
+- Pass: at the start, at the earliest next time, after each close, at the latest every hour, and when the gateway's
+  history is back. It names only the subjects with an item that may run. A series gap on a day without a session
+  is asked for with the next session, forced when that day has its value already.

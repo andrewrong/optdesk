@@ -38,7 +38,8 @@ const (
 
 // fillSpan is the most calendar days one request of the dataset's job reaches back: backfill_days of
 // barsrefresh/job.toml and of ivhistory/job.toml, and fill_lookback_days of fxrefresh/job.toml. A longer range is cut into pieces of this size.
-// A dataset without an entry is not cut: fred_series fetches from its oldest gap, however old.
+// A dataset without an entry is not cut: fred_series fetches from its oldest gap, however old. The sets of the series
+// and of the implied volatility belong to the work ledger (work_ledger.go), which reads through the same functions.
 var fillSpan = map[string]int{barsDataset: 400, fxDataset: 14, readingsDataset: 400}
 
 // fillSet is the subjects of one dataset on one session calendar.
@@ -63,8 +64,6 @@ type fillSet struct {
 	planned bool
 	// checkMarks forces a run over a marked key on any day: the store's gaps never override the ledger for these keys.
 	checkMarks bool
-	// paced asks for new values at the pace of the stored observations (fill_pace.go).
-	paced bool
 }
 
 // fillRequest is a request the pass waits for: the ranges it asked, by subject.
@@ -82,9 +81,7 @@ type fillPass struct {
 
 	// run serializes the pass and the end of a request: a request can end while a pass runs.
 	run     sync.Mutex
-	pending map[int64]fillRequest     // by request id; guarded by run
-	newest  map[paceKey]contracts.Day // the newest observation of the paced subjects; guarded by run
-	asks    map[paceKey]askCount      // the asks for new values of the day; guarded by run
+	pending map[int64]fillRequest // by request id; guarded by run
 
 	mu     sync.Mutex
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by mu
@@ -113,8 +110,7 @@ func (p *fillPass) setNext(at time.Time) {
 }
 
 func newFillPass(store fillprogress.Store, obs observation.Store, cal clock.Calendar, sets []fillSet) *fillPass {
-	return &fillPass{store: store, obs: obs, cal: cal, sets: sets, pending: map[int64]fillRequest{},
-		newest: map[paceKey]contracts.Day{}, asks: map[paceKey]askCount{}}
+	return &fillPass{store: store, obs: obs, cal: cal, sets: sets, pending: map[int64]fillRequest{}}
 }
 
 // setFillPass turns the fill pass on.
@@ -160,6 +156,8 @@ type fillWant struct {
 	job   string
 	day   contracts.Day
 	asked map[string][]fillprogress.Range
+	// rerun forces the run: day has its value already and is asked for an older day (work_pass.go).
+	rerun bool
 }
 
 // runFill reads the progress and the days after it, stores what Plan says and requests the ranges. It returns when
@@ -193,21 +191,13 @@ func (h *consoleHost) runFill(ctx context.Context, p *fillPass) (time.Time, erro
 		if err := h.addConfirmed(ctx, set, state.expectedAll(set.subjects), state.valued); err != nil {
 			return wake, err
 		}
-		observed, err := p.history(ctx, set, due)
-		if err != nil {
-			return wake, err
-		}
 		var changed []fillprogress.Progress
 		byDay := map[contracts.Day]map[string][]fillprogress.Range{}
 		for _, subject := range set.subjects {
 			next, ranges := fillprogress.Plan(state.rows[subject], state.expected(subject), state.valued[subject], now)
 			changed = append(changed, next)
 			wake = earliest(wake, nextTry(next, now))
-			reachable := state.expected(subject)
-			if set.paced {
-				reachable = p.askable(set, subject, observed[subject], reachable, utcDay(now))
-			}
-			for _, r := range p.pieces(set.dataset, reachable, ranges) {
+			for _, r := range p.pieces(set.dataset, state.expected(subject), ranges) {
 				day, err := p.requestDay(ctx, set, r.To)
 				if err != nil {
 					return wake, err
@@ -331,7 +321,6 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 		wants, left = wants[:fillCap], true
 	}
 	slices.Reverse(wants)
-	today, counted := utcDay(h.clk.Now()), map[paceKey]bool{}
 	for _, w := range wants {
 		force, err := h.force(ctx, w)
 		if err != nil {
@@ -345,9 +334,6 @@ func (h *consoleHost) sendFill(ctx context.Context, p *fillPass, wants []fillWan
 		if res.Outcome != jobrequest.EnqueueCreated && res.Outcome != jobrequest.EnqueueExisting {
 			left = true
 			continue
-		}
-		if res.Outcome == jobrequest.EnqueueCreated {
-			p.countAsk(w.set.dataset, w.asked, today, counted)
 		}
 		req, ok := p.pending[res.Row.ID]
 		if !ok {
@@ -394,11 +380,6 @@ func (p *fillPass) filled() map[string]bool {
 		}
 	}
 	return out
-}
-
-// fillsJob reports whether the pass does all the filling of the job, so the catch-up pass leaves it out.
-func (p *fillPass) fillsJob(id string) bool {
-	return p != nil && slices.ContainsFunc(p.sets, func(s fillSet) bool { return s.job == id })
 }
 
 // audited are the datasets the pass keeps progress of, each once: the weekly scan audits them.

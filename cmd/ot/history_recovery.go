@@ -28,6 +28,11 @@ var historyJobs = []string{"bars_refresh", "fx_refresh", "iv_history"}
 // requests of the same (job, day). A request that is still open stays the one request (Enqueue answers Existing).
 // It stops at catchUpCap requests; the ordinary catch-up pass continues what is left.
 func (h *consoleHost) recoverHistoryGaps(ctx context.Context) error {
+	// The items the outage left open are due already: the pass of the ledger asks for them now.
+	l := h.workOf()
+	if l != nil {
+		l.wakeAt(h.clk.Now())
+	}
 	if h.post == nil || h.cov == nil {
 		return nil
 	}
@@ -42,7 +47,7 @@ func (h *consoleHost) recoverHistoryGaps(ctx context.Context) error {
 	cov := newPassCoverage(h.cov)
 	requested := 0
 	for _, j := range dataHealthJobs() {
-		if !slices.Contains(historyJobs, baseIDOf(j.ID)) {
+		if l.owns(j.ID) || !slices.Contains(historyJobs, baseIDOf(j.ID)) {
 			continue
 		}
 		for _, ds := range j.Datasets {
