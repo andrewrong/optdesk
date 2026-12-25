@@ -93,7 +93,7 @@ func (f jobFactory) optionEodWith(b broker.Broker, rd optioneod.ContractReader) 
 		j, err := buildOptionEod(f.d, b, f.inst, f.eod, entries, f.clk)
 		j, err = withOptionEodReasons(j, err, f.reasons)
 		if err == nil {
-			j = f.withCalendar(j)
+			j = f.withHistory(f.withCalendar(j))
 		}
 		if err != nil || rd == nil {
 			return j, err
@@ -153,7 +153,7 @@ func (f jobFactory) optionEodJP(b broker.Broker) (contracts.Job, error) {
 		if err != nil {
 			return j, err
 		}
-		return f.withCalendar(j), nil
+		return f.withHistory(f.withCalendar(j)), nil
 	})
 }
 
@@ -172,6 +172,17 @@ func (f jobFactory) withCalendar(j contracts.Job) contracts.Job {
 		return j
 	}
 	return c
+}
+
+// withHistory gives j the stored rows of earlier sessions, read through the reader role (the writer of f.eod cannot
+// read); without that reader (dry run, preflight) a silent contract stays unanswered. Like withCalendar it returns a
+// job that the optioneod package did not build as it is.
+func (f jobFactory) withHistory(j contracts.Job) contracts.Job {
+	h, err := optioneod.WithHistory(j, f.compute.OptionEod)
+	if err != nil {
+		return j
+	}
+	return h
 }
 
 // fixedEntries is es after entryFix when it is set, es itself otherwise.
