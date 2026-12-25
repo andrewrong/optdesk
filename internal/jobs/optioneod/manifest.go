@@ -101,9 +101,10 @@ type manifest struct {
 	MaxStrikes        int     `toml:"max_strikes"`
 	Chunk             int     `toml:"chunk"`
 	BudgetMinutes     int     `toml:"budget_minutes"`
-	// MissingRateMax is the largest share of the expected contracts (the stored, not retired list inside the
-	// collection scope) that may be missing for the key to be present; 0 leaves the rule off.
-	MissingRateMax       float64 `toml:"missing_rate_max"`
+	// AnsweredShare is the share of a stock's contracts that must be answered for the stock to be done; 0 leaves the
+	// rule off. HistoryDays is how many trading days of stored rows say that nobody quotes a silent contract.
+	AnsweredShare        float64 `toml:"answered_share"`
+	HistoryDays          int     `toml:"history_days"`
 	FreezeAfter          string  `toml:"freeze_after"`
 	OptionPriceIncrement string  `toml:"option_price_increment"`
 	// TradingClass, when set, makes the chain choice take the chain of that trading class on the underlying's exchange.
@@ -360,8 +361,8 @@ func closeSlotMinutes(s string) (minutes int, ok bool) {
 
 // validateSlot accepts an empty slot, four digits, or "close-<minutes>m" that agrees with a session_close schedule offset.
 func (m manifest) validateSlot() error {
-	if m.MissingRateMax < 0 || m.MissingRateMax > 1 {
-		return fmt.Errorf("optioneod: manifest: missing_rate_max must be between 0 and 1")
+	if m.AnsweredShare < 0 || m.AnsweredShare > 1 || m.HistoryDays < 0 {
+		return fmt.Errorf("optioneod: manifest: answered_share must be between 0 and 1 and history_days not negative")
 	}
 	if m.Slot == "" || fourDigits(m.Slot) {
 		return nil

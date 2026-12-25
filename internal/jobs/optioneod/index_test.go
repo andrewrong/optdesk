@@ -200,8 +200,9 @@ func TestIndexRunStaysInTheBudget(t *testing.T) {
 	if kindOf(res) != contracts.Retryable {
 		t.Fatalf("result %+v", res)
 	}
-	if len(r.w.all()) == 0 || len(r.w.all()) != res.Returned {
-		t.Fatalf("rows kept %d, returned %d", len(r.w.all()), res.Returned)
+	// SPX was pulled in part, so it ends by its share: its counts are its 70 contracts and the 50 answered.
+	if len(r.w.all()) != 50 || res.Returned != 70 || res.Usable != 50 {
+		t.Fatalf("rows kept %d, returned %d, usable %d", len(r.w.all()), res.Returned, res.Usable)
 	}
 }
 
