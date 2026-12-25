@@ -39,3 +39,54 @@ func TestAssets(t *testing.T) {
 		}
 	})
 }
+
+// covers: A2
+func TestAssetsHashedFileImmutable(t *testing.T) {
+	t.Parallel()
+	// The first two names are the ones the live page referenced on 2026-12-25.
+	names := []string{"index-DjpRjcd9.js", "index-BpdY9KoA.css", "inter-latin-B-x1_a9Z.woff2"}
+	fsys := fstest.MapFS{}
+	for _, n := range names {
+		fsys["assets/"+n] = &fstest.MapFile{Data: []byte("x")}
+	}
+	h := newAssets(fsys)
+	for _, n := range names {
+		for _, m := range []string{http.MethodGet, http.MethodHead} {
+			rec := get(t, h, m, "/assets/"+n)
+			if got := rec.Header().Get("Cache-Control"); rec.Code != http.StatusOK || got != "public, max-age=31536000, immutable" {
+				t.Fatalf("%s %s: status = %d Cache-Control = %q", m, n, rec.Code, got)
+			}
+		}
+	}
+}
+
+// covers: A3
+func TestAssetsNoLongCacheWithoutHash(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{}
+	// Names without a build fingerprint, some with a last part that looks a little like one.
+	unhashed := []string{"a.js", "logo.svg", "site-settings.css", "inter-cyrillic.woff2", "app-DjpRjcd.js", "DjpRjcd9.js"}
+	for _, n := range append([]string{"index-DjpRjcd9.js"}, unhashed...) {
+		fsys["assets/"+n] = &fstest.MapFile{Data: []byte("x")}
+	}
+	h := newAssets(fsys)
+	cases := []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, "/assets/missing-DjpRjcd9.js", http.StatusNotFound},
+		{http.MethodPost, "/assets/index-DjpRjcd9.js", http.StatusMethodNotAllowed},
+	}
+	for _, n := range unhashed {
+		cases = append(cases, struct {
+			method, path string
+			status       int
+		}{http.MethodGet, "/assets/" + n, http.StatusOK})
+	}
+	for _, c := range cases {
+		rec := get(t, h, c.method, c.path)
+		if got := rec.Header().Get("Cache-Control"); rec.Code != c.status || got != "" {
+			t.Fatalf("%s %s: status = %d Cache-Control = %q", c.method, c.path, rec.Code, got)
+		}
+	}
+}
