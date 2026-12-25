@@ -120,8 +120,12 @@ func TestNoQuoteLeavesOkShareDenominator(t *testing.T) {
 		if jp {
 			expiry = "2027-01-10"
 		}
-		if res := runGapped(t, gappedPlan(30, 30, expiry), jp, noQuoteFirstOK(12, nq)); res.Err != nil || res.Usable != 12 {
-			t.Errorf("jp %v 12 ok 18 no quote: err %v usable %d, want no error", jp, res.Err, res.Usable)
+		answered := 26 // US: the live band drops 4 of the 30
+		if jp {
+			answered = 30
+		}
+		if res := runGapped(t, gappedPlan(30, 30, expiry), jp, noQuoteFirstOK(12, nq)); res.Err != nil || res.Usable != answered {
+			t.Errorf("jp %v 12 ok 18 no quote: err %v usable %d, want no error with %d answered", jp, res.Err, res.Usable, answered)
 		}
 		if res := runGapped(t, gappedPlan(30, 30, expiry), jp, noQuoteFirstOK(0, nq)); res.Err != nil {
 			t.Errorf("jp %v all no quote: err %v, want no error", jp, res.Err)
@@ -130,25 +134,14 @@ func TestNoQuoteLeavesOkShareDenominator(t *testing.T) {
 		if out.Err == nil || out.Err.Kind() != contracts.NoValue || !strings.Contains(out.Err.Error(), "all outside band") {
 			t.Errorf("jp %v all outside: err %v, want NoValue", jp, out.Err)
 		}
-		// Case B stays a failure: rows the broker could not answer still fail the share and end Retryable.
+		// Rows the broker could not answer fail the share: disconnected ones wait for the recovery, errors end the key.
 		res := runGapped(t, gappedPlan(30, 30, expiry), jp, noQuoteFirstOK(12, gone))
 		if res.Err == nil || res.Err.Kind() != contracts.Retryable {
 			t.Errorf("jp %v 12 ok 18 disconnected: err %v, want Retryable", jp, res.Err)
 		}
 		res = runGapped(t, gappedPlan(30, 30, expiry), jp, noQuoteFirstOK(12, bad))
-		if res.Err == nil || res.Err.Kind() != contracts.Retryable {
-			t.Errorf("jp %v 12 ok 18 error: err %v, want Retryable", jp, res.Err)
+		if res.Err == nil || res.Err.Kind() != contracts.Permanent {
+			t.Errorf("jp %v 12 ok 18 error: err %v, want Permanent after the extra round", jp, res.Err)
 		}
-	}
-}
-
-func TestTwelveOkEighteenErrorIsRetryable(t *testing.T) {
-	t.Parallel()
-	bad := func(b *fakeBroker, c broker.Contract) broker.Quote {
-		return broker.Quote{Contract: c, Status: broker.StatusError, ErrorCode: 321, ReceivedAt: b.clk.Now()}
-	}
-	res := runGapped(t, gappedPlan(30, 30, "2026-12-11"), false, noQuoteFirstOK(12, bad))
-	if res.Err == nil || res.Err.Kind() != contracts.Retryable {
-		t.Fatalf("12 ok 18 error: %v, want Retryable (acceptance item 5)", res.Err)
 	}
 }

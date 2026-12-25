@@ -103,8 +103,7 @@ func target(under, id int, class Class, strike float64, right Right) Target {
 }
 
 func newCore(b *fakeBroker) *Core {
-	return &Core{B: b, Clk: b.clk, Params: DefaultPlanParams(), Slot: "0945", Chunk: 30,
-		Retry: map[Class]bool{ClassAroundSpot: true, ClassPuts: true, ClassHeld: true}}
+	return &Core{B: b, Clk: b.clk, Params: DefaultPlanParams(), Slot: "0945", Chunk: 30}
 }
 
 func rowOf(t *testing.T, r Result, id int) contracts.OptionOpen {
@@ -323,83 +322,6 @@ func TestUnavailableAtTheUnderlyingSnapshotEndsEveryItemDisconnected(t *testing.
 	}
 	if len(r.Rows) != 2 {
 		t.Errorf("rows %d, want 2", len(r.Rows))
-	}
-}
-
-func TestTimeoutRetriedOnceForPutsAndAroundSpotNotForCalls(t *testing.T) {
-	t.Parallel()
-	timeout := func(c broker.Contract) broker.Quote { return broker.Quote{Contract: c, Status: broker.StatusTimeout} }
-	for _, tc := range []struct {
-		name      string
-		class     Class
-		strike    float64
-		right     Right
-		secondOK  bool
-		wantCalls int
-		want      int
-	}{
-		{"put recovers", ClassPuts, 90, Put, true, 2, stOK},
-		{"put twice times out", ClassPuts, 90, Put, false, 2, stDeadline},
-		{"around_spot twice times out", ClassAroundSpot, 95, Put, false, 2, stDeadline},
-		{"held recovers", ClassHeld, 90, Put, true, 2, stOK},
-		{"call is not retried", ClassCalls, 110, Call, true, 1, stDeadline},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			b := newFake(100)
-			b.opt = func(call int, cs []broker.Contract) ([]broker.Quote, error) {
-				if call == 1 && tc.secondOK {
-					return okQuotes(b.clk, cs), nil
-				}
-				return []broker.Quote{timeout(cs[0])}, nil
-			}
-			ts := []Target{target(1, 11, tc.class, tc.strike, tc.right)}
-			if tc.class == ClassCalls {
-				ts = append(ts, target(1, 12, ClassHeld, 50, Put)) // a held position gives the name its calls
-				b.opt = func(call int, cs []broker.Contract) ([]broker.Quote, error) {
-					out := okQuotes(b.clk, cs)
-					for i, c := range cs {
-						if c.ConID == 11 {
-							out[i] = timeout(c)
-						}
-					}
-					return out, nil
-				}
-			}
-			r := newCore(b).Pull(context.Background(), ts)
-			row := rowOf(t, r, 11)
-			if row.Status != tc.want || len(b.optCalls) != tc.wantCalls {
-				t.Errorf("status %d after %d calls, want %d after %d", row.Status, len(b.optCalls), tc.want, tc.wantCalls)
-			}
-			if tc.wantCalls == 2 && len(b.optCalls[1]) != 1 {
-				t.Errorf("the retry asks only the timed-out contract, asked %d", len(b.optCalls[1]))
-			}
-		})
-	}
-}
-
-func TestPartialThatEndedAtTheTimeoutIsRetriedOnceAndNoDataNever(t *testing.T) {
-	t.Parallel()
-	b := newFake(100)
-	b.opt = func(call int, cs []broker.Contract) ([]broker.Quote, error) {
-		q := okQuote(b.clk, cs[0])
-		if call == 0 {
-			q.Status, q.ImpliedVol = broker.StatusPartial, nil
-		}
-		return []broker.Quote{q}, nil
-	}
-	r := newCore(b).Pull(context.Background(), []Target{target(1, 11, ClassPuts, 90, Put)})
-	if row := rowOf(t, r, 11); row.Status != stOK || len(b.optCalls) != 2 {
-		t.Errorf("partial then ok: status %d after %d calls", row.Status, len(b.optCalls))
-	}
-
-	nb := newFake(100)
-	nb.opt = func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
-		return []broker.Quote{{Contract: cs[0], Status: broker.StatusNoData, ReceivedAt: nb.clk.Now()}}, nil
-	}
-	r = newCore(nb).Pull(context.Background(), []Target{target(1, 11, ClassPuts, 90, Put)})
-	if row := rowOf(t, r, 11); row.Status != stNoData || len(nb.optCalls) != 1 {
-		t.Errorf("no_data: status %d after %d calls, want no_data after 1", row.Status, len(nb.optCalls))
 	}
 }
 

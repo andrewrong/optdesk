@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
-	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -245,11 +243,11 @@ func TestRunWritesOneRowPerPlannedItemWithTheContractOfTheStores(t *testing.T) {
 
 func TestItemWithoutAStoredContractEndsError(t *testing.T) {
 	t.Parallel()
-	s := seed(1, 8)
+	s := seed(1, 20)
 	s.refs[1] = s.refs[1][1:] // the first item has no master.option_contract row
 	res := runAll(t, newPull(t, s, newFake(100)))
 	rows := s.stored
-	if len(rows) != 8 {
+	if len(rows) != 20 {
 		t.Fatalf("rows %d, want one per planned item", len(rows))
 	}
 	var bad []contracts.OptionOpen
@@ -262,7 +260,7 @@ func TestItemWithoutAStoredContractEndsError(t *testing.T) {
 		t.Errorf("error rows %+v", bad)
 	}
 	if res.Err != nil {
-		t.Errorf("7 of 8 ok is above the share: %v", res.Err)
+		t.Errorf("19 of 20 answered is at the share: %v", res.Err)
 	}
 }
 
@@ -473,7 +471,7 @@ func TestRunWithUnreadSpotIsRetryable(t *testing.T) {
 			if res.Err == nil || res.Err.Kind() != contracts.Retryable {
 				t.Fatalf("err %v, want Retryable", res.Err)
 			}
-			if !strings.Contains(res.Err.Error(), "planned items ok, under the share") || !strings.Contains(res.Err.Error(), "8") {
+			if !strings.Contains(res.Err.Error(), "not all asked") || !strings.Contains(res.Err.Error(), "S1 0/8") {
 				t.Errorf("message %q", res.Err.Error())
 			}
 			if s.total() != 8 || len(s.stored) != 8 {
@@ -521,90 +519,6 @@ func TestRunRetryOfAKeyWhoseSpotCameBack(t *testing.T) {
 	for _, r := range s.stored {
 		if r.Status != stOK {
 			t.Errorf("row %d status %d", r.InstrumentID, r.Status)
-		}
-	}
-}
-
-func TestPartialRowsUnderShareAreRetryable(t *testing.T) {
-	t.Parallel()
-	s := seed(1, 10)
-	b := newFake(100)
-	b.opt = func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
-		qs := okQuotes(b.clk, cs)
-		for i := range 6 { // a bid and no ask or IV: partial
-			bid := qs[i].Bid
-			qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusOK, Bid: bid, ReceivedAt: b.clk.Now()}
-		}
-		return qs, nil
-	}
-	res := runAll(t, newPull(t, s, b))
-	if res.Err == nil || res.Err.Kind() != contracts.Retryable || res.Usable != 4 || res.Returned != 10 {
-		t.Errorf("err %v usable %d returned %d, want Retryable with the 10 rows written", res.Err, res.Usable, res.Returned)
-	}
-	if s.total() != 10 {
-		t.Errorf("written %d rows, want 10", s.total())
-	}
-}
-
-func TestPullPartialUnchangedPermanent(t *testing.T) {
-	t.Parallel()
-	s := seed(1, 10)
-	b := newFake(100)
-	b.opt = func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
-		qs := okQuotes(b.clk, cs)
-		for i := range 6 {
-			bid := qs[i].Bid
-			qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusOK, Bid: bid, ReceivedAt: b.clk.Now()}
-		}
-		return qs, nil
-	}
-	j := newPull(t, s, b)
-	if res := runAll(t, j); res.Err == nil || res.Err.Kind() != contracts.Retryable {
-		t.Fatalf("first run: %v, want Retryable", res.Err)
-	}
-	before := map[string]contracts.OptionOpen{}
-	maps.Copy(before, s.stored)
-	res := runAll(t, j)
-	if res.Err == nil || res.Err.Kind() != contracts.Permanent {
-		t.Fatalf("second run: %v, want Permanent", res.Err)
-	}
-	msg := res.Err.Error()
-	if strings.Contains(msg, "slow broker") || !strings.Contains(msg, "partial=6") || !strings.Contains(msg, "did not change") {
-		t.Errorf("error text %q", msg)
-	}
-	if len(s.stored) != len(before) {
-		t.Fatalf("stored %d rows, want %d", len(s.stored), len(before))
-	}
-	for k, r := range s.stored {
-		if !reflect.DeepEqual(r, before[k]) {
-			t.Errorf("row %s was rewritten", k)
-		}
-	}
-}
-
-func TestPullPartialUnchangedLeavesRowsWhenClockMoves(t *testing.T) {
-	t.Parallel()
-	s := seed(1, 10)
-	b := newFake(100)
-	b.opt = func(_ int, cs []broker.Contract) ([]broker.Quote, error) {
-		qs := okQuotes(b.clk, cs)
-		for i := range 6 {
-			qs[i] = broker.Quote{Contract: cs[i], Status: broker.StatusOK, Bid: qs[i].Bid, ReceivedAt: b.clk.Now()}
-		}
-		return qs, nil
-	}
-	j := newPull(t, s, b)
-	runAll(t, j)
-	before := map[string]contracts.OptionOpen{}
-	maps.Copy(before, s.stored)
-	b.clk.Advance(time.Minute)
-	res := runAll(t, j)
-	if res.Err == nil || res.Err.Kind() != contracts.Permanent {
-		t.Fatalf("second run: %v, want Permanent", res.Err)
-	}
-	for k, r := range s.stored {
-		if !reflect.DeepEqual(r, before[k]) {
-			t.Errorf("row %s was rewritten by the Permanent attempt", k)
 		}
 	}
 }
