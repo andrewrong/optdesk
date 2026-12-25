@@ -173,8 +173,11 @@ func TestSelectPlanSQLHasNoCorrelatedMax(t *testing.T) {
 	if strings.Contains(sql, "= i.") {
 		t.Errorf("a subquery refers to the outer row: %s", sql)
 	}
-	if !strings.Contains(sql, "max(planned_at)") || !strings.Contains(sql, "GROUP BY underlying_id") {
-		t.Errorf("the latest plan time is not one query grouped by underlying: %s", sql)
+	if !strings.Contains(sql, "max(planned_at) OVER (PARTITION BY underlying_id)") {
+		t.Errorf("the latest plan time is not taken per underlying: %s", sql)
+	}
+	if n := strings.Count(sql, "rd.option_open_item_r1"); n != 1 {
+		t.Errorf("the items are read %d times, want once: %s", n, sql)
 	}
 }
 

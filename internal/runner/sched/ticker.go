@@ -347,6 +347,8 @@ func (t *ticker) checkDue(mark, now, firstCheck time.Time) string {
 		return reasonDue
 	case up != nil && !up.at.After(now):
 		return up.reason
+	case t.woken():
+		return reasonInput
 	}
 	return ""
 }

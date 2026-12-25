@@ -27,13 +27,10 @@ legacy_scan_sessions = 5
 XNYS = ["SPY", "QQQ", "IWM", "DIA", "SPX", "XSP", "NDX", "RUT", "DJX"]
 XTKS = ["N225"]
 
-# The datasets a figure reads, by figure id; the reconciler checks the input keys of the same subject and day before it
-# runs a key: an unfillable input ends the key unfillable, an input not marked yet makes it wait. The ids follow After().
-[inputs]
-"market.hv30_own" = ["obs.price_bar"]
-
 # What each figure family requires, and how far back it reads. One entry per family; a figure in no family fails the
-# tests. The job takes from here which inputs a figure waits for, and its read window. In a key, {subject} is the
+# tests. The job takes from here which inputs wake a figure that lacks one, and its read window. Before the reconciler
+# runs a key it checks only the input keys of the datasets in gates: an unfillable one ends the key unfillable, one not marked
+# yet makes it wait. A figure without them runs and stores what it lacks. In a key, {subject} is the
 # subject of the figure, {bars} the key bars_refresh plans its bars under ({bars:NDX}: those of another subject) and
 # {series} the FRED series of the figure ([[market]], [ease] or iv_rv20_series). window names the lookback in
 # calendar days the code holds (windowsByName); without one it comes from the figure's rule.
@@ -46,6 +43,7 @@ inputs = [{ dataset = "readings.reading", key = "market.iv_ibkr|underlying|{subj
 name = "hv30"
 figures = ["market.hv30_own"]
 inputs = [{ dataset = "obs.price_bar", key = "{bars}", window = "hv" }]
+gates = ["obs.price_bar"]
 
 [[family]]
 name = "volatility"

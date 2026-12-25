@@ -199,15 +199,15 @@ const insertPlanSQL = `INSERT INTO plan.option_open_item (session_day, slot, pla
 	`planned_at, class, deferred, rank, planned_spot, sigma, sigma_source) ` +
 	`VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT DO NOTHING`
 
-// selectPlanSQL reads the view: the items of the latest plan of each underlying. The latest planned_at is computed
-// once per underlying and joined, not once per row. Arguments: session_day, slot, underlying ids (empty array: all).
+// selectPlanSQL reads the view: the items of the latest plan of each underlying. The items of the day and slot are read
+// once and the latest planned_at of an underlying is taken over them; a join of the view to itself was planned as one
+// look at the day per item. Arguments: session_day, slot, underlying ids (empty array: all).
 const selectPlanSQL = `SELECT session_day, slot, plan_id::text, instrument_id, underlying_id, planned_at, class, ` +
-	`deferred, rank, planned_spot::float8, sigma::float8, sigma_source FROM rd.option_open_item_r1 ` +
-	`JOIN (SELECT underlying_id, max(planned_at) AS planned_at FROM rd.option_open_item_r1 ` +
-	`WHERE session_day = $1 AND slot = $2 AND (cardinality($3::bigint[]) = 0 OR underlying_id = ANY($3)) ` +
-	`GROUP BY underlying_id) latest USING (underlying_id, planned_at) ` +
-	`WHERE session_day = $1 AND slot = $2 AND (cardinality($3::bigint[]) = 0 OR underlying_id = ANY($3)) ` +
-	`ORDER BY underlying_id, rank, instrument_id`
+	`deferred, rank, planned_spot::float8, sigma::float8, sigma_source FROM (` +
+	`SELECT session_day, slot, plan_id, instrument_id, underlying_id, planned_at, class, deferred, rank, planned_spot, ` +
+	`sigma, sigma_source, max(planned_at) OVER (PARTITION BY underlying_id) AS latest_at FROM rd.option_open_item_r1 ` +
+	`WHERE session_day = $1 AND slot = $2 AND (cardinality($3::bigint[]) = 0 OR underlying_id = ANY($3))) items ` +
+	`WHERE planned_at = latest_at ORDER BY underlying_id, rank, instrument_id`
 
 // PutPlan writes the items; see openquote.OptionOpenPlanStore.
 func (s *store) PutPlan(ctx context.Context, items []contracts.OptionOpenItem) error {

@@ -29,6 +29,7 @@ func (t *ticker) request(mark, now, firstCheck time.Time) shared.Request {
 		req = up.req
 		req.Jobs = slices.Clone(req.Jobs)
 	}
+	req.Woken = t.woken()
 	if p := t.starts.Load(); p != nil {
 		for _, s := range *p {
 			switch {

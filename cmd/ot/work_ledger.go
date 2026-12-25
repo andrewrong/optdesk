@@ -276,7 +276,20 @@ func (l *workLedger) update(ctx context.Context, items []workitem.Item) error {
 	if err := l.items.Update(ctx, items); err != nil {
 		return fmt.Errorf("store the work items: %w", err)
 	}
+	for _, it := range items {
+		if !settledWithoutValue(it) {
+			continue
+		}
+		if err := l.host.settleKey(ctx, it.Day, contracts.ExpectedKey{DatasetID: it.DatasetID, SubjectKey: it.SubjectKey}); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// settledWithoutValue says the ledger will ask no more for the item and has no value of it.
+func settledWithoutValue(it workitem.Item) bool {
+	return it.State == workitem.StateGivenUp || it.State == workitem.StateConfirmedNone
 }
 
 // openItems are the open items of the subjects of the dataset.

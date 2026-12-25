@@ -297,6 +297,15 @@ func (s *swapReconciler) Reconcile(ctx context.Context, day contracts.Day) error
 	return cur.Reconcile(ctx, day)
 }
 
+// Woken is that of the current reconciler; false when it has none.
+func (s *swapReconciler) Woken() bool {
+	s.mu.Lock()
+	cur := s.cur
+	s.mu.Unlock()
+	w, ok := cur.(interface{ Woken() bool })
+	return ok && w.Woken()
+}
+
 // NextWake is that of the current reconciler; ok is false when it cannot say when to check next.
 func (s *swapReconciler) NextWake() (time.Time, string, bool) {
 	s.mu.Lock()

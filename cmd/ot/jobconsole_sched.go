@@ -39,6 +39,9 @@ func (c *consoleReconciler) CheckSlot(ctx context.Context, day contracts.Day, jo
 	return c.sw.CheckSlot(ctx, day, jobIDs, spawn)
 }
 
+// Woken is the swapReconciler's.
+func (c *consoleReconciler) Woken() bool { return c.sw.Woken() }
+
 // NextWake is the swapReconciler's.
 func (c *consoleReconciler) NextWake() (time.Time, string, bool) { return c.sw.NextWake() }
 

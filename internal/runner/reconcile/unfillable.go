@@ -70,7 +70,7 @@ func (k *keyRunner) endUnfillable(
 		return rec, err
 	}
 	k.logFinished(ctx, job, key, attempt, now, rec, nil)
-	return rec, k.ops.MarkPresent(ctx, day, key, store.StatusNoValue)
+	return rec, k.markKey(ctx, day, key, store.StatusNoValue)
 }
 
 // runID is the id of run number attempt of a key.

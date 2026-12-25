@@ -24,9 +24,11 @@ func TestInputsDeclaredInToml(t *testing.T) {
 		key  contracts.ExpectedKey
 		want []contracts.ExpectedKey
 	}{
-		{"ivr of a JP stock", keyOf("market.ivr_ibkr", kindUnderlying, "4063"), nil},
+		{"ivr of a JP stock", keyOf("market.ivr_ibkr", kindUnderlying, "4063"), []contracts.ExpectedKey{
+			{DatasetID: "readings.reading", SubjectKey: "market.iv_ibkr|underlying|4063"}}},
 		{"hv30 of XSP", keyOf("market.hv30_own", kindUnderlying, "XSP"), []contracts.ExpectedKey{{DatasetID: "obs.price_bar", SubjectKey: "index:XSP"}}},
-		{"a market figure", keyOf("market.vix_term_ratio", kindMarket, "VIXCLS"), nil},
+		{"a market figure", keyOf("market.vix_term_ratio", kindMarket, "VIXCLS"), []contracts.ExpectedKey{
+			{DatasetID: "obs.series_point", SubjectKey: "VIXCLS"}, {DatasetID: "obs.series_point", SubjectKey: "VXVCLS"}}},
 	} {
 		if got := j.Inputs(tc.key); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: Inputs = %v, want %v", tc.name, got, tc.want)
