@@ -12,6 +12,13 @@ import (
 // trial value).
 const emptyTriesToSkip = 2
 
+// longEmptyTries is the number of days with an empty answer after which a gap with no later value is asked only every
+// longEmptyEveryDays days: the subject is halted or delisted (trial values).
+const (
+	longEmptyTries     = 5
+	longEmptyEveryDays = 7
+)
+
 // backoff is the wait after the first, second, third and every later failure (trial values).
 var backoff = [...]time.Duration{time.Hour, 4 * time.Hour, 24 * time.Hour, 7 * 24 * time.Hour}
 
@@ -57,7 +64,7 @@ func Plan(p Progress, expected, valued []contracts.Day, now time.Time) (Progress
 			}
 			p = setGap(p, d, prevGap)
 		}
-		if held(p, d, now) {
+		if held(p, d, now) || waitsWeek(p, valued, now) {
 			joins = false
 			continue
 		}
@@ -115,6 +122,22 @@ func failed(p Progress) bool { return p.FailCount > 0 || p.NewTriedThrough != ""
 // not inherit its backoff.
 func apart(p Progress, prev, d contracts.Day) bool {
 	return failed(p) && prev <= p.TriedThrough && d > p.TriedThrough
+}
+
+// LongEmpty reports whether the gap of p was answered empty on so many days, with no value after it, that it is asked
+// only weekly; valued are the days that have a value. The data is missing from GapFrom on.
+func LongEmpty(p Progress, valued []contracts.Day) bool {
+	return p.GapFrom != "" && p.EmptyTries >= longEmptyTries &&
+		!slices.ContainsFunc(valued, func(d contracts.Day) bool { return d >= p.GapFrom })
+}
+
+// waitsWeek reports whether the next weekly ask of a long empty gap is still to come.
+func waitsWeek(p Progress, valued []contracts.Day, now time.Time) bool {
+	if !LongEmpty(p, valued) {
+		return false
+	}
+	next := p.LastTryAt.UTC().Truncate(24*time.Hour).AddDate(0, 0, longEmptyEveryDays)
+	return now.Before(next)
 }
 
 // held reports whether the backoff of a failed request still holds d.
