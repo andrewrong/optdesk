@@ -51,6 +51,7 @@ func buildCandidates(ctx context.Context, a *app, clk clock.Clock, dayFlag strin
 	}
 	open := readOnce(rd.open) // the scan progress and the quote times share one read of a day
 	readers := candidateReaders{Cands: rd.cands, CandCur: rd.candCur, Names: rd.names, View: rd.view, Terms: rd.terms, Days: rd.days,
+		Chains:    rd.chains,
 		FX:        rd.fx,
 		Company:   queryOf(ctx).Get("company"),
 		Shortlist: newShortlister(), Price: sitePrice(a, rd, clk.Now),

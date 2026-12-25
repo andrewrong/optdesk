@@ -47,6 +47,8 @@ type candidateReaders struct {
 	View    store.ReadingViewReader
 	Terms   store.OptionTermsReader
 	Days    optionday.DayReader
+	// Chains keeps the joined chains across the requests of the site; nil keeps them for one page build only.
+	Chains *chainCache
 	// FX is the stored USDJPY rate reader: the tier judge and the dollar values beside the yen amounts read it; nil
 	// on the named path (ot page) and in the demo profile.
 	FX bar.FxRateReader
@@ -114,7 +116,7 @@ func candidatesConfig(zone *time.Location, runID, buildID, scope string, r candi
 		RunID: runID, BuildID: buildID, Scope: scope, Zone: zone, Candidates: r.Cands, CandCur: r.CandCur, Names: r.Names,
 		Figures:  optionfig.New(),
 		Evidence: newEvaluator(),
-		ATMFor:   newATMFor(r.Days, r.Terms, optionevidence.NewATMPicker()),
+		ATMFor:   newATMFor(r.Days, r.Terms, optionevidence.NewATMPicker(), r.Chains),
 		Readings: r.View,
 		Tiers:    r.Tiers, Account: r.Account, Aliases: r.Aliases, Owner: r.Owner, RuleParams: r.RuleParams,
 		MarginSources: r.MarginSources, Notices: r.Notices, NoticeParams: r.NoticeParams, Closes: r.Closes, Marks: r.Marks,
@@ -141,13 +143,31 @@ type chainKey struct {
 
 // newATMFor returns the ATMFunc that joins the chain of an underlying on a day (ChainDay) with the option terms
 // (OptionTerms, at most 500 ids per call) into ChainQuote values and lets the picker choose. The joined chain is
-// kept for the life of the closure. A nil days, terms or picker gives nil.
-func newATMFor(days optionday.DayReader, terms store.OptionTermsReader, picker optionevidenceapi.ATMPicker) option_candidates_page.ATMFunc {
+// kept for the life of the closure, and across closures in cache while the version mark of the chain stands. The
+// marks are read once per closure, before the first chain. A nil days, terms or picker gives nil.
+func newATMFor(days optionday.DayReader, terms store.OptionTermsReader, picker optionevidenceapi.ATMPicker,
+	cache *chainCache) option_candidates_page.ATMFunc {
 	if days == nil || terms == nil || picker == nil {
 		return nil
 	}
 	var mu sync.Mutex
 	chains := map[chainKey][]optionevidenceapi.ChainQuote{}
+	var marks map[int64]map[contracts.Day]string
+	marksRead := false
+	read := func(ctx context.Context, key chainKey) ([]optionevidenceapi.ChainQuote, error) {
+		if !marksRead {
+			marks, marksRead = cache.marks(ctx, days), true
+		}
+		load := func() ([]optionevidenceapi.ChainQuote, error) {
+			return joinChain(ctx, days, terms, int64(key.underlying), key.day)
+		}
+		if marks != nil {
+			if mark := markOf(marks, key); mark != "" {
+				return cache.get(ctx, key, mark, load)
+			}
+		}
+		return load()
+	}
 	return func(ctx context.Context, underlyingID int, day, expiry contracts.Day, spot string) (string, string, error) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -155,7 +175,7 @@ func newATMFor(days optionday.DayReader, terms store.OptionTermsReader, picker o
 		chain, ok := chains[key]
 		if !ok {
 			var err error
-			if chain, err = joinChain(ctx, days, terms, int64(underlyingID), day); err != nil {
+			if chain, err = read(ctx, key); err != nil {
 				return "", "", err
 			}
 			chains[key] = chain

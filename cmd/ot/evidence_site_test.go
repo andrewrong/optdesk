@@ -71,7 +71,7 @@ func chainRows(n int) []optionday.Day {
 func TestATMForJoinsChainAndTerms(t *testing.T) {
 	t.Parallel()
 	days, p := &chainDays{rows: chainRows(2)}, &chainPicker{}
-	f := newATMFor(days, &chainTerms{}, p)
+	f := newATMFor(days, &chainTerms{}, p, nil)
 	iv, strike, err := f(t.Context(), 7, "2026-11-17", "2026-12-18", "96.50")
 	if err != nil || iv != "0.294" || strike != "95.00" {
 		t.Fatalf("%q %q %v", iv, strike, err)
@@ -85,7 +85,7 @@ func TestATMForJoinsChainAndTerms(t *testing.T) {
 func TestATMForChunksOf500(t *testing.T) {
 	t.Parallel()
 	ft := &chainTerms{}
-	f := newATMFor(&chainDays{rows: chainRows(501)}, ft, &chainPicker{})
+	f := newATMFor(&chainDays{rows: chainRows(501)}, ft, &chainPicker{}, nil)
 	if _, _, err := f(t.Context(), 1, "2026-11-17", "2026-12-18", "96.50"); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestATMForChunksOf500(t *testing.T) {
 func TestATMForOncePerUnderlyingDay(t *testing.T) {
 	t.Parallel()
 	days := &chainDays{rows: chainRows(2)}
-	f := newATMFor(days, &chainTerms{}, &chainPicker{})
+	f := newATMFor(days, &chainTerms{}, &chainPicker{}, nil)
 	for _, e := range []contracts.Day{"2026-12-18", "2027-01-15"} {
 		if _, _, err := f(t.Context(), 1, "2026-11-17", e, "96.50"); err != nil {
 			t.Fatal(err)
@@ -111,7 +111,7 @@ func TestATMForOncePerUnderlyingDay(t *testing.T) {
 func TestATMForNoTermsRowSkipped(t *testing.T) {
 	t.Parallel()
 	p := &chainPicker{}
-	f := newATMFor(&chainDays{rows: chainRows(3)}, &chainTerms{skip: map[int64]bool{2: true}}, p)
+	f := newATMFor(&chainDays{rows: chainRows(3)}, &chainTerms{skip: map[int64]bool{2: true}}, p, nil)
 	if _, _, err := f(t.Context(), 1, "2026-11-17", "2026-12-18", "96.50"); err != nil {
 		t.Fatal(err)
 	}
@@ -123,17 +123,17 @@ func TestATMForNoTermsRowSkipped(t *testing.T) {
 func TestATMForNilReaderIsNil(t *testing.T) {
 	t.Parallel()
 	d, tm, p := &chainDays{}, &chainTerms{}, &chainPicker{}
-	if newATMFor(nil, tm, p) != nil || newATMFor(d, nil, p) != nil || newATMFor(d, tm, nil) != nil {
+	if newATMFor(nil, tm, p, nil) != nil || newATMFor(d, nil, p, nil) != nil || newATMFor(d, tm, nil, nil) != nil {
 		t.Fatal("want nil")
 	}
-	if newATMFor(d, tm, p) == nil {
+	if newATMFor(d, tm, p, nil) == nil {
 		t.Fatal("want a function")
 	}
 }
 
 func TestATMForReaderErrorReturned(t *testing.T) {
 	t.Parallel()
-	f := newATMFor(errDays{}, &chainTerms{}, &chainPicker{})
+	f := newATMFor(errDays{}, &chainTerms{}, &chainPicker{}, nil)
 	if _, _, err := f(t.Context(), 1, "2026-11-17", "2026-12-18", "96.50"); err == nil {
 		t.Fatal("want error")
 	}
