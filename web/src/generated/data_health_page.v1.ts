@@ -227,6 +227,10 @@ export interface Completion {
     CompletionCategory
   ];
   repeat_pulls: Count;
+  /**
+   * The build time in the owner's zone, as the page prints it.
+   */
+  updated: string;
 }
 export interface CompletionCategory {
   key: "prices" | "options" | "macro" | "filings" | "account" | "compute";

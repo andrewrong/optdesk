@@ -22,6 +22,8 @@ type Input struct {
 	Gaps  GapView // the store's gaps for datasets with a contract; nil: the ledger cells
 	Form  *Form   // nil without owner edit
 
+	Zone *time.Location // the owner's zone, in which the page writes its times; nil: UTC
+
 	Gateways []GatewayInput // one per gateway; empty: no gateways block
 
 	Runs    jobrun.JobRunReader   // nil: no running lines
@@ -37,6 +39,20 @@ type Input struct {
 
 	Work WorkItems // the work ledger; nil: no completion block
 }
+
+// shownLayout is a time as the completion block prints it.
+const shownLayout = "01-02 15:04"
+
+// zone is the zone in which the page writes its times.
+func (in Input) zone() *time.Location {
+	if in.Zone == nil {
+		return time.UTC
+	}
+	return in.Zone
+}
+
+// ownerTime is t as the owner reads it.
+func (in Input) ownerTime(t time.Time) string { return t.In(in.zone()).Format(shownLayout) }
 
 // Newest is the newest observation of one FRED series and its age in days at Today.
 type Newest struct {

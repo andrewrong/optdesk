@@ -211,7 +211,7 @@ func dataHealthInput(ctx context.Context, a *app, now time.Time, day contracts.D
 	return data_health_page.Input{OptionOpen: optionReasonReader(rd),
 		Now: now, Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a), Jobs: dataHealthJobs(),
 		Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
-		Gaps: rd.gaps, Work: work,
+		Gaps: rd.gaps, Work: work, Zone: a.profile.Zone,
 	}
 }
 

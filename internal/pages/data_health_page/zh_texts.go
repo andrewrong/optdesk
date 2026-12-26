@@ -36,8 +36,8 @@ const (
 // The running lines above the grid (docs/design/scheduler-per-job.md, Decision 8): the same strings as the
 // job console, the English meaning of each beside it.
 const (
-	// zhStartedFmt: "started 14:02 UTC".
-	zhStartedFmt = "开始于 %[1]s UTC (started %[1]s UTC)"
+	// zhStartedFmt: "started 14:02", in the owner's zone.
+	zhStartedFmt = "开始于 %[1]s (started %[1]s)"
 	// zhDoneOfFmt: "done 12 / 40".
 	zhDoneOfFmt = "已完成 %[1]d / %[2]d (done %[1]d / %[2]d)"
 	// zhRanUsuallyFmt: "ran X minutes, usually Y minutes".

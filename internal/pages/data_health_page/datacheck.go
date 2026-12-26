@@ -89,7 +89,11 @@ func dataCheckBlock(ctx context.Context, in Input) (*DataCheckVM, *Gap) {
 			EvidenceText: evidenceText(f.Evidence), WhyText: ruleWhy(f.Rule)})
 	}
 	// The note names every figure of the run, so the page needs no line of bare numbers.
-	note := zhDataCheckNote + "\n" + fmt.Sprintf(zhDataCheckRunFmt, vm.CheckDay, vm.FinishedAt, vm.RulesUnknown, vm.RulesTotal,
+	finished := ""
+	if !run.FinishedAt.IsZero() {
+		finished = in.ownerTime(run.FinishedAt)
+	}
+	note := zhDataCheckNote + "\n" + fmt.Sprintf(zhDataCheckRunFmt, vm.CheckDay, finished, vm.RulesUnknown, vm.RulesTotal,
 		vm.Counts.Error, vm.Counts.Warn, vm.Counts.Unknown)
 	vm.Note = noteWithReports(note, in.ReportLines)
 	return vm, nil

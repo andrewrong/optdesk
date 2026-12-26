@@ -141,7 +141,7 @@ func checkOpenItems(t *testing.T, got map[string]OpenItem) {
 	t.Helper()
 	bars := got["bars_refresh sym:WDC"]
 	if bars.Name != "日线 WDC" || bars.Day != completionDay || bars.Reason != "出错，等待重试" || bars.Attempts != 2 ||
-		bars.NextTry != "12-25 06:00 UTC" || !bars.Retryable {
+		bars.NextTry != "12-25 06:00" || !bars.Retryable {
 		t.Errorf("bars %+v", bars)
 	}
 	fx := got["fx_refresh USDJPY"]

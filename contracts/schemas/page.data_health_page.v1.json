@@ -30,14 +30,15 @@
       "description": "Whether the data of today is complete: the jobs in six categories, the categories with a problem first, and only the items that are not finished.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["total", "done", "level", "headline", "categories", "repeat_pulls"],
+      "required": ["total", "done", "level", "headline", "categories", "repeat_pulls", "updated"],
       "properties": {
         "total": {"$ref": "#/$defs/Count"},
         "done": {"$ref": "#/$defs/Count"},
         "level": {"$ref": "#/$defs/Level"},
         "headline": {"$ref": "#/$defs/Text"},
         "categories": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/CompletionCategory"}},
-        "repeat_pulls": {"$ref": "#/$defs/Count"}
+        "repeat_pulls": {"$ref": "#/$defs/Count"},
+        "updated": {"$ref": "#/$defs/Text", "description": "The build time in the owner's zone, as the page prints it."}
       }
     },
     "CompletionCategory": {
