@@ -62,12 +62,19 @@ type daySet struct {
 	ranIsDone bool
 	// after is the job whose run of a day this one reads: the items of the day wait until it has ended.
 	after string
+	// runs, when set, is run by the gate in place of the job.
+	runs contracts.Job
+	// option holds the rules of an option job (work_options.go), nil for the other jobs.
+	option *optionRules
 	// obtained reports whether the stores hold what the item of the day and subject is for.
 	obtained func(ctx context.Context, day contracts.Day, subject string) (bool, error)
 }
 
-// cutoff is the time the item of day is given up, zero for never.
-func (s *daySet) cutoff(day contracts.Day) time.Time {
+// cutoff is the time the item of day and subject is given up, zero for never.
+func (s *daySet) cutoff(day contracts.Day, subject string) time.Time {
+	if s.option != nil && s.option.until != nil {
+		return s.option.until(day, subject)
+	}
 	t, ok := completeness.ObservationDay(day).Time()
 	if !s.endsWithDay || !ok {
 		return time.Time{}
@@ -231,7 +238,7 @@ func (s *daySet) viewDataset() string {
 // keepsDays reports whether the items of an account job are of the dataset. A nil ledger keeps none.
 func (l *workLedger) keepsDays(dataset string) bool {
 	return l != nil && slices.ContainsFunc(l.daySets(), func(s *daySet) bool {
-		return s.viewDataset() == dataset
+		return s.viewDataset() == dataset || s.dataset == dataset
 	})
 }
 
@@ -258,12 +265,12 @@ func (l *workLedger) startOf(ctx context.Context, s *daySet, now time.Time) (con
 			continue
 		}
 		start = d
-		if cut := s.cutoff(d); !cut.IsZero() && !now.Before(cut) {
-			subjects, err := l.subjectsOn(ctx, s, d)
-			if err != nil {
-				return "", err
-			}
-			for _, subject := range subjects {
+		subjects, err := l.subjectsOn(ctx, s, d)
+		if err != nil {
+			return "", err
+		}
+		for _, subject := range subjects {
+			if cut := s.cutoff(d, subject); !cut.IsZero() && !now.Before(cut) {
 				has, err := s.obtained(ctx, d, subject)
 				if err != nil {
 					return "", err
@@ -335,7 +342,7 @@ func (l *workLedger) bringSome(ctx context.Context, s *daySet, only contracts.Da
 				continue
 			}
 			key := workitem.Key{DatasetID: s.dataset, SubjectKey: subject, Day: d}
-			v, err := l.judgeDay(ctx, s, key, s.slot(sess, d).UTC(), now)
+			v, err := l.judgeDay(ctx, s, key, s.dueOf(sess, d, subject).UTC(), now)
 			if err != nil {
 				return nil, err
 			}
@@ -407,7 +414,16 @@ func (l *workLedger) judgeDay(ctx context.Context, s *daySet, key workitem.Key, 
 	if err != nil {
 		return workitem.Verdict{}, fmt.Errorf("read what %s stored: %w", s.job, err)
 	}
-	v := workitem.Decide(it, workitem.Facts{Now: now, HasValue: has, Waits: s.waits, Cutoff: s.cutoff(key.Day)})
+	judged := it
+	// A run of an option job left running by another process is over: its stock is pulled again at once.
+	if s.option != nil && it.State == workitem.StateRunning && !l.started(key) {
+		judged.Deadline = now.Add(-time.Nanosecond)
+	}
+	v := workitem.Decide(judged, workitem.Facts{Now: now, HasValue: has, Waits: s.waits,
+		Cutoff: s.cutoff(key.Day, key.SubjectKey)})
+	if s.option != nil && v.Item.State == workitem.StateGivenUp && it.State != workitem.StateGivenUp {
+		v.Item.SourceReply = s.option.saying(ctx, key, v.Item.SourceReply)
+	}
 	if v.Item != it {
 		if err := l.items.Update(ctx, []workitem.Item{v.Item}); err != nil {
 			return v, fmt.Errorf("store the work item of %s: %w", s.job, err)
@@ -475,7 +491,7 @@ func (l *workLedger) dayWants(ctx context.Context, now time.Time) (wants []workW
 			if !it.open() {
 				continue
 			}
-			for _, at := range []time.Time{it.Item.NextTryAt, s.cutoff(it.Item.Day)} {
+			for _, at := range []time.Time{it.Item.NextTryAt, s.cutoff(it.Item.Day, it.Item.SubjectKey)} {
 				if at.After(now) {
 					wake = earliest(wake, at)
 				}
@@ -636,6 +652,7 @@ func (g dayGate) admit(ctx context.Context, day contracts.Day, key contracts.Exp
 	}
 	switch {
 	case len(run) > 0 && !held:
+		l.noteStarted(run)
 		return run, nil, l.markRunning(ctx, run, runner.RulesOf(g.Job).RunBound)
 	case done:
 		return nil, &contracts.JobResult{Returned: 1, Usable: 1}, nil
@@ -698,24 +715,7 @@ func (g dayGate) settle(ctx context.Context, items []workitem.Item, res contract
 		if slices.Contains(failed.subjects, it.SubjectKey) {
 			res = contracts.JobResult{Err: failed.cause}
 		}
-		facts := workitem.Facts{Now: now, Waits: g.set.waits, Cutoff: g.set.cutoff(it.Day),
-			HasValue: has || (g.set.ranIsDone && !cut && res.Err == nil)}
-		if !facts.HasValue {
-			facts.Outcome, facts.Reply = outcomeOfRun(res, cut)
-			// An outage of an HTTP source counts no try for the jobs that pause on it.
-			if g.set.source != "" && sourceDown(res.Err) {
-				facts.Outcome = workitem.OutcomeSourceDown
-			}
-			// An answer without the data is "not ready yet", tried again as any failure.
-			switch {
-			case facts.Outcome != workitem.OutcomeNoData:
-			case g.set.noneSettles:
-				// The rules confirm a "none" only past a later value; a publication source means what it says.
-				facts.HasLaterValue = true
-			default:
-				facts.Outcome, facts.Reply = workitem.OutcomeFailed, strings.TrimSpace("not ready: no data of the day "+facts.Reply)
-			}
-		}
+		facts := g.set.runFacts(ctx, it, res, cut, now, has)
 		items[i] = workitem.Decide(it, facts).Item
 		if items[i].NextTryAt.After(now) {
 			l.wakeAt(items[i].NextTryAt)
@@ -758,7 +758,7 @@ func (l *workLedger) refusedDay(ctx context.Context, s *daySet, day contracts.Da
 	for _, it := range items {
 		if it.Run && it.Item.Day == day && slices.Contains(subjects, s.requestSubject(it.Item.SubjectKey)) {
 			changed = append(changed, workitem.Decide(it.Item, workitem.Facts{Now: now, Outcome: workitem.OutcomeFailed,
-				Reply: "request refused: " + reason, Waits: s.waits, Cutoff: s.cutoff(day)}).Item)
+				Reply: "request refused: " + reason, Waits: s.waits, Cutoff: s.cutoff(day, it.Item.SubjectKey)}).Item)
 		}
 	}
 	return l.update(ctx, changed)

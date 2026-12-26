@@ -52,6 +52,7 @@ func retrySite(t *testing.T) (http.Handler, *fakePoster) {
 		compItem("obs.price_bar", "sym:WDC", "2026-11-04", workitem.StateGivenUp),
 		compItem("obs.fx_rate", "USDJPY", "2026-11-05", workitem.StateRetry),
 		compItem("obs.series_point", "T10YIE", "2026-11-03", workitem.StateConfirmedNone),
+		compItem("obs.option_eod", "WMT", "2026-11-05", workitem.StateGivenUp),
 	}}
 	rd := compReaders(t, a, cov, work)
 	a.deps.openRuns = nil

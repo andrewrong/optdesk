@@ -167,8 +167,11 @@ func (h *consoleHost) askedElsewhere() map[string]bool {
 		for _, ds := range []string{barsDataset, fxDataset} {
 			seen[ds] = l.keeps(ds)
 		}
+		for _, ds := range l.scheduledDatasets() {
+			seen[ds] = true
+		}
 		for _, s := range l.daySets() {
-			seen[s.viewDataset()] = true
+			seen[s.viewDataset()], seen[s.dataset] = true, true
 		}
 	}
 	return seen

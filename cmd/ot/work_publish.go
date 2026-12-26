@@ -107,6 +107,16 @@ func (s *daySet) slot(sess clock.Session, day contracts.Day) time.Time {
 	return sess.CloseAt.Add(s.offset)
 }
 
+// dueOf is the time the item of the session of day and subject is due.
+func (s *daySet) dueOf(sess clock.Session, day contracts.Day, subject string) time.Time {
+	if s.option != nil && s.option.due != nil {
+		if at, ok := s.option.due(day, subject); ok {
+			return at
+		}
+	}
+	return s.slot(sess, day)
+}
+
 // planKeep is how long the plan of today is used before the job is asked again: a plan of a listed job reads the list
 // and keeps the job it built. The plan of a day that is over does not change.
 const planKeep = time.Hour
@@ -169,6 +179,10 @@ func (l *workLedger) plannedOn(ctx context.Context, s *daySet, day contracts.Day
 	if err != nil {
 		return nil, fmt.Errorf("plan %s: %w", s.job, err)
 	}
+	// An option plan may be stored any moment before the pull: an empty one is not kept.
+	if s.option != nil && len(keys) == 0 {
+		return nil, nil
+	}
 	return l.notePlan(s, day, keys), nil
 }
 
@@ -199,8 +213,11 @@ func (g dayGate) Plan(ctx context.Context, day contracts.Day) ([]contracts.Expec
 	return keys, hash, err
 }
 
-// setFor is the set of an account or publication job, false for any other job.
+// setFor is the set of an account, publication or option job, false for any other job.
 func (l *workLedger) setFor(ctx context.Context, job contracts.Job) (*daySet, bool, error) {
+	if set, ok, err := l.optionSet(ctx, job); ok || err != nil {
+		return set, ok, err
+	}
 	if set, ok, err := publishedSet(job); ok || err != nil {
 		return set, ok, err
 	}
@@ -259,7 +276,9 @@ func (l *workLedger) adopt(ctx context.Context, s *daySet, day contracts.Day) er
 	}
 	var items []workitem.Item
 	for _, r := range runs {
-		if r.Status == store.RunDone && r.ErrorCode == "" && r.Key.DatasetID == s.viewDataset() &&
+		// An option run under the answered share has an error and its rows all the same.
+		stored := r.ErrorCode == "" || (s.option != nil && r.UsableN > 0)
+		if r.Status == store.RunDone && stored && (r.Key.DatasetID == s.viewDataset() || r.Key.DatasetID == s.dataset) &&
 			slices.Contains(subjects, r.Key.SubjectKey) {
 			key := workitem.Key{DatasetID: s.dataset, SubjectKey: r.Key.SubjectKey, Day: day}
 			items = append(items, workitem.Item{Key: key, State: workitem.StateDone})

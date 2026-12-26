@@ -19,6 +19,12 @@ func (j *job) KeyDueAt(day, subjectKey string) (time.Time, bool) {
 	return j.m.slotAt(day, subjectKey)
 }
 
+// SlotWindow is the window of the key of a slot of day: from the slot to the end of its grace.
+func (j *job) SlotWindow(day, slot string) (from, until time.Time, ok bool) {
+	at, ok := j.m.slotAt(day, slot)
+	return at, at.Add(j.m.grace()), ok
+}
+
 // repeat is the distance of two starts and the span from the first slot to the last (JobRules.Every and Span).
 func (m manifest) repeat() (every, span time.Duration) {
 	var offs []time.Duration

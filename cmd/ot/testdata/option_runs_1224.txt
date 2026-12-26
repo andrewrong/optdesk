@@ -1,0 +1,110 @@
+master.option_contract	AAPL	2026-12-24	done	2026-12-25 03:00:32.005388+08	0	0		empty_before_close
+master.option_contract	AAPL	2026-12-24	done	2026-12-25 07:00:31.193777+08	0	0		late
+master.option_contract	AMD	2026-12-24	done	2026-12-25 03:00:33.879511+08	1	1		
+master.option_contract	AMZN	2026-12-24	done	2026-12-25 03:00:34.924855+08	0	0		empty_before_close
+master.option_contract	AMZN	2026-12-24	done	2026-12-25 07:00:32.606334+08	0	0		late
+master.option_contract	AVGO	2026-12-24	done	2026-12-25 03:00:38.869699+08	1	1		
+master.option_contract	BABA	2026-12-24	done	2026-12-25 03:00:39.575193+08	0	0		empty_before_close
+master.option_contract	BABA	2026-12-24	done	2026-12-25 07:00:33.762176+08	0	0		late
+master.option_contract	BE	2026-12-24	done	2026-12-25 03:00:53.951972+08	2	3		
+master.option_contract	CEG	2026-12-24	done	2026-12-25 03:00:54.623818+08	0	0		empty_before_close
+master.option_contract	CEG	2026-12-24	done	2026-12-25 07:00:34.86917+08	0	0		late
+master.option_contract	COST	2026-12-24	done	2026-12-25 03:00:55.309428+08	0	0		empty_before_close
+master.option_contract	COST	2026-12-24	done	2026-12-25 07:00:35.974884+08	0	0		late
+master.option_contract	FCX	2026-12-24	done	2026-12-25 03:00:55.859578+08	0	0		empty_before_close
+master.option_contract	FCX	2026-12-24	done	2026-12-25 07:00:36.928635+08	0	0		late
+master.option_contract	GE	2026-12-24	done	2026-12-25 03:00:56.417884+08	0	0		empty_before_close
+master.option_contract	GE	2026-12-24	done	2026-12-25 07:00:37.893708+08	0	0		late
+master.option_contract	GEV	2026-12-24	done	2026-12-25 03:00:57.072027+08	0	0		empty_before_close
+master.option_contract	GEV	2026-12-24	done	2026-12-25 07:00:38.970577+08	0	0		late
+master.option_contract	GLW	2026-12-24	done	2026-12-25 03:00:57.584251+08	0	0		empty_before_close
+master.option_contract	GLW	2026-12-24	done	2026-12-25 07:00:39.94887+08	0	0		late
+master.option_contract	GOOG	2026-12-24	done	2026-12-25 03:00:58.73694+08	0	1		
+master.option_contract	GOOGL	2026-12-24	done	2026-12-25 03:00:59.330215+08	0	0		empty_before_close
+master.option_contract	GOOGL	2026-12-24	done	2026-12-25 07:00:40.90642+08	0	0		late
+master.option_contract	IBKR	2026-12-24	done	2026-12-25 03:00:59.845627+08	0	0		empty_before_close
+master.option_contract	IBKR	2026-12-24	done	2026-12-25 07:00:41.679714+08	0	0		late
+master.option_contract	INTC	2026-12-24	done	2026-12-25 03:01:03.827417+08	1	1		
+master.option_contract	INTU	2026-12-24	done	2026-12-25 03:01:04.476144+08	0	0		empty_before_close
+master.option_contract	INTU	2026-12-24	done	2026-12-25 07:00:42.583649+08	0	0		late
+master.option_contract	LLY	2026-12-24	done	2026-12-25 03:01:24.033962+08	6	6		
+master.option_contract	LMND	2026-12-24	done	2026-12-25 03:01:24.620889+08	0	0		empty_before_close
+master.option_contract	LMND	2026-12-24	done	2026-12-25 07:00:43.369286+08	0	0		late
+master.option_contract	MCD	2026-12-24	done	2026-12-25 03:01:25.196962+08	0	0		empty_before_close
+master.option_contract	MCD	2026-12-24	done	2026-12-25 07:00:44.141708+08	0	0		late
+master.option_contract	META	2026-12-24	done	2026-12-25 03:01:25.946418+08	0	0		empty_before_close
+master.option_contract	META	2026-12-24	done	2026-12-25 07:00:45.0282+08	0	0		late
+master.option_contract	MP	2026-12-24	done	2026-12-25 03:01:43.925292+08	2	5		
+master.option_contract	MSFT	2026-12-24	done	2026-12-25 03:01:44.697433+08	0	0		empty_before_close
+master.option_contract	MSFT	2026-12-24	done	2026-12-25 07:00:45.816839+08	0	0		late
+master.option_contract	MU	2026-12-24	done	2026-12-25 03:01:53.988674+08	3	3		
+master.option_contract	NET	2026-12-24	done	2026-12-25 03:01:54.65994+08	0	0		empty_before_close
+master.option_contract	NET	2026-12-24	done	2026-12-25 07:00:46.798431+08	0	0		late
+master.option_contract	NFLX	2026-12-24	done	2026-12-25 03:01:58.904199+08	1	1		
+master.option_contract	NOK	2026-12-24	done	2026-12-25 03:01:59.464368+08	0	0		empty_before_close
+master.option_contract	NOK	2026-12-24	done	2026-12-25 07:00:47.526574+08	0	0		late
+master.option_contract	NOW	2026-12-24	done	2026-12-25 03:02:00.042013+08	0	0		empty_before_close
+master.option_contract	NOW	2026-12-24	done	2026-12-25 07:00:48.30747+08	0	0		late
+master.option_contract	NVDA	2026-12-24	done	2026-12-25 03:02:10.076632+08	11	11		
+master.option_contract	NVO	2026-12-24	done	2026-12-25 03:02:13.756329+08	0	1		
+master.option_contract	ORCL	2026-12-24	done	2026-12-25 03:02:14.414471+08	0	0		empty_before_close
+master.option_contract	ORCL	2026-12-24	done	2026-12-25 07:00:49.311504+08	1	1		late
+master.option_contract	OXY	2026-12-24	done	2026-12-25 03:02:14.949609+08	0	0		empty_before_close
+master.option_contract	OXY	2026-12-24	done	2026-12-25 07:00:50.066554+08	0	0		late
+master.option_contract	PDD	2026-12-24	done	2026-12-25 03:02:15.485367+08	0	0		empty_before_close
+master.option_contract	PDD	2026-12-24	done	2026-12-25 07:00:50.778162+08	0	0		late
+master.option_contract	TEM	2026-12-24	done	2026-12-25 03:02:18.889168+08	1	1		
+master.option_contract	TMUS	2026-12-24	done	2026-12-25 03:02:23.810933+08	0	1		
+master.option_contract	TSLA	2026-12-24	done	2026-12-25 03:02:24.566331+08	0	0		empty_before_close
+master.option_contract	TSLA	2026-12-24	done	2026-12-25 07:00:51.599792+08	0	0		late
+master.option_contract	TSM	2026-12-24	done	2026-12-25 03:02:25.167491+08	0	0		empty_before_close
+master.option_contract	TSM	2026-12-24	done	2026-12-25 07:00:52.331272+08	0	0		late
+master.option_contract	TXN	2026-12-24	done	2026-12-25 03:02:25.747047+08	0	0		empty_before_close
+master.option_contract	TXN	2026-12-24	done	2026-12-25 07:00:53.134791+08	0	0		late
+master.option_contract	VGT	2026-12-24	done	2026-12-25 03:02:26.317096+08	0	0		empty_before_close
+master.option_contract	VGT	2026-12-24	done	2026-12-25 07:00:54.076938+08	0	0		late
+master.option_contract	WDC	2026-12-24	done	2026-12-25 03:02:28.902947+08	1	1		
+master.option_contract	WMT	2026-12-24	done	2026-12-25 03:02:29.516884+08	0	0		empty_before_close
+master.option_contract	WMT	2026-12-24	done	2026-12-25 07:00:54.883418+08	0	0		late
+master.option_contract.gap	AAPL	2026-12-24	done	2026-12-24 21:00:37.018296+08	0	8		
+master.option_contract.gap	AMD	2026-12-24	done	2026-12-24 21:00:47.829316+08	8	26		
+master.option_contract.gap	AMZN	2026-12-24	done	2026-12-24 21:00:57.023893+08	0	17		
+master.option_contract.gap	AVGO	2026-12-24	done	2026-12-24 21:01:07.02547+08	0	17		
+master.option_contract.gap	BABA	2026-12-24	done	2026-12-24 21:01:17.283933+08	3	19		
+master.option_contract.gap	BE	2026-12-24	done	2026-12-24 21:01:27.037084+08	0	12		
+master.option_contract.gap	CEG	2026-12-24	done	2026-12-24 21:01:37.041777+08	0	12		
+master.option_contract.gap	COST	2026-12-24	done	2026-12-24 21:01:47.727256+08	7	22		
+master.option_contract.gap	FCX	2026-12-24	done	2026-12-24 21:01:57.017206+08	0	14		
+master.option_contract.gap	GE	2026-12-24	done	2026-12-24 21:02:07.049894+08	0	12		
+master.option_contract.gap	GEV	2026-12-24	done	2026-12-24 21:02:18.942465+08	18	35		
+master.option_contract.gap	GLW	2026-12-24	done	2026-12-24 21:02:26.999652+08	0	7		
+master.option_contract.gap	GOOG	2026-12-24	done	2026-12-24 21:02:37.057244+08	0	22		
+master.option_contract.gap	GOOGL	2026-12-24	done	2026-12-24 21:02:47.094124+08	0	22		
+master.option_contract.gap	IBKR	2026-12-24	done	2026-12-24 21:02:57.455658+08	4	30		
+master.option_contract.gap	INTC	2026-12-24	done	2026-12-24 21:03:07.470517+08	4	31		
+master.option_contract.gap	INTU	2026-12-24	done	2026-12-24 21:03:17.02766+08	0	13		
+master.option_contract.gap	LLY	2026-12-24	done	2026-12-24 21:03:37.329589+08	55	85		
+master.option_contract.gap	LMND	2026-12-24	done	2026-12-24 21:03:43.511824+08	1	23		
+master.option_contract.gap	MCD	2026-12-24	done	2026-12-24 21:03:53.423287+08	0	7		
+master.option_contract.gap	META	2026-12-24	done	2026-12-24 21:04:04.397641+08	10	26		
+master.option_contract.gap	MP	2026-12-24	done	2026-12-24 21:04:13.776051+08	4	21		
+master.option_contract.gap	MSFT	2026-12-24	done	2026-12-24 21:04:23.666428+08	2	32		
+master.option_contract.gap	MU	2026-12-24	done	2026-12-24 21:04:42.934014+08	46	62		
+master.option_contract.gap	NET	2026-12-24	done	2026-12-24 21:04:49.73803+08	5	21		
+master.option_contract.gap	NFLX	2026-12-24	done	2026-12-24 21:04:59.253362+08	0	25		
+master.option_contract.gap	NOK	2026-12-24	done	2026-12-24 21:05:09.181497+08	0	12		
+master.option_contract.gap	NOW	2026-12-24	done	2026-12-24 21:05:19.777849+08	6	21		
+master.option_contract.gap	NVDA	2026-12-24	done	2026-12-24 21:05:29.290284+08	0	15		
+master.option_contract.gap	NVO	2026-12-24	done	2026-12-24 21:05:39.240486+08	0	13		
+master.option_contract.gap	ORCL	2026-12-24	done	2026-12-24 21:06:07.222788+08	33	64		
+master.option_contract.gap	OXY	2026-12-24	done	2026-12-24 21:06:14.255595+08	0	10		
+master.option_contract.gap	PDD	2026-12-24	done	2026-12-24 21:06:24.483056+08	2	29		
+master.option_contract.gap	TEM	2026-12-24	done	2026-12-24 21:06:34.579251+08	4	20		
+master.option_contract.gap	TMUS	2026-12-24	done	2026-12-24 21:06:44.287706+08	0	12		
+master.option_contract.gap	TSLA	2026-12-24	done	2026-12-24 21:06:55.121076+08	7	37		
+master.option_contract.gap	TSM	2026-12-24	done	2026-12-24 21:07:04.715409+08	4	33		
+master.option_contract.gap	TXN	2026-12-24	done	2026-12-24 21:07:14.305557+08	0	13		
+master.option_contract.gap	VGT	2026-12-24	done	2026-12-24 21:07:15.126355+08	0	0		empty_before_close
+master.option_contract.gap	VGT	2026-12-24	done	2026-12-25 02:00:32.11654+08	0	0		late
+master.option_contract.gap	WDC	2026-12-24	done	2026-12-24 21:07:24.541109+08	2	20		
+master.option_contract.gap	WMT	2026-12-24	done	2026-12-24 21:07:34.292468+08	0	17		
