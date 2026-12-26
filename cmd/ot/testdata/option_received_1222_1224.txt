@@ -1,0 +1,21 @@
+dataset_id	session_day	subject_key	returned	usable	runs	error_code	error_line
+obs.option_eod	2026-12-22	AAPL	342	276	3	retryable	no price of AAPL: quote status 6, absent Last,Close,UndPrice,Bid,Ask
+obs.option_eod	2026-12-22	AMZN	261	67	1		
+obs.option_eod	2026-12-22	COST	562	351	1		
+obs.option_eod	2026-12-22	INTC	118	4	1		
+obs.option_eod	2026-12-22	NVDA	124	124	1		
+obs.option_eod	2026-12-22	OXY	132	50	2	retryable	broker: list chains: DeadlineExceeded: the gateway did not answer in time
+obs.option_eod	2026-12-24	AAPL	352	351	1		
+obs.option_eod	2026-12-24	AMZN	271	271	1		
+obs.option_eod	2026-12-24	COST	593	593	1		
+obs.option_eod	2026-12-24	INTC	134	134	1		
+obs.option_eod	2026-12-24	NVDA	164	164	1		
+obs.option_eod	2026-12-24	OXY	150	150	1		
+obs.option_eod_jp	2026-12-23	4063	52	39	1		
+obs.option_eod_jp	2026-12-23	6981	56	35	1		
+obs.option_eod_jp	2026-12-23	7011	62	62	1		
+obs.option_eod_jp	2026-12-23	7974	44	44	1		
+obs.option_eod_jp	2026-12-23	8058	46	45	1		
+obs.option_eod_jp	2026-12-23	8766	20	20	1		
+obs.option_eod_jp	2026-12-23	9501	12	12	1		
+obs.option_eod_jp	2026-12-23	N225	96	96	1		

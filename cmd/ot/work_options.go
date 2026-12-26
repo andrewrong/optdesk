@@ -14,6 +14,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/instrumentclass"
 	"github.com/andrewrong/optdesk/internal/jobs/optionopen"
 	"github.com/andrewrong/optdesk/internal/runner"
+	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/workitem"
 )
 
@@ -73,8 +74,12 @@ type optionRules struct {
 	// due and until are the window of an item; nil: the slot of the job and the end of the day.
 	due   func(contracts.Day, string) (time.Time, bool)
 	until func(contracts.Day, string) time.Time
-	// missing says how many contracts of the item have no answer, false when that is not known.
-	missing func(context.Context, workitem.Key, contracts.TypedError) (int, bool)
+	// missing says how many contracts of the item have an answer, of how many, after the run res; false when that is
+	// not known.
+	missing func(context.Context, workitem.Key, contracts.JobResult) (answered, expected int, ok bool)
+	// share judges a pull by the same share as its run does, over what is stored and the runs of the day.
+	share func(ctx context.Context, day contracts.Day, subject string, runs []store.Run) (answered, expected int,
+		met bool, err error)
 	// final says the run of the item asked all it may: it is not tried again.
 	final func(workitem.Key, contracts.TypedError) bool
 	// noValueDone says a run that found nothing to ask ends its item.
@@ -94,8 +99,8 @@ func (o *optionRules) judge(ctx context.Context, key workitem.Key, res contracts
 	}
 	facts.Outcome = workitem.OutcomeFailed
 	if o.missing != nil {
-		if n, ok := o.missing(ctx, key, res.Err); ok {
-			facts.Reply = strings.TrimSuffix(fmt.Sprintf(optionMissingText, n)+"; "+facts.Reply, "; ")
+		if a, e, ok := o.missing(ctx, key, res); ok {
+			facts.Reply = strings.TrimSuffix(missingText(a, e)+"; "+facts.Reply, "; ")
 		}
 	}
 	if o.final != nil && o.final(key, res.Err) {
@@ -104,14 +109,19 @@ func (o *optionRules) judge(ctx context.Context, key workitem.Key, res contracts
 	return facts
 }
 
+// missingText says what a stock under its share lacks and has.
+func missingText(answered, expected int) string {
+	return fmt.Sprintf(strings.TrimSpace(optionMissingText), expected-answered, answered, expected)
+}
+
 // saying puts what is missing before the reason an item is given up with.
 func (o *optionRules) saying(ctx context.Context, key workitem.Key, reason string) string {
 	lead, _, _ := strings.Cut(optionMissingText, "%d")
 	if o.missing == nil || strings.Contains(reason, lead) {
 		return reason
 	}
-	if n, ok := o.missing(ctx, key, nil); ok {
-		return fmt.Sprintf(optionMissingText, n) + "; " + reason
+	if a, e, ok := o.missing(ctx, key, contracts.JobResult{}); ok {
+		return missingText(a, e) + "; " + reason
 	}
 	return reason
 }
@@ -174,7 +184,7 @@ func (l *workLedger) optionSet(ctx context.Context, job contracts.Job) (*daySet,
 		}
 	case optionClose:
 		// The set outlives the start that builds it.
-		l.closeRules(context.WithoutCancel(ctx), set)
+		l.closeRules(context.WithoutCancel(ctx), set, job)
 	case optionQuote:
 		if !quoteRules(set, job) {
 			return nil, false, nil
@@ -202,7 +212,7 @@ func (l *workLedger) pullSet(set *daySet, job contracts.Job) bool {
 }
 
 // closeRules are the rules of a close pull: until the session close.
-func (l *workLedger) closeRules(ctx context.Context, set *daySet) {
+func (l *workLedger) closeRules(ctx context.Context, set *daySet, job contracts.Job) {
 	set.waits = closeWaits
 	r := set.option
 	r.until = func(day contracts.Day, _ string) time.Time {
@@ -214,16 +224,30 @@ func (l *workLedger) closeRules(ctx context.Context, set *daySet) {
 		return sess.CloseAt
 	}
 	var mu sync.Mutex
-	last := map[workitem.Key]int{}
-	r.missing = func(_ context.Context, key workitem.Key, err contracts.TypedError) (int, bool) {
+	last := map[workitem.Key][2]int{}
+	r.missing = func(_ context.Context, key workitem.Key, res contracts.JobResult) (int, int, bool) {
 		mu.Lock()
 		defer mu.Unlock()
 		var short interface{ Missing() int }
-		if err != nil && errors.As(err, &short) {
-			last[key] = short.Missing()
+		if res.Err != nil && errors.As(res.Err, &short) {
+			last[key] = [2]int{res.Returned - short.Missing(), res.Returned}
 		}
 		n, ok := last[key]
-		return n, ok
+		return n[0], n[1], ok
+	}
+	r.share = func(ctx context.Context, day contracts.Day, subject string, runs []store.Run) (int, int, bool, error) {
+		asked, answered := 0, 0
+		// Without a run nothing was stored of the day.
+		if len(runs) == 0 {
+			return 0, 0, false, nil
+		}
+		for _, run := range runs {
+			asked, answered = max(asked, run.ReturnedN), max(answered, run.UsableN)
+		}
+		if s, ok := job.(storedSharer); ok {
+			return s.StoredShare(ctx, day, subject, asked, answered)
+		}
+		return answered, asked, answered > 0 && answered >= asked, nil
 	}
 	r.final = func(_ workitem.Key, err contracts.TypedError) bool {
 		var short interface{ Missing() int }
@@ -279,17 +303,27 @@ func (l *workLedger) pullRules(set *daySet, job *stockPullJob, live runner.Live)
 		until, _ := live.LiveUntil(string(day), "")
 		return until
 	}
-	set.option.missing = func(ctx context.Context, key workitem.Key, _ contracts.TypedError) (int, bool) {
+	set.option.missing = func(ctx context.Context, key workitem.Key, _ contracts.JobResult) (int, int, bool) {
 		s, ok, err := stateOf(ctx, key.Day, key.SubjectKey)
 		if err != nil || !ok {
-			return 0, false
+			return 0, 0, false
 		}
-		return s.Expected - s.Answered, true
+		return s.Answered, s.Expected, true
+	}
+	set.option.share = func(ctx context.Context, day contracts.Day, symbol string, _ []store.Run) (int, int, bool, error) {
+		s, ok, err := stateOf(ctx, day, symbol)
+		return s.Answered, s.Expected, ok && s.Done, err
 	}
 	set.option.final = func(key workitem.Key, err contracts.TypedError) bool {
 		s, ok := job.ran(key.Day, key.SubjectKey)
 		return err == nil && ok && !s.Done && !s.Waiting
 	}
+}
+
+// storedSharer is the close pull, which judges a stock by its stored rows.
+type storedSharer interface {
+	StoredShare(ctx context.Context, day contracts.Day, symbol string, asked, answered int) (gotAnswered, expected int,
+		met bool, err error)
 }
 
 // stockPuller is the part of the open pull the ledger reads and runs stock by stock.

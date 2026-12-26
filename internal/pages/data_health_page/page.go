@@ -1,6 +1,7 @@
 package data_health_page
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -38,6 +39,10 @@ type Input struct {
 	OptionOpen runview.Reader // the run records of the option-open datasets; nil: no option_open block and no gap
 
 	Work WorkItems // the work ledger; nil: no completion block
+
+	// WindowEnd is the end of the window in which the job asks for the subject on day, "" the last one of the day.
+	// false, or a nil func: the window lasts until the day is over in the zone of the job.
+	WindowEnd func(ctx context.Context, job string, day contracts.Day, subject string) (time.Time, bool)
 }
 
 // shownLayout is a time as the completion block prints it.

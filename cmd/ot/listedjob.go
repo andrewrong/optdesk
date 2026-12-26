@@ -132,6 +132,15 @@ func (l *listedJob) current() contracts.Job {
 	return l.newest
 }
 
+// StoredShare forwards to the newest inner job; one that judges no stored rows goes by the counts given.
+func (l *listedJob) StoredShare(ctx context.Context, day contracts.Day, symbol string, asked, answered int,
+) (int, int, bool, error) {
+	if s, ok := l.current().(storedSharer); ok {
+		return s.StoredShare(ctx, day, symbol, asked, answered)
+	}
+	return answered, asked, answered > 0 && answered >= asked, nil
+}
+
 // Plan reads the list now, builds a new inner job from it and plans with it. An empty store is a permanent
 // error; a read error is retryable and plans nothing.
 func (l *listedJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {

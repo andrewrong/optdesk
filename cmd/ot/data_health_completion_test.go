@@ -28,6 +28,13 @@ type compWork struct {
 func (w *compWork) Unfinished(context.Context, contracts.Day) ([]workitem.Item, error) {
 	return w.items, w.err
 }
+func (w *compWork) Recorded(context.Context, contracts.Day) ([]workitem.Key, error) {
+	out := []workitem.Key{}
+	for _, it := range w.items {
+		out = append(out, it.Key)
+	}
+	return out, w.err
+}
 func (*compWork) Close() error { return nil }
 
 type compRuns struct{ rows []runview.Row }

@@ -50,6 +50,27 @@ No quiet hours. Each giving up is marked in `alerts.sent` after the send, under
 `given_up:<dataset>:<subject>:<last_try_at>` and the day of the item, so a restart does not say it again and an item
 asked again by hand is said again when it is given up again. Items in any other state are never said.
 
+## The data health page (`internal/pages/data_health_page`)
+
+It reads the unfinished items (`Unfinished`) and the keys of every item (`Recorded`, not part of `Store`).
+
+- No item is never "done", judged object by object: a planned key with an item of another object is still missing (the
+  statements' one key `flex` stands for the items of all accounts). For the option quotes, the contract, plan and list
+  jobs and the account jobs, a planned key of a day of the page without an item is listed, as is a key of an option
+  quote dataset that ran that day and has none (batch keys aside); for the other datasets of
+  the ledger, whose stored values may have no item, only a key the coverage says is missing. A past-window session of an
+  option quote dataset in use with no plan record and no item is listed too. A day whose keys are batches (from before
+  the open pull was kept by stock) counts as recorded once it has an item.
+- Such an object is `等待拉取` while its window lasts and red `没有拉过` once it has passed: `stop_after` of an open pull,
+  the end of the slot of the quotes, the session close of a close pull, else the end of the day in the job's zone.
+- A missing object with runs of that day is judged by them and never says `没有拉过`: a newest run that found nothing
+  published yet (`empty_before_close`, `early`) lists it as `来源还没给`, not counted and not red (for the datasets
+  whose every planned object has an item, only while the window lasts); else it says why (`来源报错` after an error).
+- A given-up item says `收到了但不够：收到 a/b` when its reply holds `收到 a/b`, `没有拉过` when its reply says so or it
+  was cut off without a try or an answer, else `来源报错`.
+- An item that waits for its source to publish (`retry`, no failure, an answer "no data") is listed with `来源还没给`
+  and its next time, and is not counted.
+
 ## Rules (`internal/store/workitem`, pure)
 
 `Decide(item, facts)` returns the item to store, `Done` and `Run`. The facts are the time, whether the day has a
@@ -224,6 +245,25 @@ also when nothing was published.
 - The catch-up pass, the history recovery and the gap syncer leave these datasets. The data health page does not yet
   read their items: it lists these jobs from the coverage and the runs, as before.
 
+## The history of the day sets (`cmd/ot/work_history.go`)
+
+At the first read of a day set in a process (the start), the items missing on the sessions of its calendar from the
+first day of the data health page up to today are recorded from what is stored, for the days the set has no other way
+to: the days up to yesterday of a set of today only, the days before `ledger.started` of any other, and the first day
+itself of a close pull or an open pull. That first day is the oldest of the newest 10 sessions of XNYS
+(`data_health_page.FirstDay`, which the page uses too), for the jobs of every calendar: a calendar may have more or
+fewer than 10 sessions from it on.
+An item that is stored, whatever its state, is left. A day without a session and a subject that is not in the plan of
+that day get none. Nothing is pulled and no message is sent.
+
+- An open pull is judged per stock by the stored rows of its plan (`optionopen`, `stockShares`), a close pull by the
+  stored rows of the day and its run records, whichever says more (`optioneod`, `StoredShare`). The subjects of a close
+  pull are the keys stored as expected that day, else those the job plans for it. Another job is done when the stores
+  hold what the item is for, or a run without an error ends such an item.
+- At the share: done. Else given_up, and `source_reply` starts with `补记：` (`history_zh.tmpl`): `收到 a/b`,
+  `没有拉过`, or the error of the last run. The notice of the items given up leaves these out.
+- A day still in its window is left to the ordinary pass, unless its share is met or a run ended it for good.
+
 ## The option jobs (`cmd/ot/work_options.go`)
 
 One item for each session of the job's calendar and subject, of today only: no past day is asked. A batch is only how
@@ -237,16 +277,18 @@ the contracts are pulled, never an item. A stock with no contract to ask has no 
 | contract, plan and list jobs of `option_open` | `master.option_contract*`, `plan.option_open_item*`, `master.option_list*` | the keys of the job | a run without an error, or with nothing to ask | 1 h, 1 h | end of the day |
 
 - A pull asks a contract without an answer once more inside the same run. A stock still under 95% after it is given up
-  at once; `source_reply` says how many contracts have no answer. It is not asked again.
+  at once; `source_reply` says how many contracts have no answer, and `收到 a/b` of those expected. It is not asked
+  again.
 - A close pull is run again only while a contract without an answer was sent less than twice (the budget of a run was
   spent, or the run failed before its share was judged). The run again asks no answered contract and no contract a third
   time; a new process takes that over from the stored rows of the day's capture (a failed call stores none). A close pull
   under its share is given up like a pull, with how many contracts have no answer.
 - An item left running by another process is due at once: a restart inside the window pulls the open stocks only.
 - A stock that has its share in the stored rows is done without a pull, so data stored before the ledger kept the job
-  is not pulled again. The other jobs take over an ok run of the day with usable rows (`adopt`).
+  is not pulled again. The close pulls judge the first day by the same share (above); the other jobs take over a run of
+  the day without an error (`adopt`).
 - The catch-up pass, the history recovery, the gap syncer and the weekly scan leave these datasets.
-- The data health page lists the open and given-up items by stock. The coverage of these datasets says nothing there.
+- The data health page lists the open and given-up items by stock, and what the plan has without an item (below).
 
 ## Jobs run by their schedule alone (`cmd/ot/work_scheduled.go`)
 

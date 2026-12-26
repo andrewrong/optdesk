@@ -98,6 +98,8 @@ func (n *givenUpNotifier) pass(ctx context.Context) {
 		n.warn("read the given up items failed", err)
 		return
 	}
+	// What was recorded after the fact is no news.
+	items = slices.DeleteFunc(items, recordedItem)
 	items, err = n.unsaid(ctx, items)
 	if err != nil {
 		n.warn("read sent marks for the given up notice failed", err)

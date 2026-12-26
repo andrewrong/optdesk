@@ -24,6 +24,8 @@ const (
 // without data whose day is not before since.
 type WorkItems interface {
 	Unfinished(ctx context.Context, since contracts.Day) ([]workitemapi.Item, error)
+	// Recorded returns the keys of the items of every state whose day is not before since.
+	Recorded(ctx context.Context, since contracts.Day) ([]workitemapi.Key, error)
 }
 
 // Completion is the block and, for a retry, the items confirmed without data, which the block does not list.
@@ -78,6 +80,8 @@ type OpenItem struct {
 	// RunDay is the day a retry asks the job for.
 	RunDay contracts.Day `json:"-"`
 	level  string
+	// waiting marks an item the source has not given yet: it is listed and not counted as unfinished.
+	waiting bool
 }
 
 // category is one of the six rows of the block and the jobs of it, by job id.
@@ -137,6 +141,9 @@ func CompletionOf(ctx context.Context, in Input) (*Completion, error) {
 		for _, it := range r.open {
 			if categoryKey(it.Job) == c.key {
 				row.Open = append(row.Open, it)
+				if it.waiting {
+					continue
+				}
 				row.Level = worse(row.Level, it.level)
 				count += it.Count
 				unfinished[it.Job] = true

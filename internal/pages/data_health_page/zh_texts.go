@@ -185,7 +185,6 @@ const (
 
 // The completion block: why an item is not finished.
 const (
-	zhWhyGivenUp  = "已放弃"
 	zhWhyRunning  = "正在拉取"
 	zhWhyFailed   = "出错，等待重试"
 	zhWhyPending  = "等待拉取"
@@ -195,6 +194,16 @@ const (
 	zhWhyUpstream = "在等上游数据"
 	zhWhyWindow   = "期权窗口已过"
 	zhWhyOutage   = "当时来源断线"
+)
+
+// The completion block: why an item was given up, and why one that is waiting has no value. zhReceived finds, in the
+// reply of an item, what a pull under its share received of what was expected.
+const (
+	zhReceived        = `收到 \d+/\d+`
+	zhNeverPulled     = "没有拉过"
+	zhWhyShortFmt     = "收到了但不够：%s"
+	zhWhySourceError  = "来源报错"
+	zhWhyNotPublished = "来源还没给"
 )
 
 // The completion block: why an item cannot be retried.

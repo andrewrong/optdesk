@@ -208,10 +208,14 @@ func dataHealthInput(ctx context.Context, a *app, now time.Time, day contracts.D
 	checks, _ := siteReaderOf[finding.Reader](rd, siteDataHealthChecksKey)
 	work, _ := siteReaderOf[data_health_page.WorkItems](rd, siteDataHealthWorkKey)
 	src, _ := gatewaySourceOf(a)
+	var cal clock.Calendar
+	if rd.sessions != nil && a.deps.newCalendar != nil {
+		cal = a.deps.newCalendar(rd.sessions)
+	}
 	return data_health_page.Input{OptionOpen: optionReasonReader(rd),
 		Now: now, Today: day, Cov: cov, Log: a.log, Checks: checks, ReportLines: reportLinesOf(a), Jobs: dataHealthJobs(),
 		Runs: rd.jobRuns, Figures: jobrunfig.Figures, Gateways: pageGateways(src.read(ctx), gatewaySinces(ctx, a, src)),
-		Gaps: rd.gaps, Work: work, Zone: a.profile.Zone,
+		Gaps: rd.gaps, Work: work, Zone: a.profile.Zone, WindowEnd: pageWindows(cal),
 	}
 }
 
