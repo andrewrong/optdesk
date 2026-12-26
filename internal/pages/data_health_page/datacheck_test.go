@@ -235,7 +235,7 @@ func TestNoUnlabelledNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The date, time and counts of the last run are worded with their names, ahead of the report lines.
-	want := "上次检查日 2026-03-09，完成时间 2026-03-10T09:00:00Z；无法判断的规则 1 条（共 6 条规则）；" +
+	want := "上次检查日 2026-03-09，完成时间 03-10 09:00；无法判断的规则 1 条（共 6 条规则）；" +
 		"问题数：错误 1，缺口 1，无法判断 0。\nUS 2026-03-09 sent"
 	if !strings.HasSuffix(vm.DataCheck.Note, want) {
 		t.Fatalf("note %q", vm.DataCheck.Note)

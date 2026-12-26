@@ -3,6 +3,7 @@ package data_health_page
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,5 +96,25 @@ func TestRecordsTimesInOwnerZone(t *testing.T) {
 	}
 	if got, want := doc.Gateways[0].SinceText, "无连接自 2026-11-18T04:02:00+08:00"; got != want {
 		t.Errorf("since_text %q, want %q", got, want)
+	}
+}
+
+func TestDataCheckNoteInOwnerZone(t *testing.T) {
+	t.Parallel()
+	// covers: A4
+	in := input(&fakeReader{sessions: weekdays("XNYS")}, nil, nil)
+	// The run of twoFindings ended at 2026-03-10 09:00 UTC.
+	in.Checks, in.Zone = fakeChecks{run: twoFindings}, ownerZone
+	b, err := Build(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc checkDoc
+	if err := json.Unmarshal(b, &doc); err != nil || doc.DataCheck == nil {
+		t.Fatalf("page: %v %s", err, b)
+	}
+	note := doc.DataCheck.Note
+	if !strings.Contains(note, "完成时间 03-10 17:00；") || strings.Contains(note, "09:00") {
+		t.Fatalf("note %q", note)
 	}
 }
