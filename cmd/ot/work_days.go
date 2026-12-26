@@ -425,6 +425,13 @@ func (l *workLedger) judgeDay(ctx context.Context, s *daySet, key workitem.Key, 
 		v.Item.SourceReply = s.option.saying(ctx, key, v.Item.SourceReply)
 	}
 	if v.Item != it {
+		// Before it is stored, as release does. The first judgement of an item nobody waited for changes no content.
+		if inputEnded(v.Item) && !inputEnded(it) {
+			ended := map[workitem.Key]bool{key: true}
+			if err := l.reopenDerived(ctx, ended, found && inputSettled(v.Item)); err != nil {
+				return v, err
+			}
+		}
 		if err := l.items.Update(ctx, []workitem.Item{v.Item}); err != nil {
 			return v, fmt.Errorf("store the work item of %s: %w", s.job, err)
 		}

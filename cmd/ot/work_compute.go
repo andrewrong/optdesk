@@ -140,6 +140,11 @@ func (l *workLedger) computedAs(ctx context.Context, ask computefigures.LedgerAs
 
 // put stores an item, new when not stored yet. The caller holds mu.
 func (l *workLedger) put(ctx context.Context, it workitem.Item, stored bool) error {
+	if inputEnded(it) {
+		if err := l.reopenDerived(ctx, map[workitem.Key]bool{it.Key: true}, false); err != nil {
+			return err
+		}
+	}
 	var err error
 	if stored {
 		err = l.items.Update(ctx, []workitem.Item{it})

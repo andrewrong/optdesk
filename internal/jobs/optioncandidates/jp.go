@@ -218,12 +218,16 @@ func multipliers(quotes []compute.OptionQuote) string {
 //
 
 func (j *jpJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	if _, partial := j.narrow(j.jpEntries(), keys); partial {
+		return j.run(ctx, day, keys)
+	}
 	return j.once(ctx, day, func() contracts.JobResult { return j.run(ctx, day, keys) })
 }
 
 //nolint:funlen // the body of Run, unchanged
-func (j *jpJob) run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
-	es := j.jpEntries()
+func (j *jpJob) run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	all := j.jpEntries()
+	es, partial := j.narrow(all, keys)
 	src := newSourceRun(j.job, day)
 	var skipped []string
 	defer func() {
@@ -310,25 +314,33 @@ func (j *jpJob) run(ctx context.Context, day contracts.Day, _ []contracts.Expect
 			rows = append(rows, row)
 		}
 	}
+	rows, err = j.withCarried(ctx, rows, partial, day, all, es, now,
+		compute.KindShortPut, compute.KindCoveredCall, compute.KindHeldCallGuard)
+	if err != nil {
+		return fail("read_previous_rows_failed", err)
+	}
 	rows, err = rankByKind(rows)
 	if err != nil {
 		return fail("rank_candidates_failed", err)
 	}
 	setRunID(day, rows)
-	return j.write(ctx, rows, currency)
+	return j.write(ctx, rows, currency, partial)
 }
 
 // write stores the rows with their currency and counts the usable ones.
-func (j *jpJob) write(ctx context.Context, rows []store.Candidate, currency string) contracts.JobResult {
+func (j *jpJob) write(ctx context.Context, rows []store.Candidate, currency string, partial bool) contracts.JobResult {
 	out := make([]candidatecur.Row, len(rows))
 	for i, r := range rows {
 		out[i] = candidatecur.Row{Candidate: r, Currency: currency, Slot: j.slotKey()}
+		if partial {
+			out[i].Slot = ""
+		}
 	}
 	n, err := j.rows.InsertCandidatesIn(ctx, out)
 	if err != nil {
 		return fail("write_candidates_failed", err)
 	}
-	if n == 0 && len(out) > 0 {
+	if n == 0 && !partial && len(out) > 0 {
 		j.logSkipped(ctx, rows[0].SessionDay)
 		return contracts.JobResult{}
 	}

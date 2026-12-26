@@ -254,3 +254,15 @@ the contracts are pulled, never an item. A stock with no contract to ask has no 
 A failed slot is not tried again and not filled later, and no gap is opened for these datasets.
 Which slots ran is kept in the process only, as nothing is stored for these jobs: a process that restarts inside a slot
 runs that slot once more, also when it had failed (at most 30 minutes for `fx_intraday`, one for `spot_refresh`).
+
+## The derived jobs (`cmd/ot/work_derived.go`, `work_due.go`)
+
+`option_candidates`, `book_risk`, `data_check` and `recon_bars` (each market) keep one item per object and day in the
+dataset `derived.<job id>`, due at the slot of the job. A run computes, in one run of the job, the named objects and
+every other object of the day whose item is due; a done item is not computed again. An input that settles (an input
+the job declares, else any item of the day of the jobs it follows) sets the done items that read it back to pending
+and frees the waiting ones. An input that is given up frees the waiting ones too. An input that settles during the run
+of an item leaves that item due again. `option_candidates` run for some stocks writes the other stocks' rows of the newest run
+again, under the new run, since readers take the newest run of a day.
+
+The ticker asks the ledger through optional methods of its reconciler: `RunDue` requests the due items alone, `Audit` is the daily pass.

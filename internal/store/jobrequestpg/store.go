@@ -19,6 +19,8 @@ import (
 // them the database lets through.
 type Store struct {
 	pool *pgxpool.Pool
+	// listener is the connection of Arrived, nil until its first call; only that one caller touches it.
+	listener *pgx.Conn
 
 	// Test hooks of the race in Enqueue; nil in production.
 	afterMiss   func(ctx context.Context) // after an insert returned no row, before the read of the open row
@@ -112,14 +114,18 @@ func (s *Store) Queued(ctx context.Context, limit int) ([]jobrequest.Row, error)
 	return s.selectRows(ctx, `WHERE state = 'queued' ORDER BY id LIMIT $1`, limit)
 }
 
-const insertRequest = `INSERT INTO settings.job_request (job_id, session_day, force, scope, subjects)
-	VALUES ($1, $2::date, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id`
+// requestChannel is notified, in the statement that writes, of every request posted or withdrawn.
+const requestChannel = "ot_job_request"
+
+const insertRequest = `WITH posted AS (INSERT INTO settings.job_request (job_id, session_day, force, scope, subjects)
+	VALUES ($1, $2::date, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id)
+	SELECT id, pg_notify('` + requestChannel + `', '') FROM posted`
 
 // Enqueue stores the request unless an open one of the same job, day, force, scope and subjects exists.
 func (s *Store) Enqueue(ctx context.Context, r jobrequest.Request) (jobrequest.Enqueued, error) {
 	for attempt := range 2 {
 		var id int64
-		err := s.pool.QueryRow(ctx, insertRequest, r.JobID, r.Day, r.Force, r.Scope, storedSubjects(r.Subjects)).Scan(&id)
+		err := s.pool.QueryRow(ctx, insertRequest, r.JobID, r.Day, r.Force, r.Scope, storedSubjects(r.Subjects)).Scan(&id, nil)
 		if err == nil {
 			row, _, err := s.Get(ctx, id)
 			if err != nil {
@@ -175,8 +181,9 @@ func (s *Store) readOpen(ctx context.Context, r jobrequest.Request) (jobrequest.
 
 // Withdraw records the withdrawal; a second one changes nothing and an unknown id is an error.
 func (s *Store) Withdraw(ctx context.Context, id int64) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO settings.job_request_withdraw (request_id) VALUES ($1)
-		ON CONFLICT DO NOTHING`, id)
+	_, err := s.pool.Exec(ctx, `WITH withdrawn AS (INSERT INTO settings.job_request_withdraw (request_id) VALUES ($1)
+		ON CONFLICT DO NOTHING RETURNING request_id)
+		SELECT pg_notify('`+requestChannel+`', '') FROM withdrawn`, id)
 	if err != nil {
 		return fmt.Errorf("jobrequestpg: withdraw %d: %w", id, err)
 	}

@@ -55,7 +55,8 @@ func (h *consoleHost) turn(ctx context.Context) (bool, error) {
 // It starts no goroutine. When no request was claimed it runs the catch-up pass if one is due.
 func (h *consoleHost) claimNext(ctx context.Context) (took bool, run runner.ConsoleRun) {
 	took, run = h.claimQueued(ctx)
-	if run == nil {
+	// By the ledger alone, the ticker asks what is due: no pass runs beside it.
+	if run == nil && !h.workOf().byDue() {
 		h.workTurn(ctx)
 		if h.catchUpDue() {
 			h.catchUpPass(ctx)
@@ -66,6 +67,9 @@ func (h *consoleHost) claimNext(ctx context.Context) (took bool, run runner.Cons
 
 // claimQueued is claimNext without the catch-up pass.
 func (h *consoleHost) claimQueued(ctx context.Context) (took bool, run runner.ConsoleRun) {
+	// Read again unless the queue was read to its end and nothing was claimed or left waiting.
+	again := true
+	defer func() { h.setRequestWaiting(again || run != nil) }()
 	if _, _, started := h.current(); !started {
 		sctx, cancel := clockTimeout(ctx, h.clk, startPhase)
 		err := h.Start(sctx)
@@ -96,10 +100,12 @@ func (h *consoleHost) claimQueued(ctx context.Context) (took bool, run runner.Co
 		took = true
 	}
 	holder := h.lockHolderOf()
+	held := false
 	for _, r := range waiting {
 		if heldJob, since, busy := heldByAny(holder, lockIDsOf(r.Request)); busy {
 			// Decision 5 of docs/design/scheduler-per-job.md: the request waits, still queued and with no expiry,
 			// and shows who holds its job; the next request is taken in the same call.
+			held = true
 			if err := h.phase(ctx, func(c context.Context) error { return h.q.Hold(c, r.ID, heldJob, since) }); err != nil {
 				h.warn("console hold failed")
 			}
@@ -115,6 +121,7 @@ func (h *consoleHost) claimQueued(ctx context.Context) (took bool, run runner.Co
 		}
 		return true, func(c context.Context) { h.runClaimed(c, r, jobs, bf) }
 	}
+	again = held
 	return took, nil
 }
 

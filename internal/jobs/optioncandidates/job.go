@@ -215,12 +215,17 @@ func (j *job) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKe
 //
 
 func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	us, _ := j.split()
+	if _, partial := j.narrow(us, keys); partial {
+		return j.run(ctx, day, keys)
+	}
 	return j.once(ctx, day, func() contracts.JobResult { return j.run(ctx, day, keys) })
 }
 
 //nolint:funlen // the body of Run, unchanged
-func (j *job) run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
-	us, skipped := j.split()
+func (j *job) run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	all, skipped := j.split()
+	us, partial := j.narrow(all, keys)
 	src := newSourceRun(j, day)
 	defer func() {
 		skipped = append(skipped, src.finish()...)
@@ -289,15 +294,19 @@ func (j *job) run(ctx context.Context, day contracts.Day, _ []contracts.Expected
 			rows = append(rows, row)
 		}
 	}
+	rows, err = j.withCarried(ctx, rows, partial, day, all, us, now, compute.KindShortPut)
+	if err != nil {
+		return fail("read_previous_rows_failed", err)
+	}
 	if err := rankRun(rows); err != nil {
 		return fail("rank_candidates_failed", err)
 	}
 	setRunID(day, rows)
-	n, err := j.insertRows(ctx, rows)
+	n, err := j.insertRows(ctx, rows, partial)
 	if err != nil {
 		return fail("write_candidates_failed", err)
 	}
-	if n == 0 && j.slotWriter() && len(rows) > 0 {
+	if j.slotTaken(n, partial, rows) {
 		j.logSkipped(ctx, day)
 		return contracts.JobResult{}
 	}
@@ -408,7 +417,7 @@ func (c settingsClock) Now() time.Time {
 
 // insertRows writes the rows of a US run with the currency of the job source, so a new row is never null. A store
 // without the per-currency writer keeps the plain write.
-func (j *job) insertRows(ctx context.Context, rows []store.Candidate) (int, error) {
+func (j *job) insertRows(ctx context.Context, rows []store.Candidate, partial bool) (int, error) {
 	w, ok := j.st.Candidates.(candidatecur.Writer)
 	if !ok {
 		return j.st.Candidates.InsertCandidates(ctx, rows)
@@ -416,6 +425,9 @@ func (j *job) insertRows(ctx context.Context, rows []store.Candidate) (int, erro
 	out := make([]candidatecur.Row, len(rows))
 	for i, r := range rows {
 		out[i] = candidatecur.Row{Candidate: r, Currency: j.m.Source.Currency, Slot: j.slotKey()}
+		if partial {
+			out[i].Slot = "" // the slot ran: this run adds to it
+		}
 	}
 	return w.InsertCandidatesIn(ctx, out)
 }

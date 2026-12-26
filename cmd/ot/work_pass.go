@@ -60,7 +60,8 @@ func (h *consoleHost) settleKey(ctx context.Context, day contracts.Day, key cont
 func (l *workLedger) wakeAt(at time.Time) {
 	l.state.Lock()
 	defer l.state.Unlock()
-	if at.Before(l.nextAt) {
+	// By the ledger alone, zero is "none known"; else it is the start of the process, which passes anyway.
+	if at.Before(l.nextAt) || (l.dueOnly && l.nextAt.IsZero()) {
 		l.nextAt = at
 	}
 }

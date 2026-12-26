@@ -170,6 +170,9 @@ func (l *workLedger) release(ctx context.Context, settled map[workitem.Key]bool)
 	for k := range settled {
 		l.noteMoved(k)
 	}
+	if err := l.reopenDerived(ctx, settled, true); err != nil {
+		return err
+	}
 	jobs := l.computeJobs()
 	if len(jobs) == 0 {
 		return nil

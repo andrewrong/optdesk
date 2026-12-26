@@ -31,6 +31,11 @@ type workLedger struct {
 	sets []workSet
 	// days are the account jobs (work_days.go); guarded by state.
 	days []*daySet
+	// derived are the derived jobs (work_derived.go); guarded by state.
+	derived []*derivedSet
+	// dueOnly says the ticker runs by the ledger: no pass but the due query and the daily audit (work_due.go).
+	// Guarded by state.
+	dueOnly bool
 
 	// mu serializes reading and writing the items: runs of several jobs and the pass work on them.
 	mu sync.Mutex
@@ -69,6 +74,9 @@ func (l *workLedger) owns(job string) bool {
 	}
 	_, has := l.setOf(job)
 	if _, day := l.daySetOf(job); day {
+		return true
+	}
+	if _, derived := l.derivedOf(job); derived {
 		return true
 	}
 	return has || job == jobFredSeries || baseIDOf(job) == jobIvHistory || baseIDOf(job) == jobCompute
@@ -301,13 +309,20 @@ func (l *workLedger) update(ctx context.Context, items []workitem.Item) error {
 	if len(items) == 0 {
 		return nil
 	}
-	settled := map[workitem.Key]bool{}
+	settled, ended := map[workitem.Key]bool{}, map[workitem.Key]bool{}
 	for _, it := range items {
 		if !computedItem(it) && inputSettled(it) {
 			settled[it.Key] = true
 		}
+		if inputEnded(it) {
+			ended[it.Key] = true
+		}
 	}
 	if err := l.release(ctx, settled); err != nil {
+		return err
+	}
+	// Also the given up and the computed ones: a derived item does not wait for what will not change.
+	if err := l.reopenDerived(ctx, ended, false); err != nil {
 		return err
 	}
 	if err := l.items.Update(ctx, items); err != nil {
