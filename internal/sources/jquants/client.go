@@ -43,12 +43,26 @@ type codedError struct {
 	code string
 	msg  string
 	err  error
+	// unreachable says no request can be served now.
+	unreachable bool
 }
 
 func (e *codedError) Error() string             { return e.msg }
 func (e *codedError) Kind() contracts.ErrorKind { return e.kind }
 func (e *codedError) ErrorCode() string         { return e.code }
 func (e *codedError) Unwrap() error             { return e.err }
+
+// Unreachable reports that the source could not be reached at all, so the failure says nothing of the data asked for.
+func (e *codedError) Unreachable() bool { return e.unreachable }
+
+// outage reports the status of a source that serves nobody now.
+func outage(status int) bool {
+	switch status {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
 
 func fail(kind contracts.ErrorKind, code, msg string) error {
 	return &codedError{kind: kind, code: code, msg: msg}
@@ -139,14 +153,15 @@ func (c *client) get(ctx context.Context, sym string) ([]sources.EarningsListing
 		if ctx.Err() != nil {
 			return nil, 0, &codedError{kind: contracts.Retryable, code: "network", msg: "jquants: request cancelled", err: ctx.Err()}
 		}
-		return nil, 0, fail(contracts.Retryable, "network", "jquants: request failed")
+		return nil, 0, &codedError{kind: contracts.Retryable, code: "network", msg: "jquants: request failed", unreachable: true}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return nil, resp.StatusCode, fail(contracts.Retryable, "rate_limited", "jquants: status 429")
+		return nil, resp.StatusCode, &codedError{kind: contracts.Retryable, code: "rate_limited", msg: "jquants: status 429", unreachable: true}
 	case resp.StatusCode >= 500:
-		return nil, 0, fail(contracts.Retryable, "http_status", fmt.Sprintf("jquants: status %d", resp.StatusCode))
+		return nil, 0, &codedError{kind: contracts.Retryable, code: "http_status",
+			msg: fmt.Sprintf("jquants: status %d", resp.StatusCode), unreachable: outage(resp.StatusCode)}
 	case resp.StatusCode != http.StatusOK:
 		return nil, 0, fail(contracts.Permanent, "http_status", fmt.Sprintf("jquants: status %d", resp.StatusCode))
 	}

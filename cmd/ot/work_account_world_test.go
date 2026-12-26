@@ -348,6 +348,10 @@ type adWorld struct {
 	tokyo bool
 	// only limits the jobs of the processes; nil: all four.
 	only []string
+	// make builds the jobs of the processes in place of the account jobs, when set.
+	make func(t *testing.T) []contracts.Job
+	// noLedger runs the processes as before the work ledger.
+	noLedger bool
 	// old wraps the run ledger and reads the gaps, when set.
 	old *oldJudge
 
@@ -368,6 +372,9 @@ func newAD(now time.Time) *adWorld {
 
 func (w *adWorld) jobs(t *testing.T) []contracts.Job {
 	t.Helper()
+	if w.make != nil {
+		return w.make(t)
+	}
 	cal := jobshared.UnionCalendar(w.cal)
 	account, err := accountcapture.New(accountcapture.Config{Main: "mine",
 		Readers: map[string]broker.AccountReader{"mine": w.gateway}, Writer: w.data, Clock: w.clk})
@@ -418,8 +425,13 @@ func (w *adWorld) start(t *testing.T) {
 	w.host = newConsoleHost(w.queue, &jcLog{}, ops, w.clk, log, w.queue, nil)
 	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{
 		extWorkLedger: workLedgerDeps{
-			openSource: func(context.Context, *app, string) (observationSource, func()) { return w.data, func() {} },
-			openWork:   func(context.Context, string) (workitem.Store, error) { return w.items, nil },
+			openSource: func(context.Context, *app, string) (observationSource, func()) {
+				if w.noLedger {
+					return nil, func() {}
+				}
+				return w.data, func() {}
+			},
+			openWork: func(context.Context, string) (workitem.Store, error) { return w.items, nil },
 		},
 	}}}
 	wrap, stop := startWorkLedger(t.Context(), a, w.host, cal, "dsn")

@@ -62,6 +62,8 @@ type listedJob struct {
 	newest contracts.Job                // answers ID and the optional methods
 	snaps  map[contracts.Day][]planSnap // per day, oldest first; at most listedKeepDays days
 	order  []contracts.Day              // the days of snaps, the day planned longest ago first
+	// ran is the inner job of the newest Run of a day, kept as long as snaps of the day are.
+	ran map[contracts.Day]contracts.Job
 	// recovered holds what the inner jobs filled, for TakeRecovered.
 	recovered map[contracts.Day][]contracts.ExpectedKey
 }
@@ -166,6 +168,7 @@ func (l *listedJob) Plan(ctx context.Context, day contracts.Day) ([]contracts.Ex
 		// the day planned longest ago goes first; the day just planned is last in order and stays
 		for _, d := range l.order[:len(l.order)-listedKeepDays] {
 			delete(l.snaps, d)
+			delete(l.ran, d)
 		}
 		l.order = slices.Clone(l.order[len(l.order)-listedKeepDays:])
 	}
@@ -191,8 +194,36 @@ func (l *listedJob) Run(ctx context.Context, day contracts.Day, keys []contracts
 		}
 	}
 	res := inner.Run(ctx, day, keys)
+	l.mu.Lock()
+	if l.ran == nil {
+		l.ran = map[contracts.Day]contracts.Job{}
+	}
+	l.ran[day] = inner
+	l.mu.Unlock()
 	l.keepRecovered(inner)
 	return res
+}
+
+// Forget has every inner job of day drop what its runs did, so that the next Run asks again.
+func (l *listedJob) Forget(day contracts.Day) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, s := range l.snaps[day] {
+		if f, ok := s.inner.(forgetfulJob); ok {
+			f.Forget(day)
+		}
+	}
+}
+
+// Failures are those of the inner job that ran day last: none when it tells none or no run of the day is kept.
+func (l *listedJob) Failures(day contracts.Day) ([]string, contracts.TypedError) {
+	l.mu.Lock()
+	inner := l.ran[day]
+	l.mu.Unlock()
+	if t, ok := inner.(failureTeller); ok {
+		return t.Failures(day)
+	}
+	return nil, nil
 }
 
 // replan builds an inner job from the list now and returns it when its plan for day holds all keys; the

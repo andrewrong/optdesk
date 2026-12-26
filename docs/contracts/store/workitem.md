@@ -2,8 +2,11 @@
 
 One row per (dataset_id, subject_key, day) says what is left to do for that item: a finished item is not touched
 again, an unfinished one is retried by its count, and a restart reads only this ledger. `ot scheduler` uses it for
-`fred_series`, `iv_history`, `bars_refresh` (both for every market), `fx_refresh`, `compute_figures` (every market) and
-the account jobs `account_capture`, `position_marks` (every market), `statement_capture` and `option_ledger`.
+`fred_series`, `iv_history`, `bars_refresh` (both for every market), `fx_refresh`, `compute_figures` (every market), the
+account jobs `account_capture`, `position_marks` (every market), `statement_capture` and `option_ledger`, the publication
+jobs `fundamentals`, `master_filings` and `macro_events`, and the latest-only jobs `earnings_refresh`,
+`dividend_capture`, `calendar_refresh`, `calendar_hours_us`, `calendar_hours_jp` and `underlying_resolve` (every
+market).
 
 Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
 holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
@@ -175,3 +178,38 @@ a session has none.
   while the `option_ledger` items of that day are running or due: the pass does not ask for it and the gate blocks a run
   of it. A run the owner forced waits only for a running one.
 - The catch-up pass, the weekly scan and the gap syncer leave these datasets.
+
+## The publication and latest-only jobs (`cmd/ot/work_publish.go`)
+
+They share the gate and the pass of the account jobs. One item for each session of the job's calendar and each subject
+the job plans for it, due at the slot of the job (its anchor and offset). A run without an error makes its items done,
+also when nothing was published.
+
+| job | dataset of the items | run together | source |
+|---|---|---|---|
+| `fundamentals` | `obs.fundamental_fact.pull` | one by one | SEC |
+| `master_filings` | `masters.filing` | one by one | SEC |
+| `macro_events` | `obs.macro_event` | one by one | FRED |
+| `earnings_refresh`, `_jp` | `obs.earnings_date` | all issuers | Alpha Vantage, J-Quants |
+| `dividend_capture`, `_jp` | `obs.dividend_expectation` | all issuers | gateway |
+| `calendar_refresh` | `master.session_day` | all calendars | pyside calendar |
+| `calendar_hours_us`, `_jp` | `master.session_hours_notice` | one by one | gateway |
+| `underlying_resolve`, `_jp` | `settings.underlying` | one by one | gateway |
+
+- Publication jobs (the first three): an explicit "no data" is an answer, confirmed by a second one 24 hours or more
+  after the first (`confirmed_none`). A failure waits 1 hour, 4 hours, 1 day and then gives the item up. A later day's
+  done item of the same subject ends the older open ones: a run fetches what is published now.
+- Latest-only jobs (the others): items of today only, three tries an hour apart, given up when the day ends in the
+  market's zone. No past day is asked.
+- A source that cannot be reached (gateway UNAVAILABLE; no HTTP answer, 429, 502, 503 or 504) counts no try, and no
+  item of it runs for an hour; then one run tries it again. The pause is not stored.
+- The ledger keeps what a job planned for a day: an hour for today, until a restart for a past day. A verdict does not
+  plan the job again.
+- `underlying_resolve` takes `max_names` a run: the first plan at or after the slot is all of the day, kept in a done
+  item `ledger.planned` (subject the job, `source_reply` one subject a line). Names settled make no room for more.
+- A run that says which subjects it got nothing for (`earnings_refresh`, `dividend_capture`) counts a failure for those.
+- `obs.fundamental_fact` items are not these: they say whether the facts are there for the figures (`work_facts.go`).
+- First start: a subject whose run of the newest due session ended without an error is stored as done (`adopt`).
+- A run the owner forced for a day the ledger keeps no item of runs as asked.
+- The catch-up pass, the history recovery and the gap syncer leave these datasets. The data health page does not yet
+  read their items: it lists these jobs from the coverage and the runs, as before.

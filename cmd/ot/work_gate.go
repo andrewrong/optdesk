@@ -275,6 +275,12 @@ func (l *workLedger) refreshOf(ctx context.Context, dataset, subject string, day
 	return nil, nil
 }
 
+// sourceDownError is an error that may say its source cannot be reached at all.
+type sourceDownError interface {
+	error
+	SourceDown() bool
+}
+
 // outcomeOfRun is what a run ended with for a day it brought no value of. An answer without an error and without the
 // day is an explicit "no data"; a cut run is no failure of the item.
 func outcomeOfRun(res contracts.JobResult, cut bool) (workitem.Outcome, string) {
@@ -284,10 +290,7 @@ func outcomeOfRun(res contracts.JobResult, cut bool) (workitem.Outcome, string) 
 	if res.Err == nil {
 		return workitem.OutcomeNoData, ""
 	}
-	if down, ok := errors.AsType[interface {
-		error
-		SourceDown() bool
-	}](res.Err); ok && down.SourceDown() {
+	if down, ok := errors.AsType[sourceDownError](res.Err); ok && down.SourceDown() {
 		return workitem.OutcomeSourceDown, res.Err.Error()
 	}
 	if res.Err.Kind() == contracts.NoValue {

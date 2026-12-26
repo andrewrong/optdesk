@@ -19,11 +19,25 @@ type typedError struct {
 	kind  contracts.ErrorKind
 	msg   string
 	cause error // optional
+	// unreachable says no request can be served now.
+	unreachable bool
 }
 
 func (e *typedError) Error() string             { return e.msg }
 func (e *typedError) Kind() contracts.ErrorKind { return e.kind }
 func (e *typedError) Unwrap() error             { return e.cause }
+
+// Unreachable reports that the source could not be reached at all, so the failure says nothing of the data asked for.
+func (e *typedError) Unreachable() bool { return e.unreachable }
+
+// outage reports the status of a source that serves nobody now.
+func outage(status int) bool {
+	switch status {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
 
 func fail(kind contracts.ErrorKind, format string, a ...any) error {
 	return &typedError{kind: kind, msg: fmt.Sprintf(format, a...)}
@@ -59,12 +73,13 @@ func (c *releaseClient) Dates(ctx context.Context, releaseID string, from contra
 	resp, err := c.client.Do(req)
 	if err != nil {
 		// The error of net/http carries the URL, and with it the key: report no text of it.
-		return nil, fail(contracts.Retryable, "macroevents: request failed")
+		return nil, &typedError{kind: contracts.Retryable, msg: "macroevents: request failed", unreachable: ctx.Err() == nil}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
-		return nil, fail(contracts.Retryable, "macroevents: status %d", resp.StatusCode)
+		return nil, &typedError{kind: contracts.Retryable, msg: fmt.Sprintf("macroevents: status %d", resp.StatusCode),
+			unreachable: outage(resp.StatusCode)}
 	case resp.StatusCode != http.StatusOK:
 		return nil, fail(contracts.Permanent, "macroevents: status %d", resp.StatusCode)
 	}

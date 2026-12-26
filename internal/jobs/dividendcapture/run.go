@@ -68,6 +68,13 @@ type job struct {
 	// memo holds, per day, the result of the first Run of this instance: one Plan makes one Dividends call.
 	mu   sync.Mutex
 	memo map[contracts.Day]contracts.JobResult
+	// unanswered holds, per day, the issuers the run of the day got no answer for, and why.
+	unanswered map[contracts.Day]unanswered
+}
+
+type unanswered struct {
+	issuers []string
+	cause   contracts.TypedError
 }
 
 type typedError struct {
@@ -259,14 +266,17 @@ func (j *job) fetchAndWrite(ctx context.Context, day contracts.Day, sd time.Time
 		}
 		ask = append(ask, t)
 	}
-	rows = append(rows, j.ask(ctx, ask, base)...)
+	asked, cause := j.ask(ctx, ask, base)
+	rows = append(rows, asked...)
+	j.note(day, rows, cause)
 	return j.write(ctx, up, replay, "dividend_capture:"+string(day), rows)
 }
 
 // ask makes the one Dividends call and turns each answer into a row.
-func (j *job) ask(ctx context.Context, ts []target, base func(target) contracts.DividendExpectation) []contracts.DividendExpectation {
+func (j *job) ask(ctx context.Context, ts []target, base func(target) contracts.DividendExpectation,
+) ([]contracts.DividendExpectation, error) {
 	if len(ts) == 0 {
-		return nil
+		return nil, nil
 	}
 	cs := make([]broker.Contract, len(ts))
 	for i, t := range ts {
@@ -288,7 +298,36 @@ func (j *job) ask(ctx context.Context, ts []target, base func(target) contracts.
 		}
 		out = append(out, row)
 	}
-	return out
+	return out, err
+}
+
+// note keeps the issuers of the error rows of the run of day. The caller holds mu.
+func (j *job) note(day contracts.Day, rows []contracts.DividendExpectation, cause error) {
+	var u unanswered
+	for _, row := range rows {
+		if row.Status == "error" {
+			u.issuers = append(u.issuers, row.Issuer)
+		}
+	}
+	if len(u.issuers) > 0 {
+		if cause == nil {
+			cause = &typedError{contracts.Retryable, "dividendcapture: no answer for a stock"}
+		}
+		u.cause = asTyped(cause, contracts.Retryable)
+	}
+	if j.unanswered == nil {
+		j.unanswered = map[contracts.Day]unanswered{}
+	}
+	j.unanswered[day] = u
+}
+
+// Failures are the issuers the last run of day got no answer for, and why; none when all were answered. The run of the
+// job as a whole may have no error.
+func (j *job) Failures(day contracts.Day) ([]string, contracts.TypedError) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	u := j.unanswered[day]
+	return u.issuers, u.cause
 }
 
 func text(v *float64) *string {
@@ -361,4 +400,11 @@ func optionalDuration(s string) (time.Duration, error) {
 		return 0, nil
 	}
 	return time.ParseDuration(s)
+}
+
+// Forget drops what the runs of day did, so that the next Run asks again: a new try of the work ledger.
+func (j *job) Forget(day contracts.Day) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	delete(j.memo, day)
 }
