@@ -48,6 +48,7 @@ type job struct {
 	calendar clock.Calendar
 	// history reads the stored rows of earlier sessions; nil: a silent contract stays unanswered. Set by WithHistory.
 	history store.OptionEodReader
+	asks    *Asks // nil: every run asks all of its key; set by WithAsks
 
 	cal         string
 	open, close time.Duration
@@ -163,11 +164,10 @@ func (j *job) Run(ctx context.Context, day contracts.Day, keys []contracts.Expec
 		}
 	}
 	if res.Err == nil && len(r.short) > 0 && !early {
-		under := &underShareError{share: j.m.AnsweredShare, stocks: r.short}
+		under := &underShareError{share: j.m.AnsweredShare, stocks: r.short, missing: r.missing}
 		res.Err = under
 		if r.notAsked {
-			res.Err = newErr(contracts.Retryable, "option_eod: under the answered share %.2f and not all asked again "+
-				"(broker unavailable, budget spent or rows not stored): %s", under.share, strings.Join(under.stocks, ", "))
+			res.Err = &notAllAskedError{under}
 		}
 	}
 	if early && res.Err == nil {
@@ -191,6 +191,8 @@ type runState struct {
 	underID int64               // instrument id of the underlying of the key being run
 	gaps    map[string][]string // symbol -> bracketGaps of its chain, set by pairs
 	short   []string            // the stocks under the answered share, with their ratio
+	missing int                 // their contracts without an answer
+	kept    *keyAsks            // what the runs of the key being run asked; nil: not remembered
 	// notAsked is set when a stock of short still has a contract the extra ask did not reach: the key runs again.
 	notAsked bool
 }
@@ -270,6 +272,7 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 	before := *res
 	capture := captureID(r.day, k, r.slot)
 	r.underID = undID
+	r.kept = r.memoryOf(capture)
 	var tl tally
 	tl.gaps = r.gapsOf(u.Symbol)
 	tl.expect(r.j, r.expected, listed)
@@ -283,6 +286,9 @@ func (r *runState) runKey(ctx context.Context, k contracts.ExpectedKey, res *con
 		r.settle(res, before, &tl)
 	}
 	r.writeReasons(ctx, k, &tl)
+	if chunkErr == nil {
+		r.kept.judged(tl.answers, r.j.m.AnsweredShare)
+	}
 	return chunkErr
 }
 
@@ -306,6 +312,9 @@ func (r *runState) pull(listed []broker.Contract, tl *tally,
 		tl.answers.notAsked = !r.askAgain(listed, tl, func(cs []broker.Contract) contracts.TypedError {
 			return ask(cs, &contracts.JobResult{})
 		})
+		if r.kept != nil {
+			tl.answers.notAsked = r.kept.left(listed, tl.answers)
+		}
 	}
 	return nil
 }
@@ -578,7 +587,7 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 	if terr != nil {
 		return terr
 	}
-	cs = kept
+	ids, cs = r.toAsk(ctx, undID, ids, kept, tl)
 	if len(cs) == 0 {
 		return nil
 	}
@@ -586,6 +595,7 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 		tl.unasked = true
 		return terr
 	}
+	r.kept.send(cs)
 	qs, err := r.j.b.Snapshot(ctx, broker.KindOptionEod, cs)
 	if err != nil {
 		tl.unasked = true
@@ -615,6 +625,7 @@ func (r *runState) chunk(ctx context.Context, u underlying, undID int64, price f
 	}
 	for i, q := range qs {
 		tl.answers.add(cs[i].ConID, q, rows[i])
+		r.kept.keep(cs[i].ConID, tl.answers.last[cs[i].ConID])
 	}
 	res.Returned += len(rows)
 	res.Usable += usable

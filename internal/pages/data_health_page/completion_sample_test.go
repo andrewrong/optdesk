@@ -12,6 +12,7 @@ import (
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store/coverage"
 	"github.com/andrewrong/optdesk/internal/store/runview"
+	"github.com/andrewrong/optdesk/internal/store/workitemapi"
 )
 
 // sampleRuns are the captured runs of 2026-12-24, one of each result, in the order RunsOn gives them.
@@ -55,7 +56,8 @@ func TestCompletionReadsCapturedRuns(t *testing.T) {
 			Datasets: []string{"obs.quote_snapshot"}},
 	}
 	c, err := CompletionOf(t.Context(), Input{Now: completionNow, Today: "2026-12-25", Cov: cCov{cells}, Jobs: jobs,
-		Work: cWork{}, OptionOpen: sampleRuns(t)})
+		Work:       cWork{ledgerItem("obs.option_eod", "NET", workitemapi.StateGivenUp, 1, time.Time{})},
+		OptionOpen: sampleRuns(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,11 +68,11 @@ func TestCompletionReadsCapturedRuns(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	// cik:0001996810 was asked before the source published (its newest run), so it is done.
+	// cik:0001996810 was asked before the source published (its newest run), so it is done. The option items are
+	// those of the work ledger alone: the cells of their datasets say nothing.
 	want := []string{
 		"option_candidates cik:0001801368 在等上游数据 false",
-		"option_eod NET 只拉到一部分 true",
-		"quote_snapshot 0945 期权窗口已过 false",
+		"option_eod NET 已放弃 true",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("open %q, want %q", got, want)

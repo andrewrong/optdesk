@@ -89,11 +89,12 @@ func (f jobFactory) optionEod(b broker.Broker) (contracts.Job, error) {
 // optionEodWith builds option_eod; a non-nil rd gives the job the contracts the evening resolve stored, applied inside
 // the callback because listed rebuilds the job for each run.
 func (f jobFactory) optionEodWith(b broker.Broker, rd optioneod.ContractReader) (contracts.Job, error) {
+	asks := optioneod.NewAsks()
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		j, err := buildOptionEod(f.d, b, f.inst, f.eod, entries, f.clk)
 		j, err = withOptionEodReasons(j, err, f.reasons)
 		if err == nil {
-			j = f.withHistory(f.withCalendar(j))
+			j = withAsks(f.withHistory(f.withCalendar(j)), asks)
 		}
 		if err != nil || rd == nil {
 			return j, err
@@ -147,13 +148,14 @@ func buildOptionEod(d deps, b broker.Broker, r store.InstrumentResolver, w store
 // optionEodJP builds option_eod_jp over the same stores and the same options names as option_eod; entryFix, when
 // set, is applied to the names of each Plan.
 func (f jobFactory) optionEodJP(b broker.Broker) (contracts.Job, error) {
+	asks := optioneod.NewAsks()
 	return f.listed(groupOptions, func(entries []jobs.WatchEntry) (contracts.Job, error) {
 		j, err := buildOptionEodJP(f.d, b, f.inst, f.eod, f.fixedEntries(entries), f.clk)
 		j, err = withOptionEodReasons(j, err, f.reasons)
 		if err != nil {
 			return j, err
 		}
-		return f.withHistory(f.withCalendar(j)), nil
+		return withAsks(f.withHistory(f.withCalendar(j)), asks), nil
 	})
 }
 
@@ -183,6 +185,16 @@ func (f jobFactory) withHistory(j contracts.Job) contracts.Job {
 		return j
 	}
 	return h
+}
+
+// withAsks gives j the memory of what its runs asked, which the jobs built anew for one schedule share. Like
+// withCalendar it returns a job that the optioneod package did not build as it is.
+func withAsks(j contracts.Job, a *optioneod.Asks) contracts.Job {
+	w, err := optioneod.WithAsks(j, a)
+	if err != nil {
+		return j
+	}
+	return w
 }
 
 // fixedEntries is es after entryFix when it is set, es itself otherwise.

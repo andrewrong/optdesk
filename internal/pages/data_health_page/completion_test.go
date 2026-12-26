@@ -152,7 +152,7 @@ func checkOpenItems(t *testing.T, got map[string]OpenItem) {
 	if fund.Reason != "还没拉到" || fund.NextTry != "按计划时间" || !fund.Retryable {
 		t.Errorf("fundamentals %+v", fund)
 	}
-	if eod := got["option_eod NET"]; eod.Reason != "只拉到一部分" || eod.Attempts != 1 {
+	if eod := got["option_eod NET"]; eod.Reason != "已放弃" || eod.Attempts != 1 {
 		t.Errorf("option %+v", eod)
 	}
 }
@@ -164,6 +164,7 @@ func TestCompletionListsOnlyOpenItems(t *testing.T) {
 		ledgerItem("obs.price_bar", "sym:WDC", workitemapi.StateRetry, 2, completionNow.Add(4*time.Hour)),
 		ledgerItem("obs.fx_rate", "USDJPY", workitemapi.StateGivenUp, 4, time.Time{}),
 		ledgerItem("obs.series_point", "T10YIE", workitemapi.StateDone, 0, time.Time{}),
+		ledgerItem("obs.option_eod", "NET", workitemapi.StateGivenUp, 1, time.Time{}),
 	}
 	cells := []coverage.Cell{
 		{Day: completionDay, Dataset: "obs.fundamental_fact", Keys: 3, OK: 2, Missing: 1, MissingKeys: []string{"cik:0001996810"}},

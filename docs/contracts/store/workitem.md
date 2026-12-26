@@ -6,7 +6,8 @@ again, an unfinished one is retried by its count, and a restart reads only this 
 account jobs `account_capture`, `position_marks` (every market), `statement_capture` and `option_ledger`, the publication
 jobs `fundamentals`, `master_filings` and `macro_events`, and the latest-only jobs `earnings_refresh`,
 `dividend_capture`, `calendar_refresh`, `calendar_hours_us`, `calendar_hours_jp` and `underlying_resolve` (every
-market).
+market), and the option jobs `option_open` (every market, with its contract, plan and list jobs), `option_eod`,
+`option_eod_jp`, `option_eod_index` and `quote_snapshot`.
 
 Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
 holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
@@ -222,3 +223,34 @@ also when nothing was published.
 - A run the owner forced for a day the ledger keeps no item of runs as asked.
 - The catch-up pass, the history recovery and the gap syncer leave these datasets. The data health page does not yet
   read their items: it lists these jobs from the coverage and the runs, as before.
+
+## The option jobs (`cmd/ot/work_options.go`)
+
+One item for each session of the job's calendar and subject, of today only: no past day is asked. A batch is only how
+the contracts are pulled, never an item. A stock with no contract to ask has no item of the open pull.
+
+| job | dataset of the items | subjects | obtained when | after a failure | cutoff |
+|---|---|---|---|---|---|
+| `option_open`, `_jp` | `obs.option_open`, `.jp` | each stock of the plan | 95% of its planned contracts have an answer; a contract without a quote is answered | 5 min | end of the pull window |
+| `option_eod`, `_jp`, `_index` | `obs.option_eod`, `_jp`, `_index` | each stock | a run without an error | 15 min | the session close |
+| `quote_snapshot` | `obs.quote_snapshot` | each slot | a run without an error | 3 min, 3 min (three tries) | end of the slot's window |
+| contract, plan and list jobs of `option_open` | `master.option_contract*`, `plan.option_open_item*`, `master.option_list*` | the keys of the job | a run without an error, or with nothing to ask | 1 h, 1 h | end of the day |
+
+- A pull asks a contract without an answer once more inside the same run. A stock still under 95% after it is given up
+  at once; `source_reply` says how many contracts have no answer. It is not asked again.
+- A close pull is run again only while a contract without an answer was sent less than twice (the budget of a run was
+  spent, or the run failed before its share was judged). The run again asks no answered contract and no contract a third
+  time; a new process takes that over from the stored rows of the day's capture (a failed call stores none). A close pull
+  under its share is given up like a pull, with how many contracts have no answer.
+- An item left running by another process is due at once: a restart inside the window pulls the open stocks only.
+- A stock that has its share in the stored rows is done without a pull, so data stored before the ledger kept the job
+  is not pulled again. The other jobs take over an ok run of the day with usable rows (`adopt`).
+- The catch-up pass, the history recovery, the gap syncer and the weekly scan leave these datasets.
+- The data health page lists the open and given-up items by stock. The coverage of these datasets says nothing there.
+
+## Jobs run by their schedule alone (`cmd/ot/work_scheduled.go`)
+
+`spot_refresh_us`, `spot_refresh_jp` and `fx_intraday` have no item. A key runs once, between its slot and the next one.
+A failed slot is not tried again and not filled later, and no gap is opened for these datasets.
+Which slots ran is kept in the process only, as nothing is stored for these jobs: a process that restarts inside a slot
+runs that slot once more, also when it had failed (at most 30 minutes for `fx_intraday`, one for `spot_refresh`).

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -41,10 +42,15 @@ func (g *gapSyncers) SetFaultAlerter(f *faultAlerter) { g.fault.set(f) }
 // SetLedger gives the syncers the console host whose work ledger keeps some datasets: they open no gap for those.
 func (g *gapSyncers) SetLedger(h *consoleHost) { g.host = h }
 
-// ledgerKeeps reports whether an account job of the work ledger keeps the dataset. It is asked at each sync: the
+// ledgerKeeps reports whether an account or option job of the work ledger keeps the dataset, or a job that runs by its
+// schedule alone writes it. It is asked at each sync: the
 // ledger is built after the syncers.
 func (g *gapSyncers) ledgerKeeps(dataset string) bool {
-	return g.host != nil && g.host.workOf().keepsDays(dataset)
+	if g.host == nil {
+		return false
+	}
+	l := g.host.workOf()
+	return l.keepsDays(dataset) || slices.Contains(l.scheduledDatasets(), dataset)
 }
 
 // Full builds the scheduler's syncer. Its recheck of old gaps leaves out the datasets that cannot be filled for a past

@@ -149,7 +149,12 @@ func (r *runState) pulledInPart(tl *tally) bool {
 type underShareError struct {
 	share  float64
 	stocks []string
+	// missing is the number of contracts of those stocks without an answer.
+	missing int
 }
+
+// Missing is the number of contracts the stocks under the share have no answer for.
+func (e *underShareError) Missing() int { return e.missing }
 
 func (e *underShareError) Error() string {
 	return fmt.Sprintf("ended under the answered share %.2f: %s", e.share, strings.Join(e.stocks, ", "))
@@ -160,6 +165,20 @@ func (e *underShareError) Kind() contracts.ErrorKind { return contracts.Permanen
 // DataFact marks the end as what the broker answered, not a fault.
 func (e *underShareError) DataFact() bool { return true }
 
+// notAllAskedError leaves open a key whose stocks are under the answered share while a contract without an answer was
+// not sent again. It is no data fact.
+type notAllAskedError struct{ under *underShareError }
+
+// Missing is the number of contracts the stocks under the share have no answer for.
+func (e *notAllAskedError) Missing() int { return e.under.missing }
+
+func (e *notAllAskedError) Error() string {
+	return fmt.Sprintf("option_eod: under the answered share %.2f and not all asked again "+
+		"(broker unavailable, budget spent or rows not stored): %s", e.under.share, strings.Join(e.under.stocks, ", "))
+}
+
+func (e *notAllAskedError) Kind() contracts.ErrorKind { return contracts.Retryable }
+
 // settleShare makes the counts of the key its contracts and the answered ones, and writes the line of the stock.
 func (r *runState) settleShare(u underlying, res *contracts.JobResult, before contracts.JobResult, a *answers) {
 	res.Returned = before.Returned + a.expected
@@ -169,6 +188,7 @@ func (r *runState) settleShare(u underlying, res *contracts.JobResult, before co
 		"expected", a.expected, "answered", answered, "both_sides", bothSides)
 	if a.under(r.j.m.AnsweredShare) {
 		r.notAsked = r.notAsked || a.notAsked
+		r.missing += a.expected - answered
 		r.short = append(r.short, fmt.Sprintf("%s %d/%d (%.1f%%)", u.Symbol, answered, a.expected,
 			100*float64(answered)/float64(a.expected)))
 	}

@@ -282,10 +282,14 @@ func (l *workLedger) send(ctx context.Context, wants []workWant) (asked []workit
 	return asked, left, nil
 }
 
-// readersLast orders the requests of one day: statement_capture reads the sections option_ledger stores, and
+// readersLast orders the requests of one day: the option plan reads the lists and contracts and the pull the plan,
+// statement_capture reads the sections option_ledger stores, and
 // position_marks the captures of the account jobs.
 func readersLast(a, b workWant) int {
 	rank := func(w workWant) int {
+		if n, ok := optionOrder(w.job); ok {
+			return n
+		}
 		switch baseIDOf(w.job) {
 		case jobOptionLedger:
 			return 0

@@ -62,7 +62,10 @@ func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.C
 	wrap = func(jobs []contracts.Job) []contracts.Job {
 		out := slices.Clone(jobs)
 		for i, j := range out {
-			if _, ok := l.setOf(j.ID()); ok {
+			if ds, ok := scheduledDataset(j.ID()); ok {
+				l.putScheduled(j.ID(), ds)
+				out[i] = &slotOnlyJob{Job: j, clk: l.host.clk}
+			} else if _, ok := l.setOf(j.ID()); ok {
 				out[i] = gatedJob{Job: j, ledger: l}
 			} else if baseIDOf(j.ID()) == jobCompute {
 				out[i] = l.computed(j)
@@ -71,7 +74,9 @@ func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.C
 			} else if ok {
 				l.putDaySet(set)
 				inner := j
-				if j.ID() == jobFundamentals {
+				if set.runs != nil {
+					inner = set.runs
+				} else if j.ID() == jobFundamentals {
 					inner = factsJob{Job: j, ledger: l}
 				}
 				out[i] = dayGate{Job: inner, ledger: l, set: set}

@@ -55,7 +55,27 @@ var ledgerJobs = map[string]struct{ job, name string }{
 	"account.position_mark":       {"position_marks", zhJobMarks},
 	"account.position_mark.jp":    {"position_marks_jp", zhJobMarks},
 	"optionledger.flex_trade_row": {"option_ledger", zhJobLedger},
+
+	// The option jobs: an item is a stock, a slot of the quotes or the one key of a plan or list job.
+	"obs.option_open":           {"option_open", zhJobOptionOpen},
+	"obs.option_open.jp":        {"option_open_jp", zhJobOptionOpen},
+	"obs.option_eod":            {"option_eod", zhJobOptionEod},
+	"obs.option_eod_jp":         {"option_eod_jp", zhJobOptionEod},
+	"obs.option_eod_index":      {"option_eod_index", zhJobOptionEod},
+	"obs.quote_snapshot":        {"quote_snapshot", zhJobQuotes},
+	"master.option_contract":    {"option_open_resolve", zhJobOptionResolve},
+	"master.option_contract.jp": {"option_open_resolve_jp", zhJobOptionResolve},
+	"master.option_contract.gap": {"option_open_resolve_gap",
+		zhJobOptionResolve},
+	"plan.option_open_item":    {"option_open_plan", zhJobOptionPlan},
+	"plan.option_open_item.jp": {"option_open_plan_jp", zhJobOptionPlan},
+	"master.option_list":       {"option_list_preopen", zhJobOptionList},
+	"master.option_list.jp":    {"option_list_preopen_jp", zhJobOptionList},
 }
+
+// scheduledDatasets are those of the jobs that run by their schedule alone: a slot that failed is not filled, so it
+// is no item.
+var scheduledDatasets = map[string]bool{"obs.spot_price": true}
 
 // The items of the account captures: those of the snapshot are of the subject snapshotSubject, the others are the
 // statement of an account.
@@ -289,7 +309,7 @@ func (r *completionRead) latestDay(ctx context.Context, job *Job) (contracts.Day
 func (r *completionRead) planned(ctx context.Context, cells []coverage.Cell) error {
 	for _, c := range cells {
 		job := jobOf(r.in.Jobs, c.Dataset)
-		if job == nil || ledgerOwned(c.Dataset) || c.Missing+c.Partial+c.Expired+c.Unfillable+len(c.MissedKeys) == 0 {
+		if job == nil || ledgerOwned(c.Dataset) || scheduledDatasets[c.Dataset] || c.Missing+c.Partial+c.Expired+c.Unfillable+len(c.MissedKeys) == 0 {
 			continue
 		}
 		latest, err := r.latestDay(ctx, job)
@@ -574,6 +594,10 @@ func (r *completionRead) jobOfItem(w workitemapi.Item) (*Job, string) {
 	of, ok := ledgerJobs[w.DatasetID]
 	if !ok {
 		return nil, ""
+	}
+	// The zone list and the pre-open list share a dataset.
+	if w.DatasetID == "master.option_list" && w.SubjectKey == "zone" {
+		of.job = "option_list_zone"
 	}
 	// The readings dataset holds the computed figures too, and the account captures the statements.
 	if w.DatasetID == readingDataset && !strings.HasPrefix(w.SubjectKey, ivKeyPrefix) {
