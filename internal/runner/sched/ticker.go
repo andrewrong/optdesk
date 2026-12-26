@@ -93,6 +93,8 @@ type turn struct {
 	slot      []string // the jobs of a slot check; never set with reconcile
 	repause   bool     // probe the paused jobs; one that is back makes this a reconcile turn
 	console   bool     // one turn of the request queue; never set with reconcile or slot
+	query     bool     // ask the ledger for the due items (dueQuery)
+	audit     bool     // the daily audit of the ledger (dueQuery)
 }
 
 type ticker struct {
@@ -139,6 +141,8 @@ type ticker struct {
 	// during a claim is kept as one pending signal.
 	consoleSig chan struct{}
 	group      *jobGroup // the runs of a DetachedReconciler
+	// due, set by Run from rec, makes the ticker run by the ledger.
+	due dueQuery
 }
 
 func (t *ticker) LastTick() time.Time { return time.Unix(0, t.lastTick.Load()).UTC() }
@@ -169,7 +173,8 @@ func (t *ticker) Run(ctx context.Context) error {
 	consoleDone := make(chan struct{})
 	go t.console(runCtx, consoleCtx, consoleDone)
 	loopDone := make(chan error, 1)
-	go func() { loopDone <- t.loop(runCtx, start, first) }()
+	loop, listenDone := t.chooseLoop(runCtx)
+	go func() { loopDone <- loop(runCtx, start, first) }()
 
 	var runErr error
 	select {
@@ -193,6 +198,7 @@ func (t *ticker) Run(ctx context.Context) error {
 	go func() {
 		<-workerDone
 		<-consoleDone
+		<-listenDone
 		<-t.group.done()
 		close(allDone)
 	}()
@@ -460,6 +466,10 @@ func (t *ticker) console(runCtx, ctx context.Context, done chan<- struct{}) {
 // runTurn is the worker task. Errors are not fatal: the next turn tries again, and the gap syncer
 // and ops.scheduler_job show what is missing.
 func (t *ticker) runTurn(ctx context.Context, tn turn) {
+	if t.due != nil {
+		t.runDueTurn(ctx, tn)
+		return
+	}
 	switch {
 	case tn.reconcile:
 		t.probe(ctx)

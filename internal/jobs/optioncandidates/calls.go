@@ -47,12 +47,17 @@ func NewWithCalls(
 //
 
 func (j *callsJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	us, _ := j.split()
+	if _, partial := j.narrow(us, keys); partial {
+		return j.run(ctx, day, keys)
+	}
 	return j.once(ctx, day, func() contracts.JobResult { return j.run(ctx, day, keys) })
 }
 
 //nolint:funlen // the body of Run, unchanged
-func (j *callsJob) run(ctx context.Context, day contracts.Day, _ []contracts.ExpectedKey) contracts.JobResult {
-	us, skipped := j.split()
+func (j *callsJob) run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	all, skipped := j.split()
+	us, partial := j.narrow(all, keys)
 	src := newSourceRun(j.job, day)
 	defer func() {
 		skipped = append(skipped, src.finish()...)
@@ -100,15 +105,16 @@ func (j *callsJob) run(ctx context.Context, day contracts.Day, _ []contracts.Exp
 		}
 	}
 	// Ranks are per kind; a guard row has no yield and no rank.
-	if err := rankRun(puts); err != nil {
+	rows, err := j.withCarried(ctx, append(append(puts, calls...), guards...), partial, day, all, us, rc.now,
+		compute.KindShortPut, compute.KindCoveredCall, compute.KindHeldCallGuard)
+	if err != nil {
+		return fail("read_previous_rows_failed", err)
+	}
+	if rows, err = rankByKind(rows); err != nil {
 		return fail("rank_candidates_failed", err)
 	}
-	if err := rankRun(calls); err != nil {
-		return fail("rank_candidates_failed", err)
-	}
-	rows := append(append(puts, calls...), guards...)
 	setRunID(day, rows)
-	if _, err := j.insertRows(ctx, rows); err != nil {
+	if _, err := j.insertRows(ctx, rows, partial); err != nil {
 		return fail("write_candidates_failed", err)
 	}
 	shadow.write(ctx, rows)

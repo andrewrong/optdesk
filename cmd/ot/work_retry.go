@@ -53,6 +53,12 @@ func (l *workLedger) retryKeys(ctx context.Context, job string, day contracts.Da
 		}
 		return keys, nil
 	}
+	if derived, ok := l.derivedOf(job); ok {
+		for _, subject := range subjects {
+			keys = append(keys, workitem.Key{DatasetID: derived.dataset(), SubjectKey: subject, Day: day})
+		}
+		return keys, nil
+	}
 	if days, ok := l.daySetOf(job); ok {
 		for _, subject := range subjects {
 			keys = append(keys, workitem.Key{DatasetID: days.dataset, SubjectKey: subject, Day: day})

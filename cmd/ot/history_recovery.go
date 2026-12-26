@@ -33,6 +33,10 @@ func (h *consoleHost) recoverHistoryGaps(ctx context.Context) error {
 	if l != nil {
 		l.wakeAt(h.clk.Now())
 	}
+	// By the ledger alone, what an outage left is an item: no history is filled beside it.
+	if l.byDue() {
+		return nil
+	}
 	if h.post == nil || h.cov == nil {
 		return nil
 	}

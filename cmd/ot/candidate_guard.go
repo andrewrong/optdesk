@@ -81,6 +81,11 @@ func (g *candidateGuard) keptUnderlyings(runID string) map[int]bool {
 	return maps.Clone(g.kept[runID])
 }
 
+// CandidatesIn reads the rows of the newest run of a day, which a run for some stocks writes again for the others.
+func (g *candidateGuard) CandidatesIn(ctx context.Context, day contracts.Day, kind, currency string) ([]candidatecur.Row, error) {
+	return g.read.CandidatesIn(ctx, day, kind, currency)
+}
+
 func (g *candidateGuard) InsertCandidates(ctx context.Context, rows []store.Candidate) (int, error) {
 	in := make([]candidatecur.Row, len(rows))
 	for i, r := range rows {

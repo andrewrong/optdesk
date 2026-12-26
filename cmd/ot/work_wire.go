@@ -65,6 +65,9 @@ func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.C
 			if ds, ok := scheduledDataset(j.ID()); ok {
 				l.putScheduled(j.ID(), ds)
 				out[i] = &slotOnlyJob{Job: j, clk: l.host.clk}
+			} else if set, ok := derivedSetFor(j); ok {
+				l.putDerived(set)
+				out[i] = derivedGate{Job: j, ledger: l, set: set}
 			} else if _, ok := l.setOf(j.ID()); ok {
 				out[i] = gatedJob{Job: j, ledger: l}
 			} else if baseIDOf(j.ID()) == jobCompute {
