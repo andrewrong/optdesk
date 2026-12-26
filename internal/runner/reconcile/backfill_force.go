@@ -42,6 +42,7 @@ func (r *reconciler) BackfillWith(
 ) (res runner.BackfillResult, err error) {
 	defer r.board.hold()()
 	defer r.settled.forget(day)
+	ctx = r.ledgerCheck(ctx)
 	r.recordRun(ctx, opt.Job, sourceConsole, 0, func(rr *reconciler, c context.Context) string {
 		res, err = rr.backfillWith(c, day, datasets, opt)
 		return outcomeOf(c, notReachedIn(res), err != nil || failedIn(res))
@@ -97,7 +98,7 @@ func (r *reconciler) backfillWith(
 		keys = keysOfSubjects(keys, opt.Subjects)
 	}
 	noteTotal(ctx, len(keys))
-	present, byKey, err := r.dayState(ctx, day)
+	present, byKey, err := r.backfillState(ctx, day, p, keys, opt)
 	if err != nil {
 		return res, err
 	}
@@ -272,7 +273,7 @@ func (r *reconciler) backfillOne(
 		return runner.KeyRun{Key: k, Mark: mark, Group: runner.GroupLeaseHeld, ReasonCode: reasonJobRunning}, jobEnd{}, nil
 	}
 
-	upMark, err := r.consoleMark(ctx, dc, job)
+	upMark, err := r.upstreamMark(ctx, dc, job)
 	if err != nil {
 		return line, end, err
 	}

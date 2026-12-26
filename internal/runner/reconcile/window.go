@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
@@ -59,6 +60,11 @@ func ruleOf(job contracts.Job, def runner.WindowRule) runner.WindowRule {
 		if rule.CloseOffset == 0 {
 			rule.CloseOffset = tokyoCloseOffset
 		}
+		return rule
+	}
+	// A job scheduled on a union of market calendars ("XNYS+XTKS") has a window on every day one of them has a session.
+	if rules := runner.RulesOf(job); rules.Scheduled && strings.Contains(rules.Calendar, "+") {
+		rule.CalendarID = rules.Calendar
 		return rule
 	}
 	rule.CalendarID = def.CalendarID

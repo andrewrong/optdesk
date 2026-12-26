@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/clock"
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/observation"
 )
@@ -21,47 +21,6 @@ import (
 type ledgerReader struct {
 	obs observation.Store
 	cal clock.Calendar
-}
-
-// addConfirmed adds to valued the days of days that the ledger confirms have no value: marked no_value and not open
-// (noValueOpen). The source answered them, so they are no gap and are not asked again. A set with contracts is left to
-// its noValue view: its ledger days are the days of the runs, not of the values. The noValue view of another set holds
-// only the rows stored without a value, so the ledger counts for it too.
-func (h *consoleHost) addConfirmed(ctx context.Context, set workSet, days, valued map[string][]contracts.Day) error {
-	if set.contracts != nil || h.ledger == nil {
-		return nil
-	}
-	lacking := map[contracts.Day][]string{}
-	for subject, expected := range days {
-		for _, d := range expected {
-			if _, found := slices.BinarySearch(valued[subject], d); !found {
-				lacking[d] = append(lacking[d], subject)
-			}
-		}
-	}
-	for _, day := range slices.Sorted(maps.Keys(lacking)) {
-		present, err := h.ledger.Present(ctx, day)
-		if err != nil {
-			return fmt.Errorf("read the marks of %s: %w", day, err)
-		}
-		var runs []store.Run
-		for _, subject := range lacking[day] {
-			k := contracts.ExpectedKey{DatasetID: set.dataset, SubjectKey: subject}
-			if present[k] != store.StatusNoValue {
-				continue
-			}
-			if runs == nil {
-				if runs, err = h.ledger.Runs(ctx, day); err != nil {
-					return fmt.Errorf("read the runs of %s: %w", day, err)
-				}
-			}
-			if !noValueOpen(newestRunOf(runs, k)) {
-				i, _ := slices.BinarySearch(valued[subject], day)
-				valued[subject] = slices.Insert(valued[subject], i, day)
-			}
-		}
-	}
-	return nil
 }
 
 // expectedDays are the days up to to each subject should have: the days of its contract from the start of the
@@ -124,14 +83,12 @@ func (p *ledgerReader) valued(ctx context.Context, set workSet, from, to contrac
 		if dataset == "" {
 			continue
 		}
-		values, err := p.obs.View(ctx, dataset, "", completeness.ObservationDay(from), completeness.ObservationDay(to))
+		days, err := p.days(ctx, viewSpan{dataset, completeness.ObservationDay(from), completeness.ObservationDay(to)})
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", dataset, err)
+			return nil, err
 		}
-		for _, v := range values {
-			if completeness.DefaultValid(v) {
-				out[v.Key.Subject] = append(out[v.Key.Subject], contracts.Day(v.Key.Day))
-			}
+		for subject, d := range days {
+			out[subject] = append(out[subject], d...)
 		}
 	}
 	for subject, days := range out {
@@ -206,4 +163,74 @@ func utcDay(t time.Time) contracts.Day { return contracts.Day(t.UTC().Format(tim
 
 func addDays(d contracts.Day, n int) contracts.Day {
 	return contracts.Day(completeness.ObservationDay(d).AddDays(n))
+}
+
+type sharedViewsKey struct{}
+
+// withSharedViews returns ctx under which each range of stored days is read once; a context that has them stays.
+func withSharedViews(ctx context.Context) context.Context {
+	if _, ok := ctx.Value(sharedViewsKey{}).(*viewCache); ok {
+		return ctx
+	}
+	return context.WithValue(ctx, sharedViewsKey{}, &viewCache{rows: map[viewSpan]*viewRows{}})
+}
+
+type viewCache struct {
+	mu sync.Mutex
+	sharedViews
+}
+
+// noteWritten says that a run has stored data of the subject.
+func noteWritten(ctx context.Context, subject string) {
+	c, ok := ctx.Value(sharedViewsKey{}).(*viewCache)
+	if !ok {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, r := range c.rows {
+		r.written[subject] = true
+	}
+}
+
+// days are the days with a valid value of the range, by subject. The maps returned are the caller's to read only.
+func (p *ledgerReader) days(ctx context.Context, span viewSpan) (map[string][]contracts.Day, error) {
+	c, ok := ctx.Value(sharedViewsKey{}).(*viewCache)
+	if !ok {
+		return p.viewDays(ctx, span, "")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := c.rows[span]
+	if r == nil {
+		days, err := p.viewDays(ctx, span, "")
+		if err != nil {
+			return nil, err
+		}
+		r = &viewRows{days: days, written: map[string]bool{}}
+		c.rows[span] = r
+	}
+	for subject := range r.written {
+		days, err := p.viewDays(ctx, span, subject)
+		if err != nil {
+			return nil, err
+		}
+		r.days[subject] = days[subject]
+		delete(r.written, subject)
+	}
+	return maps.Clone(r.days), nil
+}
+
+func (p *ledgerReader) viewDays(ctx context.Context, span viewSpan, subject string) (map[string][]contracts.Day, error) {
+	values, err := p.obs.View(ctx, span.dataset, subject, span.from, span.to)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", span.dataset, err)
+	}
+	out := map[string][]contracts.Day{}
+	for _, v := range values {
+		if completeness.DefaultValid(v) && (subject == "" || v.Key.Subject == subject) {
+			out[v.Key.Subject] = append(out[v.Key.Subject], contracts.Day(v.Key.Day))
+		}
+	}
+	return out, nil
 }

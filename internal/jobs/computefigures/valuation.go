@@ -18,7 +18,6 @@ import (
 	"github.com/andrewrong/optdesk/internal/compute/valuationapi"
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/jobs"
-	"github.com/andrewrong/optdesk/internal/store"
 )
 
 const (
@@ -234,8 +233,15 @@ func (s *valuationState) one(name, sym string, e jobs.WatchEntry, co *valuationC
 	hash := hashLines([]string{co.rowsHash, "source|" + co.source, "entry|" + string(entryText), fmt.Sprintf("formula|%+v", rule)})
 	need := need{key: s.v.declared(name, e.Issuer)[0], lacking: len(co.facts) == 0}
 	state := ""
-	if need.lacking && s.marks.inputMarks()[need.key] == store.StatusNoValue {
-		state = stateAbsent
+	if need.lacking {
+		absent, err := s.marks.inputAbsent(need.key)
+		if err != nil {
+			s.fail(contracts.Retryable, err)
+			return
+		}
+		if absent {
+			state = stateAbsent
+		}
 	}
 	prev, err := s.v.stores.Readings.LatestReadings(s.ctx, rule.ID, kindUnderlying, sym, s.day, s.day)
 	if err != nil {

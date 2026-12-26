@@ -58,7 +58,8 @@ func (k *keyRunner) preflight(
 		return store.Run{}, true, shared.ErrFenceLost // nothing is written without the fence, not even the start row
 	}
 	why := k.unfillable(ctx, job, day, key, now)
-	if why == "" {
+	// The inputs of a ledger job are judged by its ledger, at the run.
+	if _, ledger := ledgeredOf(job); why == "" && !ledger {
 		var wait bool
 		if why, wait, err = k.inputVerdict(ctx, job, day, key); err != nil {
 			return store.Run{}, true, err

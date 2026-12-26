@@ -1,0 +1,26 @@
+-- rd.work_item_r1
+dataset_id	subject_key	day	state	attempts	next_try_at	deadline	last_try_at	source_reply	first_none_at	last_none_at	input_hash	formula_version
+obs.fx_rate	USDJPY	2026-12-25	pending	0	2026-12-26 10:48:25.915774+08	NULL	NULL		NULL	NULL	NULL	NULL
+-- 最近的 USDJPY 拉取记录
+dataset_id	subject_key	session_day	status	finished_at	usable_n
+obs.fx_rate	USDJPY@1230	2026-12-24	done	2026-12-25 01:30:35.161169+08	1
+obs.fx_rate	USDJPY@1200	2026-12-24	done	2026-12-25 01:00:38.175779+08	1
+obs.fx_rate	USDJPY@1130	2026-12-24	done	2026-12-25 00:46:31.607294+08	1
+obs.fx_rate	USDJPY@1100	2026-12-24	done	2026-12-25 00:15:44.572535+08	1
+obs.fx_rate	USDJPY@1030	2026-12-24	done	2026-12-25 00:15:43.086934+08	1
+obs.fx_rate	USDJPY@1000	2026-12-24	done	2026-12-24 23:12:55.462611+08	1
+obs.fx_rate	USDJPY@0930	2026-12-24	done	2026-12-24 22:30:27.713667+08	1
+obs.fx_rate	USDJPY@0100	2026-12-24	done	2026-12-24 14:00:44.662313+08	1
+-- 调度器日志
+time=2026-12-26T10:45:47.294+08:00 level=WARN msg="job left out" component=ot job=fx_refresh status="broker is not reachable"
+2026/12/26 10:49:53 INFO check done reason=pending woken_by=input next=2026-12-26T03:03:23.409Z duration=3.722966958s planned_days=3 planned_jobs=50 days_checked=3 days_skipped=0 jobs=account_capture,bars_refresh,bars_refresh_jp,book_risk,book_risk_jp,calendar_hours_jp,calendar_hours_us,calendar_refresh,compute_figures,compute_figures_jp,data_check,data_check_jp,dividend_capture,dividend_capture_j
+2026/12/26 11:13:28 INFO check done reason=pending woken_by=retry next=2026-12-26T03:13:16.504Z duration=13.15440525s planned_days=2 planned_jobs=18 days_checked=2 days_skipped=0 jobs=account_capture,bars_refresh,bars_refresh_jp,book_risk,book_risk_jp,calendar_hours_jp,calendar_hours_us,calendar_refresh,compute_figures,compute_figures_jp,data_check,data_check_jp,dividend_capture,dividend_capture_j
+2026/12/26 11:35:47 INFO check done reason=pending woken_by=input next=2026-12-26T03:49:41.326Z duration=2.926132167s planned_days=3 planned_jobs=50 days_checked=3 days_skipped=0 jobs=account_capture,bars_refresh,bars_refresh_jp,book_risk,book_risk_jp,calendar_hours_jp,calendar_hours_us,calendar_refresh,compute_figures,compute_figures_jp,data_check,data_check_jp,dividend_capture,dividend_capture_j
+-- 日历警告
+time=2026-12-26T10:48:30.676+08:00 level=WARN msg="plan the job for the fault alert failed" component=ot job=spot_refresh_jp err="unknown calendar XTKS"
+2026/12/26 10:56:19 WARN calendar XTKS: unknown calendar XTKS, jobs dropped
+time=2026-12-26T10:56:20.978+08:00 level=WARN msg="plan the job for the fault alert failed" component=ot job=fx_intraday err="unknown calendar XTKS"
+time=2026-12-26T10:56:21.083+08:00 level=WARN msg="plan the job for the fault alert failed" component=ot job=spot_refresh_jp err="unknown calendar XTKS"
+-- 日本历史估值失败
+2026/12/26 11:02:56 INFO job run finished job=compute_figures_jp day=2026-09-08 dataset=readings.reading subject=valuation.question|underlying|8766 attempt=1 outcome=failed returned=1 usable=1 duration=36.89625ms error_code=retryable error="computefigures: valuation.question of 8766 on 2026-09-08 is waiting on obs.fundamental_fact|edinet:E03847: the input is missing" reason=upstream_missing
+2026/12/26 11:02:56 INFO job run finished job=compute_figures_jp day=2026-09-08 dataset=readings.reading subject=valuation.question|underlying|9501 attempt=1 outcome=failed returned=1 usable=1 duration=37.248709ms error_code=retryable error="computefigures: valuation.question of 9501 on 2026-09-08 is waiting on obs.fundamental_fact|edinet:E04498: the input is missing" reason=upstream_missing

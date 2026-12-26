@@ -98,7 +98,7 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
   A series without a contract has only this.
 - Gate: every run of these jobs is judged (scheduled, check after a restart, catch-up, recovery). A run that no
   open item allows and that is no pending refresh does not reach the source and logs a WARN. A request the owner
-  forced is not held back; the pass's own requests carry the scope `work`, which is stored with the request, so one
+  forced is not held back; the pass's own requests (forced for the subjects they name) carry the scope `work`, which is stored with the request, so one
   that waits over a restart is still judged. Each job stores its data before the items are written; an item left running whose value is
   stored becomes done at the next pass.
 - Outcomes: a value is done; an answer without the day is "no data"; a broker error that says UNAVAILABLE is a
@@ -106,6 +106,25 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
 - Pass: at the start, at the earliest next time, after each close, at the latest every hour, and when the gateway's
   history is back. It names only the subjects with an item that may run. A series gap on a day without a session
   is asked for with the next session, forced when that day has its value already.
+
+## The ledger alone decides (`cmd/ot/work_verdict.go`, `work_ready.go`, `runner.Ledgered`)
+
+- The runner reads no mark, no gap of the store and no run history to judge a key of these jobs, sets no retry of its
+  own and closes none. It asks the ledger: run, settled, waiting for an input, or later at a given time (rounded up to
+  5 minutes).
+- An input is there when its item is done or confirmed_none; one without an item when its data table has a value.
+  The tables of other datasets (company facts) are read by the job, which says when it waits.
+- A computed item that waits is pending with next_try_at 9999-01-01: no time and no attempt. An input item that
+  becomes done or confirmed_none makes its waiters due.
+  An item whose input settled, or that was reopened, between the judgement and the store stays due.
+- The ledger asks for no company facts. A run of the fundamentals job stores an item for each issuer it asked for and
+  its day, whether or not a figure waits: done when it brings facts, confirmed_none when it ends with no value, or
+  without error and without a fact. Then it makes the waiters due. A failed, refused or cancelled run stores nothing.
+  The answer is one for the whole run: an issuer without a fact beside others with facts reads done.
+- A run under the ledger takes "confirmed to have no value" from the items (confirmed_none), never from the marks.
+- A request of the pass refused with no_key or no_plan counts as a failure of every due item it was for.
+- `ledger.swept` items (done; subject `job|subject`) mark that the ledger was brought up to a day. The first pass of a
+  process reads no stored days of a marked subject without a due item.
 
 ## Computed items (`cmd/ot/work_compute.go`, `work_wake.go`)
 

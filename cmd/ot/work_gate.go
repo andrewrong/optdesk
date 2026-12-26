@@ -101,6 +101,7 @@ func (g gatedJob) runKey(ctx context.Context, day contracts.Day, key contracts.E
 	res := g.Job.Run(barsrefresh.OnRefetch(ctx, func(event contracts.Day) { split = append(split, event) }),
 		day, []contracts.ExpectedKey{key})
 	// The data is stored: the items are written also when the run was cut.
+	noteWritten(ctx, a.subject)
 	cut := ctx.Err() != nil
 	if err := l.settle(context.WithoutCancel(ctx), a, res, cut, split); err != nil {
 		l.host.workWarn("work ledger not written", err)
@@ -125,22 +126,33 @@ func (e ledgerError) Kind() contracts.ErrorKind { return e.kind }
 // MissingInput makes the runner leave a held back key without a retry time (contracts.MissingInputError).
 func (e ledgerError) MissingInput() bool { return e.waits }
 
-// admit judges a run of key for day and marks the items it runs as running. A run is allowed when an open item it
-// fetches may run now, when it is the planned refresh of the day not yet done, or when the owner forced it.
+// admit judges a run of key for day and marks the items it runs as running.
 func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, key contracts.ExpectedKey) (admission, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	a, running, err := l.judgeRun(ctx, g, day, key)
+	if err != nil || a.blocked != nil {
+		return a, err
+	}
+	return a, l.markRunning(ctx, running, runner.RulesOf(g.Job).RunBound)
+}
+
+// judgeRun judges a run of key for day and returns the items it would run. A run is allowed when an open item it
+// fetches may run now, when it is the planned refresh of the day not yet done, or when the owner forced it. The caller
+// holds mu.
+func (l *workLedger) judgeRun(ctx context.Context, g gatedJob, day contracts.Day, key contracts.ExpectedKey,
+) (admission, []workitem.Item, error) {
 	set, ok := l.setOf(g.ID())
 	if !ok {
-		return admission{}, errors.New("no set of " + g.ID())
+		return admission{}, nil, errors.New("no set of " + g.ID())
 	}
 	now := l.host.clk.Now().UTC()
 	a := admission{set: set, subject: key.SubjectKey, day: day, to: day}
-	contracted := set.contracts == nil || slices.Contains(set.subjects, key.SubjectKey)
+	contracted := set.contracts == nil || containsSubject(set, key.SubjectKey)
 	if set.contracts == nil {
 		closed, err := l.closedDay(ctx, set.calendar, now)
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		a.to = min(day, closed)
 	}
@@ -148,13 +160,13 @@ func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, k
 	if contracted {
 		views, err := l.sync(ctx, set, []string{a.subject}, a.to)
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		view = views[a.subject]
 	}
 	rest, err := l.restBefore(ctx, set.calendar, day)
 	if err != nil {
-		return a, err
+		return a, nil, err
 	}
 	covered := view.covered(rest, day)
 	for _, d := range covered {
@@ -165,7 +177,7 @@ func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, k
 	if set.refresh != "" {
 		refresh, err := l.refreshOf(ctx, set.refresh, a.subject, day, contracted, now)
 		if err != nil {
-			return a, err
+			return a, nil, err
 		}
 		a.refresh = refresh
 	}
@@ -179,14 +191,17 @@ func (l *workLedger) admit(ctx context.Context, g gatedJob, day contracts.Day, k
 	}
 	if !manual && len(a.days) == 0 && len(a.pulls) == 0 && a.refresh == nil {
 		a.blocked = blockedResult(set, contracted, view, covered, day)
-		return a, nil
+		return a, nil, nil
 	}
 	running := pulls
 	for _, d := range a.days {
 		running = append(running, view.open[d].Item)
 	}
-	return a, l.markRunning(ctx, running, runner.RulesOf(g.Job).RunBound)
+	return a, running, nil
 }
+
+// containsSubject reports whether the set names the subject.
+func containsSubject(set workSet, subject string) bool { return slices.Contains(set.subjects, subject) }
 
 // pullsToRun are the whole-history pulls a run for day is for: those that may run now, every open one for a run by
 // hand. A run for a day before the event of a pull cannot have pulled what the event changed, so it is not for it.

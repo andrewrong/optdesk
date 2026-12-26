@@ -94,7 +94,7 @@ func (r *runState) verdict(needs []need, code *int, tag func(string) string) (st
 		case n.unreliable:
 			unreliable = &n
 		case !n.lacking:
-		case r.inputMarks()[n.key] == store.StatusNoValue:
+		case r.confirmedAbsent(n.key):
 			absent = &n
 		default:
 			return "", n.key, true
@@ -111,6 +111,28 @@ func (r *runState) verdict(needs []need, code *int, tag func(string) string) (st
 		return stateUnreliable, needs[0].key, true
 	}
 	return "", on, false
+}
+
+// confirmedAbsent is inputAbsent; a failed read is a retryable failure of the run.
+func (r *runState) confirmedAbsent(k contracts.ExpectedKey) bool {
+	absent, err := r.inputAbsent(k)
+	if err != nil {
+		r.failStore(err)
+	}
+	return absent
+}
+
+// inputAbsent says the input is confirmed to have no value: by the ledger of the run, else by the marks of the day.
+func (r *runState) inputAbsent(k contracts.ExpectedKey) (bool, error) {
+	l, ok := ledgerOf(r.ctx)
+	if !ok {
+		return r.inputMarks()[k] == store.StatusNoValue, nil
+	}
+	absent, err := l.ConfirmedNone(r.ctx, r.day, k)
+	if err != nil {
+		return false, fmt.Errorf("computefigures: work ledger: %w", err)
+	}
+	return absent, nil
 }
 
 // inputMarks reads the marks of the day once. A failed read is a retryable failure of the run.

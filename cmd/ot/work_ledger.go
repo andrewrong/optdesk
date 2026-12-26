@@ -33,7 +33,15 @@ type workLedger struct {
 	// mu serializes reading and writing the items: runs of several jobs and the pass work on them.
 	mu sync.Mutex
 
-	state  sync.Mutex
+	state sync.Mutex
+	// passed is set once the process has made a pass; guarded by mu.
+	passed bool
+	// seq counts the changes that may end a wait; moved holds the count at which an input last settled, reopened
+	// that at which a computed item was last set back to pending. All three are guarded by mu.
+
+	seq             uint64
+	moved, reopened map[workitem.Key]uint64
+
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by state
 	// plans are the keys compute_figures planned since the last pass, by job and day; guarded by state.
 	plans map[string][]contracts.ExpectedKey
@@ -143,9 +151,6 @@ func (l *workLedger) sync(ctx context.Context, set workSet, subjects []string, t
 		i, _ := slices.BinarySearch(expected[subject], first)
 		expected[subject] = expected[subject][i:]
 	}
-	if err := l.host.addConfirmed(ctx, set, expected, answered); err != nil {
-		return nil, err
-	}
 	var lacking []workitem.Item
 	for _, subject := range subjects {
 		for _, d := range expected[subject] {
@@ -168,6 +173,9 @@ func (l *workLedger) sync(ctx context.Context, set workSet, subjects []string, t
 		}
 	}
 	views, err := l.judgeOpen(ctx, subjects, expected, valued, open, now)
+	if err == nil {
+		err = l.noteSwept(ctx, set, subjects, to)
+	}
 	if err != nil || !set.history {
 		return views, err
 	}
@@ -274,6 +282,15 @@ func (l *workLedger) judgeOpen(ctx context.Context, subjects []string, expected,
 func (l *workLedger) update(ctx context.Context, items []workitem.Item) error {
 	if len(items) == 0 {
 		return nil
+	}
+	settled := map[workitem.Key]bool{}
+	for _, it := range items {
+		if !computedItem(it) && inputSettled(it) {
+			settled[it.Key] = true
+		}
+	}
+	if err := l.release(ctx, settled); err != nil {
+		return err
 	}
 	if err := l.items.Update(ctx, items); err != nil {
 		return fmt.Errorf("store the work items: %w", err)

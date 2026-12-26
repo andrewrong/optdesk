@@ -122,6 +122,7 @@ func (l *workLedger) reopen(ctx context.Context, keys []contracts.ExpectedKey, d
 			continue
 		}
 		it.Key, it.State, it.Attempts, it.NextTryAt, it.Deadline = key, workitem.StatePending, 0, now, time.Time{}
+		l.noteReopened(key)
 		if err := l.put(ctx, it, found); err != nil {
 			return err
 		}
@@ -192,6 +193,7 @@ func (l *workLedger) computeWants(ctx context.Context) ([]workWant, error) {
 		return nil, nil
 	}
 	now := l.host.clk.Now().UTC()
+	since := l.mark()
 	l.mu.Lock()
 	due, err := l.items.Due(ctx, now, openLimit)
 	l.mu.Unlock()
@@ -217,9 +219,20 @@ func (l *workLedger) computeWants(ctx context.Context) ([]workWant, error) {
 			if err != nil {
 				return nil, err
 			}
-			w := workWant{dataset: readingsDataset, job: job.ID(), day: day, rerun: true}
+			w := workWant{dataset: readingsDataset, job: job.ID(), day: day}
 			for _, k := range keys {
 				if it, ok := left[k.SubjectKey]; ok {
+					ready, err := l.gatesReady(ctx, job, day, k, nil)
+					if err != nil {
+						return nil, err
+					}
+					if !ready {
+						if err := l.park(ctx, job, day, k, since); err != nil {
+							return nil, err
+						}
+						delete(left, k.SubjectKey)
+						continue
+					}
 					w.subjects = append(w.subjects, k.SubjectKey)
 					w.items = append(w.items, it)
 					delete(left, k.SubjectKey)

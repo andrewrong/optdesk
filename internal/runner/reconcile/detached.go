@@ -19,7 +19,7 @@ var _ runner.DetachedReconciler = (*reconciler)(nil)
 // the cursor set, only when every expected key is marked present and no job was launched or held, so a
 // pass that launched runs sets no cursor; a later pass that finds the marks does.
 func (r *reconciler) ReconcileDetached(ctx context.Context, day contracts.Day, spawn runner.Spawn) (err error) {
-	ctx, release, err := r.holdLease(ctx, owner)
+	ctx, release, err := r.holdLease(r.ledgerCheck(ctx), owner)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (r *reconciler) launchDay(ctx context.Context, day contracts.Day, sess dayS
 	if err != nil {
 		return false, err
 	}
-	present, err := r.presentOn(ctx, day)
+	present, err := r.presentFor(ctx, day, p, p.keys)
 	if err != nil {
 		return false, err
 	}

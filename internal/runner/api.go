@@ -331,3 +331,32 @@ func RulesOf(job contracts.Job) JobRules {
 	}
 	return JobRules{}
 }
+
+// LedgerState is what the work ledger says about one key of one day.
+type LedgerState string
+
+const (
+	// LedgerRun: the key may run now.
+	LedgerRun LedgerState = "run"
+	// LedgerSettled: the key is done, confirmed to have no value or given up; nothing more is to be done.
+	LedgerSettled LedgerState = "settled"
+	// LedgerWaiting: the key waits for an input; no time is set for it, the input that settles brings it back.
+	LedgerWaiting LedgerState = "waiting"
+	// LedgerLater: the key is tried again at LedgerVerdict.At.
+	LedgerLater LedgerState = "later"
+)
+
+// LedgerVerdict is the answer of the work ledger for one key; At is set for LedgerLater only.
+type LedgerVerdict struct {
+	State LedgerState
+	At    time.Time
+}
+
+// Ledgered is the optional method set of a job whose keys the work ledger alone decides. The runner judges them by
+// LedgerVerdict: it reads no mark, no gap of the store and no run history for them, waits for none of their inputs,
+// sets no retry of its own and closes none. LedgerCheck returns the context of one check, under which the reads of
+// the ledger are shared by its verdicts and runs.
+type Ledgered interface {
+	LedgerCheck(ctx context.Context) context.Context
+	LedgerVerdict(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) (LedgerVerdict, error)
+}

@@ -25,12 +25,16 @@ type LedgerAsk struct {
 	Asked bool
 }
 
-// InputLedger records which inputs each figure was computed from. Both funcs are required.
+// InputLedger records which inputs each figure was computed from, and says which inputs are not to come. All funcs
+// are required.
 type InputLedger struct {
 	// Judge says whether the figure is to be computed.
 	Judge func(ctx context.Context, ask LedgerAsk) (compute bool, err error)
 	// Computed records that the figure of ask was computed from its inputs.
 	Computed func(ctx context.Context, ask LedgerAsk) error
+	// ConfirmedNone says the input of day is confirmed to have no value. It stands in for the marks of
+	// ComputeStores.Marks, which a run under a ledger does not read.
+	ConfirmedNone func(ctx context.Context, day contracts.Day, input contracts.ExpectedKey) (bool, error)
 }
 
 type ledgerKey struct{}

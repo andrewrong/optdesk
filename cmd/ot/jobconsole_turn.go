@@ -178,6 +178,7 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {
 		return // the request stays running: Start of the next holder of the fence ends it
 	}
+	h.countRefused(ctx, r.Request, out)
 	written := h.finish(ctx, r.ID, out.state, out.reason, out.lines)
 	if !written {
 		return
@@ -190,6 +191,18 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 	defer cancel()
 	if err := h.syncer.SyncKeys(c, day); err != nil {
 		h.warn("console key gap sync failed")
+	}
+}
+
+// countRefused tells the work ledger of a request of its pass that the job refused for want of a plan or a key.
+func (h *consoleHost) countRefused(ctx context.Context, req jobrequest.Request, out outcome) {
+	l := h.workOf()
+	if l == nil || req.Scope != passScope || out.state != jobrequest.StateRefused ||
+		(out.reason != reasonNoKey && out.reason != reasonNoPlan) {
+		return
+	}
+	if err := l.refused(ctx, req.JobID, contracts.Day(req.Day), req.Subjects, out.reason); err != nil {
+		h.workWarn("refused request not counted", err)
 	}
 }
 

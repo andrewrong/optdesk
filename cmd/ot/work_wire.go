@@ -66,6 +66,8 @@ func startWorkLedger(ctx context.Context, a *app, host *consoleHost, cal clock.C
 				out[i] = gatedJob{Job: j, ledger: l}
 			} else if baseIDOf(j.ID()) == jobCompute {
 				out[i] = l.computed(j)
+			} else if j.ID() == jobFundamentals {
+				out[i] = factsJob{Job: j, ledger: l}
 			}
 		}
 		return out

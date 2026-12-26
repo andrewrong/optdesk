@@ -492,3 +492,26 @@ func TestDetachedAndHolderContract(t *testing.T) {
 		t.Fatal("a JobLocks without Holder must not assert to JobLockHolder")
 	}
 }
+
+type fakeLedgered struct{ verdict runner.LedgerVerdict }
+
+type checkKey struct{}
+
+func (f fakeLedgered) LedgerCheck(ctx context.Context) context.Context {
+	return context.WithValue(ctx, checkKey{}, true)
+}
+
+func (f fakeLedgered) LedgerVerdict(context.Context, contracts.Day, contracts.ExpectedKey) (runner.LedgerVerdict, error) {
+	return f.verdict, nil
+}
+
+func TestLedgeredContract(t *testing.T) {
+	t.Parallel()
+	want := runner.LedgerVerdict{State: runner.LedgerLater, At: time.Date(2026, 12, 26, 1, 0, 0, 0, time.UTC)}
+	var l runner.Ledgered = fakeLedgered{want}
+	ctx := l.LedgerCheck(context.Background())
+	got, err := l.LedgerVerdict(ctx, "2026-12-25", contracts.ExpectedKey{DatasetID: "d", SubjectKey: "s"})
+	if err != nil || got != want || ctx.Value(checkKey{}) == nil {
+		t.Fatalf("verdict = %+v, %v; want %+v", got, err, want)
+	}
+}

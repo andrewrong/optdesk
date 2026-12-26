@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -131,7 +132,7 @@ func (r *reconciler) Reconcile(ctx context.Context, day contracts.Day) (err erro
 	defer release(&err)
 
 	r.wake.set(wakeCalc{}, false)
-	ctx = withPlanCache(ctx)
+	ctx = r.ledgerCheck(withPlanCache(ctx))
 	if req := shared.WalkOf(ctx).Request(); req.Targeted && r.memory.ready {
 		return r.pendingCheck(ctx, day, req)
 	}
@@ -328,7 +329,7 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 		return false, err
 	}
 
-	present, err := r.presentOn(ctx, day)
+	present, err := r.presentFor(ctx, day, p, p.keys)
 	if err != nil {
 		return false, err
 	}
@@ -337,7 +338,10 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 	if err != nil {
 		return false, err
 	}
-	if len(due.order) > 0 {
+	if len(due.order) > 0 && slices.ContainsFunc(p.keys, func(k contracts.ExpectedKey) bool {
+		_, ledger := ledgeredOf(p.job[k])
+		return !ledger
+	}) {
 		if err := r.askAfterData(ctx, day, len(present)); err != nil {
 			return false, err
 		}
@@ -346,7 +350,12 @@ func (r *reconciler) reconcileOn(ctx context.Context, day contracts.Day, sess da
 		wake.add(waitEntry{job: p.failed[0].ID(), whole: true, at: r.clk.Now().Add(wakeRetry), reason: wakeForRetry})
 		done = false
 	}
-	if complete && done {
+	// A time of the ledger holds the day open: it is judged again then.
+	later, err := r.noteLedger(ctx, wake, day, p)
+	if err != nil {
+		return false, err
+	}
+	if complete && done && !later {
 		return true, nil
 	}
 	return false, r.noteWake(ctx, wake, day, p, sess, closes)
