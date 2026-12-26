@@ -6,12 +6,27 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { page } from '@/shell/page'
 import { validate, type Payload } from '@/types/data_health_page'
 import { DataCheckBlock } from './DataCheckBlock'
+import { CompletionView } from './CompletionView'
 import { CoverageGrid } from './CoverageGrid'
 import { FailuresTable } from './FailuresTable'
 import { GatewayBlock } from './GatewayBlock'
 import { OptionOpenBlock } from './OptionOpenBlock'
 
+// With a completion block the first screen is that block and every other block is folded away at the bottom.
 export function DataHealthView({ payload }: { payload: Payload }) {
+  if (!payload.completion) return <Records payload={payload} />
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <CompletionView completion={payload.completion} builtAt={payload.built_at} form={payload.form} />
+      <details data-records>
+        <summary className="min-h-11 cursor-pointer py-2 text-base text-muted-foreground">详细记录</summary>
+        <Records payload={payload} />
+      </details>
+    </div>
+  )
+}
+
+function Records({ payload }: { payload: Payload }) {
   return (
     <div className="space-y-4">
       {payload.gateways && payload.gateways.length > 0 ? <GatewayBlock gateways={payload.gateways} /> : null}

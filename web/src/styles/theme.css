@@ -47,6 +47,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warn: var(--warn);
+  --color-ok-fill: var(--ok-fill);
+  --color-warn-fill: var(--warn-fill);
   --color-down: var(--down);
   --color-ok: var(--ok);
   --color-ok-foreground: var(--ok-foreground);
@@ -137,6 +139,8 @@
   --success: #14794a;
   --warn: #8a5a00;
   --down: #b3261e;
+  --ok-fill: #a9d8bf;
+  --warn-fill: #e0a52e;
   --warning: var(--warn);
   --tier-fit: var(--success);
   --tier-fit-soft: var(--ok);
@@ -208,6 +212,8 @@
     --success: #5fd39a;
     --warn: #e8b85a;
     --down: #f08a82;
+    --ok-fill: #2c6a4c;
+    --warn-fill: #e8b85a;
     --warning: var(--warn);
     --tier-fit: var(--success);
     --tier-fit-soft: var(--ok);
