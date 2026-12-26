@@ -12,18 +12,24 @@ import (
 	"github.com/atombender/go-jsonschema/pkg/types"
 	"github.com/jonboulle/clockwork"
 
+	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/compute"
 	"github.com/andrewrong/optdesk/internal/compute/figures"
 	"github.com/andrewrong/optdesk/internal/compute/gonumstats"
 	"github.com/andrewrong/optdesk/internal/compute/own"
 	"github.com/andrewrong/optdesk/internal/compute/rules"
+	"github.com/andrewrong/optdesk/internal/compute/valuation"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/jobs"
 	"github.com/andrewrong/optdesk/internal/jobs/computefigures"
+	"github.com/andrewrong/optdesk/internal/jobs/fundamentals"
 	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
 	"github.com/andrewrong/optdesk/internal/runner"
 	"github.com/andrewrong/optdesk/internal/runner/reconcile"
+	"github.com/andrewrong/optdesk/internal/sources"
 	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
+	"github.com/andrewrong/optdesk/internal/store/fundkey"
 	"github.com/andrewrong/optdesk/internal/store/observationmem"
 	"github.com/andrewrong/optdesk/internal/store/presence"
 	"github.com/andrewrong/optdesk/internal/store/readingkey"
@@ -238,17 +244,24 @@ func (c *cwFigs) MovingAverageGap(id string, s compute.Series, d contracts.Day) 
 type cwBarsJob struct {
 	store *cwStore
 	feed  map[string]map[contracts.Day]string
+	world *cwWorld
 }
 
 func (j cwBarsJob) ID() string { return cwBars }
 
-func (j cwBarsJob) Plan(context.Context, contracts.Day) ([]contracts.ExpectedKey, string, error) {
+func (j cwBarsJob) Plan(_ context.Context, day contracts.Day) ([]contracts.ExpectedKey, string, error) {
+	if j.world != nil && day == j.world.noBarsPlan {
+		return nil, "bars", nil
+	}
 	return []contracts.ExpectedKey{{DatasetID: barsDataset, SubjectKey: "S1"}, {DatasetID: barsDataset, SubjectKey: "S2"}},
 		"bars", nil
 }
 
 func (j cwBarsJob) Run(_ context.Context, _ contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
 	res := contracts.JobResult{}
+	if j.world != nil && j.world.barsFail {
+		return contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "bars: broken"}}
+	}
 	for _, k := range keys {
 		for id, name := range cwNames {
 			if name != k.SubjectKey {
@@ -275,6 +288,16 @@ type cwWorld struct {
 	feed   map[string]map[contracts.Day]string
 	// real is the ledger the processes open instead of items; nil: items.
 	real workitem.Store
+
+	// marks wraps the run ledger the reconciler reads; obs the stored days the work ledger reads.
+	marks func(store.OpsLedger) store.OpsLedger
+	obs   func(observationSource) observationSource
+	gaps  reconcile.GapReader
+	// barsFail answers every run of the bars job with an error; noBarsPlan is a day it plans nothing for.
+	barsFail   bool
+	noBarsPlan contracts.Day
+	// facts adds the valuation step over S1 and the fundamentals job; nil: neither.
+	facts *cwFacts
 
 	host *consoleHost
 	rec  runner.Reconciler
@@ -304,8 +327,13 @@ func newCW(t *testing.T, skip func(subject string, day contracts.Day) bool) *cwW
 func (w *cwWorld) start(t *testing.T) {
 	t.Helper()
 	s := w.store
-	figures, err := computefigures.New(computefigures.ComputeStores{Catalog: s, OptionEod: s, Terms: s, Names: s,
-		SessionDays: s, Series: s, Readings: s, PriceBars: s}, w.figs, rules.New(), own.NewUnits(), own.NewSeriesOps(), w.clk)
+	var marks store.OpsLedger = w.ledger
+	if w.marks != nil {
+		marks = w.marks(w.ledger)
+	}
+	stores := computefigures.ComputeStores{Catalog: s, OptionEod: s, Terms: s, Names: s, SessionDays: s, Series: s,
+		Readings: s, PriceBars: s, Marks: marks}
+	figures, extra, err := w.buildFigures(stores)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +343,12 @@ func (w *cwWorld) start(t *testing.T) {
 	w.host = newConsoleHost(w.queue, &jcLog{}, w.ledger, w.clk, log, w.queue, nil)
 	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{
 		extWorkLedger: workLedgerDeps{
-			openSource: func(context.Context, *app, string) (observationSource, func()) { return w.store, func() {} },
+			openSource: func(context.Context, *app, string) (observationSource, func()) {
+				if w.obs != nil {
+					return w.obs(w.store), func() {}
+				}
+				return w.store, func() {}
+			},
 			openWork: func(context.Context, string) (workitem.Store, error) {
 				if w.real != nil {
 					return keptOpen{w.real}, nil
@@ -326,18 +359,93 @@ func (w *cwWorld) start(t *testing.T) {
 	}}}
 	wrap, stop := startWorkLedger(t.Context(), a, w.host, cal, "dsn")
 	t.Cleanup(stop)
-	current := wrap([]contracts.Job{cwBarsJob{store: w.store, feed: w.feed}, figures})
+	current := wrap(append([]contracts.Job{cwBarsJob{store: w.store, feed: w.feed, world: w}, figures}, extra...))
 	w.jobs = map[string]contracts.Job{}
 	for _, j := range current {
 		w.jobs[j.ID()] = j
 	}
-	rec, bf := reconcile.NewReconciler(w.ledger, nil, cal, w.clk, current, runner.WindowRule{}, nil)
+	rec, bf := reconcile.NewReconciler(marks, nil, cal, w.clk, current, runner.WindowRule{}, nil)
+	if w.gaps != nil {
+		reconcile.WithGapReader(rec, w.gaps)
+		reconcile.WithGapReader(bf, w.gaps)
+	}
 	forcer, ok := bf.(runner.ForceBackfiller)
 	if !ok {
 		t.Fatal("the backfiller cannot force")
 	}
 	w.host.set(current, forcer)
 	w.rec = rec
+}
+
+// buildFigures is compute_figures, with the valuation step and the fundamentals job when the world has facts.
+func (w *cwWorld) buildFigures(stores computefigures.ComputeStores) (contracts.Job, []contracts.Job, error) {
+	units, ops := own.NewUnits(), own.NewSeriesOps()
+	if w.facts == nil {
+		j, err := computefigures.New(stores, w.figs, rules.New(), units, ops, w.clk)
+		return j, nil, err
+	}
+	entry := jobs.WatchEntry{Issuer: cwIssuer, Market: "US", Contract: broker.Contract{Symbol: "S1"}}
+	figures, err := computefigures.NewWithValuation(stores, w.figs, rules.New(), units, ops,
+		computefigures.ValuationDeps{Facts: w.facts, Entries: []jobs.WatchEntry{entry},
+			StandardOf: valuation.StandardOf, BuildFilings: valuation.BuildFilings, Band: valuation.Band,
+			Questions: valuation.Questions, Diagnosis: valuation.Diagnosis}, w.clk)
+	if err != nil {
+		return nil, nil, err
+	}
+	facts, err := fundamentals.New(w.facts, w.facts, []jobs.WatchEntry{entry}, w.clk)
+	return figures, []contracts.Job{facts}, err
+}
+
+const cwIssuer = "cik:0000000001"
+
+// cwFacts is the SEC source and the fact store: what published holds is fetched, what is written is read.
+type cwFacts struct {
+	mu        sync.Mutex
+	published []contracts.FundamentalFact
+	stored    []contracts.FundamentalFact
+	// none answers every fetch with "no value".
+	none bool
+	// down fails every fetch.
+	down bool
+}
+
+type cwNoFacts struct{}
+
+func (cwNoFacts) Error() string             { return "sec: the company files no facts" }
+func (cwNoFacts) Kind() contracts.ErrorKind { return contracts.NoValue }
+
+type cwDown struct{}
+
+func (cwDown) Error() string             { return "sec: status 503" }
+func (cwDown) Kind() contracts.ErrorKind { return contracts.Retryable }
+
+func (f *cwFacts) Fetch(context.Context, sources.FactPlan) ([]contracts.FundamentalFact, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.down {
+		return nil, cwDown{}
+	}
+	if f.none {
+		return nil, cwNoFacts{}
+	}
+	return slices.Clone(f.published), nil
+}
+
+func (f *cwFacts) InsertFacts(_ context.Context, rows []contracts.FundamentalFact) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stored = append(f.stored, rows...)
+	return nil
+}
+
+func (f *cwFacts) UpsertFacts(ctx context.Context, rows []contracts.FundamentalFact, _ string) (fundkey.WriteCount, error) {
+	return fundkey.WriteCount{Written: len(rows)}, f.InsertFacts(ctx, rows)
+}
+
+func (f *cwFacts) FactsFiledBy(context.Context, string, string, contracts.Day) ([]contracts.FundamentalFact, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.stored), nil
 }
 
 func (w *cwWorld) turn(t *testing.T) {

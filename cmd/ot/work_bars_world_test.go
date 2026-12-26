@@ -41,14 +41,25 @@ const (
 type bwCalendar struct {
 	fwCalendar
 	last contracts.Day
+	// usHoliday is a day the New York calendar alone has no session.
+	usHoliday contracts.Day
 }
 
 func (c bwCalendar) Session(ctx context.Context, id string, day contracts.Day) (clock.Session, error) {
 	s, err := c.fwCalendar.Session(ctx, id, day)
-	if c.last != "" && day > c.last {
+	if (c.last != "" && day > c.last) || (id == calUS && day == c.usHoliday) {
 		s = clock.Session{CalendarID: id, Day: day}
 	}
 	return s, err
+}
+
+func (c bwCalendar) NextSession(ctx context.Context, id string, day contracts.Day) (clock.Session, error) {
+	for d := addDays(day, 1); ; d = addDays(d, 1) {
+		s, err := c.Session(ctx, id, d)
+		if err != nil || s.IsSession || (c.last != "" && d > addDays(c.last, 30)) {
+			return s, err
+		}
+	}
 }
 
 // bwStore is fwStore with the subject of every instrument id.
@@ -153,6 +164,9 @@ type bwWorld struct {
 	// ids are the instrument ids of the subjects.
 	ids map[string]int64
 
+	// obs wraps the stored days the work ledger reads.
+	obs func(observationSource) observationSource
+
 	host *consoleHost
 	rec  runner.Reconciler
 	jobs map[string]contracts.Job
@@ -252,8 +266,13 @@ func (w *bwWorld) start(t *testing.T) {
 	w.host = newConsoleHost(w.queue, &jcLog{}, w.ledger, w.clk, log, w.queue, nil)
 	a := &app{log: log, getenv: func(string) string { return "" }, deps: deps{ext: map[string]any{
 		extWorkLedger: workLedgerDeps{
-			openWork:   func(context.Context, string) (workitem.Store, error) { return w.items, nil },
-			openSource: func(context.Context, *app, string) (observationSource, func()) { return w.store, func() {} },
+			openWork: func(context.Context, string) (workitem.Store, error) { return w.items, nil },
+			openSource: func(context.Context, *app, string) (observationSource, func()) {
+				if w.obs != nil {
+					return w.obs(w.store), func() {}
+				}
+				return w.store, func() {}
+			},
 		},
 	}}}
 	wrap, stop := startWorkLedger(t.Context(), a, w.host, cal, "dsn")

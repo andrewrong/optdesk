@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
-	"github.com/andrewrong/optdesk/internal/store"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/presence"
 )
@@ -146,22 +145,6 @@ func (h *consoleHost) resolve(ctx context.Context, set workSet, today contracts.
 		}
 	}
 	return set, true, nil
-}
-
-// force reports whether a want needs a forced run: the gaps of the store override the run ledger, which would skip a
-// key it marks present also when its days are lost. A forced run re-runs the present keys the request names and no
-// other, and it is asked only when a wanted key is marked.
-func (h *consoleHost) force(ctx context.Context, w workWant) (bool, error) {
-	present, err := h.ledger.Present(ctx, w.day)
-	if err != nil {
-		return false, fmt.Errorf("read the marks of %s: %w", w.day, err)
-	}
-	for _, subject := range w.subjects {
-		if present[contracts.ExpectedKey{DatasetID: w.dataset, SubjectKey: subject}] == store.StatusPresent {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 // earliest is the earlier of two times, a zero time counting as none.

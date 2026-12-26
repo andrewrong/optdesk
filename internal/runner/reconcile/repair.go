@@ -69,6 +69,9 @@ func (r *reconciler) repairStaleMarks(ctx context.Context, cur store.Cursor, upT
 
 // repairDay unmarks the stale keys of one day and returns how many it took back.
 func (r *reconciler) repairDay(ctx context.Context, un presentUnmarker, day contracts.Day, sess daySessions) (int, error) {
+	if r.onlyLedgerJobs() {
+		return 0, nil
+	}
 	present, err := r.ledger.Present(ctx, day)
 	if err != nil || len(present) == 0 {
 		return 0, err
@@ -83,6 +86,9 @@ func (r *reconciler) repairDay(ctx context.Context, un presentUnmarker, day cont
 	}
 	n := 0
 	for k, st := range present {
+		if _, ledger := ledgeredOf(p.job[k]); ledger {
+			continue
+		}
 		rc, ok := p.job[k].(rowCounter)
 		if !ok || (st == store.StatusNoValue && cappedEmpty(runs, k)) {
 			continue

@@ -116,11 +116,7 @@ func (r *reconciler) dayState(
 	if err != nil {
 		return nil, nil, err
 	}
-	byKey := map[contracts.ExpectedKey][]store.Run{}
-	for _, run := range runs {
-		byKey[run.Key] = append(byKey[run.Key], run)
-	}
-	return present, byKey, nil
+	return present, runsByKey(runs), nil
 }
 
 // backfillPlan validates the day, then writes what it lacks: the windows of the datasets that
@@ -325,6 +321,9 @@ func (r *reconciler) backfillKey(
 	if err != nil {
 		return rec, "", err
 	}
+	if _, ledger := ledgeredOf(job); ledger {
+		return rec, statusOfRun(rec), nil // no mark is read back for a ledger key
+	}
 	present, err := r.presentAfterRun(ctx, day, rec)
 	if err != nil {
 		return rec, "", err
@@ -334,4 +333,12 @@ func (r *reconciler) backfillKey(
 		return rec, "", nil
 	}
 	return rec, status, nil
+}
+
+func runsByKey(runs []store.Run) map[contracts.ExpectedKey][]store.Run {
+	byKey := map[contracts.ExpectedKey][]store.Run{}
+	for _, run := range runs {
+		byKey[run.Key] = append(byKey[run.Key], run)
+	}
+	return byKey
 }

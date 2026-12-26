@@ -24,8 +24,41 @@ func (c computedJob) Run(ctx context.Context, day contracts.Day, keys []contract
 	ledger := computefigures.InputLedger{
 		Judge:    func(ctx context.Context, ask computefigures.LedgerAsk) (bool, error) { return c.ledger.judge(ctx, ask) },
 		Computed: func(ctx context.Context, ask computefigures.LedgerAsk) error { return c.ledger.computedAs(ctx, ask) },
+		ConfirmedNone: func(ctx context.Context, day contracts.Day, in contracts.ExpectedKey) (bool, error) {
+			return c.ledger.confirmedNone(ctx, day, in)
+		},
 	}
-	return c.Job.Run(computefigures.WithInputLedger(ctx, ledger), day, keys)
+	ctx = computefigures.WithInputLedger(ctx, ledger)
+	var out contracts.JobResult
+	for _, k := range keys {
+		res := c.runFigure(ctx, day, k)
+		out.Returned += res.Returned
+		out.Usable += res.Usable
+		if res.Err != nil && (out.Err == nil || (out.Err.Kind() != contracts.Retryable && res.Err.Kind() == contracts.Retryable)) {
+			out.Err = res.Err
+		}
+	}
+	return out
+}
+
+// runFigure runs one figure. One whose gates are not there is not run, and one the job says waits for an input is
+// parked: neither gets a time to try again.
+func (c computedJob) runFigure(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) contracts.JobResult {
+	l := c.ledger
+	since := l.mark()
+	ready, err := l.gatesReady(ctx, c.Job, day, key, nil)
+	res := contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: the figure waits for its input", waits: true}}
+	if err == nil && ready {
+		res = c.Job.Run(ctx, day, []contracts.ExpectedKey{key})
+	}
+	if missing, ok := res.Err.(contracts.MissingInputError); err == nil && ok && missing.MissingInput() {
+		err = l.park(ctx, c.Job, day, key, since)
+	}
+	if err != nil {
+		l.host.workWarn("work ledger not written", err)
+		return contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: not written"}}
+	}
+	return res
 }
 
 // computedPostJob is a computedJob whose job has a postcondition, which it forwards.
@@ -96,6 +129,9 @@ func (l *workLedger) computedAs(ctx context.Context, ask computefigures.LedgerAs
 	}
 	it.Attempts = 0
 	v := workitem.Decide(it, workitem.Facts{Now: now, InputHash: ask.Hash, FormulaVersion: ask.Version, HasValue: true})
+	if err := l.release(ctx, map[workitem.Key]bool{v.Item.Key: true}); err != nil {
+		return err
+	}
 	return l.put(ctx, v.Item, found)
 }
 

@@ -31,8 +31,6 @@ type workWant struct {
 	job      string
 	day      contracts.Day
 	subjects []string
-	// rerun forces the run: day has its value already and is asked for an older day or a history pull.
-	rerun bool
 	// items are the computed items the request is for.
 	items []workitem.Item
 }
@@ -102,6 +100,7 @@ func (h *consoleHost) workTurn(ctx context.Context) {
 // pass asks for the open items that may run. It returns the earliest time after now at which there may be more, zero
 // when none is before the ordinary next pass.
 func (l *workLedger) pass(ctx context.Context) (time.Time, error) {
+	ctx = withSharedViews(ctx)
 	now := l.host.clk.Now().UTC()
 	var wake time.Time
 	l.forgetPlans()
@@ -133,22 +132,26 @@ func (l *workLedger) pass(ctx context.Context) (time.Time, error) {
 			continue
 		}
 		l.mu.Lock()
-		views, err := l.sync(ctx, set, set.subjects, due)
+		views, loud, rest, err := l.bringUp(ctx, set, due)
 		l.mu.Unlock()
 		if err != nil {
 			return wake, err
 		}
-		byDay, rerun, at, err := l.daysToAsk(ctx, set, views, due, now)
+		wake = earliest(wake, rest)
+		set.subjects = loud
+		byDay, at, err := l.daysToAsk(ctx, set, views, due, now)
 		if err != nil {
 			return wake, err
 		}
 		wake = earliest(wake, at)
 		for day, subjects := range byDay {
 			slices.Sort(subjects)
-			wants = append(wants, workWant{dataset: set.dataset, job: set.job, day: day, subjects: slices.Compact(subjects),
-				rerun: rerun[day]})
+			wants = append(wants, workWant{dataset: set.dataset, job: set.job, day: day, subjects: slices.Compact(subjects)})
 		}
 	}
+	l.mu.Lock()
+	l.passed = true
+	l.mu.Unlock()
 	asked, left, err := l.send(ctx, wants)
 	if left {
 		wake = earliest(wake, now.Add(catchUpEvery))
@@ -158,30 +161,58 @@ func (l *workLedger) pass(ctx context.Context) (time.Time, error) {
 	return earliest(wake, at), errors.Join(err, markErr)
 }
 
-// daysToAsk are the subjects of the set to ask for by the day of the request, and the days whose run is forced
-// because they have their value already. wake is the earliest next time of an item after now, zero when none waits.
+// bringUp syncs the subjects of the set that the stores have something to tell about, and returns them with their
+// views; rest is the earliest next time of an item of the others. The caller holds mu.
+func (l *workLedger) bringUp(ctx context.Context, set workSet, due contracts.Day,
+) (views map[string]*subjectView, loud []string, rest time.Time, err error) {
+	open, err := l.openBySubject(ctx, set, set.subjects)
+	if err != nil {
+		return nil, nil, rest, err
+	}
+	for _, subject := range set.subjects {
+		// Only the first pass of a process leaves the stores unread: a later one looks for values that were lost.
+		quiet := false
+		if !l.passed {
+			if quiet, err = l.quiet(ctx, set, subject, due, open[subject]); err != nil {
+				return nil, nil, rest, err
+			}
+		}
+		if !quiet {
+			loud = append(loud, subject)
+			continue
+		}
+		for _, it := range open[subject] {
+			rest = earliest(rest, it.NextTryAt)
+		}
+	}
+	if len(loud) == 0 {
+		return nil, nil, rest, nil
+	}
+	views, err = l.sync(ctx, set, loud, due)
+	return views, loud, rest, err
+}
+
+// daysToAsk are the subjects of the set to ask for by the day of the request. wake is the earliest next time of an
+// item after now, zero when none waits.
 func (l *workLedger) daysToAsk(ctx context.Context, set workSet, views map[string]*subjectView, due contracts.Day,
 	now time.Time,
-) (byDay map[contracts.Day][]string, rerun map[contracts.Day]bool, wake time.Time, err error) {
-	byDay, rerun = map[contracts.Day][]string{}, map[contracts.Day]bool{}
+) (byDay map[contracts.Day][]string, wake time.Time, err error) {
+	byDay = map[contracts.Day][]string{}
 	for _, subject := range set.subjects {
 		view := views[subject]
 		wake = earliest(wake, view.nextAfter(now))
 		if view.pullMayRun(due) {
 			byDay[due] = append(byDay[due], subject)
-			rerun[due] = rerun[due] || view.hasValue(due)
 		}
 		for _, end := range runEnds(view, set.span) {
 			day, err := l.read.requestDay(ctx, set, end)
 			if err != nil {
-				return nil, nil, wake, err
+				return nil, wake, err
 			}
 			byDay[day] = append(byDay[day], subject)
-			// The next session after a holiday may have its value: the backfiller skips it unless forced.
-			rerun[day] = rerun[day] || (day != end && view.hasValue(day))
 		}
 	}
-	return byDay, rerun, wake, nil
+	return byDay, wake, nil
 }
 
 // nextAfter is the earliest next time after now of an open item of the subject, zero when there is none.
@@ -230,11 +261,7 @@ func (l *workLedger) send(ctx context.Context, wants []workWant) (asked []workit
 	}
 	slices.Reverse(wants)
 	for _, w := range wants {
-		force, err := h.force(ctx, w)
-		if err != nil {
-			return asked, left, err
-		}
-		res, err := h.post.Enqueue(ctx, jobrequest.Request{JobID: w.job, Day: string(w.day), Force: force || w.rerun, Scope: passScope,
+		res, err := h.post.Enqueue(ctx, jobrequest.Request{JobID: w.job, Day: string(w.day), Force: true, Scope: passScope,
 			Subjects: w.subjects})
 		if err != nil {
 			return asked, left, fmt.Errorf("request %s of %s: %w", w.job, w.day, err)

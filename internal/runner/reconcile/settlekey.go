@@ -8,9 +8,9 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
-// Settle marks key of day as having no value when the day expects it and it has no mark: whoever keeps the books of
-// its source gave it up, or confirmed there is none, so no run of it will mark it. What waits for it is woken. A
-// reconciler not built by this package is left alone.
+// Settle marks key of day as having no value when the day expects it: whoever keeps the books of its source gave
+// it up, or confirmed there is none, so no run of it will mark it. What waits for it is woken. No mark is read: an
+// item the books have ended has no value. A reconciler not built by this package is left alone.
 func Settle(ctx context.Context, rec any, day contracts.Day, key contracts.ExpectedKey) error {
 	r, ok := rec.(*reconciler)
 	if !ok {
@@ -20,11 +20,7 @@ func Settle(ctx context.Context, rec any, day contracts.Day, key contracts.Expec
 	if err != nil {
 		return fmt.Errorf("settle %s of %s: %w", key.DatasetID, day, err)
 	}
-	present, err := r.ledger.Present(ctx, day)
-	if err != nil {
-		return fmt.Errorf("settle %s of %s: %w", key.DatasetID, day, err)
-	}
-	if _, marked := present[key]; marked || !containsKey(expected, key) {
+	if !containsKey(expected, key) {
 		return nil
 	}
 	if err := r.ledger.MarkPresent(ctx, day, key, store.StatusNoValue); err != nil {

@@ -40,6 +40,9 @@ const wlDay = contracts.Day("2026-12-24")
 type wlItems struct {
 	mu    sync.Mutex
 	items map[workitem.Key]workitem.Item
+	// onGet runs once, after the next read of the item of onGetKey has its answer.
+	onGet    func()
+	onGetKey workitem.Key
 }
 
 func (s *wlItems) Insert(_ context.Context, items []workitem.Item) (int, error) {
@@ -69,8 +72,17 @@ func (s *wlItems) Update(_ context.Context, items []workitem.Item) error {
 
 func (s *wlItems) Get(_ context.Context, key workitem.Key) (workitem.Item, bool, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	it, ok := s.items[key]
+	hook := s.onGet
+	if hook != nil && key == s.onGetKey {
+		s.onGet = nil
+	} else {
+		hook = nil
+	}
+	s.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	return it, ok, nil
 }
 

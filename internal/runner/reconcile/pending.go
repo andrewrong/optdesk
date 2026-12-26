@@ -334,7 +334,7 @@ func (r *reconciler) checkJobs(
 	if err != nil {
 		return nil, err
 	}
-	present, err := r.presentOn(ctx, day)
+	present, err := r.presentFor(ctx, day, p, p.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,15 @@ func (r *reconciler) checkJobs(
 		return nil, err
 	}
 	wake := wakeCalc{start: start}
-	if err := r.askAfterData(ctx, day, len(present)); err != nil {
+	if slices.ContainsFunc(p.keys, func(k contracts.ExpectedKey) bool {
+		_, ledger := ledgeredOf(p.job[k])
+		return !ledger
+	}) {
+		if err := r.askAfterData(ctx, day, len(present)); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := r.noteLedger(ctx, &wake, day, p); err != nil {
 		return nil, err
 	}
 	more, failed, err := part.unstoredKeys(ctx, day, sess)

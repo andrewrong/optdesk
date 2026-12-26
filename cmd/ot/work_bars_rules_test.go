@@ -8,8 +8,8 @@ import (
 	"github.com/andrewrong/optdesk/internal/store"
 )
 
-// A day the run ledger confirmed without value gets no item; the same day of another stock is asked for.
-func TestConfirmedNoValueBarIsNotAsked(t *testing.T) {
+// A mark of the run ledger is no answer for the work ledger: a day without a value and without an item is asked for.
+func TestMarkedNoValueBarIsAskedByTheLedger(t *testing.T) {
 	t.Parallel()
 	const day = contracts.Day("2026-12-16")
 	confirmed, lacking := fwSubject(fwConID), fwSubject(fwConID+1)
@@ -24,7 +24,7 @@ func TestConfirmedNoValueBarIsNotAsked(t *testing.T) {
 	w.start(t)
 	w.turn(t)
 
-	if got, want := w.requestLines(), []string{"bars_refresh " + string(day) + " " + lacking}; !slices.Equal(got, want) {
+	if got, want := w.requestLines(), []string{"bars_refresh " + string(day) + " " + confirmed + "," + lacking}; !slices.Equal(got, want) {
 		t.Fatalf("requests %v, want %v", got, want)
 	}
 }

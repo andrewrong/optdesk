@@ -70,15 +70,21 @@ func (r *reconciler) NextWake() (at time.Time, reason string, ok bool) {
 
 // noteWake adds to w what the missing keys of the day wait for, after the runs of the walk on it.
 func (r *reconciler) noteWake(ctx context.Context, w *wakeCalc, day contracts.Day, p plan, sess daySessions, closes map[string]time.Time) error {
-	present, byKey, err := r.dayState(ctx, day)
+	// The keys judged here are not of ledger jobs, and neither are the marks read for them needed without one.
+	present, err := r.marksIfAny(ctx, day, p)
 	if err != nil {
 		return err
 	}
+	runs, err := r.ledger.Runs(ctx, day)
+	if err != nil {
+		return err
+	}
+	byKey := runsByKey(runs)
 	now := r.clk.Now()
 	// The gate is asked once per job, as reconcileKeys does: it reads the ledger.
 	leaves := map[string]bool{}
 	for _, k := range p.keys {
-		if _, ok := present[k]; ok {
+		if !waitedFor(p, present, k) {
 			continue
 		}
 		job := p.job[k]

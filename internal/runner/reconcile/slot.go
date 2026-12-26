@@ -13,7 +13,7 @@ import (
 // the due missing keys of each as ReconcileDetached does, and returns without waiting for them. It walks no other
 // day and neither reads the cursor nor writes the expected keys, which a plan of a part of the jobs would cut.
 func (r *reconciler) CheckSlot(ctx context.Context, day contracts.Day, jobIDs []string, spawn runner.Spawn) (err error) {
-	ctx, release, err := r.holdLease(ctx, owner)
+	ctx, release, err := r.holdLease(r.ledgerCheck(ctx), owner)
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func (r *reconciler) CheckSlot(ctx context.Context, day contracts.Day, jobIDs []
 	if err != nil {
 		return err
 	}
-	present, err := r.presentOn(ctx, day)
+	present, err := r.presentFor(ctx, day, p, p.keys)
 	if err != nil {
 		return err
 	}
