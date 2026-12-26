@@ -273,3 +273,52 @@ func TestReaskReopens(t *testing.T) {
 		}
 	}
 }
+
+func TestItemPastDeadlineIsSettled(t *testing.T) {
+	t.Parallel()
+	// covers: A6
+	cutoff := now.Add(2 * time.Hour)
+	hourly := []time.Duration{time.Hour, time.Hour}
+	after := cutoff.Add(time.Minute)
+
+	t.Run("an open item past its cutoff is given up with the reason", func(t *testing.T) {
+		t.Parallel()
+		for _, state := range []workitem.State{workitem.StatePending, workitem.StateRetry, workitem.StateRunning} {
+			it := item(state)
+			it.SourceReply = "gateway down"
+			got := workitem.Decide(it, workitem.Facts{Now: after, Cutoff: cutoff})
+			if got.Item.State != workitem.StateGivenUp || got.Run || got.Done || !got.Item.NextTryAt.IsZero() {
+				t.Fatalf("%s: got %+v, want given up", state, got)
+			}
+			if reply := got.Item.SourceReply; !strings.Contains(reply, "deadline") || !strings.Contains(reply, "gateway down") {
+				t.Fatalf("%s: reason %q; want the deadline and the last answer", state, reply)
+			}
+		}
+	})
+	t.Run("a value counts after the cutoff too", func(t *testing.T) {
+		t.Parallel()
+		got := workitem.Decide(item(workitem.StateGivenUp), workitem.Facts{Now: after, Cutoff: cutoff, HasValue: true})
+		if got.Item.State != workitem.StateDone {
+			t.Fatalf("state %q, want done", got.Item.State)
+		}
+	})
+	t.Run("its own waits, never beyond the cutoff", func(t *testing.T) {
+		t.Parallel()
+		f := workitem.Facts{Now: now, Cutoff: cutoff, Waits: hourly, Outcome: workitem.OutcomeFailed, Reply: "x"}
+		it := item(workitem.StateRunning)
+		for _, want := range []time.Time{now.Add(time.Hour), now.Add(time.Hour)} {
+			got := workitem.Decide(it, f)
+			if got.Item.State != workitem.StateRetry || !got.Item.NextTryAt.Equal(want) {
+				t.Fatalf("got %+v, want retry at %v", got.Item, want)
+			}
+			it = got.Item
+		}
+		if got := workitem.Decide(it, f); got.Item.State != workitem.StateGivenUp {
+			t.Fatalf("state %q after the third failure, want given up", got.Item.State)
+		}
+		f.Now = cutoff.Add(-10 * time.Minute)
+		if got := workitem.Decide(item(workitem.StateRunning), f); !got.Item.NextTryAt.Equal(cutoff) {
+			t.Fatalf("next try %v, want the cutoff %v", got.Item.NextTryAt, cutoff)
+		}
+	})
+}

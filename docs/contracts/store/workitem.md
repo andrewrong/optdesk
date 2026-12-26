@@ -2,7 +2,8 @@
 
 One row per (dataset_id, subject_key, day) says what is left to do for that item: a finished item is not touched
 again, an unfinished one is retried by its count, and a restart reads only this ledger. `ot scheduler` uses it for
-`fred_series`, `iv_history`, `bars_refresh` (both for every market), `fx_refresh` and `compute_figures` (every market).
+`fred_series`, `iv_history`, `bars_refresh` (both for every market), `fx_refresh`, `compute_figures` (every market) and
+the account jobs `account_capture`, `position_marks` (every market), `statement_capture` and `option_ledger`.
 
 Types and `Store` are declared in `internal/store/workitemapi` and re-exported by `internal/store/workitem`, which
 holds the rules; the implementation is `internal/store/workitempg`. Only ot_runner writes (INSERT, UPDATE);
@@ -75,6 +76,11 @@ reopen a finished item, due now.
 
 A running time-out is not counted as a failure, so a restart costs an item nothing.
 
+7. A kind of item may have waits of its own (`Facts.Waits`), and a cutoff (`Facts.Cutoff`). An open item whose cutoff
+   has come is given up, and `source_reply` says so with the last answer; a run within its own deadline is not cut off.
+   A next time never lies beyond the cutoff. A value found later still makes the item done. The cutoff is not stored:
+   it follows from the job and the day.
+
 All the waits are trial values, written in one place (`internal/store/workitem/decide.go`).
 
 ## Use by `ot scheduler` (`cmd/ot/work_ledger.go`, `work_gate.go`, `work_pass.go`)
@@ -143,3 +149,29 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
   item was written meanwhile: an item it does not compute waits 1 hour, 4 hours, 1 day and is then given up. An item no job plans any more is done.
 - The cell catch-up asks `compute_figures` for no day while the ledger is on; the manual repair and forced runs stay.
   A forced run by hand computes a figure only when its inputs differ.
+
+## The account jobs (`cmd/ot/work_days.go`)
+
+One item for each session of the job's calendar and subject, due at the close plus the offset of the job. A day without
+a session has none.
+
+| job | dataset of the items | subjects | obtained when | after a failure | cutoff |
+|---|---|---|---|---|---|
+| `account_capture` | `account.capture` | `daily` | every gateway account has a capture of the day, of any source | 1 h, 1 h (three tries) | end of the day in New York |
+| `position_marks`, `_jp` | `account.position_mark`, `.jp` | `daily` | every position of the market has a mark row and one has a price; a run without an error | 1 h, 1 h | end of the day in the market's zone |
+| `statement_capture` | `account.capture` | each account | the account has a capture of the day | 1 h, 4 h, 1 d | none |
+| `option_ledger` | `optionledger.flex_trade_row` | each account | the ok fetches reach the day; a run without an error | 1 h, 4 h, 1 d | none |
+
+- A run without an error that stores nothing of the day ("not ready yet") counts as a failure, not as "no data".
+- `ledger.started` (done, subject the job) holds in `source_reply` the first session the ledger keeps items of: the
+  newest one due when the ledger first saw the job, or the day after it when that day was over with nothing stored.
+  A day stored already gets a done item and is not asked for.
+- After a run of one of these jobs the items of the others are judged again: a statement settles the snapshot item of
+  its day, also one given up.
+- The requests of one day are queued with `option_ledger` first (`statement_capture` reads the sections it stores) and
+  `position_marks` last (it reads the captures). The runner gives a named ledger job the keys it
+  plans also when another job of the day's plan holds them.
+- The order of the queue does not serialize the runs, so a `statement_capture` item of a day also waits, using no try,
+  while the `option_ledger` items of that day are running or due: the pass does not ask for it and the gate blocks a run
+  of it. A run the owner forced waits only for a running one.
+- The catch-up pass, the weekly scan and the gap syncer leave these datasets.

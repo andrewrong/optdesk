@@ -206,6 +206,7 @@ func runScheduler(ctx, runCtx context.Context, proc *schedProcess, fence store.F
 	syncers := gapSyncersOf(d)
 	host, closeConsole := openConsoleHost(ctx, a, cfg.runnerDSN, cfg.pagesDSN, syncers.Keys, w.ledger, sl, fw)
 	defer closeConsole()
+	syncers.SetLedger(host)
 	locks := shared.NewJobLocks() // one set for every build, so a swap keeps the locks of a run in flight
 	giveHostLocks(host, locks)
 	if host != nil {

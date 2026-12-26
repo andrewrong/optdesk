@@ -51,6 +51,8 @@ type gapSyncer struct {
 	checked string
 	// paused is the left-out reason that writes no job gap (WithPausedReason).
 	paused string
+	// ledger, when set, says which datasets the work ledger keeps (WithLedgerDatasets).
+	ledger func(datasetID string) bool
 }
 
 // gapNotBackfillable is the reason of a gap of a today-only dataset on a past day: it is recorded, never requested,
@@ -71,6 +73,14 @@ func WithGapReader(s any, r shared.GapReader) {
 func WithFinalDatasets(s any, final func(datasetID string) bool) {
 	if g, ok := s.(*gapSyncer); ok && final != nil {
 		g.final = final
+	}
+}
+
+// WithLedgerDatasets tells a gap syncer built by this package which datasets the work ledger keeps: it judges none of
+// their keys expired or missing, so it opens no gap for them. A nil func, or any other value, leaves it unchanged.
+func WithLedgerDatasets(s any, kept func(datasetID string) bool) {
+	if g, ok := s.(*gapSyncer); ok && kept != nil {
+		g.ledger = kept
 	}
 }
 
@@ -301,6 +311,9 @@ func (g *gapSyncer) keyGaps(
 	closeAt := map[string]closeInfo{}
 	want := map[string]string{}
 	for _, k := range keys {
+		if g.ledger != nil && g.ledger(k.DatasetID) {
+			continue
+		}
 		ci, ok := closeAt[k.DatasetID]
 		if !ok {
 			var err error

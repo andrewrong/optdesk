@@ -29,6 +29,8 @@ type workLedger struct {
 	// read reads the calendar and the stored days. It runs no pass.
 	read *ledgerReader
 	sets []workSet
+	// days are the account jobs (work_days.go); guarded by state.
+	days []*daySet
 
 	// mu serializes reading and writing the items: runs of several jobs and the pass work on them.
 	mu sync.Mutex
@@ -53,12 +55,15 @@ func (l *workLedger) owns(job string) bool {
 		return false
 	}
 	_, has := l.setOf(job)
+	if _, day := l.daySetOf(job); day {
+		return true
+	}
 	return has || job == jobFredSeries || baseIDOf(job) == jobIvHistory || baseIDOf(job) == jobCompute
 }
 
 // keeps reports whether the ledger finds every gap of the dataset, so that no other pass looks for them.
 func (l *workLedger) keeps(dataset string) bool {
-	return l != nil && (dataset == barsDataset || dataset == fxDataset) &&
+	return l.keepsDays(dataset) || l != nil && (dataset == barsDataset || dataset == fxDataset) &&
 		slices.ContainsFunc(l.sets, func(s workSet) bool { return s.dataset == dataset })
 }
 

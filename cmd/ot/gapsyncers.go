@@ -23,6 +23,8 @@ type gapSyncers struct {
 	reader reconcile.GapReader // a *lateGapReader; held as the interface so no concrete type of ot is handed to sched
 	late   *lateGapReader
 	fault  *faultSlot // the immediate error alert both syncers run after a sync; SetFaultAlerter fills it
+	// host tells which datasets the work ledger keeps; nil: none.
+	host *consoleHost
 }
 
 func newGapSyncers(full func(store.OpsLedger, store.SchedulerLedger, clockwork.Clock) runner.GapSyncer, keys runner.NewKeyGapSyncerFunc) *gapSyncers {
@@ -36,11 +38,21 @@ func (g *gapSyncers) SetReader(r reconcile.GapReader) { g.late.set(r) }
 // SetFaultAlerter gives every syncer built by g, before or after this call, the alerter of failed runs.
 func (g *gapSyncers) SetFaultAlerter(f *faultAlerter) { g.fault.set(f) }
 
+// SetLedger gives the syncers the console host whose work ledger keeps some datasets: they open no gap for those.
+func (g *gapSyncers) SetLedger(h *consoleHost) { g.host = h }
+
+// ledgerKeeps reports whether an account job of the work ledger keeps the dataset. It is asked at each sync: the
+// ledger is built after the syncers.
+func (g *gapSyncers) ledgerKeeps(dataset string) bool {
+	return g.host != nil && g.host.workOf().keepsDays(dataset)
+}
+
 // Full builds the scheduler's syncer. Its recheck of old gaps leaves out the datasets that cannot be filled for a past
 // day (finalDataset).
 func (g *gapSyncers) Full(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.GapSyncer {
 	s := g.full(ops, sl, clk)
 	sched.WithGapReader(s, g.reader)
+	sched.WithLedgerDatasets(s, g.ledgerKeeps)
 	sched.WithFinalDatasets(s, finalDataset)
 	sched.WithPausedReason(s, reasonBrokerDown)
 	return faultSyncer{full: s, ops: ops, alert: g.fault}
@@ -50,6 +62,7 @@ func (g *gapSyncers) Full(ops store.OpsLedger, sl store.SchedulerLedger, clk clo
 func (g *gapSyncers) Keys(ops store.OpsLedger, sl store.SchedulerLedger, clk clockwork.Clock) runner.KeyGapSyncer {
 	s := g.keys(ops, sl, clk)
 	sched.WithGapReader(s, g.reader)
+	sched.WithLedgerDatasets(s, g.ledgerKeeps)
 	return faultSyncer{keys: s, ops: ops, alert: g.fault}
 }
 

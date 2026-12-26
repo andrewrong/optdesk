@@ -111,6 +111,8 @@ func (l *workLedger) pass(ctx context.Context) (time.Time, error) {
 		wants = nil
 		wake = now.Add(catchUpEvery)
 	}
+	account, at := l.dayWants(ctx, now)
+	wants, wake = append(wants, account...), earliest(wake, at)
 	for _, declared := range l.sets {
 		set, built, err := l.host.resolve(ctx, declared, utcDay(now))
 		if err != nil {
@@ -260,6 +262,8 @@ func (l *workLedger) send(ctx context.Context, wants []workWant) (asked []workit
 		wants, left = wants[:passCap], true
 	}
 	slices.Reverse(wants)
+	// The jobs of a day that read what another one stores are queued after it.
+	slices.SortStableFunc(wants, func(a, b workWant) int { return cmp.Or(cmp.Compare(a.day, b.day), readersLast(a, b)) })
 	for _, w := range wants {
 		res, err := h.post.Enqueue(ctx, jobrequest.Request{JobID: w.job, Day: string(w.day), Force: true, Scope: passScope,
 			Subjects: w.subjects})
@@ -276,4 +280,19 @@ func (l *workLedger) send(ctx context.Context, wants []workWant) (asked []workit
 		h.log.Info("work ledger pass", "component", "ot", "requested", len(wants), "left", left)
 	}
 	return asked, left, nil
+}
+
+// readersLast orders the requests of one day: statement_capture reads the sections option_ledger stores, and
+// position_marks the captures of the account jobs.
+func readersLast(a, b workWant) int {
+	rank := func(w workWant) int {
+		switch baseIDOf(w.job) {
+		case jobOptionLedger:
+			return 0
+		case jobPositionMarks:
+			return 2
+		}
+		return 1
+	}
+	return cmp.Compare(rank(a), rank(b))
 }

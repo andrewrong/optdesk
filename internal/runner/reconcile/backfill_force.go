@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -92,6 +93,9 @@ func (r *reconciler) backfillWith(
 		return res, err
 	}
 	if opt.Job != "" {
+		if err := r.claimKeys(ctx, day, p, opt.Job); err != nil {
+			return res, err
+		}
 		keys = keysOfJob(keys, p, opt.Job)
 	}
 	if len(opt.Subjects) > 0 {
@@ -193,6 +197,26 @@ func keysOfJob(keys []contracts.ExpectedKey, p plan, id string) []contracts.Expe
 		}
 	}
 	return out
+}
+
+// claimKeys gives the named ledger job the keys it plans that another job of the plan holds: the plan keeps one job
+// for a key, and the instances of a job for two markets plan the same ones. A job whose Plan fails claims none.
+func (r *reconciler) claimKeys(ctx context.Context, day contracts.Day, p plan, id string) error {
+	for _, j := range r.jobs {
+		if _, ledger := ledgeredOf(j); !ledger || j.ID() != id {
+			continue
+		}
+		keys, _, err := planOf(ctx, j, day)
+		if err != nil {
+			return fmt.Errorf("plan %s: %w", id, err)
+		}
+		for _, k := range keys {
+			if _, ok := p.job[k]; ok {
+				p.job[k] = j
+			}
+		}
+	}
+	return nil
 }
 
 // keysOfSubjects keeps the keys whose subject is named.
