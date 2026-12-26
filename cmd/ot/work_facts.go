@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner"
@@ -11,6 +12,9 @@ import (
 
 // Design: docs/contracts/store/workitem.md: the ledger asks for no company facts, so their job tells it when it has
 // brought facts, or has confirmed there are none: an item of the input for the day of the run.
+
+// factsDataset is the dataset of the company facts.
+const factsDataset = "obs.fundamental_fact"
 
 // factsJob is the fundamentals job with that word to the ledger. It is not a job of the ledger: no run is judged.
 type factsJob struct {
@@ -87,4 +91,117 @@ func (l *workLedger) factsSettled(ctx context.Context, day contracts.Day, inputs
 		}
 	}
 	return l.release(ctx, settled)
+}
+
+// factsNotToCome says the facts of in, which a figure of day lacks, will not come: the fundamentals job is wired and
+// does not plan the company, or it has pulled the company on day or later, so no fact was filed by day. Without the
+// job nothing is known, and a failed pull says nothing.
+func (l *workLedger) factsNotToCome(ctx context.Context, day contracts.Day, in contracts.ExpectedKey) (bool, error) {
+	jobs, _, _ := l.host.current()
+	i := slices.IndexFunc(jobs, func(j contracts.Job) bool { return j.ID() == jobFundamentals })
+	if i < 0 {
+		return false, nil
+	}
+	keys, err := l.planOf(ctx, jobs[i], day)
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(keys, in) {
+		return true, nil
+	}
+	// The item of the facts for a day says a run of that day ended with an answer (factsSettled).
+	for d, today := day, utcDay(l.host.clk.Now()); d <= today; d = addDays(d, 1) {
+		it, found, err := l.items.Get(ctx, workitem.Key{DatasetID: in.DatasetID, SubjectKey: in.SubjectKey, Day: d})
+		if err != nil {
+			return false, fmt.Errorf("read the work item: %w", err)
+		}
+		if found && inputSettled(it) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// releaseAbsent makes due the computed items that wait for facts which will not come. An item is released once by a
+// process: it is done by that run, and one that waits again for another input is left to that input.
+func (l *workLedger) releaseAbsent(ctx context.Context, jobs []contracts.Job) error {
+	since := l.mark()
+	l.mu.Lock()
+	open, err := l.items.Due(ctx, farFuture, openLimit)
+	open = slices.DeleteFunc(open, func(it workitem.Item) bool {
+		return !computedItem(it) || !it.NextTryAt.Equal(waitingAt) || l.released[it.Key]
+	})
+	l.mu.Unlock()
+	if err != nil {
+		return fmt.Errorf("read the waiting work items: %w", err)
+	}
+	var free []workitem.Item
+	for _, it := range open {
+		absent, err := l.lacksAbsentFacts(ctx, jobs, it)
+		if err != nil {
+			return err
+		}
+		if absent {
+			free = append(free, it)
+		}
+	}
+	if len(free) == 0 {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.host.clk.Now().UTC()
+	var changed []workitem.Item
+	for _, it := range free {
+		// An item written meanwhile is left as it is.
+		if l.reopened[it.Key] > since {
+			continue
+		}
+		current, found, err := l.items.Get(ctx, it.Key)
+		if err != nil {
+			return fmt.Errorf("read the work item: %w", err)
+		}
+		if !found || current != it {
+			continue
+		}
+		current.NextTryAt = now
+		changed = append(changed, current)
+	}
+	if err := l.update(ctx, changed); err != nil {
+		return err
+	}
+	// Only once stored: a failed write leaves them for the next pass.
+	if l.released == nil {
+		l.released = map[workitem.Key]bool{}
+	}
+	for _, it := range changed {
+		l.released[it.Key] = true
+	}
+	return nil
+}
+
+// lacksAbsentFacts reports whether the computed item reads facts that will not come and has all its gates.
+func (l *workLedger) lacksAbsentFacts(ctx context.Context, jobs []contracts.Job, it workitem.Item) (bool, error) {
+	key := contracts.ExpectedKey{DatasetID: it.DatasetID, SubjectKey: it.SubjectKey}
+	for _, job := range jobs {
+		keys, err := l.planOf(ctx, job, it.Day)
+		if err != nil {
+			return false, err
+		}
+		if !slices.Contains(keys, key) {
+			continue
+		}
+		for _, in := range declaredInputs(job, key) {
+			if in.DatasetID != factsDataset {
+				continue
+			}
+			absent, err := l.factsNotToCome(ctx, it.Day, in)
+			if err != nil || !absent {
+				return false, err
+			}
+			return l.gatesReady(ctx, job, it.Day, key, nil)
+		}
+		return false, nil
+	}
+	return false, nil
 }

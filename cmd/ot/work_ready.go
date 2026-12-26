@@ -136,13 +136,29 @@ func declaredInputs(job contracts.Job, key contracts.ExpectedKey) []contracts.Ex
 	return nil
 }
 
-// confirmedNone says the ledger holds the input of day as confirmed to have no value.
-func (l *workLedger) confirmedNone(ctx context.Context, day contracts.Day, in contracts.ExpectedKey) (bool, error) {
+// confirmedNone says the input of day has no value: the ledger holds it as confirmed to have none, or it is the facts
+// of a company and they will not come (factsNotToCome). The job asks only for an input it lacks. Facts that settled
+// after since, the start of its run, may be ones it has not read: they are not taken as absent, and park keeps it due.
+func (l *workLedger) confirmedNone(ctx context.Context, day contracts.Day, in contracts.ExpectedKey, since uint64,
+) (bool, error) {
 	it, found, err := l.items.Get(ctx, workitem.Key{DatasetID: in.DatasetID, SubjectKey: in.SubjectKey, Day: day})
 	if err != nil {
 		return false, fmt.Errorf("read the work item: %w", err)
 	}
-	return found && it.State == workitem.StateConfirmedNone, nil
+	if found && it.State == workitem.StateConfirmedNone {
+		return true, nil
+	}
+	if in.DatasetID != factsDataset {
+		return false, nil
+	}
+	absent, err := l.factsNotToCome(ctx, day, in)
+	if err != nil || !absent {
+		return false, err
+	}
+	// Asked after the items are read: a pull notes its inputs as moved before it stores their items.
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return !l.movedSince([]contracts.ExpectedKey{in}, day, since), nil
 }
 
 // release makes the computed items due that wait for one of the settled inputs and have all their gates. It runs

@@ -384,15 +384,21 @@ func (w *cwWorld) buildFigures(stores computefigures.ComputeStores) (contracts.J
 		j, err := computefigures.New(stores, w.figs, rules.New(), units, ops, w.clk)
 		return j, nil, err
 	}
-	entry := jobs.WatchEntry{Issuer: cwIssuer, Market: "US", Contract: broker.Contract{Symbol: "S1"}}
+	entries := w.facts.entries
+	if entries == nil {
+		entries = []jobs.WatchEntry{{Issuer: cwIssuer, Market: "US", Contract: broker.Contract{Symbol: "S1"}}}
+	}
 	figures, err := computefigures.NewWithValuation(stores, w.figs, rules.New(), units, ops,
-		computefigures.ValuationDeps{Facts: w.facts, Entries: []jobs.WatchEntry{entry},
+		computefigures.ValuationDeps{Facts: w.facts, Entries: entries,
 			StandardOf: valuation.StandardOf, BuildFilings: valuation.BuildFilings, Band: valuation.Band,
 			Questions: valuation.Questions, Diagnosis: valuation.Diagnosis}, w.clk)
 	if err != nil {
 		return nil, nil, err
 	}
-	facts, err := fundamentals.New(w.facts, w.facts, []jobs.WatchEntry{entry}, w.clk)
+	if w.facts.noJob {
+		return figures, nil, nil
+	}
+	facts, err := fundamentals.New(w.facts, w.facts, entries, w.clk)
 	return figures, []contracts.Job{facts}, err
 }
 
@@ -407,6 +413,11 @@ type cwFacts struct {
 	none bool
 	// down fails every fetch.
 	down bool
+	// entries is the watch list; nil: S1 with cwIssuer. noJob leaves the fundamentals job out.
+	entries []jobs.WatchEntry
+	noJob   bool
+	// onRead runs once, after the next read of the facts has its answer.
+	onRead func()
 }
 
 type cwNoFacts struct{}
@@ -442,10 +453,18 @@ func (f *cwFacts) UpsertFacts(ctx context.Context, rows []contracts.FundamentalF
 	return fundkey.WriteCount{Written: len(rows)}, f.InsertFacts(ctx, rows)
 }
 
-func (f *cwFacts) FactsFiledBy(context.Context, string, string, contracts.Day) ([]contracts.FundamentalFact, error) {
+func (f *cwFacts) FactsFiledBy(_ context.Context, _, _ string, day contracts.Day) ([]contracts.FundamentalFact, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.stored), nil
+	out := slices.DeleteFunc(slices.Clone(f.stored), func(x contracts.FundamentalFact) bool {
+		return contracts.Day(x.Filed.Format(time.DateOnly)) > day
+	})
+	hook := f.onRead
+	f.onRead = nil
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return out, nil
 }
 
 func (w *cwWorld) turn(t *testing.T) {
