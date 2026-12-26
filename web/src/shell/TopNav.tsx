@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { StatusDot } from '@/shell/StatusDot'
 
 type NavLink = { label: string; path: string; prefix?: boolean; icon?: LucideIcon }
 // A labelled run of links inside a menu (not a link itself).
@@ -128,7 +129,7 @@ export function TopNav() {
     )
   }
   return (
-    <nav aria-label="Main navigation" className="p-2">
+    <nav aria-label="Main navigation" className="flex items-center gap-1 p-2">
       <Sheet>
         <SheetTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Menu" className="size-11 md:hidden">
@@ -194,6 +195,7 @@ export function TopNav() {
           </DropdownMenu>
         ))}
       </div>
+      <StatusDot />
     </nav>
   )
 }
