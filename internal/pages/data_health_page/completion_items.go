@@ -19,7 +19,6 @@ import (
 const (
 	// completionDays is the number of session days a category has a level for.
 	completionDays = 10
-	nextTryLayout  = "01-02 15:04 MST"
 )
 
 // The reason codes of a run that say why a key is not finished.
@@ -550,7 +549,7 @@ func (r *completionRead) ledgerItem(ctx context.Context, w workitemapi.Item) err
 		it.Reason = zhWhyPending
 	}
 	if !w.NextTryAt.IsZero() && w.State != workitemapi.StateGivenUp {
-		it.NextTry = w.NextTryAt.UTC().Format(nextTryLayout)
+		it.NextTry = r.in.ownerTime(w.NextTryAt)
 	}
 	it.WhyNot = r.whyNot(job, it)
 	it.Retryable = it.WhyNot == ""

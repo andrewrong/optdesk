@@ -31,6 +31,7 @@ const allDone = (): Completion => ({
   level: 'ok',
   headline: '今天的数据齐了',
   repeat_pulls: 0,
+  updated: '12-26 11:00',
   categories: [
     category('prices', '股票与汇率'),
     category('options', '期权报价'),
@@ -48,7 +49,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   count: 1,
   reason: '出错，等待重试',
   attempts: 1,
-  next_try: '12-26 19:40 UTC',
+  next_try: '12-26 19:40',
   retryable: true,
   why_not: '',
   ...over,
@@ -141,7 +142,7 @@ describe('data health categories', () => {
     const listed = [...first().querySelectorAll('tbody tr')].map((tr) =>
       [...tr.querySelectorAll('td')].slice(0, 4).map((td) => td.textContent),
     )
-    expect(listed).toEqual([['宏观序列 BAMLH0A0HYM2', '出错，等待重试', '1 次', '12-26 19:40 UTC']])
+    expect(listed).toEqual([['宏观序列 BAMLH0A0HYM2', '出错，等待重试', '1 次', '12-26 19:40']])
     await openRow('prices')
     expect(rows()[0]?.getAttribute('aria-expanded')).toBe('true')
     expect(first().textContent).toContain('这一类没有没完成的项')
@@ -254,6 +255,20 @@ describe('data health retry refusals', () => {
     expect(all.disabled).toBe(false)
     expect(all.textContent).toBe('全部重试（2 项）')
     expect(first().querySelector('header [role="alert"]')?.textContent).toContain(reason)
+  })
+})
+
+describe('data health times', () => {
+  it('shows owner-zone times without UTC', async () => {
+    // covers: A4
+    const p = payloadWith(unfinished())
+    // The build time stays an instant in the payload; the page prints the words the payload gives.
+    p.built_at = '2026-12-26T03:00:00Z'
+    await render(p)
+    await openRow('macro')
+    expect(first().querySelector('header')?.textContent).toContain('更新于 12-26 11:00')
+    expect(first().querySelector('tbody td[data-l="下次"]')?.textContent).toBe('12-26 19:40')
+    expect(first().textContent).not.toContain('UTC')
   })
 })
 

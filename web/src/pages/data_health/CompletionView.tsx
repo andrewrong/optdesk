@@ -11,12 +11,9 @@ import { type Retries, useRetries } from './useRetries'
 type Completion = NonNullable<Payload['completion']>
 type Category = Completion['categories'][number]
 
-// "2026-12-24T18:55:00Z" reads as "12-24 18:55 UTC".
-const shownTime = (at: string) => `${at.slice(5, 10)} ${at.slice(11, 16)}${at.endsWith('Z') ? ' UTC' : ''}`
+type Props = { completion: Completion; form: Payload['form'] }
 
-type Props = { completion: Completion; builtAt: string; form: Payload['form'] }
-
-export function CompletionView({ completion, builtAt, form }: Props) {
+export function CompletionView({ completion, form }: Props) {
   const retries = useRetries(form, completion)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const toggle = (key: string) =>
@@ -41,7 +38,7 @@ export function CompletionView({ completion, builtAt, form }: Props) {
           <span>
             完成 <b className="text-foreground">{`${completion.done} / ${completion.total}`}</b> 项
           </span>
-          <span>更新于 {shownTime(builtAt)}</span>
+          <span>更新于 {completion.updated}</span>
         </p>
       </header>
       <div className="divide-y overflow-hidden rounded-xl border bg-card">

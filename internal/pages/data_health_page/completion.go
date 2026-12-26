@@ -40,6 +40,8 @@ type CompletionVM struct {
 	Headline    string       `json:"headline"`
 	Categories  []CategoryVM `json:"categories"`
 	RepeatPulls int          `json:"repeat_pulls"`
+	// Updated is the build time in the owner's zone, as the page prints it.
+	Updated string `json:"updated"`
 }
 
 // CategoryVM is one category: its jobs, the level of the newest session days and the items not finished.
@@ -163,6 +165,7 @@ func CompletionOf(ctx context.Context, in Input) (*Completion, error) {
 		out.Block.Headline = fmt.Sprintf(zhHeadlineOpen, open)
 	}
 	out.Block.RepeatPulls = r.repeatPulls
+	out.Block.Updated = in.ownerTime(in.Now)
 	return out, nil
 }
 

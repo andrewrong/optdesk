@@ -17,7 +17,7 @@ export function DataHealthView({ payload }: { payload: Payload }) {
   if (!payload.completion) return <Records payload={payload} />
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <CompletionView completion={payload.completion} builtAt={payload.built_at} form={payload.form} />
+      <CompletionView completion={payload.completion} form={payload.form} />
       <details data-records>
         <summary className="min-h-11 cursor-pointer py-2 text-base text-muted-foreground">详细记录</summary>
         <Records payload={payload} />

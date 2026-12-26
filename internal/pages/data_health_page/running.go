@@ -64,7 +64,7 @@ func runningLines(ctx context.Context, in Input) []runningVM {
 		}
 		used[i] = true
 		out = append(out, runningVM{
-			Line: runningLine(f, open[i].StartedAt), Job: f.JobID, StartedAt: open[i].StartedAt.UTC().Format(time.RFC3339),
+			Line: runningLine(f, open[i].StartedAt.In(in.zone())), Job: f.JobID, StartedAt: open[i].StartedAt.UTC().Format(time.RFC3339),
 			KeysDone: f.KeysDone, KeysTotal: f.KeysTotal, Step: f.Step,
 			ElapsedMinutes: f.ElapsedMinutes, UsualMinutes: f.UsualMinutes, Slow: f.Slow,
 		})
@@ -74,7 +74,7 @@ func runningLines(ctx context.Context, in Input) []runningVM {
 
 // runningLine is the text of one run, the same as the console's "Running now".
 func runningLine(f jobrunapi.Figure, startedAt time.Time) string {
-	parts := []string{f.JobID, fmt.Sprintf(zhStartedFmt, startedAt.UTC().Format(clockLayout)), fmt.Sprintf(zhDoneOfFmt, f.KeysDone, f.KeysTotal)}
+	parts := []string{f.JobID, fmt.Sprintf(zhStartedFmt, startedAt.Format(clockLayout)), fmt.Sprintf(zhDoneOfFmt, f.KeysDone, f.KeysTotal)}
 	if f.Step != "" {
 		parts = append(parts, f.Step)
 	}
