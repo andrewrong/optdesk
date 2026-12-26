@@ -7,10 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/runner/sched"
-	"github.com/andrewrong/optdesk/internal/store/completeness"
-	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 )
 
 // Design: R-optdesk-89. Once a week the store is compared with every contract from its start day, and what is
@@ -166,64 +163,4 @@ func (h *consoleHost) scanRound(ctx context.Context, p *contractPass, datasets [
 	workers.Wait()
 	left := slices.DeleteFunc(slices.Clone(datasets), func(ds string) bool { return done[ds] })
 	return left, sent, first
-}
-
-// recaptureAccountToday asks for today's account snapshot after the gateway came back: account_capture runs once
-// a day and is not run again after a disconnect. It enqueues one request when today's account.capture key is
-// still missing and the due time of account_capture today has passed.
-func (h *consoleHost) recaptureAccountToday(ctx context.Context) error {
-	p := h.contractPassOf()
-	if p == nil || h.post == nil || !p.hasContract(accountDataset) {
-		return nil
-	}
-	today, err := dayOrDefault(h.clk, "")
-	if err != nil {
-		return err
-	}
-	if due, err := accountCaptureDue(h.clk.Now(), today); err != nil || !due {
-		return err
-	}
-	gaps, ok, err := h.contractGaps(ctx, p, accountDataset, today)
-	if err != nil || !ok {
-		return err
-	}
-	if !slices.ContainsFunc(gaps, func(g completeness.Gap) bool {
-		return g.Requestable() && g.Key.Day == completeness.ObservationDay(today)
-	}) {
-		return nil
-	}
-	if _, err := (ctxPoster{h.post}).Enqueue(ctx, jobrequest.Request{JobID: accountCaptureJob, Day: string(today)}); err != nil {
-		return fmt.Errorf("request %s: %w", accountCaptureJob, err)
-	}
-	return nil
-}
-
-const (
-	accountDataset    = "account.capture"
-	accountCaptureJob = "account_capture"
-)
-
-// accountCaptureDue says whether the due time of account_capture on day has passed at now.
-func accountCaptureDue(now time.Time, day contracts.Day) (bool, error) {
-	zone, dueAt := marketZone, ""
-	for _, j := range dataHealthJobs() {
-		if j.ID == accountCaptureJob {
-			dueAt = j.DueAt
-			if j.Zone != "" {
-				zone = j.Zone
-			}
-		}
-	}
-	if dueAt == "" {
-		return false, nil
-	}
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		return false, fmt.Errorf("zone of %s: %w", accountCaptureJob, err)
-	}
-	t, err := time.ParseInLocation("2006-01-02 15:04", string(day)+" "+dueAt, loc)
-	if err != nil {
-		return false, fmt.Errorf("due time of %s: %w", accountCaptureJob, err)
-	}
-	return !now.Before(t), nil
 }

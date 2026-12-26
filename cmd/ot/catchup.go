@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
@@ -166,6 +167,9 @@ func (h *consoleHost) askedElsewhere() map[string]bool {
 		seen["obs.series_point"] = true
 		for _, ds := range []string{barsDataset, fxDataset} {
 			seen[ds] = l.keeps(ds)
+		}
+		for _, s := range l.daySets() {
+			seen[strings.TrimSuffix(s.dataset, jpItems)] = true
 		}
 	}
 	return seen

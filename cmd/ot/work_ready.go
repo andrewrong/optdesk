@@ -212,6 +212,9 @@ func (l *workLedger) waitsFor(ctx context.Context, jobs []contracts.Job, it work
 // refused counts a request of the pass that the job refused as a failed try of every due item it was for, with the
 // reason: such an item is tried after the waits of a failure and then given up, never asked for ever.
 func (l *workLedger) refused(ctx context.Context, job string, day contracts.Day, subjects []string, reason string) error {
+	if days, ok := l.daySetOf(job); ok {
+		return l.refusedDay(ctx, days, day, subjects, reason)
+	}
 	set, ok := l.setOf(job)
 	if !ok {
 		return nil // the computed items count the request itself

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log/slog"
 	"runtime"
 	"slices"
 	"strings"
@@ -12,7 +11,6 @@ import (
 
 	jobshared "github.com/andrewrong/optdesk/internal/jobs/shared"
 
-	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/store/completeness"
 	"github.com/andrewrong/optdesk/internal/store/jobrequest"
 	"github.com/andrewrong/optdesk/internal/store/observation"
@@ -306,67 +304,4 @@ func TestWeeklyScanResumesAfterCap(t *testing.T) {
 		t.Fatalf("scan ledger written %d times, last scan %s: want one write once the scan finished", sets, at)
 	}
 	wantCGRequests(t, "round after the finish", scan(t, r))
-}
-
-// reconnectRig has the account contract with today (Friday 2026-11-06) missing, a gateway that is down and the
-// gateway pass whose reconnect hook is the console host.
-func reconnectRig(t *testing.T, now time.Time) (*cgRig, *fakeHealth, gatewayPasser) {
-	t.Helper()
-	r := newCGRig(t, now, accountCaptureContract("2026-11-02"))
-	r.valid(t, "account.capture", "daily", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05")
-	fh := &fakeHealth{h: broker.Health{State: "down"}}
-	p := &gatewayPass{
-		src:         gatewaySource{entries: []gatewayEntry{{alias: "main", socket: "/s/m"}}, dial: fakeDial(map[string]*fakeHealth{"/s/m": fh})},
-		n:           &recordingGateways{},
-		clk:         r.clk,
-		log:         slog.New(slog.DiscardHandler),
-		onReconnect: r.host.recaptureAccountToday,
-	}
-	return r, fh, p
-}
-
-func passAt(t *testing.T, p gatewayPasser, fh *fakeHealth, state string) {
-	t.Helper()
-	fh.h = broker.Health{State: state}
-	if _, err := p.pass(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestReconnectRequestsAccountCaptureToday(t *testing.T) {
-	t.Parallel()
-	r, fh, p := reconnectRig(t, ny(6, 17, 0)) // past the due time of account_capture (16:30)
-	passAt(t, p, fh, "down")
-	wantCGRequests(t, "while down", r.post.requests())
-	passAt(t, p, fh, "up")
-	wantCGRequests(t, "after the reconnect", r.post.requests(), req("account_capture", "2026-11-06"))
-}
-
-func TestReconnectRequestsOncePerTransition(t *testing.T) {
-	t.Parallel()
-	r, fh, p := reconnectRig(t, ny(6, 17, 0))
-	passAt(t, p, fh, "down")
-	passAt(t, p, fh, "up")
-	r.post.finishOpen(jobrequest.StateDone, reasonCompleted, nil) // the request ran; the key is still missing
-	r.clk.Advance(catchUpBackoffFirst)
-	passAt(t, p, fh, "up")
-	passAt(t, p, fh, "up")
-	wantCGRequests(t, "gateway stayed up", r.post.requests(), req("account_capture", "2026-11-06"))
-}
-
-func TestReconnectWithFilledAccountRequestsNothing(t *testing.T) {
-	t.Parallel()
-	r, fh, p := reconnectRig(t, ny(6, 17, 0))
-	r.valid(t, "account.capture", "daily", "2026-11-06")
-	passAt(t, p, fh, "down")
-	passAt(t, p, fh, "up")
-	wantCGRequests(t, "reconnect with today stored", r.post.requests())
-}
-
-func TestReconnectBeforeDueTimeRequestsNothing(t *testing.T) {
-	t.Parallel()
-	r, fh, p := reconnectRig(t, ny(6, 15, 0)) // before 16:30: account_capture will still run today
-	passAt(t, p, fh, "down")
-	passAt(t, p, fh, "up")
-	wantCGRequests(t, "reconnect before the due time", r.post.requests())
 }

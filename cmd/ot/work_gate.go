@@ -58,9 +58,14 @@ func (g gatedJob) Gates(key contracts.ExpectedKey) []contracts.ExpectedKey {
 // Run runs the keys the ledger allows, one by one, and answers for the others from the ledger. The result carries
 // the first error, a Retryable one before any other.
 func (g gatedJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
+	return runEach(keys, func(k contracts.ExpectedKey) contracts.JobResult { return g.runKey(ctx, day, k) })
+}
+
+// runEach runs the keys one by one and adds up their results.
+func runEach(keys []contracts.ExpectedKey, run func(contracts.ExpectedKey) contracts.JobResult) contracts.JobResult {
 	var out contracts.JobResult
 	for _, k := range keys {
-		res := g.runKey(ctx, day, k)
+		res := run(k)
 		out.Returned += res.Returned
 		out.Usable += res.Usable
 		if res.Err != nil && (out.Err == nil || (out.Err.Kind() != contracts.Retryable && res.Err.Kind() == contracts.Retryable)) {

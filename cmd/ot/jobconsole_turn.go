@@ -173,6 +173,7 @@ func (h *consoleHost) runClaimed(ctx context.Context, r jobrequest.Row, jobs []c
 		if err := l.reopenRetried(ctx, r.Request.JobID, day, r.Request.Subjects); err != nil {
 			h.workWarn("work items not reopened for a retry", err)
 		}
+		r.Request.Subjects = l.keySubjects(r.Request.JobID, r.Request.Subjects)
 	}
 	out := h.execute(ctx, r.Request, jobs, bf)
 	if errors.Is(context.Cause(ctx), shared.ErrFenceLost) {

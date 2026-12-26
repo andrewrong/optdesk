@@ -1,0 +1,26 @@
+-- 账户、持仓、结单、期权台账，每类最近几条
+dataset_id	subject_key	session_day	status	finished_at	returned_n	usable_n	error_code	reason_code	rn
+account.capture	daily	2026-12-24	done	2026-12-25 02:15:37.284243+08	1	1		backfill	1
+account.capture	daily	2026-12-23	done	2026-12-24 05:29:32.432107+08	1	1		backfill	2
+account.capture	daily	2026-12-22	done	2026-12-23 05:23:59.407123+08	1	1		backfill	3
+account.capture	daily	2026-12-21	done	2026-12-22 05:18:11.289861+08	1	1		backfill	4
+account.capture	flex	2026-12-24	done	2026-12-25 16:00:51.298706+08	52	52			1
+account.capture	flex	2026-12-21	done	2026-12-25 01:16:22.367363+08	46	46		empty	2
+account.capture	flex	2026-12-21	done	2026-12-24 19:15:37.506102+08	46	46		empty_run	3
+account.capture	flex	2026-12-23	done	2026-12-24 19:00:31.608557+08	50	50			4
+account.position_mark	daily	2026-12-25	done	2026-12-25 15:20:01.448886+08	0	0	retryable	expired	1
+account.position_mark	daily	2026-12-25	done	2026-12-25 15:15:02.247258+08	0	0	retryable		2
+account.position_mark	daily	2026-12-25	done	2026-12-25 15:10:01.90324+08	0	0	retryable		3
+account.position_mark	daily	2026-12-24	done	2026-12-25 02:40:51.872543+08	25	23			4
+optionledger.flex_trade_row	daughter	2026-12-24	done	2026-12-25 15:00:22.410533+08	5	0		late	1
+optionledger.flex_trade_row	daughter	2026-12-23	done	2026-12-24 18:00:45.780098+08	5	0		late	2
+optionledger.flex_trade_row	daughter	2026-12-22	done	2026-12-23 18:01:07.61656+08	5	0		late	3
+optionledger.flex_trade_row	daughter	2026-12-21	done	2026-12-22 18:00:48.856274+08	0	0	fault	expired	4
+optionledger.flex_trade_row	mine	2026-12-24	done	2026-12-25 15:00:22.848674+08	46	0		late	1
+optionledger.flex_trade_row	mine	2026-12-23	done	2026-12-24 18:00:46.202714+08	42	0		late	2
+optionledger.flex_trade_row	mine	2026-12-22	done	2026-12-23 18:01:08.576362+08	58	0		late	3
+optionledger.flex_trade_row	mine	2026-12-21	done	2026-12-22 18:01:02.933767+08	0	0	fault	expired	4
+optionledger.flex_trade_row	wife	2026-12-24	done	2026-12-25 15:00:23.287851+08	15	0		late	1
+optionledger.flex_trade_row	wife	2026-12-23	done	2026-12-24 18:00:46.642893+08	14	0		late	2
+optionledger.flex_trade_row	wife	2026-12-22	done	2026-12-23 18:01:09.54125+08	22	0		late	3
+optionledger.flex_trade_row	wife	2026-12-21	done	2026-12-22 18:01:16.858195+08	0	0	fault	expired	4

@@ -50,7 +50,19 @@ var ledgerJobs = map[string]struct{ job, name string }{
 	"obs.fx_rate":           {"fx_refresh", zhJobFx},
 	"obs.fx_rate.refresh":   {"fx_refresh", zhJobFx},
 	readingDataset:          {"iv_history", zhJobIv},
+
+	accountDataset:                {"account_capture", zhJobAccount},
+	"account.position_mark":       {"position_marks", zhJobMarks},
+	"account.position_mark.jp":    {"position_marks_jp", zhJobMarks},
+	"optionledger.flex_trade_row": {"option_ledger", zhJobLedger},
 }
+
+// The items of the account captures: those of the snapshot are of the subject snapshotSubject, the others are the
+// statement of an account.
+const (
+	accountDataset  = "account.capture"
+	snapshotSubject = "daily"
+)
 
 const historyDataset = "obs.price_bar.history"
 
@@ -92,6 +104,10 @@ func itemName(job, subject string) string {
 	s := subject[strings.LastIndex(subject, "|")+1:]
 	for _, prefix := range []string{"sym:", "edinet:", "index:"} {
 		s = strings.TrimPrefix(s, prefix)
+	}
+	// The subject of a snapshot names no account.
+	if s == snapshotSubject {
+		s = ""
 	}
 	return strings.TrimSpace(job + " " + s)
 }
@@ -510,26 +526,15 @@ func (r *completionRead) ledger(ctx context.Context) error {
 }
 
 func (r *completionRead) ledgerItem(ctx context.Context, w workitemapi.Item) error {
-	of, ok := ledgerJobs[w.DatasetID]
-	if !ok || w.State == workitemapi.StateDone {
-		return nil
-	}
-	// The readings dataset holds the computed figures too.
-	if w.DatasetID == readingDataset && !strings.HasPrefix(w.SubjectKey, ivKeyPrefix) {
-		of.job, of.name = "compute_figures", zhJobFigures
-	}
-	job := r.jobByID(of.job)
-	if jp := r.jobByID(of.job + jpSuffix); jp != nil && jpKey(w.SubjectKey) {
-		job = jp
-	}
-	if job == nil {
+	job, name := r.jobOfItem(w)
+	if job == nil || w.State == workitemapi.StateDone {
 		return nil
 	}
 	runDay, err := r.runDay(ctx, job, w)
 	if err != nil {
 		return err
 	}
-	it := OpenItem{Job: job.ID, Subject: w.SubjectKey, Day: w.Day, RunDay: runDay, Name: itemName(of.name, w.SubjectKey),
+	it := OpenItem{Job: job.ID, Subject: w.SubjectKey, Day: w.Day, RunDay: runDay, Name: itemName(name, w.SubjectKey),
 		Count: 1, Attempts: w.Attempts, NextTry: zhNextPlanned, level: LevelWarn}
 	// Asked and answered "no data" without a later value: it may only not be published yet.
 	unpublished := w.State == workitemapi.StateRetry && w.Attempts == 0 && !w.FirstNoneAt.IsZero()
@@ -562,6 +567,25 @@ func (r *completionRead) ledgerItem(ctx context.Context, w workitemapi.Item) err
 	}
 	r.open = append(r.open, it)
 	return nil
+}
+
+// jobOfItem is the job of an item of the work ledger and the name of its items; a nil job for an item of no job here.
+func (r *completionRead) jobOfItem(w workitemapi.Item) (*Job, string) {
+	of, ok := ledgerJobs[w.DatasetID]
+	if !ok {
+		return nil, ""
+	}
+	// The readings dataset holds the computed figures too, and the account captures the statements.
+	if w.DatasetID == readingDataset && !strings.HasPrefix(w.SubjectKey, ivKeyPrefix) {
+		of.job, of.name = "compute_figures", zhJobFigures
+	}
+	if w.DatasetID == accountDataset && w.SubjectKey != snapshotSubject {
+		of.job, of.name = "statement_capture", zhJobStatement
+	}
+	if jp := r.jobByID(of.job + jpSuffix); jp != nil && jpKey(w.SubjectKey) {
+		return jp, of.name
+	}
+	return r.jobByID(of.job), of.name
 }
 
 // runDay is the day a run for the item is asked for: the first session from its day on, and the latest day for a pull

@@ -192,9 +192,8 @@ type gatewayPasser interface {
 var openGatewayWriter gatewaystate.OpenWriterFunc = gatewaystatepg.OpenWriter
 
 // gatewayPass reads the gateways, records the connection state of each and hands one fact per gateway to the
-// notifier, on every call, and logs the decision. The notifier and its marks decide what is sent. The pass keeps only which gateways it
-// last saw down, to find a reconnect: a gateway that answers up after it was down calls onReconnect once. w is nil
-// when no state is kept; onReconnect is nil when nothing follows a reconnect. The zero state is usable.
+// notifier, on every call, and logs the decision. The notifier and its marks decide what is sent. w is nil when no
+// state is kept. The zero state is usable.
 type gatewayPass struct {
 	src gatewaySource
 	n   notify.GatewayNotifier
@@ -202,15 +201,13 @@ type gatewayPass struct {
 	clk clockwork.Clock
 	log *slog.Logger
 	// states reads the stored gateway states; nil when they are not read.
-	states      func(ctx context.Context) ([]gatewaystate.State, error)
-	onReconnect func(ctx context.Context) error
+	states func(ctx context.Context) ([]gatewaystate.State, error)
 	// onHistoryBack is called once when the history farm of a gateway is back; nil when nothing follows.
 	onHistoryBack func(ctx context.Context) error
 	// farm is told whether a gateway reports farm_broken on each pass; nil when nothing reads it.
 	farm *farmGate
 
 	mu      sync.Mutex
-	down    map[string]bool
 	history historyWatch
 }
 
@@ -232,11 +229,6 @@ func (p *gatewayPass) pass(ctx context.Context) (int, error) {
 	}
 	if p.farm != nil {
 		p.farm.set(farmBrokenIn(rs))
-	}
-	if p.reconnected(rs) && p.onReconnect != nil {
-		if err := p.onReconnect(ctx); err != nil {
-			p.log.Warn("account re-capture after reconnect failed", "component", "ot", "status", "failed", "class", errorClass(err), "err", causeText(err))
-		}
 	}
 	if p.historyBack(rs) && p.onHistoryBack != nil {
 		if err := p.onHistoryBack(ctx); err != nil {
@@ -323,26 +315,6 @@ func (p *gatewayPass) historyBack(rs []gatewayReading) bool {
 	return p.history.back(rs)
 }
 
-// reconnected updates which gateways are down and reports whether one of them has come back up.
-func (p *gatewayPass) reconnected(rs []gatewayReading) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.down == nil {
-		p.down = map[string]bool{}
-	}
-	back := false
-	for _, r := range rs {
-		switch {
-		case !r.answered || r.health.State == "down":
-			p.down[r.alias] = true
-		case r.health.State == "up":
-			back = back || p.down[r.alias]
-			p.down[r.alias] = false
-		}
-	}
-	return back
-}
-
 // newGatewayPass builds the pass over the sent store, the sender and the state writer (nil: no state kept). It is
 // nil (no pass) when no gateway is configured, the deps carry no constructor, or the build fails (one log line, no
 // error text).
@@ -360,12 +332,10 @@ func newGatewayPass(a *app, sent store.SentStore, s notify.Sender, clk clockwork
 	return &gatewayPass{src: src, n: n, w: w, clk: clk, log: a.log, states: states}
 }
 
-// wireReconnect makes a gateway that comes back up trigger the account catch-up check of the console host, and a
-// history farm that comes back request the gap days of the history jobs; a pass that is not
+// wireReconnect makes a history farm that comes back request the gap days of the history jobs; a pass that is not
 // a gatewayPass, or a nil host, is left as it is.
 func wireReconnect(g gatewayPasser, host *consoleHost) {
 	if gp, ok := g.(*gatewayPass); ok && host != nil {
-		gp.onReconnect = host.recaptureAccountToday
 		gp.onHistoryBack = host.recoverHistoryGaps
 	}
 }

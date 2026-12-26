@@ -38,16 +38,3 @@ func TestScanAndCatchupShareCap(t *testing.T) {
 		t.Fatalf("one pass dispatched %d requests, want %d (catch-up and scan share the cap)", got, catchUpCap)
 	}
 }
-
-func TestReconnectTriggersCatchupViaWiring(t *testing.T) {
-	t.Parallel()
-	// covers: A4
-	r, fh, p := reconnectRig(t, ny(6, 17, 0))
-	p.(*gatewayPass).onReconnect = nil // as newGatewayPass builds it: the production wiring sets the hook
-	wireReconnect(p, r.host)
-	passAt(t, p, fh, "down")
-	passAt(t, p, fh, "up")
-	wantCGRequests(t, "after the reconnect", r.post.requests(), req("account_capture", "2026-11-06"))
-	passAt(t, p, fh, "up")
-	wantCGRequests(t, "gateway stays up", r.post.requests(), req("account_capture", "2026-11-06"))
-}

@@ -70,6 +70,10 @@ type Facts struct {
 	// HasValue then says that what the item computes is there for these inputs.
 	InputHash      string
 	FormulaVersion int
+	// Waits are the waits after the first, second, ... failure in a row of this kind of item; nil: the default ones.
+	Waits []time.Duration
+	// Cutoff is the time after which an item still without its value is given up; zero: none.
+	Cutoff time.Time
 }
 
 // Verdict is the judgement of Decide.
@@ -84,6 +88,33 @@ type Verdict struct {
 
 // Decide judges an item.
 func Decide(it Item, f Facts) Verdict {
+	v := judge(it, f)
+	if pastCutoff(v.Item, f) {
+		return Verdict{Item: expired(v.Item, f)}
+	}
+	return v
+}
+
+// pastCutoff says the item is still open although its time is over. A run within its own deadline is not cut off.
+func pastCutoff(it Item, f Facts) bool {
+	if f.Cutoff.IsZero() || f.Now.Before(f.Cutoff) || !open(it.State) {
+		return false
+	}
+	return it.State != StateRunning || f.Now.After(it.Deadline)
+}
+
+// expired gives the item up and says why.
+func expired(it Item, f Facts) Item {
+	reason := "deadline " + f.Cutoff.Format(time.RFC3339) + " passed without the data"
+	if it.SourceReply != "" {
+		reason += "; last answer: " + it.SourceReply
+	}
+	it.State, it.NextTryAt, it.Deadline, it.SourceReply = StateGivenUp, time.Time{}, time.Time{}, reason
+	return it
+}
+
+// judge applies the rules apart from the cutoff.
+func judge(it Item, f Facts) Verdict {
 	if f.InputHash != "" {
 		it, f = byInputs(it, f)
 	}
@@ -148,11 +179,19 @@ func attempted(it Item, f Facts) Item {
 func failed(it Item, f Facts) Item {
 	it = attempted(it, f)
 	it.Attempts++
-	if it.Attempts > len(failureWaits) {
+	waits := f.Waits
+	if waits == nil {
+		waits = failureWaits[:]
+	}
+	if it.Attempts > len(waits) {
 		it.State, it.NextTryAt = StateGivenUp, time.Time{}
 		return it
 	}
-	it.State, it.NextTryAt = StateRetry, f.Now.Add(failureWaits[it.Attempts-1])
+	it.State, it.NextTryAt = StateRetry, f.Now.Add(waits[it.Attempts-1])
+	// The last wake of an item with a cutoff is the cutoff itself, where it is given up.
+	if !f.Cutoff.IsZero() && f.Now.Before(f.Cutoff) && it.NextTryAt.After(f.Cutoff) {
+		it.NextTryAt = f.Cutoff
+	}
 	return it
 }
 
