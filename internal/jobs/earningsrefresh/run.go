@@ -205,6 +205,9 @@ func (j *job) Postcondition(ctx context.Context, day, datasetID, subjectKey stri
 type outcome struct {
 	res    contracts.JobResult
 	failed map[string]string
+	// issuers are those of the failed markets, cause the error of the first of them.
+	issuers []string
+	cause   contracts.TypedError
 }
 
 // Run writes the rows of day by key: it makes at most one Fetch per source and upserts all rows of the run in one
@@ -297,10 +300,17 @@ func (j *job) fetchAndWrite(ctx context.Context, day contracts.Day, observed *ty
 			pending[e.Market] = append(pending[e.Market], e)
 		}
 	}
-	fetched, failed := j.fetchPending(ctx, day, pending, base)
+	fetched, failed, cause := j.fetchPending(ctx, day, pending, base)
 	rows = append(rows, fetched...)
 	j.applyFallback(ctx, day, rows)
-	return outcome{res: j.write(ctx, up, replay, "earnings_refresh:"+string(day), rows), failed: failed}
+	var issuers []string
+	for _, row := range fetched {
+		if row.Status == "error" {
+			issuers = append(issuers, row.Issuer)
+		}
+	}
+	return outcome{res: j.write(ctx, up, replay, "earnings_refresh:"+string(day), rows), failed: failed,
+		issuers: issuers, cause: cause}
 }
 
 // countedFailures returns the failed markets (US, then JP) that fail this run: the market of the one watch entry
@@ -328,7 +338,7 @@ func (j *job) countedFailures(keys []contracts.ExpectedKey, failed map[string]st
 func (j *job) fetchPending(
 	ctx context.Context, day contracts.Day, pending map[string][]jobs.WatchEntry,
 	base func(jobs.WatchEntry) contracts.EarningsDate,
-) (rows []contracts.EarningsDate, failed map[string]string) {
+) (rows []contracts.EarningsDate, failed map[string]string, cause contracts.TypedError) {
 	failed = map[string]string{}
 	for _, market := range []string{"US", "JP"} {
 		entries := pending[market]
@@ -336,6 +346,9 @@ func (j *job) fetchPending(
 			continue
 		}
 		listings, err := j.srcs[market].Fetch(ctx)
+		if err != nil && cause == nil {
+			cause = asTyped(err, contracts.Retryable)
+		}
 		for _, e := range entries {
 			row := base(e)
 			row.Source = vendor[market].Source
@@ -352,7 +365,7 @@ func (j *job) fetchPending(
 			rows = append(rows, row)
 		}
 	}
-	return rows, failed
+	return rows, failed, cause
 }
 
 // write upserts all rows in one call; a store error is Retryable unless already typed.
@@ -431,4 +444,19 @@ func optionalDuration(s string) (time.Duration, error) {
 		return 0, nil
 	}
 	return time.ParseDuration(s)
+}
+
+// Failures are the issuers of the markets whose fetch failed in the last run of day, and why.
+func (j *job) Failures(day contracts.Day) ([]string, contracts.TypedError) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	o := j.memo[day]
+	return o.issuers, o.cause
+}
+
+// Forget drops what the runs of day did, so that the next Run fetches again: a new try of the work ledger.
+func (j *job) Forget(day contracts.Day) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	delete(j.memo, day)
 }

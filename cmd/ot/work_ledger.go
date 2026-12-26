@@ -47,6 +47,10 @@ type workLedger struct {
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by state
 	// plans are the keys compute_figures planned since the last pass, by job and day; guarded by state.
 	plans map[string][]contracts.ExpectedKey
+	// paused holds, by source, until when no item of it runs; guarded by state.
+	paused map[string]time.Time
+	// planned holds what the publication jobs planned by job and day; guarded by state.
+	planned map[plannedDay]dayPlan
 }
 
 // owns reports whether the ledger does all the automatic asking of the job. A nil ledger owns none.

@@ -199,10 +199,15 @@ func fileEvents(srcs []handSource) map[string][]macroevent.Event {
 	return out
 }
 
-// asTyped wraps err as a TypedError; a TypedError found inside err keeps its own kind, else kind is used.
+// asTyped wraps err as a TypedError; a TypedError found inside err keeps its own kind, else kind is used. What err
+// says about an unreachable source is kept.
 func asTyped(err error, kind contracts.ErrorKind) contracts.TypedError {
 	if te, ok := errors.AsType[contracts.TypedError](err); ok {
 		kind = te.Kind()
 	}
-	return &typedError{kind: kind, msg: err.Error(), cause: err}
+	u, ok := errors.AsType[interface {
+		error
+		Unreachable() bool
+	}](err)
+	return &typedError{kind: kind, msg: err.Error(), cause: err, unreachable: ok && u.Unreachable()}
 }

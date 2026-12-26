@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/andrewrong/optdesk/internal/contracts"
 	"github.com/andrewrong/optdesk/internal/store"
@@ -28,9 +29,11 @@ func valuationWorld(t *testing.T) *cwWorld {
 	return w
 }
 
-// pullFacts runs the fundamentals job for the issuer, then the console turns.
+// pullFacts runs the fundamentals job for the issuer, then the console turns. The pull that failed at boot is due again
+// an hour later.
 func (w *cwWorld) pullFacts(t *testing.T) {
 	t.Helper()
+	w.clk.Advance(time.Hour)
 	w.jobs[jobFundamentals].Run(t.Context(), wlDay,
 		[]contracts.ExpectedKey{{DatasetID: "obs.fundamental_fact", SubjectKey: cwIssuer}})
 	w.turn(t)

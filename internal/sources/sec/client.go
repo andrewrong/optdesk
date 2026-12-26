@@ -25,11 +25,25 @@ type typedError struct {
 	kind  contracts.ErrorKind
 	msg   string
 	cause error
+	// unreachable says no request can be served now.
+	unreachable bool
 }
 
 func (e *typedError) Error() string             { return e.msg }
 func (e *typedError) Kind() contracts.ErrorKind { return e.kind }
 func (e *typedError) Unwrap() error             { return e.cause }
+
+// Unreachable reports that the source could not be reached at all, so the failure says nothing of the data asked for.
+func (e *typedError) Unreachable() bool { return e.unreachable }
+
+// outage reports the status of a source that serves nobody now.
+func outage(status int) bool {
+	switch status {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
 
 func fail(kind contracts.ErrorKind, format string, a ...any) error {
 	return &typedError{kind: kind, msg: fmt.Sprintf(format, a...)}
@@ -135,16 +149,17 @@ func (c *client) getURL(ctx context.Context, url, accept string) (document, erro
 	resp, err := c.client.Do(req)
 	if err != nil {
 		// Report no text of the net/http error.
-		te := &typedError{kind: contracts.Retryable, msg: "sec: request failed"}
+		te := &typedError{kind: contracts.Retryable, msg: "sec: request failed", unreachable: true}
 		if ctx.Err() != nil {
-			te.msg, te.cause = "sec: request cancelled", ctx.Err()
+			te.msg, te.cause, te.unreachable = "sec: request cancelled", ctx.Err(), false
 		}
 		return document{}, te
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
-		return document{}, fail(contracts.Retryable, "sec: status %d", resp.StatusCode)
+		return document{}, &typedError{kind: contracts.Retryable, msg: fmt.Sprintf("sec: status %d", resp.StatusCode),
+			unreachable: outage(resp.StatusCode)}
 	case resp.StatusCode != http.StatusOK:
 		return document{}, fail(contracts.Permanent, "sec: status %d", resp.StatusCode)
 	}
