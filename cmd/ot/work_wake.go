@@ -192,6 +192,9 @@ func (l *workLedger) computeWants(ctx context.Context) ([]workWant, error) {
 	if len(jobs) == 0 {
 		return nil, nil
 	}
+	if err := l.releaseAbsent(ctx, jobs); err != nil {
+		return nil, err
+	}
 	now := l.host.clk.Now().UTC()
 	since := l.mark()
 	l.mu.Lock()

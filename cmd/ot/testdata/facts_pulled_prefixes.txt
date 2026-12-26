@@ -1,0 +1,2 @@
+prefix	runs	issuers	min	max
+cik	1963	35	2026-10-07	2026-12-24

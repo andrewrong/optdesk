@@ -122,7 +122,8 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
   own and closes none. It asks the ledger: run, settled, waiting for an input, or later at a given time (rounded up to
   5 minutes).
 - An input is there when its item is done or confirmed_none; one without an item when its data table has a value.
-  The tables of other datasets (company facts) are read by the job, which says when it waits.
+  The tables of other datasets (company facts) are read by the job, which says when it waits; for facts that will
+  not come see below.
 - A computed item that waits is pending with next_try_at 9999-01-01: no time and no attempt. An input item that
   becomes done or confirmed_none makes its waiters due.
   An item whose input settled, or that was reopened, between the judgement and the store stays due.
@@ -131,6 +132,14 @@ All the waits are trial values, written in one place (`internal/store/workitem/d
   without error and without a fact. Then it makes the waiters due. A failed, refused or cancelled run stores nothing.
   The answer is one for the whole run: an issuer without a fact beside others with facts reads done.
 - A run under the ledger takes "confirmed to have no value" from the items (confirmed_none), never from the marks.
+- Company facts that will not come count as confirmed none (`work_facts.go`), so the figure is computed with
+  `input_state=absent`: the `fundamentals` job is wired and its plan does not name the company, or an item of its
+  facts for the figure's day or a later one is done or confirmed_none and the figure still finds no fact filed by its
+  day. A failed pull stores no item. Without the job (its configuration is missing) the figure waits.
+  Facts that settled after the run of the figure started are not taken as absent: the figure stays due.
+- The pass makes due the items that wait for such facts, once per process (an item counts once its write succeeded).
+  Facts that arrive later change the inputs of a figure done as absent, but do not reopen it: they wake only figures
+  that wait. A done figure is computed again only when its run is asked for; the comparison of inputs then computes it.
 - A request of the pass refused with no_key or no_plan counts as a failure of every due item it was for.
 - `ledger.swept` items (done; subject `job|subject`) mark that the ledger was brought up to a day. The first pass of a
   process reads no stored days of a marked subject without a due item.

@@ -43,6 +43,8 @@ type workLedger struct {
 
 	seq             uint64
 	moved, reopened map[workitem.Key]uint64
+	// released are the computed items this process made due because their facts will not come; guarded by mu.
+	released map[workitem.Key]bool
 
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by state
 	// plans are the keys compute_figures planned since the last pass, by job and day; guarded by state.

@@ -1,0 +1,7 @@
+subject_key	session_day	status	error_code	error_line	finished_at
+valuation.question|underlying|8058	2026-12-25	done	retryable	computefigures: valuation.question of 8058 on 2026-12-25 is waiting on obs.fundamental_fact|edinet:E02529: the input is missing	2026-12-26 15:04:43.587629+08
+valuation.diagnosis|underlying|8058	2026-12-25	done	retryable	computefigures: valuation.diagnosis of 8058 on 2026-12-25 is waiting on obs.fundamental_fact|edinet:E02529: the input is missing	2026-12-26 15:04:43.442359+08
+valuation.buy_band|underlying|8058	2026-12-25	done	retryable	computefigures: valuation.buy_band of 8058 on 2026-12-25 is waiting on obs.fundamental_fact|edinet:E02529: the input is missing	2026-12-26 15:04:43.288057+08
+valuation.question|underlying|8058	2026-12-24	done	retryable	computefigures: valuation.question of 8058 on 2026-12-24 is waiting on obs.fundamental_fact|edinet:E02529: the input is missing	2026-12-26 15:02:48.663739+08
+valuation.diagnosis|underlying|8058	2026-12-24	done	retryable	computefigures: valuation.diagnosis of 8058 on 2026-12-24 is waiting on obs.fundamental_fact|edinet:E02529: the input is missing	2026-12-26 15:02:48.401021+08
+valuation.buy_band|underlying|8058	2026-12-24	done	retryable	computefigures: valuation.buy_band of 8058 on 2026-12-24 is waiting on obs.fundamental_fact|edinet:E02529: the input is missing	2026-12-26 15:02:48.149626+08

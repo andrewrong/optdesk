@@ -19,16 +19,8 @@ const jobCompute = "compute_figures"
 // computedJob is compute_figures with the ledger on the context of its runs.
 type computedJob struct{ gatedJob }
 
-// Run runs the job under the ledger.
+// Run runs the job under the ledger, one figure at a time: each is judged against what settled since its own start.
 func (c computedJob) Run(ctx context.Context, day contracts.Day, keys []contracts.ExpectedKey) contracts.JobResult {
-	ledger := computefigures.InputLedger{
-		Judge:    func(ctx context.Context, ask computefigures.LedgerAsk) (bool, error) { return c.ledger.judge(ctx, ask) },
-		Computed: func(ctx context.Context, ask computefigures.LedgerAsk) error { return c.ledger.computedAs(ctx, ask) },
-		ConfirmedNone: func(ctx context.Context, day contracts.Day, in contracts.ExpectedKey) (bool, error) {
-			return c.ledger.confirmedNone(ctx, day, in)
-		},
-	}
-	ctx = computefigures.WithInputLedger(ctx, ledger)
 	var out contracts.JobResult
 	for _, k := range keys {
 		res := c.runFigure(ctx, day, k)
@@ -41,6 +33,17 @@ func (c computedJob) Run(ctx context.Context, day contracts.Day, keys []contract
 	return out
 }
 
+// inputLedger is the ledger of the run of a figure that started at the mark since.
+func (c computedJob) inputLedger(since uint64) computefigures.InputLedger {
+	return computefigures.InputLedger{
+		Judge:    func(ctx context.Context, ask computefigures.LedgerAsk) (bool, error) { return c.ledger.judge(ctx, ask) },
+		Computed: func(ctx context.Context, ask computefigures.LedgerAsk) error { return c.ledger.computedAs(ctx, ask) },
+		ConfirmedNone: func(ctx context.Context, day contracts.Day, in contracts.ExpectedKey) (bool, error) {
+			return c.ledger.confirmedNone(ctx, day, in, since)
+		},
+	}
+}
+
 // runFigure runs one figure. One whose gates are not there is not run, and one the job says waits for an input is
 // parked: neither gets a time to try again.
 func (c computedJob) runFigure(ctx context.Context, day contracts.Day, key contracts.ExpectedKey) contracts.JobResult {
@@ -49,7 +52,7 @@ func (c computedJob) runFigure(ctx context.Context, day contracts.Day, key contr
 	ready, err := l.gatesReady(ctx, c.Job, day, key, nil)
 	res := contracts.JobResult{Err: ledgerError{kind: contracts.Retryable, text: "work ledger: the figure waits for its input", waits: true}}
 	if err == nil && ready {
-		res = c.Job.Run(ctx, day, []contracts.ExpectedKey{key})
+		res = c.Job.Run(computefigures.WithInputLedger(ctx, c.inputLedger(since)), day, []contracts.ExpectedKey{key})
 	}
 	if missing, ok := res.Err.(contracts.MissingInputError); err == nil && ok && missing.MissingInput() {
 		err = l.park(ctx, c.Job, day, key, since)
