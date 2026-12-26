@@ -34,6 +34,7 @@ FROM rd.work_item_r1`
 ORDER BY next_try_at, dataset_id, subject_key, day LIMIT $2`
 	unfinishedSQL = selectSQL + ` WHERE state IN ('pending', 'running', 'retry', 'given_up')
   OR (state = 'confirmed_none' AND day >= $1) ORDER BY dataset_id, subject_key, day`
+	recordedSQL = `SELECT dataset_id, subject_key, day FROM rd.work_item_r1 WHERE day >= $1`
 )
 
 type store struct{ pool *pgxpool.Pool }
@@ -158,6 +159,26 @@ func (s *store) Due(ctx context.Context, now time.Time, limit int) ([]workitemap
 		return nil, fmt.Errorf("workitempg: due: %w", err)
 	}
 	return items, nil
+}
+
+// Recorded returns the keys of the items of every state whose day is not before since. Like Unfinished it is for
+// the data health page and not part of workitemapi.Store.
+func (s *store) Recorded(ctx context.Context, since contracts.Day) ([]workitemapi.Key, error) {
+	rows, err := s.pool.Query(ctx, recordedSQL, string(since))
+	if err != nil {
+		return nil, fmt.Errorf("workitempg: recorded: %w", err)
+	}
+	keys, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (workitemapi.Key, error) {
+		var k workitemapi.Key
+		var day time.Time
+		err := row.Scan(&k.DatasetID, &k.SubjectKey, &day)
+		k.Day = contracts.Day(day.Format(time.DateOnly))
+		return k, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("workitempg: recorded: %w", err)
+	}
+	return keys, nil
 }
 
 // Unfinished returns the open items, those given up and those confirmed without data whose day is not before since.

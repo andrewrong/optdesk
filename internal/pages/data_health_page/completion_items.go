@@ -21,6 +21,15 @@ const (
 	completionDays = 10
 )
 
+// FirstDay is the first day the completion block has a level for, of the session days of XNYS up to today, ascending;
+// "" without one. The history of the work ledger is recorded from it on, for the jobs of every calendar.
+func FirstDay(us []contracts.Day) contracts.Day {
+	if len(us) == 0 {
+		return ""
+	}
+	return us[max(len(us)-completionDays, 0)]
+}
+
 // The reason codes of a run that say why a key is not finished.
 const (
 	runPartial = "partial"
@@ -138,6 +147,7 @@ type completionRead struct {
 	open        []OpenItem
 	confirmed   []OpenItem
 	work        []workitemapi.Item // the unfinished items of the ledger
+	recorded    []workitemapi.Key  // the items of every state
 	repeatPulls int
 	sessions    map[string][]contracts.Day // by calendar, up to today, ascending
 	days        []contracts.Day            // the session days with a level
@@ -152,12 +162,16 @@ func readCompletion(ctx context.Context, in Input) (*completionRead, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.days = us[max(len(us)-completionDays, 0):]
+	first, _ := slices.BinarySearch(us, FirstDay(us))
+	r.days = us[first:]
 	since, err := r.lookback()
 	if err != nil {
 		return nil, err
 	}
 	if r.work, err = in.Work.Unfinished(ctx, since); err != nil {
+		return nil, err
+	}
+	if r.recorded, err = in.Work.Recorded(ctx, since); err != nil {
 		return nil, err
 	}
 	cells, err := r.cells(ctx)
@@ -168,6 +182,9 @@ func readCompletion(ctx context.Context, in Input) (*completionRead, error) {
 		return nil, err
 	}
 	if err := r.ledger(ctx); err != nil {
+		return nil, err
+	}
+	if err := r.unrecorded(ctx, cells); err != nil {
 		return nil, err
 	}
 	rows, err := r.runsOn(ctx, in.Today)
@@ -558,14 +575,20 @@ func (r *completionRead) ledgerItem(ctx context.Context, w workitemapi.Item) err
 		Count: 1, Attempts: w.Attempts, NextTry: zhNextPlanned, level: LevelWarn}
 	// Asked and answered "no data" without a later value: it may only not be published yet.
 	unpublished := w.State == workitemapi.StateRetry && w.Attempts == 0 && !w.FirstNoneAt.IsZero()
-	if w.State == workitemapi.StateConfirmedNone || unpublished {
+	if unpublished {
+		it.Reason, it.NextTry, it.waiting = zhWhyNotPublished, r.in.ownerTime(w.NextTryAt), true
+		it.WhyNot = it.Reason
+		r.open = append(r.open, it)
+		return nil
+	}
+	if w.State == workitemapi.StateConfirmedNone {
 		it.Retryable = true
 		r.confirmed = append(r.confirmed, it)
 		return nil
 	}
 	switch {
 	case w.State == workitemapi.StateGivenUp:
-		it.Reason, it.NextTry, it.level = zhWhyGivenUp, zhNextNever, LevelDown
+		it.Reason, it.NextTry, it.level = givenUpReason(w), zhNextNever, LevelDown
 	case w.State == workitemapi.StateRunning:
 		it.Reason = zhWhyRunning
 	case w.Attempts > 0:

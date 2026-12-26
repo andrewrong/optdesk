@@ -21,6 +21,9 @@ func TestOptionCompletionListsStocksNotBatches(t *testing.T) {
 	}
 	work := cWork{given("obs.option_open", "AAPL"), given("obs.option_open", "NVDA"), given("obs.option_open.jp", "7203"),
 		given("obs.option_eod", "SPY")}
+	for _, k := range [][2]string{{"obs.option_open", "AAPL"}, {"obs.option_open.jp", "7203"}, {"obs.option_eod", "SPY"}} {
+		work = append(work, doneOn(k[0], k[1], "2026-12-22", "2026-12-23")...)
+	}
 	// The batches and the slots of the old runs are still in the coverage.
 	cells := []coverage.Cell{
 		{Day: completionDay, Dataset: "obs.option_open", Keys: 2, Missing: 1, MissingKeys: []string{"batch-002"}},

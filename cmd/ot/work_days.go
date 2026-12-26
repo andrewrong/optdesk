@@ -310,6 +310,7 @@ func (l *workLedger) bringSome(ctx context.Context, s *daySet, only contracts.Da
 		return nil, err
 	}
 	today := contracts.Day(now.In(s.zone).Format(time.DateOnly))
+	l.recordHistory(ctx, s, start, now)
 	var out []dayItem
 	first := max(start, addDays(today, -dayLookback))
 	if s.todayOnly {

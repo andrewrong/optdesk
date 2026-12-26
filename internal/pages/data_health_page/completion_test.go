@@ -23,6 +23,14 @@ type cWork []workitemapi.Item
 
 func (w cWork) Unfinished(context.Context, contracts.Day) ([]workitemapi.Item, error) { return w, nil }
 
+func (w cWork) Recorded(context.Context, contracts.Day) ([]workitemapi.Key, error) {
+	out := []workitemapi.Key{}
+	for _, it := range w {
+		out = append(out, workitemapi.Key{DatasetID: it.DatasetID, SubjectKey: it.SubjectKey, Day: it.Day})
+	}
+	return out, nil
+}
+
 type cCov struct{ cells []coverage.Cell }
 
 func (c cCov) Cells(context.Context, contracts.Day, contracts.Day) ([]coverage.Cell, error) {
@@ -136,6 +144,15 @@ func ledgerItem(dataset, subject string, state workitemapi.State, attempts int, 
 		State: state, Attempts: attempts, NextTryAt: next}
 }
 
+// doneOn are done items of a subject on the days.
+func doneOn(dataset, subject string, days ...contracts.Day) cWork {
+	var out cWork
+	for _, d := range days {
+		out = append(out, workitemapi.Item{DatasetID: dataset, SubjectKey: subject, Day: d, State: workitemapi.StateDone})
+	}
+	return out
+}
+
 // checkOpenItems checks what each of the four open items says.
 func checkOpenItems(t *testing.T, got map[string]OpenItem) {
 	t.Helper()
@@ -145,14 +162,14 @@ func checkOpenItems(t *testing.T, got map[string]OpenItem) {
 		t.Errorf("bars %+v", bars)
 	}
 	fx := got["fx_refresh USDJPY"]
-	if fx.Reason != "已放弃" || fx.Attempts != 4 || fx.NextTry != "不会自动重试" || !fx.Retryable {
+	if fx.Reason != "来源报错" || fx.Attempts != 4 || fx.NextTry != "不会自动重试" || !fx.Retryable {
 		t.Errorf("fx %+v", fx)
 	}
 	fund := got["fundamentals cik:0001996810"]
 	if fund.Reason != "还没拉到" || fund.NextTry != "按计划时间" || !fund.Retryable {
 		t.Errorf("fundamentals %+v", fund)
 	}
-	if eod := got["option_eod NET"]; eod.Reason != "已放弃" || eod.Attempts != 1 {
+	if eod := got["option_eod NET"]; eod.Reason != "来源报错" || eod.Attempts != 1 {
 		t.Errorf("option %+v", eod)
 	}
 }
@@ -165,7 +182,9 @@ func TestCompletionListsOnlyOpenItems(t *testing.T) {
 		ledgerItem("obs.fx_rate", "USDJPY", workitemapi.StateGivenUp, 4, time.Time{}),
 		ledgerItem("obs.series_point", "T10YIE", workitemapi.StateDone, 0, time.Time{}),
 		ledgerItem("obs.option_eod", "NET", workitemapi.StateGivenUp, 1, time.Time{}),
+		ledgerItem("obs.option_eod", "WMT", workitemapi.StateDone, 0, time.Time{}),
 	}
+	work = append(work, doneOn("obs.option_eod", "WMT", "2026-12-22", "2026-12-23")...)
 	cells := []coverage.Cell{
 		{Day: completionDay, Dataset: "obs.fundamental_fact", Keys: 3, OK: 2, Missing: 1, MissingKeys: []string{"cik:0001996810"}},
 		{Day: completionDay, Dataset: "obs.option_eod", Keys: 2, OK: 1, Partial: 1},
@@ -222,7 +241,9 @@ func TestCompletionCountsConfirmedNone(t *testing.T) {
 		ReasonCode: "empty_before_close", FinishedAt: completionNow}}
 	vm := completionOf(t, cells, work, runs)
 	for _, c := range vm.Categories {
-		if len(c.Open) != 0 || c.Done != c.Total || c.Level != LevelOK || worstDay(c) != LevelOK {
+		// The one still waiting for its source is listed and not counted.
+		open := slices.DeleteFunc(slices.Clone(c.Open), func(it OpenItem) bool { return it.Reason == "来源还没给" })
+		if len(open) != 0 || c.Done != c.Total || c.Level != LevelOK || worstDay(c) != LevelOK {
 			t.Errorf("%s: %d of %d %s %+v %+v", c.Key, c.Done, c.Total, c.Level, c.Open, c.Days)
 		}
 	}

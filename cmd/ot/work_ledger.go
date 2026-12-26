@@ -54,6 +54,8 @@ type workLedger struct {
 	running map[workitem.Key]bool
 	// released are the computed items this process made due because their facts will not come; guarded by mu.
 	released map[workitem.Key]bool
+	// recorded are the day sets whose history this process has recorded; guarded by mu.
+	recorded map[string]bool
 
 	nextAt time.Time // when the next pass is due, zero at the start of the process; guarded by state
 	// plans are the keys compute_figures planned since the last pass, by job and day; guarded by state.

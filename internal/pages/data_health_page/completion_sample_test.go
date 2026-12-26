@@ -55,8 +55,14 @@ func TestCompletionReadsCapturedRuns(t *testing.T) {
 		{ID: "quote_snapshot", Kind: KindTodayOnly, Zone: "America/New_York", Calendar: "XNYS",
 			Datasets: []string{"obs.quote_snapshot"}},
 	}
+	work := cWork{ledgerItem("obs.option_eod", "NET", workitemapi.StateGivenUp, 1, time.Time{}),
+		ledgerItem("obs.option_eod", "WMT", workitemapi.StateDone, 0, time.Time{})}
+	work = append(work, doneOn("obs.option_eod", "WMT", "2026-12-22", "2026-12-23")...)
+	for _, slot := range []string{"0945", "1530"} {
+		work = append(work, doneOn("obs.quote_snapshot", slot, "2026-12-22", "2026-12-23", completionDay)...)
+	}
 	c, err := CompletionOf(t.Context(), Input{Now: completionNow, Today: "2026-12-25", Cov: cCov{cells}, Jobs: jobs,
-		Work:       cWork{ledgerItem("obs.option_eod", "NET", workitemapi.StateGivenUp, 1, time.Time{})},
+		Work:       work,
 		OptionOpen: sampleRuns(t)})
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +78,7 @@ func TestCompletionReadsCapturedRuns(t *testing.T) {
 	// those of the work ledger alone: the cells of their datasets say nothing.
 	want := []string{
 		"option_candidates cik:0001801368 在等上游数据 false",
-		"option_eod NET 已放弃 true",
+		"option_eod NET 来源报错 true",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("open %q, want %q", got, want)

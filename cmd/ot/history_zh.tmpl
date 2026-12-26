@@ -1,0 +1,4 @@
+{{define "mark"}}补记：{{end}}
+{{- define "never"}}{{template "mark"}}没有拉过{{end}}
+{{- define "short"}}{{template "mark"}}收到 {{.Answered}}/{{.Expected}}{{end}}
+{{- define "failed"}}{{template "mark"}}{{.}}{{end}}

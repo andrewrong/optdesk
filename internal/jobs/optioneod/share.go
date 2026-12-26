@@ -1,12 +1,15 @@
 package optioneod
 
 import (
+	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/andrewrong/optdesk/internal/broker"
 	"github.com/andrewrong/optdesk/internal/contracts"
+	"github.com/andrewrong/optdesk/internal/store"
 )
 
 // The rule of the close pull, US, index and JP alike: a stock whose answered share of its contracts reaches
@@ -192,4 +195,30 @@ func (r *runState) settleShare(u underlying, res *contracts.JobResult, before co
 		r.short = append(r.short, fmt.Sprintf("%s %d/%d (%.1f%%)", u.Symbol, answered, a.expected,
 			100*float64(answered)/float64(a.expected)))
 	}
+}
+
+// StoredShare judges the stock symbol on day by what is stored, without asking the broker: the contracts with an answer
+// among those of its rows of the day, and among asked and answered of its run records, whichever says more. met says
+// the answered share of the run of the key is reached.
+func (j *job) StoredShare(ctx context.Context, day contracts.Day, symbol string, asked, answered int,
+) (gotAnswered, expected int, met bool, err error) {
+	if u, ok := j.underlyingOf(symbol); ok && j.history != nil {
+		id, err := j.res.ResolveInstrument(ctx,
+			store.Identifier{Scheme: "ibkr_conid", Value: strconv.FormatInt(u.ConID, 10)}, u.spec(), nil)
+		if err != nil {
+			return 0, 0, false, fmt.Errorf("instrument of %s: %w", symbol, err)
+		}
+		rows, err := j.history.OptionEod(ctx, id, day, day)
+		if err != nil {
+			return 0, 0, false, fmt.Errorf("stored rows of %s: %w", symbol, err)
+		}
+		n := 0
+		for _, row := range rows {
+			if answeredRow(row) {
+				n++
+			}
+		}
+		asked, answered = max(asked, len(rows)), max(answered, n)
+	}
+	return answered, asked, answered > 0 && float64(answered) >= j.m.AnsweredShare*float64(asked), nil
 }

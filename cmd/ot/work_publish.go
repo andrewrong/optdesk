@@ -266,6 +266,10 @@ func sourceDown(err error) bool {
 // adopt stores a done item for each subject whose run of day ended without an error before the ledger kept the job, so
 // that nothing fetched already is fetched again. The run records say so also when the source published nothing.
 func (l *workLedger) adopt(ctx context.Context, s *daySet, day contracts.Day) error {
+	// A pull is taken over by the share of its stocks, as a day of the history is.
+	if s.option != nil && s.option.share != nil {
+		return l.recordDay(ctx, s, day, l.host.clk.Now().UTC())
+	}
 	runs, err := l.host.ledger.Runs(ctx, day)
 	if err != nil {
 		return fmt.Errorf("read the runs of %s on %s: %w", s.job, day, err)
@@ -276,9 +280,7 @@ func (l *workLedger) adopt(ctx context.Context, s *daySet, day contracts.Day) er
 	}
 	var items []workitem.Item
 	for _, r := range runs {
-		// An option run under the answered share has an error and its rows all the same.
-		stored := r.ErrorCode == "" || (s.option != nil && r.UsableN > 0)
-		if r.Status == store.RunDone && stored && (r.Key.DatasetID == s.viewDataset() || r.Key.DatasetID == s.dataset) &&
+		if r.Status == store.RunDone && r.ErrorCode == "" && (r.Key.DatasetID == s.viewDataset() || r.Key.DatasetID == s.dataset) &&
 			slices.Contains(subjects, r.Key.SubjectKey) {
 			key := workitem.Key{DatasetID: s.dataset, SubjectKey: r.Key.SubjectKey, Day: day}
 			items = append(items, workitem.Item{Key: key, State: workitem.StateDone})
